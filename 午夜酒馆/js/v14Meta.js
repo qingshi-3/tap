@@ -80,6 +80,10 @@
       dailyCheckinBase: 0,
       dailyCheckinDoubled: false,
       dailyFirstRunDone: false,
+      tutorialDone: false,   // first 开始游戏 always enters the tutorial level
+      tutorialRewarded: false,
+      tipsOff: false,        // contextual tips switch (each tip still shows only once)
+      seenTips: [],
       selectedHeroId: 'hero_01',
       totalAdsWatched: 0,
       activeRun: null // Mid-run resume snapshot!
@@ -99,6 +103,13 @@
         if (!raw) raw = localStorage.getItem(LEGACY_KEY);
         if (!raw) return defaultSave();
         const parsed = JSON.parse(raw);
+        // Saves from before the tutorial existed: players who already have progress skip it.
+        if (parsed.tutorialDone === undefined) {
+          const hasProgress = (parsed.playtimeSec || 0) > 120 || (parsed.unlockedHeroes || []).length > 1
+            || (parsed.clearedAscensions || []).length > 0 || Boolean(parsed.activeRun);
+          parsed.tutorialDone = hasProgress;
+          if (hasProgress) parsed.tutorialRewarded = true;
+        }
         return { ...defaultSave(), ...parsed };
       } catch (_) {
         return defaultSave();
@@ -289,6 +300,34 @@
       return Math.round(base * bonusMult * (1 + ECONOMY.ASC_BONUS_PER_LV * (ascLv || 0)));
     }
 
+    // Tutorial: done flag + one-time reward (replays and skips give nothing).
+    completeTutorial(rewardShards = 10) {
+      this.data.tutorialDone = true;
+      let res = { shards: 0, mergedOrbs: 0 };
+      if (!this.data.tutorialRewarded) {
+        this.data.tutorialRewarded = true;
+        res = { shards: rewardShards, mergedOrbs: this.addShards(rewardShards).mergedOrbs };
+      }
+      this.save();
+      return res;
+    }
+
+    skipTutorial() {
+      this.data.tutorialDone = true;
+      this.save();
+    }
+
+    // Contextual tips: each id shows at most once, and never when switched off.
+    shouldShowTip(id) {
+      return !this.data.tipsOff && !(this.data.seenTips || []).includes(id);
+    }
+
+    markTipSeen(id) {
+      if (!this.data.seenTips) this.data.seenTips = [];
+      if (!this.data.seenTips.includes(id)) this.data.seenTips.push(id);
+      this.save(true);
+    }
+
     // First finished run of the day pays a flat bonus (brings players back daily).
     claimDailyFirstRun() {
       this.checkDailyReset();
@@ -354,6 +393,7 @@
 
     // Mid-run Resume Snapshot
     saveActiveRun(runSnapshot) {
+      if (runSnapshot && runSnapshot.isTutorial) return; // the tutorial level never becomes a resumable run
       this.data.activeRun = runSnapshot;
       this.save();
     }

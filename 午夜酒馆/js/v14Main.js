@@ -115,6 +115,8 @@
       this.packCeremonyFX = window.MT.PackCeremonyFX ? new window.MT.PackCeremonyFX($('pack-fx-canvas'), this.vfx) : null;
       if (this.tavernShopStage) this.tavernShopStage.bgProvider = (biome) => this.battleStage.getUpperBgCanvas(biome);
       this.packReveal = window.MT.PackReveal ? new window.MT.PackReveal(this.stage, this.audio, this.sprites) : null;
+      this.tutorial = window.MT.TutorialDirector ? new window.MT.TutorialDirector(this) : null;
+      if (window.MT.tips) window.MT.tips.app = this;
       if (this.packReveal) {
         // while the reveal covers the camp, stop drawing everything underneath it
         this.packReveal.onOpen = () => {
@@ -813,6 +815,7 @@
     }
 
     tryUnlockAch(achId) {
+      if (this.run && this.run.isTutorial) return;
       const res = this.meta.unlockAchievement(achId);
       if (res && res.ach) {
         this.toast(`[成就解锁] ${res.ach.name} +${res.ach.shards}碎片${res.mergedOrbs > 0 ? `（合成+${res.mergedOrbs}宝珠!）` : ''}`);
@@ -820,7 +823,11 @@
     }
 
     bindEvents() {
-      $('btn-title-enter').onclick = () => this.openPrepHall();
+      $('btn-title-enter').onclick = () => {
+        if (this.tutorial && !this.meta.data.tutorialDone) this.startTutorialRun();
+        else this.openPrepHall();
+      };
+      if ($('btn-title-tutorial')) $('btn-title-tutorial').onclick = () => this.startTutorialRun();
       if ($('btn-title-preview')) $('btn-title-preview').onclick = () => this.previewStudio && this.previewStudio.open('scene');
       $('btn-title-hands').onclick = () => this.openCodexModal('codex');
       $('btn-title-mute').onclick = () => this.toggleMute();
@@ -964,6 +971,11 @@
     }
 
     showTitleScreen() {
+      if (this.tutorial && this.tutorial.active) {
+        // leaving the tutorial mid-way (e.g. the 首页 button): drop the tutorial run
+        this.tutorial.end();
+        if (this.run && this.run.isTutorial) { this.run = null; this.battle = null; }
+      }
       this._battleToken = (this._battleToken || 0) + 1;
       this.busy = false;
       this.battleStage.stop();
@@ -1288,6 +1300,8 @@
     }
 
     updateTitleSavedSlot() {
+      const tutBtn = $('btn-title-tutorial');
+      if (tutBtn) tutBtn.classList.toggle('hidden', !this.meta.data.tutorialDone);
       const slot = $('title-saved-slot');
       if (!slot) return;
       const savedRun = this.meta.data.activeRun;
@@ -1350,6 +1364,8 @@
       if (mAch) mAch.textContent = `荣耀成就 (${achCount}/${achTotal})`;
       const mMute = $('v17-m-mute');
       if (mMute) mMute.textContent = this.audio && this.audio.muted ? '音效：已静音' : '音效：开启';
+      const mTips = $('v17-m-tips');
+      if (mTips) mTips.textContent = this.meta.data.tipsOff ? '情境提示：关闭' : '情境提示：开启';
 
       // Refresh inline command dock inside the expanded active slice
       const dock = document.querySelector(`#v17-ribbon-track .v17-hero-slice[data-pick-hero="${curHero.id}"] .v17-inline-dock`);
@@ -1449,6 +1465,10 @@
     }
 
     renderPrepHall(opts = {}) {
+      const nextUnlock = this.meta.nextUnlock ? this.meta.nextUnlock() : null;
+      if (nextUnlock && nextUnlock.ready && window.MT.tips && this.meta.data.tutorialDone) {
+        window.MT.tips.show('can_unlock', `宝珠够了！可以解锁<b>${esc(this._plainName(nextUnlock.name))}</b>（${nextUnlock.cost} 宝珠）。`);
+      }
       this.syncPrepTopRail();
       const modal = $('deck-select-modal');
       const body = $('deck-select-grid');
@@ -1482,6 +1502,7 @@
                       <button type="button" class="v17-mp-item" id="v17-m-ach">荣耀成就</button>
                       <button type="button" class="v17-mp-item" id="v17-m-codex">全卡池图鉴</button>
                       <button type="button" class="v17-mp-item" id="v17-m-mute">音效：开启</button>
+                      <button type="button" class="v17-mp-item" id="v17-m-tips">情境提示：开启</button>
                     </div>
                   </div>
                 </div>
@@ -1605,6 +1626,14 @@
           if ($('v17-m-board')) $('v17-m-board').onclick = () => { if (menuPop) menuPop.classList.add('hidden'); this.openLeaderboardModal(); };
           if ($('v17-m-ach')) $('v17-m-ach').onclick = () => { if (menuPop) menuPop.classList.add('hidden'); this.openAchievementsModal(); };
           if ($('v17-m-codex')) $('v17-m-codex').onclick = () => { if (menuPop) menuPop.classList.add('hidden'); this.openCodexModal('codex'); };
+          if ($('v17-m-tips')) {
+            $('v17-m-tips').onclick = () => {
+              this.meta.data.tipsOff = !this.meta.data.tipsOff;
+              this.meta.save();
+              this.toast(this.meta.data.tipsOff ? '情境提示已关闭' : '情境提示已开启（每种只出现一次）');
+              this.updateMusterFolio();
+            };
+          }
           if ($('v17-m-mute')) {
             $('v17-m-mute').onclick = () => {
               const muted = this.audio.toggleMute();
@@ -2285,6 +2314,13 @@
         adPackRerollLeft: 1,
         adFilterLeft: 1
       };
+      if (this._pendingTutorial) {
+        // Tutorial level: standard difficulty, never saved, ends at the first 出战.
+        this._pendingTutorial = false;
+        this.run.isTutorial = true;
+        this.run.ascension = 0;
+        this.run.relics = [];
+      }
       this.selectedRelicUid = null;
       this.meta.saveActiveRun(this.run);
       if (this.heroMusterStage) this.heroMusterStage.stop();
@@ -2537,7 +2573,7 @@
       this.run.hero = hero;
       this.applyBattleHeroVisuals(hero);
       const extraDiscards = this.run.relics.filter((r) => r.id === 'r_disc_extra').length * 2 + (hero.extraDiscards || 0) + (asc.discardDelta || 0);
-      const drawPile = shuffle(this.run.roster);
+      const drawPile = (this.run.isTutorial && wave === 1) ? this._tutorialDrawPile(this.run.roster) : shuffle(this.run.roster);
       const maxHp = Math.max(40, D.SQUAD_MAX_HP + (hero.maxHpBonus || 0));
       // 血条跨波继承：首波满血，之后沿用上一波结束时的血量
       if (typeof this.run.squadHp !== 'number' || this.run.squadHp <= 0) this.run.squadHp = maxHp;
@@ -2725,6 +2761,20 @@
         if (ev.type === 'shield_gain') this.battleStage.spawnPopup(320, 300, `+${ev.amount} ${ev.label}`, '#78b7ff', 22);
       }
       this.syncBattleUI();
+      this._battleTips();
+    }
+
+    // One-time contextual tips for situations the tutorial level never shows.
+    _battleTips() {
+      const b = this.battle;
+      const T = window.MT.tips;
+      if (!b || !T || !this.run || this.run.isTutorial) return;
+      const k = b.intent && b.intent.kind;
+      if (k === 'shield') T.show('boss_shield', 'Boss 要开<b>魔盾</b>：护盾会先吸收伤害，这回合多打点伤害把盾打穿。');
+      if (k === 'thorns') T.show('boss_thorns', 'Boss 开了<b>荆棘反甲</b>：每段攻击都会反伤小队，少用多段攻击的队员。');
+      if (k === 'lock3') T.show('boss_lock3', 'Boss <b>封锁了 3 号位</b>：这回合最多派 2 人上场。');
+      if (b.round === b.maxRounds) T.show('last_round', `这是第 ${b.maxRounds} 回合：从下回合起 Boss <b>狂暴</b>，伤害 ×${D.BERSERK_MULT}，尽量在这回合内解决。`);
+      if (b.squadHp > 0 && b.squadHp / b.squadMaxHp < 0.3) T.show('low_hp', '小队<b>血量很低</b>了：优先上盾卫这类能给护盾的队员。');
     }
 
     getRemainingHand() {
@@ -3224,6 +3274,14 @@
     }
 
     finishBattle(won) {
+      if (!won && this.run && this.run.isTutorial) {
+        if (this.tutorial) this.tutorial.end();
+        this.run = null;
+        this.battle = null;
+        this.showTitleScreen();
+        this.toast('教程没能打赢，再点【开始游戏】重新来一次');
+        return;
+      }
       const b = this.battle;
       this.busy = true;
       this._stopPayoutFx();
@@ -3516,6 +3574,7 @@
             };
           } else {
             const reviveHp = Math.max(1, Math.round(b.squadMaxHp * D.REVIVE_HP_PCT));
+            if (window.MT.tips) window.MT.tips.show('revive', '输了也没关系：可以<b>看广告复活</b>，保留全部构筑重打这一波；或者直接结算拿碎片。');
             extraBox.innerHTML = `<button class="v14-ad-btn" id="btn-po-revive">▶ 看广告复活 · ${reviveHp} 血重打第 ${b.wave} 波</button>`;
             $('btn-po-revive').onclick = () => {
               this.playRewardedAd(`${reviveHp} 血重打第 ${b.wave} 波（保留全部构筑）`, () => {
@@ -4447,6 +4506,11 @@
       const asc = this.meta.getAscension(this.run.ascension || 0);
       this.shop = { rerollCost: asc.rerollCost || 3, relicOffers: [], packSold: {} };
       this.rollShopOffers(false);
+      if (this.run.isTutorial) {
+        const vuln = D.RELICS.find((r) => r.id === 'r_vuln_mult');
+        if (vuln) this.shop.relicOffers[0] = { tpl: vuln, sold: false };
+        this.run.gold = Math.max(this.run.gold, 10);
+      }
       this.renderShop();
     }
 
@@ -4912,6 +4976,7 @@
         ? st.instances.map((h) => ({ tier: h.tier, frontHtml: this._prHeroFront(h) }))
         : st.picks.map((ins) => ({ tier: this._packInsTier(ins), frontHtml: this._prInsFront(ins) }));
       if (this.audio && this.audio.setAmbience) this.audio.setAmbience('ceremony');
+      if (!isHero && window.MT.tips) window.MT.tips.show('inscription', '<b>铭文匣</b>：先选一个铭文，再选一名队员把它刻上去。');
       this.packReveal.open({
         kind: isHero ? 'hero' : 'ins',
         title: st.pack.name,
@@ -5231,6 +5296,7 @@
       `;
 
       const maxSlots = run.maxRelicSlots || 5;
+      if (run.relics.length >= maxSlots && window.MT.tips) window.MT.tips.show('rack_full', '秘宝栏满了：点顶部已装备的秘宝可以<b>出售</b>腾出位置。');
       const rack = $('top-relic-rack');
       const slotHtml = [];
       for (let i = 0; i < maxSlots; i++) {
@@ -5642,7 +5708,55 @@
     }
 
     startNextWaveBattle() {
+      if (this.run && this.run.isTutorial && this.tutorial) {
+        this.tutorial.onSortie();
+        return;
+      }
       this.startWaveBattle(this.run.wave);
+    }
+
+    // ─── tutorial level ────────────────────────────────────────────────
+    startTutorialRun() {
+      if (!this.tutorial) { this.openPrepHall(); return; }
+      this._pendingTutorial = true;
+      this.startNewRun('hero_01', false);
+      this.tutorial.begin();
+    }
+
+    // Wave-1 hand script: round 1 剑客 剑客 盾卫 (+斥候 鼓手 小二 kept for round 2).
+    _tutorialDrawPile(roster) {
+      const take = (id) => {
+        const i = roster.findIndex((h) => h.id === id && !used.has(h.uid));
+        if (i < 0) return null;
+        used.add(roster[i].uid);
+        return roster[i];
+      };
+      const used = new Set();
+      // drawToHandSize pops from the end, so the first hand is the last six
+      const firstHand = ['st_waiter', 'st_drummer', 'st_scout', 'st_guard', 'st_blade', 'st_blade'].map(take).filter(Boolean);
+      const rest = roster.filter((h) => !used.has(h.uid));
+      return [...rest, ...firstHand];
+    }
+
+    endTutorial(completed) {
+      if (this.tutorial) this.tutorial.end();
+      if (this.packReveal) this.packReveal.close();
+      this.activePackState = null;
+      this._closePayoutModal();
+      this.closeShopInspector();
+      let reward = { shards: 0 };
+      if (completed) reward = this.meta.completeTutorial(10);
+      else this.meta.skipTutorial();
+      this.run = null;
+      this.battle = null;
+      this.openPrepHall();
+      if (reward.shards > 0) {
+        this.toast(`教程完成 +${reward.shards} 宝珠碎片${reward.mergedOrbs > 0 ? `（合成 +${reward.mergedOrbs} 宝珠）` : ''}`);
+      }
+      const next = this.meta.nextUnlock ? this.meta.nextUnlock() : null;
+      if (next && next.ready && window.MT.tips) {
+        window.MT.tips.show('can_unlock', `宝珠够了！可以解锁<b>${esc(this._plainName(next.name))}</b>（${next.cost} 宝珠）。`);
+      }
     }
 
     _stopLiveDomPortraits() {
