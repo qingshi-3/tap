@@ -9,12 +9,12 @@
   <meta property="og:description" content="王牌小队：选英雄、组小队、打出最强牌型，连闯八波 Boss。" />
   <link rel="preload" href="./assets/fonts/fusion-pixel-12px-proportional-zh_hans.ttf.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="./css/v13.css?v=187" />
-  <link rel="stylesheet" href="./css/v14.css?v=272" />
+  <link rel="stylesheet" href="./css/v14.css?v=288" />
   <link rel="stylesheet" href="./css/muster-tone.css?v=2" />
-  <link rel="stylesheet" href="./css/camp.css?v=21" />
+  <link rel="stylesheet" href="./css/camp.css?v=22" />
   <link rel="stylesheet" href="./css/pack-reveal.css?v=9" />
   <link rel="stylesheet" href="./css/perf.css?v=1" />
-  <link rel="stylesheet" href="./css/tutorial.css?v=2" />
+  <link rel="stylesheet" href="./css/tutorial.css?v=6" />
 </head>
 <body>
   <div id="viewport">
@@ -123,11 +123,13 @@
 
         <div id="battle-top-bar">
           <div class="bt-squad-box steel-panel">
-            <button id="bt-hero-medallion" class="bt-hero-medallion" type="button" aria-label="查看出战英雄被动">
+            <button id="bt-hero-medallion" class="bt-hero-medallion" type="button" aria-label="查看出战英雄被动与进化">
               <span class="bhm-aura" aria-hidden="true"></span>
               <img id="bt-hero-avatar" class="bhm-img" src="" alt="" />
               <span class="bhm-rim" aria-hidden="true"></span>
+              <span id="bt-hero-tier-badge" class="bhm-tier-badge">Ⅰ</span>
             </button>
+            <div id="bt-hero-proc-toast" class="bhm-proc-toast hidden" aria-live="polite"></div>
             <div class="bt-squad-main">
               <div class="bt-sq-head">
                 <span id="bt-title">W1/8 · 第 1/4 回合</span>
@@ -230,8 +232,8 @@
               <b id="hud-gold">0G</b>
             </div>
             <div class="camp-tools">
-              <button class="camp-tool" id="btn-shop-preview">效果预览</button>
-              <button class="camp-tool" id="btn-hands-open">卡池图鉴</button>
+              <button class="camp-tool" id="btn-shop-preview">预览</button>
+              <button class="camp-tool" id="btn-hands-open">图鉴</button>
               <button class="camp-tool" id="btn-mute">音效</button>
               <button class="camp-tool" id="btn-restart">重开</button>
               <button class="camp-tool" id="btn-tavern-home" title="返回游戏首页（进度已自动保存）">首页</button>
@@ -334,6 +336,52 @@
         </div>
       </div>
 
+      <!-- ═══ v20.3 HERO EVOLUTION CEREMONY MODAL (W3 -> II, W6 -> III) ═══ -->
+      <div id="hero-evo-modal" class="modal-backdrop tavern-backdrop hidden" role="dialog" aria-modal="true" aria-label="主将进化">
+        <div class="v20-evo-shell">
+          <div class="v20-evo-left">
+            <div class="v20-evo-portrait-frame">
+              <div class="v20-evo-aura" aria-hidden="true"></div>
+              <img id="v20-evo-portrait" class="v20-evo-portrait" src="" alt="" />
+              <div class="v20-evo-vignette" aria-hidden="true"></div>
+              <div class="v20-evo-nameplate">
+                <span id="v20-evo-code" class="v20-evo-code">NO.01 · CRIMSON BLADE</span>
+                <strong id="v20-evo-hero-name" class="v20-evo-hero-name">英雄01 · 标准</strong>
+              </div>
+            </div>
+            <p id="v20-evo-quote" class="v20-evo-quote"></p>
+            <div id="v20-evo-current-traits" class="v20-evo-current-traits"></div>
+          </div>
+          <div class="v20-evo-right">
+            <header class="v20-evo-head">
+              <span id="v20-evo-stage-badge" class="v20-evo-stage-badge">阶段突破 · Ⅰ → Ⅱ</span>
+              <h2 class="v20-evo-title">主将进化抉择</h2>
+              <p class="v20-evo-sub">二选一永久写入主将词条 · 不占用秘宝槽位</p>
+            </header>
+            <div id="v20-evo-cards" class="v20-evo-cards"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ v20.3 DNF-STYLE PURE-CHARACTER AWAKENING CUT-IN OVERLAY ═══ -->
+      <div id="dnf-cutin-overlay" class="v20-dnf-cutin hidden" role="presentation">
+        <div class="v20-dnf-curtain"></div>
+        <div class="v20-dnf-flash" aria-hidden="true"></div>
+        <div class="v20-dnf-beam" aria-hidden="true"></div>
+        <canvas id="v20-dnf-fx-canvas" class="v20-dnf-fx-canvas" width="1280" height="720" aria-hidden="true"></canvas>
+        <div class="v20-dnf-ghost-wrap" aria-hidden="true">
+          <img id="v20-dnf-ghost" class="v20-dnf-char" src="" alt="" />
+        </div>
+        <div class="v20-dnf-char-wrap">
+          <img id="v20-dnf-char" class="v20-dnf-char" src="" alt="" />
+        </div>
+        <canvas id="v20-dnf-fg-canvas" class="v20-dnf-fg-canvas" width="1280" height="720" aria-hidden="true"></canvas>
+        <div class="v20-dnf-typo">
+          <span id="v20-dnf-kicker" class="v20-dnf-kicker">AWAKENING · Ⅱ</span>
+          <strong id="v20-dnf-title" class="v20-dnf-title">主将觉醒</strong>
+        </div>
+      </div>
+
       <!-- ═══ ROSTER / CODEX / ACHIEVEMENTS / LEADERBOARD VAULT MODAL ═══ -->
       <div id="roster-modal" class="modal-backdrop tavern-backdrop hidden" role="dialog" aria-modal="true" aria-label="图鉴与殿堂">
         <div class="roster-box tavern-tome-modal">
@@ -357,6 +405,7 @@
             <div class="ps-tabs">
               <button id="ps-tab-scene" class="ps-tab active" type="button">场景与天气 (8图×8天象)</button>
               <button id="ps-tab-cards" class="ps-tab" type="button">卡牌与战斗特效 (5阶×20技)</button>
+              <button id="ps-tab-hero" class="ps-tab" type="button">主将立绘与演出 (10将×DNF)</button>
             </div>
             <button id="ps-close-btn" class="ps-close" type="button">关闭</button>
           </header>
@@ -399,6 +448,8 @@
               </div>
             </div>
           </section>
+
+          <section id="ps-pane-hero" class="ps-pane ps-hero-layout hidden"></section>
         </div>
       </div>
 
@@ -443,16 +494,16 @@
   <script src="./js/sprites.js?v=241"></script>
   <script src="./js/v13AltarBg.js?v=145"></script>
   <script src="./js/v14TapBridge.js?v=249"></script>
-  <script src="./js/v14Meta.js?v=255"></script>
+  <script src="./js/v14Meta.js?v=257"></script>
   <script src="./js/v14Data.js?v=251"></script>
-  <script src="./js/v14Engine.js?v=249"></script>
-  <script src="./js/v14Battle.js?v=255"></script>
+  <script src="./js/v14Engine.js?v=250"></script>
+  <script src="./js/v14Battle.js?v=256"></script>
   <script src="./js/v15HeroMusterStage.js?v=243"></script>
   <script src="./js/v15TavernShopStage.js?v=208"></script>
   <script src="./js/v15PackCeremonyFX.js?v=210"></script>
-  <script src="./js/tutorial.js?v=2"></script>
+  <script src="./js/tutorial.js?v=7"></script>
   <script src="./js/packReveal.js?v=6"></script>
-  <script src="./js/v16PreviewStudio.js?v=10"></script>
-  <script src="./js/v14Main.js?v=275"></script>
+  <script src="./js/v16PreviewStudio.js?v=16"></script>
+  <script src="./js/v14Main.js?v=289"></script>
 </body>
 </html>

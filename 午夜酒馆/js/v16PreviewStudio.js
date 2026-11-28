@@ -46,7 +46,8 @@
 
       this.mapId = 'mirror_lake';
       this.weather = 'arcane_storm';
-      this.cardTheme = (typeof localStorage !== 'undefined' && localStorage.getItem('mt_card_theme')) || document.documentElement.dataset.cardTheme || 'eclipse_tarot';
+      const savedTheme = (typeof localStorage !== 'undefined' && localStorage.getItem('mt_card_theme')) || document.documentElement.dataset.cardTheme || 'eclipse_tarot';
+      this.cardTheme = ['clean_slab', 'clean_band', 'clean_tarot'].includes(savedTheme) ? 'eclipse_tarot' : savedTheme;
       document.documentElement.dataset.cardTheme = this.cardTheme;
       this.seals = { redSeal: false, glassBlade: false, ironPlated: false, greedBadge: false };
       this.sampleOffset = 0;
@@ -79,8 +80,10 @@
       if (closeBtn) closeBtn.onclick = () => this.close();
       const tabScene = document.getElementById('ps-tab-scene');
       const tabCards = document.getElementById('ps-tab-cards');
+      const tabHero = document.getElementById('ps-tab-hero');
       if (tabScene) tabScene.onclick = () => this.switchTab('scene');
       if (tabCards) tabCards.onclick = () => this.switchTab('cards');
+      if (tabHero) tabHero.onclick = () => this.switchTab('hero');
       this.modal.addEventListener('click', (ev) => {
         if (ev.target === this.modal) this.close();
       });
@@ -108,22 +111,101 @@
     }
 
     switchTab(tab) {
-      this.tab = tab === 'cards' ? 'cards' : 'scene';
+      this.tab = (tab === 'cards' || tab === 'hero') ? tab : 'scene';
       const tabScene = document.getElementById('ps-tab-scene');
       const tabCards = document.getElementById('ps-tab-cards');
+      const tabHero = document.getElementById('ps-tab-hero');
       const paneScene = document.getElementById('ps-pane-scene');
       const paneCards = document.getElementById('ps-pane-cards');
+      const paneHero = document.getElementById('ps-pane-hero');
       if (tabScene) tabScene.classList.toggle('active', this.tab === 'scene');
       if (tabCards) tabCards.classList.toggle('active', this.tab === 'cards');
+      if (tabHero) tabHero.classList.toggle('active', this.tab === 'hero');
       if (paneScene) paneScene.classList.toggle('hidden', this.tab !== 'scene');
       if (paneCards) paneCards.classList.toggle('hidden', this.tab !== 'cards');
+      if (paneHero) paneHero.classList.toggle('hidden', this.tab !== 'hero');
 
       this.activeVfx = [];
       if (this.tab === 'scene') {
         this._renderSceneControls();
-      } else {
+      } else if (this.tab === 'cards') {
         this._renderCardsPane();
+      } else {
+        this._renderHeroShowcasePane();
       }
+    }
+
+    _renderHeroShowcasePane() {
+      const pane = document.getElementById('ps-pane-hero');
+      const M = window.MT.V14_META || {};
+      const heroes = M.HEROES_META || [];
+      if (!pane || !heroes.length) return;
+      if (!this.previewHeroId) {
+        this.previewHeroId = (this.app && this.app.run && this.app.run.hero && this.app.run.hero.id) || heroes[0].id;
+      }
+      const hero = heroes.find((h) => h.id === this.previewHeroId) || heroes[0];
+      const evoCfg = (M.HERO_EVOLUTIONS && M.HERO_EVOLUTIONS[hero.id]) || {};
+      const w3 = evoCfg.w3;
+      const w6 = evoCfg.w6;
+
+      pane.innerHTML = `
+        <div class="ps-hero-left">
+          <div class="ps-sec-label" style="margin-top:0;">选择主将（全部 10 位厚涂立绘）</div>
+          <div class="ps-hero-grid">
+            ${heroes.map((h) => `
+              <button type="button" class="ps-hero-pick ${h.id === hero.id ? 'active' : ''}" data-ps-hero="${h.id}">
+                <img class="ps-hp-img" src="${h.portrait || ''}" alt="" style="object-position:${h.avatarPos || '50% 22%'};" />
+                <div class="ps-hp-meta">
+                  <span class="ps-hp-code">NO.${h.code || '01'}</span>
+                  <strong class="ps-hp-name">${(h.name || '').replace(/^英雄\d+\s*·\s*/, '')}</strong>
+                </div>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="ps-hero-right">
+          <div class="ps-hero-stage" style="--ps-h-acc:${hero.accent || '#ffd966'};">
+            <div class="ps-hero-portrait-box">
+              <img class="ps-hero-big-img" src="${hero.portrait || ''}" alt="" style="object-position:${hero.slicePos || '50% 20%'};" />
+              <div class="ps-hero-big-label">
+                <span>NO.${hero.code || '01'} · ${hero.codename || ''}</span>
+                <strong>${hero.name || ''}</strong>
+              </div>
+            </div>
+            <div class="ps-hero-info-col">
+              <div class="ps-hero-trait"><span>初始被动</span><p>${hero.desc || ''}</p></div>
+              ${w3 ? `<div class="ps-hero-trait is-ex"><span>W3 专属进化 · ${w3.name}</span><p>${w3.desc}</p></div>` : ''}
+              ${w6 ? `<div class="ps-hero-trait is-ex"><span>W6 专属进化 · ${w6.name}</span><p>${w6.desc}</p></div>` : ''}
+              <div class="ps-hero-btns">
+                <button type="button" class="ps-act-btn primary" id="ps-btn-dnf-kill">▶ 播放 DNF 立绘 · 终结斩杀</button>
+                <button type="button" class="ps-act-btn primary" id="ps-btn-dnf-evo">▶ 播放 DNF 立绘 · 主将觉醒</button>
+                <button type="button" class="ps-act-btn" id="ps-btn-evo-w3">预览 W3 主将进化弹窗 (Ⅱ阶)</button>
+                <button type="button" class="ps-act-btn" id="ps-btn-evo-w6">预览 W6 主将进化弹窗 (Ⅲ阶)</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      pane.querySelectorAll('[data-ps-hero]').forEach((btn) => {
+        btn.onclick = () => {
+          this.previewHeroId = btn.dataset.psHero;
+          this._renderHeroShowcasePane();
+        };
+      });
+      const fireCutIn = (title, kicker) => {
+        if (this.app && this.app.playDnfAwakeningCutIn) {
+          this.app.playDnfAwakeningCutIn(title, '', { hero, kicker, duration: 1080 });
+        }
+      };
+      const bKill = document.getElementById('ps-btn-dnf-kill');
+      if (bKill) bKill.onclick = () => fireCutIn('终结斩杀！', `NO.${hero.code || '01'} · ${hero.codename || ''} · LETHAL`);
+      const bEvo = document.getElementById('ps-btn-dnf-evo');
+      if (bEvo) bEvo.onclick = () => fireCutIn(`Ⅱ阶觉醒 · ${w3 ? w3.name : '主将突破'}`, `NO.${hero.code || '01'} · ${hero.codename || ''} · Ⅱ`);
+      const btnW3 = document.getElementById('ps-btn-evo-w3');
+      if (btnW3) btnW3.onclick = () => this.app && this.app.previewHeroEvolutionModal && this.app.previewHeroEvolutionModal(hero.id, 2);
+      const btnW6 = document.getElementById('ps-btn-evo-w6');
+      if (btnW6) btnW6.onclick = () => this.app && this.app.previewHeroEvolutionModal && this.app.previewHeroEvolutionModal(hero.id, 3);
     }
 
     _getAllHeroes() {
@@ -684,23 +766,21 @@
     };
 
     if (theme === 'eclipse_tarot') {
-      // ═══ FUSED EDITION: ECLIPSE × ALCHEMICAL TAROT (星蚀塔罗融合版) ═══
+      // ═══ FUSED EDITION: ECLIPSE × ALCHEMICAL TAROT (星蚀塔罗融合版 · 仅保留外框四线) ═══
       if (kind === 'C') {
-        // C · 星尘手札: Aged sepia-slate parchment folio + corner brackets + faint meridian crosshairs + warm lunar mist
+        // C · 星尘手札: Aged sepia-slate parchment folio + corner notches + faint meridian crosshairs + warm lunar mist
         const bg = ctx.createLinearGradient(0, 0, 0, H);
         bg.addColorStop(0, '#2a221b'); bg.addColorStop(0.52, '#1b1716'); bg.addColorStop(1, '#0d0c10');
         ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
         // Subtle antique parchment vertical weave bands
         ctx.fillStyle = 'rgba(218, 194, 158, 0.035)';
         for (let x = 6; x < W - 6; x += 6) ctx.fillRect(x, 6, 2, H - 12);
-        // Fine tarot inner rule + delicate corner notches
-        ctx.strokeStyle = 'rgba(198, 174, 140, 0.42)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(4.5, 4.5, W - 9, H - 9);
+        // Delicate corner notches (inner border removed)
         ctx.fillStyle = 'rgba(222, 198, 162, 0.55)';
         [[7, 7], [W - 9, 7], [7, H - 9], [W - 9, H - 9]].forEach(([x, y]) => ctx.fillRect(x, y, 2, 2));
         // Faint etched celestial meridian crosshair behind hero
         ctx.strokeStyle = 'rgba(206, 186, 156, 0.14)';
+        ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(cx, 12); ctx.lineTo(cx, H - 28);
         ctx.moveTo(10, cy); ctx.lineTo(W - 10, cy);
@@ -719,7 +799,7 @@
           ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
         });
       } else if (kind === 'B') {
-        // B · 青铜星图: Deep sapphire-bronze astrolabe + double tarot rule + compass ticks + meridian arcs + slanted prism beam
+        // B · 青铜星图: Deep sapphire-bronze astrolabe + compass ticks + meridian arcs + slanted prism beam (inner borders removed)
         const bg = ctx.createLinearGradient(0, 0, 0, H);
         bg.addColorStop(0, '#0f2b44'); bg.addColorStop(0.52, '#0a1c30'); bg.addColorStop(1, '#050d18');
         ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
@@ -735,12 +815,6 @@
         ctx.moveTo(W * 0.08 + shift, 0); ctx.lineTo(W * 0.42 + shift, 0);
         ctx.lineTo(W * 0.90 + shift, H); ctx.lineTo(W * 0.52 + shift, H);
         ctx.closePath(); ctx.fill();
-        // Double sapphire-bronze tarot frame + corner cross ticks
-        ctx.strokeStyle = 'rgba(136, 214, 238, 0.50)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(4.5, 4.5, W - 9, H - 9);
-        ctx.strokeStyle = 'rgba(214, 188, 138, 0.28)';
-        ctx.strokeRect(7.5, 7.5, W - 15, H - 15);
         // Volumetric sapphire backlight
         const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, 40);
         glow.addColorStop(0, `rgba(156, 236, 255, ${(0.42 + Math.sin(t * 2.1) * 0.07).toFixed(3)})`);
@@ -775,15 +849,10 @@
           else ctx.fillRect(ix, iy, p.s, p.s);
         });
       } else if (kind === 'A') {
-        // A · 紫蚀星盘: Royal amethyst nebula + double tarot frame + rotating alchemical hexagram + segmented rune arcs
+        // A · 紫蚀星盘: Royal amethyst nebula + rotating alchemical hexagram + segmented rune arcs (inner borders removed)
         const bg = ctx.createLinearGradient(0, 0, 0, H);
         bg.addColorStop(0, '#250e3c'); bg.addColorStop(0.52, '#2b104a'); bg.addColorStop(1, '#11061e');
         ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-        ctx.strokeStyle = 'rgba(222, 168, 255, 0.48)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(4.5, 4.5, W - 9, H - 9);
-        ctx.strokeStyle = 'rgba(222, 168, 255, 0.24)';
-        ctx.strokeRect(7.5, 7.5, W - 15, H - 15);
         const ag = ctx.createRadialGradient(cx, cy, 4, cx, cy, 42);
         ag.addColorStop(0, `rgba(242, 188, 255, ${(0.58 + Math.sin(t * 2.5) * 0.1).toFixed(3)})`);
         ag.addColorStop(0.45, 'rgba(176, 82, 248, 0.34)');
@@ -794,6 +863,7 @@
         ctx.translate(cx, cy);
         ctx.rotate(t * 0.22);
         ctx.strokeStyle = 'rgba(232, 184, 255, 0.48)';
+        ctx.lineWidth = 1;
         const drawTri = (ph) => {
           ctx.beginPath();
           for (let i = 0; i <= 3; i++) {
@@ -818,7 +888,7 @@
           ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s);
         });
       } else if (kind === 'S') {
-        // S · 烫金日环: Major Arcana gilded velvet + double gold tarot frame + 4 corner gold stars + golden annular eclipse & sunburst rays!
+        // S · 烫金日环: Major Arcana gilded velvet + 4 corner gold stars + golden annular eclipse & sunburst rays (inner borders removed)
         const bg = ctx.createLinearGradient(0, 0, 0, H);
         bg.addColorStop(0, '#362308'); bg.addColorStop(0.48, '#201305'); bg.addColorStop(1, '#0d0702');
         ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
@@ -835,12 +905,7 @@
           ctx.closePath(); ctx.fill();
         }
         ctx.restore();
-        // Double gilded tarot frame + 4 corner 4-point stars
-        ctx.strokeStyle = 'rgba(255, 218, 112, 0.68)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(4.5, 4.5, W - 9, H - 9);
-        ctx.strokeStyle = 'rgba(255, 218, 112, 0.34)';
-        ctx.strokeRect(7.5, 7.5, W - 15, H - 15);
+        // 4 corner 4-point stars (inner borders removed)
         ctx.fillStyle = '#ffe89c';
         [[10, 10], [W - 10, 10], [10, H - 10], [W - 10, H - 10]].forEach(([sx, sy]) => {
           ctx.fillRect(sx - 3, sy, 7, 1); ctx.fillRect(sx, sy - 3, 1, 7);
@@ -855,6 +920,7 @@
         ctx.translate(cx, cy);
         ctx.rotate(t * 0.16);
         ctx.strokeStyle = 'rgba(255, 232, 148, 0.52)';
+        ctx.lineWidth = 1;
         const drawTriS = (ph) => {
           ctx.beginPath();
           for (let i = 0; i <= 3; i++) {
@@ -879,16 +945,10 @@
           ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s);
         });
       } else if (kind === 'SSS') {
-        // SSS · 黑日禁印: Original sleek Black Sun Eclipse Storm + Crimson Grimoire Tarot double gold-red frame & rotating hexagram seal!
+        // SSS · 黑日禁印: Original sleek Black Sun Eclipse Storm + 4 corner gold stars & rotating hexagram seal (inner borders removed)
         const bg = ctx.createLinearGradient(0, 0, 0, H);
         bg.addColorStop(0, '#12030a'); bg.addColorStop(0.50, '#260614'); bg.addColorStop(1, '#360718');
         ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-        // Double gold-crimson tarot grimoire frame + 4 corner gold stars
-        ctx.strokeStyle = 'rgba(255, 208, 112, 0.76)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(4.5, 4.5, W - 9, H - 9);
-        ctx.strokeStyle = 'rgba(255, 92, 138, 0.48)';
-        ctx.strokeRect(7.5, 7.5, W - 15, H - 15);
         ctx.fillStyle = '#ffe89c';
         [[10, 10], [W - 10, 10], [10, H - 10], [W - 10, H - 10]].forEach(([sx, sy]) => {
           ctx.fillRect(sx - 3, sy, 7, 1); ctx.fillRect(sx, sy - 3, 1, 7);

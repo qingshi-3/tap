@@ -35,11 +35,11 @@
   position: absolute;
   inset: 0 0 auto 0;
   height: 74px !important;
-  padding: 10px 20px 4px;
+  padding: 10px 16px 4px;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 18px;
+  gap: 12px;
   background: linear-gradient(180deg, rgba(8, 7, 14, 0.88) 0%, rgba(8, 7, 14, 0.48) 72%, rgba(8, 7, 14, 0) 100%) !important;
   border: 0 !important;
   box-shadow: none !important;
@@ -101,8 +101,8 @@
 }
 
 .camp-gold {
-  display: inline-flex; align-items: center; gap: 7px;
-  height: 38px; padding: 0 14px 0 10px;
+  display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0;
+  height: 36px; padding: 0 12px 0 9px;
   background: linear-gradient(180deg, #271e12, #140f09) !important;
   border: 1px solid rgba(242, 219, 162, 0.72) !important;
   border-image: none !important;
@@ -113,13 +113,15 @@
   background: radial-gradient(circle at 35% 30%, #fff3b0 0 18%, #f0b636 20% 62%, #9c590c 64%);
   box-shadow: 0 0 0 1px #3a1c06;
 }
-#tavern-view .camp-gold #hud-gold { font-size: 19px; color: #ffe680 !important; letter-spacing: 0.5px; text-shadow: 0 2px 0 #07050c; }
+#tavern-view .camp-gold #hud-gold { font-size: 18px; color: #ffe680 !important; letter-spacing: 0.5px; text-shadow: 0 2px 0 #07050c; white-space: nowrap; }
 .camp-gold.bump { animation: campGoldBump 0.4s ease-out; }
 @keyframes campGoldBump { 40% { transform: scale(1.12); } }
-.camp-tools { display: flex; gap: 6px; }
+.camp-tools { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .camp-tool {
-  height: 36px; padding: 0 12px;
-  font-size: 13.5px; color: #e2dacb;
+  height: 34px; padding: 0 11px;
+  display: inline-flex; align-items: center; justify-content: center;
+  white-space: nowrap; flex-shrink: 0;
+  font-size: 13px; line-height: 1; color: #e2dacb;
   background: rgba(16, 14, 24, 0.82) !important;
   border: 1px solid rgba(212, 174, 104, 0.36) !important;
   border-image: none !important;

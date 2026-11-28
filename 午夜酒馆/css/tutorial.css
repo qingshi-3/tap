@@ -2,18 +2,18 @@
 
 .tut-root { position: absolute; inset: 0; width: 1280px; height: 720px; z-index: 1200; pointer-events: none; }
 .tut-root.hidden { display: none; }
-.tut-root.waiting .tut-bubble, .tut-root.waiting .tut-finger, .tut-root.waiting .tut-hole { opacity: 0; }
+.tut-root.waiting .tut-bubble, .tut-root.waiting .tut-finger, .tut-root.waiting .tut-hole, .tut-root.waiting .tut-hole2, .tut-root.waiting .tut-hole3 { opacity: 0; pointer-events: none; }
 
 /* spotlight: the first hole casts one screen-wide dim; the second is just a ring */
-.tut-hole, .tut-hole2 {
+.tut-hole, .tut-hole2, .tut-hole3 {
   position: absolute; pointer-events: none;
   box-shadow: 0 0 0 3px #f2dba2, 0 0 18px rgba(242, 219, 162, 0.55);
   transition: left 0.25s, top 0.25s, width 0.25s, height 0.25s, opacity 0.2s;
   animation: tutRing 1.4s ease-in-out infinite;
 }
-.tut-dim { position: absolute; background: rgba(6, 5, 4, 0.62); pointer-events: none; transition: all 0.25s; }
-.tut-root.no-dim .tut-dim, .tut-root.waiting .tut-dim { opacity: 0; }
-.tut-hole.hidden, .tut-hole2.hidden { display: none; }
+.tut-dim-svg { position: absolute; inset: 0; width: 1280px; height: 720px; pointer-events: none; transition: opacity 0.25s; }
+.tut-root.no-dim .tut-dim-svg, .tut-root.waiting .tut-dim-svg { opacity: 0; }
+.tut-hole.hidden, .tut-hole2.hidden, .tut-hole3.hidden { display: none; }
 @keyframes tutRing { 50% { outline: 2px solid rgba(242, 219, 162, 0.35); outline-offset: 6px; } }
 
 .tut-bubble {
@@ -64,7 +64,11 @@
   animation: tutTapRing 1.1s ease-out infinite;
 }
 @keyframes tutTap { 0%, 100% { transform: translate(var(--fx0), var(--fy0)); } 45% { transform: translate(var(--fx0), calc(var(--fy0) + 8px)) scale(0.92); } }
-@keyframes tutTapRing { 0%, 40% { opacity: 0; } 45% { opacity: 1; scale: 0.4; } 100% { opacity: 0; scale: 1.6; } }
+@keyframes tutTapRing {
+  0%, 40% { opacity: 0; transform: translate(var(--fx0), var(--fy0)) scale(0.4); }
+  45% { opacity: 1; transform: translate(var(--fx0), var(--fy0)) scale(0.4); }
+  100% { opacity: 0; transform: translate(var(--fx0), var(--fy0)) scale(1.6); }
+}
 .tut-finger.drag i { animation: tutDrag 1.8s ease-in-out infinite; }
 @keyframes tutDrag {
   0% { transform: translate(var(--fx0), var(--fy0)); opacity: 0; }

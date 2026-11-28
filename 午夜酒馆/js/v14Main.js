@@ -861,7 +861,7 @@
         if (!$('roster-modal').classList.contains('hidden') || !$('ad-sim-modal').classList.contains('hidden')) return;
         const step = e.key === 'ArrowRight' ? 1 : -1;
         if (this.prepTab === 'heroes') {
-          const list = M.HEROES_META || [];
+          const list = M.ALL_HEROES_META || M.HEROES_META || [];
           if (!list.length) return;
           const idx = Math.max(0, list.findIndex((h) => h.id === this.previewHeroId));
           const nextIdx = (idx + step + list.length) % list.length;
@@ -1020,6 +1020,9 @@
       const bv = $('battle-view');
       if (bv) bv.classList.remove('scoring-active');
       this.prepTab = 'heroes';
+      if (this.meta.isPreviewHero && this.meta.isPreviewHero(this.previewHeroId)) {
+        this.previewHeroId = this.meta.data.selectedHeroId || 'hero_01';
+      }
       $('title-screen-view').classList.add('hidden');
       $('battle-view').classList.add('hidden');
       $('tavern-view').classList.remove('hidden');
@@ -1140,15 +1143,18 @@
     }
 
     selectMusterHero(heroId, playSound = true, isUnlockCelebrate = false) {
-      const hero = this.meta.getHero(heroId);
+      const hero = this.meta.getGalleryHero ? this.meta.getGalleryHero(heroId) : this.meta.getHero(heroId);
       if (!hero) return;
-      const list = M.HEROES_META;
+      const list = M.ALL_HEROES_META || M.HEROES_META;
       const prevIdx = Math.max(0, list.findIndex((h) => h.id === this.previewHeroId));
       const nextIdx = Math.max(0, list.findIndex((h) => h.id === hero.id));
       const colDist = Math.abs(nextIdx - prevIdx);
       const dir = Math.sign(nextIdx - prevIdx);
       const changed = this.previewHeroId !== hero.id;
       this.previewHeroId = hero.id;
+      if (!hero.previewOnly && this.meta.isHeroUnlocked(hero.id) && this.meta.setSelectedPlayableHero) {
+        this.meta.setSelectedPlayableHero(hero.id);
+      }
 
       // Cancel any pending post-expand slash timer when rapidly switching
       if (this._v17SlashTimer) {
@@ -1209,7 +1215,7 @@
         cancelAnimationFrame(this._v17ScrollRaf);
         this._v17ScrollRaf = 0;
       }
-      const list = M.HEROES_META;
+      const list = M.ALL_HEROES_META || M.HEROES_META;
       const nextIdx = opts.nextIdx !== undefined
         ? opts.nextIdx
         : Math.max(0, list.findIndex((h) => h.id === this.previewHeroId));
@@ -1271,14 +1277,19 @@
     syncMusterSpots(triggerSheen = false) {
       const track = $('v17-ribbon-track');
       if (!track) return;
+      const list = M.ALL_HEROES_META || M.HEROES_META;
+      const curHero = this.meta.getGalleryHero ? this.meta.getGalleryHero(this.previewHeroId) : this.meta.getHero(this.previewHeroId);
+      const curIdx = Math.max(0, list.findIndex((h) => h.id === (curHero && curHero.id)));
       track.querySelectorAll('.v17-hero-slice').forEach((slice) => {
         const hid = slice.dataset.pickHero;
-        const hero = this.meta.getHero(hid);
-        const unlocked = this.meta.isHeroUnlocked(hid);
+        const hero = this.meta.getGalleryHero ? this.meta.getGalleryHero(hid) : this.meta.getHero(hid);
+        const isPreview = Boolean(hero && hero.previewOnly);
+        const unlocked = !isPreview && this.meta.isHeroUnlocked(hid);
         const active = hid === this.previewHeroId;
         slice.classList.toggle('is-active', active);
         slice.classList.toggle('is-unlocked', unlocked);
         slice.classList.toggle('is-locked', !unlocked);
+        slice.classList.toggle('is-preview-only', isPreview);
         slice.setAttribute('aria-pressed', active ? 'true' : 'false');
         if (active && triggerSheen) {
           slice.classList.remove('sheen-pop');
@@ -1287,15 +1298,26 @@
         }
         const badgeEl = slice.querySelector('.v17-sl-lock');
         if (badgeEl && hero) {
-          badgeEl.innerHTML = unlocked ? (active ? '出征就绪' : '已解锁') : `${pxIcon('orb')}${hero.cost}`;
-          badgeEl.classList.toggle('owned', unlocked);
+          if (isPreview) {
+            badgeEl.innerHTML = '🔒 暂未实装 · 仅支持立绘预览';
+            badgeEl.classList.remove('owned');
+            badgeEl.classList.add('preview');
+          } else {
+            badgeEl.innerHTML = unlocked ? (active ? '出征就绪' : '已解锁') : `${pxIcon('orb')}${hero.cost}`;
+            badgeEl.classList.toggle('owned', unlocked);
+            badgeEl.classList.remove('preview');
+          }
         }
       });
-      const dots = $('v17-ribbon-dots');
-      if (dots) {
-        dots.querySelectorAll('.v17-dot').forEach((d) => {
-          d.classList.toggle('is-active', d.dataset.dotHero === this.previewHeroId);
+      const groupBar = $('v17-group-bar');
+      if (groupBar && curHero) {
+        groupBar.querySelectorAll('.v17-group-tab').forEach((tab) => {
+          tab.classList.toggle('is-active', tab.dataset.heroGroup === (curHero.group || '基础主力'));
         });
+      }
+      const counterEl = $('v17-ribbon-counter');
+      if (counterEl && curHero) {
+        counterEl.textContent = `${String(curIdx + 1).padStart(2, '0')} / ${list.length}`;
       }
     }
 
@@ -1339,9 +1361,10 @@
       // Refresh floating corner HUD & inline action dock inside the currently expanded hero slice
       const d = this.meta.data;
       const liveUnlocked = M.THEME_PACKS_META.filter((tp) => tp.live && this.meta.isThemeUnlocked(tp.id));
-      const curHero = this.meta.getHero(this.previewHeroId);
-      const curUnlocked = this.meta.isHeroUnlocked(curHero.id);
-      const curCanTrial = this.meta.canTrialHero(curHero.id);
+      const curHero = this.meta.getGalleryHero ? this.meta.getGalleryHero(this.previewHeroId) : this.meta.getHero(this.previewHeroId);
+      const isPreview = Boolean(curHero && curHero.previewOnly);
+      const curUnlocked = !isPreview && this.meta.isHeroUnlocked(curHero.id);
+      const curCanTrial = !isPreview && this.meta.canTrialHero(curHero.id);
       const curAsc = this.meta.getAscension(d.selectedAscension || 0);
       const achCount = (d.unlockedAchievements || []).length;
       const achTotal = T ? T.ACHIEVEMENTS.length : 12;
@@ -1368,8 +1391,31 @@
       if (mTips) mTips.textContent = this.meta.data.tipsOff ? '情境提示：关闭' : '情境提示：开启';
 
       // Refresh inline command dock inside the expanded active slice
+      document.querySelectorAll('#v17-ribbon-track .v17-inline-dock').forEach((dEl) => {
+        if (dEl.closest('.v17-hero-slice')?.dataset.pickHero !== curHero.id) dEl.innerHTML = '';
+      });
       const dock = document.querySelector(`#v17-ribbon-track .v17-hero-slice[data-pick-hero="${curHero.id}"] .v17-inline-dock`);
       if (!dock) return;
+      if (isPreview) {
+        dock.innerHTML = `
+          <div class="v17-id-preview-meta">
+            <span class="v17-preview-group-tag">${esc(curHero.group || '扩展角色')}</span>
+            <span class="v17-preview-note">后续版本开放出战 · 当前支持高清立绘预览</span>
+          </div>
+          <div class="v17-id-actions">
+            <button type="button" class="v17-hero-cta preview-locked" id="btn-prep-preview-locked" aria-disabled="true">🔒 暂未解锁（仅预览）</button>
+          </div>
+        `;
+        const lockedBtn = dock.querySelector('#btn-prep-preview-locked');
+        if (lockedBtn) {
+          lockedBtn.onclick = (e) => {
+            e.stopPropagation();
+            if (this.audio && this.audio.playDrop) this.audio.playDrop();
+            this.toast('该角色暂未实装，当前仅支持立绘预览');
+          };
+        }
+        return;
+      }
       dock.innerHTML = `
         <div class="v17-id-asc">
           <span class="v17-id-asc-lbl">${esc(curAsc.name)}</span>
@@ -1513,15 +1559,19 @@
                 <button type="button" class="v17-nav-arrow prev" id="btn-v17-prev" aria-label="上一位英雄">◀</button>
                 <div id="v17-ribbon-viewport" class="v17-ribbon-viewport">
                   <div id="v17-ribbon-track" class="v17-ribbon-track">
-                    ${M.HEROES_META.map((h, idx) => {
-                      const unlocked = this.meta.isHeroUnlocked(h.id);
+                    ${(M.ALL_HEROES_META || M.HEROES_META).map((h, idx) => {
+                      const isPreview = Boolean(h.previewOnly);
+                      const unlocked = !isPreview && this.meta.isHeroUnlocked(h.id);
                       const active = h.id === this.previewHeroId;
                       const shortName = this._shortHeroLabel(h.name);
                       const acc = h.uiAccent || '#b8323f';
                       const code = h.code || String(idx + 1).padStart(2, '0');
+                      const codePrefix = isPreview ? `${esc(code)} · ${esc(h.codename || 'HERO')} · ${esc(h.group || '预览')}` : `NO.${code} · ${esc(h.codename || 'HERO')}`;
+                      const imgLazy = isPreview ? ' loading="lazy" decoding="async"' : '';
                       return `
-                        <article class="v17-hero-slice ${active ? 'is-active' : ''} ${unlocked ? 'is-unlocked' : 'is-locked'} ${h.portrait ? 'has-portrait' : 'is-blank'}"
+                        <article class="v17-hero-slice ${active ? 'is-active' : ''} ${unlocked ? 'is-unlocked' : 'is-locked'} ${isPreview ? 'is-preview-only' : ''} ${h.portrait ? 'has-portrait' : 'is-blank'}"
                           data-pick-hero="${h.id}"
+                          data-hero-group="${esc(h.group || '基础主力')}"
                           style="--h-ui:${acc};--slice-idx:${idx};"
                           role="button"
                           tabindex="0"
@@ -1536,13 +1586,13 @@
                           <div class="v17-sl-unskew">
                             ${(h.portraitBg && h.portraitChar)
                               ? `<div class="v17-portrait-rig">
-                                   <img class="v17-sl-bg" src="${esc(h.portraitBg)}" alt="" aria-hidden="true" draggable="false" />
+                                   <img class="v17-sl-bg" src="${esc(h.portraitBg)}" alt="" aria-hidden="true" draggable="false"${imgLazy} />
                                    <div class="v17-sl-backglow" aria-hidden="true"></div>
-                                   <img class="v17-sl-char" src="${esc(h.portraitChar)}" alt="${esc(h.name)}" draggable="false" />
+                                   <img class="v17-sl-char" src="${esc(h.portraitChar)}" alt="${esc(h.name)}" draggable="false"${imgLazy} />
                                    <div class="v17-sl-fg-glow" aria-hidden="true"></div>
                                  </div>`
                               : (h.portrait
-                                ? `<img class="v17-sl-art" src="${esc(h.portrait)}" alt="${esc(h.name)}" style="object-position:${esc(h.slicePos || '50% 20%')}" draggable="false" />`
+                                ? `<img class="v17-sl-art" src="${esc(h.portrait)}" alt="${esc(h.name)}" style="object-position:${esc(h.slicePos || '50% 18%')}" draggable="false"${imgLazy} />`
                                 : `<div class="v17-sl-blank-canvas">
                                      <div class="v17-blank-grid" aria-hidden="true"></div>
                                      <div class="v17-blank-watermark">${code}</div>
@@ -1561,14 +1611,14 @@
                           <div class="v17-sl-collapsed-hud">
                             <span class="v17-sl-num">${code}</span>
                             <span class="v17-sl-vname">${esc(shortName)}</span>
-                            <span class="v17-sl-mini-lock ${unlocked ? 'owned' : ''}">${unlocked ? '✦' : `${pxIcon('orb')}${h.cost}`}</span>
+                            <span class="v17-sl-mini-lock ${unlocked ? 'owned' : ''} ${isPreview ? 'preview' : ''}">${isPreview ? '🔒预览' : (unlocked ? '✦' : `${pxIcon('orb')}${h.cost}`)}</span>
                           </div>
 
                           <!-- Expanded full-portrait nameplate + inline start/difficulty dock (ZERO side modal!) -->
                           <div class="v17-sl-expanded-hud">
                             <div class="v17-ex-top">
-                              <span class="v17-ex-code">NO.${code} · ${esc(h.codename || 'HERO')}</span>
-                              <span class="v17-sl-lock ${unlocked ? 'owned' : ''}">${unlocked ? '出征就绪' : `${pxIcon('orb')}${h.cost}`}</span>
+                              <span class="v17-ex-code">${codePrefix}</span>
+                              <span class="v17-sl-lock ${unlocked ? 'owned' : ''} ${isPreview ? 'preview' : ''}">${isPreview ? '🔒 暂未实装 · 仅支持立绘预览' : (unlocked ? '出征就绪' : `${pxIcon('orb')}${h.cost}`)}</span>
                             </div>
                             <div class="v17-ex-bottom">
                               <div class="v17-ex-name">${esc(h.name)}</div>
@@ -1584,8 +1634,13 @@
                 <button type="button" class="v17-nav-arrow next" id="btn-v17-next" aria-label="下一位英雄">▶</button>
 
                 <div class="v17-ribbon-hud">
-                  <div id="v17-ribbon-dots" class="v17-ribbon-dots">
-                    ${M.HEROES_META.map((h) => `<button type="button" class="v17-dot ${h.id === this.previewHeroId ? 'is-active' : ''}" data-dot-hero="${h.id}" style="--h-ui:${h.uiAccent || '#b8323f'};" title="${esc(h.name)}"></button>`).join('')}
+                  <div id="v17-group-bar" class="v17-group-bar" role="tablist" aria-label="英雄分组快速跳转">
+                    ${(M.HERO_GROUPS || ['基础主力']).map((grp) => {
+                      const cnt = (M.ALL_HEROES_META || M.HEROES_META).filter((h) => (h.group || '基础主力') === grp).length;
+                      const isFirst = grp === '基础主力';
+                      return `<button type="button" class="v17-group-tab ${isFirst ? 'is-playable' : 'is-preview'}" data-hero-group="${esc(grp)}">${esc(grp)} <em>${cnt}</em></button>`;
+                    }).join('')}
+                    <span id="v17-ribbon-counter" class="v17-ribbon-counter">01 / ${(M.ALL_HEROES_META || M.HEROES_META).length}</span>
                   </div>
                 </div>
               </div>
@@ -1597,7 +1652,7 @@
 
           const canvas = $('hero-muster-canvas');
           if (this.heroMusterStage && canvas) {
-            this.heroMusterStage.attach(canvas, M.HEROES_META, this.previewHeroId);
+            this.heroMusterStage.attach(canvas, M.ALL_HEROES_META || M.HEROES_META, this.previewHeroId);
           }
 
           // Wire minimal floating corner controls & popover menu
@@ -1728,7 +1783,7 @@
           }
 
           const stepHero = (delta) => {
-            const list = M.HEROES_META;
+            const list = M.ALL_HEROES_META || M.HEROES_META;
             const curIdx = Math.max(0, list.findIndex((h) => h.id === this.previewHeroId));
             const next = list[(curIdx + delta + list.length) % list.length];
             if (next) this.selectMusterHero(next.id, true, false);
@@ -1736,10 +1791,15 @@
           if ($('btn-v17-prev')) $('btn-v17-prev').onclick = () => stepHero(-1);
           if ($('btn-v17-next')) $('btn-v17-next').onclick = () => stepHero(1);
 
-          const dots = $('v17-ribbon-dots');
-          if (dots) {
-            dots.querySelectorAll('.v17-dot').forEach((dot) => {
-              dot.onclick = () => this.selectMusterHero(dot.dataset.dotHero, true, false);
+          const groupBar = $('v17-group-bar');
+          if (groupBar) {
+            groupBar.querySelectorAll('.v17-group-tab').forEach((tab) => {
+              tab.onclick = () => {
+                const grp = tab.dataset.heroGroup;
+                const list = M.ALL_HEROES_META || M.HEROES_META;
+                const first = list.find((h) => (h.group || '基础主力') === grp);
+                if (first) this.selectMusterHero(first.id, true, false);
+              };
             });
           }
 
@@ -2280,8 +2340,16 @@
     }
 
     startNewRun(heroId = 'hero_01', isTrial = false) {
+      if (this.meta.isPreviewHero && this.meta.isPreviewHero(heroId)) {
+        this.toast('该角色暂未实装，当前仅支持立绘预览');
+        return;
+      }
       this.audio.ensure();
-      const hero = this.meta.getHero(heroId);
+      const baseHero = this.meta.getHero(heroId);
+      if (!isTrial && this.meta.setSelectedPlayableHero) {
+        this.meta.setSelectedPlayableHero(baseHero.id);
+      }
+      const hero = M.buildEffectiveHero ? M.buildEffectiveHero(baseHero, []) : { ...baseHero, evoFx: {}, evoList: [], evoTier: 1 };
       const themeSetup = this.meta.resolveRunThemes();
       const activeRelicPool = D.getActiveRelics(themeSetup.themes);
       const startRelics = [];
@@ -2295,6 +2363,8 @@
       this.run = {
         runId: 'run_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         hero,
+        heroEvolutions: [],
+        pendingHeroEvoStage: null,
         ascension: asc.lv,
         isTrial,
         activeThemes: themeSetup.themes,
@@ -2402,16 +2472,40 @@
         avatar.alt = hero.name || '';
         avatar.style.objectPosition = hero.avatarPos || '50% 22%';
       }
+      const evoTier = hero.evoTier || 1;
+      const roman = evoTier >= 3 ? 'Ⅲ' : evoTier === 2 ? 'Ⅱ' : 'Ⅰ';
+      const tierBadge = $('bt-hero-tier-badge');
+      if (tierBadge) {
+        tierBadge.textContent = roman;
+        tierBadge.classList.toggle('is-evolved', evoTier >= 2);
+        tierBadge.classList.toggle('is-max', evoTier >= 3);
+      }
+      const evos = (this.run && Array.isArray(this.run.heroEvolutions)) ? this.run.heroEvolutions : [];
+      const evoRowsHtml = evos.length > 0
+        ? `<div class="bht-evo-block">
+            <div class="bht-passive-title">已觉醒进化词条 (${roman}阶)</div>
+            ${evos.map((ev, idx) => `
+              <div class="bht-evo-item">
+                <span class="bht-evo-tag">${ev.kind === 'exclusive' ? '专属' : '通用'}·${idx === 0 ? 'Ⅱ' : 'Ⅲ'}</span>
+                <div class="bht-evo-copy">
+                  <strong>${esc(ev.name)}</strong>
+                  <span>${richText(ev.desc)}</span>
+                </div>
+              </div>
+            `).join('')}
+          </div>`
+        : '';
       const tip = $('bt-hero-tip');
       if (tip) {
         tip.classList.add('hidden');
         tip.innerHTML = `
           <div class="bht-head">
             <strong class="bht-name">${esc(hero.name || '')}</strong>
-            <span class="bht-code">NO.${esc(hero.code || '01')} · ${esc(hero.codename || '')}</span>
+            <span class="bht-code">NO.${esc(hero.code || '01')} · ${roman}阶</span>
           </div>
-          <div class="bht-passive-title">英雄专属被动</div>
+          <div class="bht-passive-title">主将初始被动</div>
           <div class="bht-passive-desc">${richText(hero.desc || '')}</div>
+          ${evoRowsHtml}
         `;
       }
       const medallion = $('bt-hero-medallion');
@@ -2446,6 +2540,358 @@
       m.classList.remove('pulse-passive');
       void m.offsetWidth;
       m.classList.add('pulse-passive');
+    }
+
+    refreshEffectiveHero() {
+      if (!this.run || !this.run.hero) return null;
+      const baseHero = this.meta.getHero(this.run.hero.id) || this.run.hero;
+      const evos = Array.isArray(this.run.heroEvolutions) ? this.run.heroEvolutions : [];
+      const eff = M.buildEffectiveHero ? M.buildEffectiveHero(baseHero, evos) : { ...baseHero, evoFx: {}, evoList: evos, evoTier: 1 + evos.length };
+      this.run.hero = eff;
+      this.run.maxRelicSlots = 5 + (eff.extraRelicSlots || 0);
+      this.run.squadMaxHp = Math.max(40, D.SQUAD_MAX_HP + (eff.maxHpBonus || 0));
+      return eff;
+    }
+
+    // Lightweight battle trigger feedback: pulses top-left medallion + 0.85s floating trait pill
+    flashHeroEvoProc(tags) {
+      const list = Array.isArray(tags) ? tags.filter(Boolean) : (tags ? [String(tags)] : []);
+      if (!list.length) return;
+      this.pulseHeroMedallion();
+      const el = $('bt-hero-proc-toast');
+      if (!el) return;
+      if (this._heroProcToastTimer) {
+        clearTimeout(this._heroProcToastTimer);
+        this._heroProcToastTimer = null;
+      }
+      el.textContent = `✦ ${list.slice(0, 2).join(' · ')}`;
+      el.classList.remove('hidden', 'playing');
+      void el.offsetWidth;
+      el.classList.add('playing');
+      this._heroProcToastTimer = setTimeout(() => {
+        el.classList.remove('playing');
+        el.classList.add('hidden');
+        this._heroProcToastTimer = null;
+      }, 950);
+    }
+
+    // Heavyweight DNF-style pure-character awakening Cut-in (flash + shockwave + phantom afterimage + sparks)
+    playDnfAwakeningCutIn(title, sub = '', opts = {}) {
+      return new Promise((resolve) => {
+        const el = $('dnf-cutin-overlay');
+        const hero = opts.hero || ((this.run && this.run.hero)
+          ? (this.meta.getHero(this.run.hero.id) || this.run.hero)
+          : null);
+        if (!el || !hero) { resolve(); return; }
+        if (this._dnfCutInTimer) {
+          clearTimeout(this._dnfCutInTimer);
+          this._dnfCutInTimer = null;
+        }
+        if (this._dnfFxRaf) {
+          cancelAnimationFrame(this._dnfFxRaf);
+          this._dnfFxRaf = 0;
+        }
+        const acc = opts.color || hero.accent || '#ffd966';
+        const acc2 = opts.color2 || hero.accent2 || '#ff5c8a';
+        const accRgb = this._hexToRgbCsv(acc, '255, 217, 102');
+        const acc2Rgb = this._hexToRgbCsv(acc2, '255, 92, 138');
+        el.style.setProperty('--dnf-acc', acc);
+        el.style.setProperty('--dnf-acc2', acc2);
+        el.style.setProperty('--dnf-acc-rgb', accRgb);
+        el.style.setProperty('--dnf-acc2-rgb', acc2Rgb);
+
+        const src = hero.cutout || hero.portraitChar || hero.portrait || '';
+        const charImg = $('v20-dnf-char');
+        if (charImg) { charImg.src = src; charImg.alt = hero.name || ''; }
+        const ghostImg = $('v20-dnf-ghost');
+        if (ghostImg) { ghostImg.src = src; }
+
+        const tierNum = (this.run && this.run.hero && this.run.hero.evoTier) || 1;
+        const roman = tierNum >= 3 ? 'Ⅲ' : tierNum === 2 ? 'Ⅱ' : 'Ⅰ';
+        const kickerEl = $('v20-dnf-kicker');
+        if (kickerEl) kickerEl.textContent = opts.kicker || `NO.${hero.code || '01'} · ${hero.codename || 'AWAKENING'} · ${roman}`;
+        const titleEl = $('v20-dnf-title');
+        if (titleEl) titleEl.textContent = title || '主将觉醒';
+
+        const durationMs = opts.duration || 1080;
+        const bgCv = $('v20-dnf-fx-canvas');
+        const fgCv = $('v20-dnf-fg-canvas');
+        const bgCtx = bgCv ? bgCv.getContext('2d') : null;
+        const fgCtx = fgCv ? fgCv.getContext('2d') : null;
+        if (fgCtx && fgCv) fgCtx.clearRect(0, 0, fgCv.width, fgCv.height);
+
+        const streaks = Array.from({ length: 28 }, () => ({
+          x: 240 + Math.random() * 800,
+          y: 420 + Math.random() * 340,
+          len: 90 + Math.random() * 190,
+          vy: -(900 + Math.random() * 1100),
+          w: 1.5 + Math.random() * 2.8,
+          a: 0.32 + Math.random() * 0.50,
+          hot: Math.random() < 0.4
+        }));
+
+        const t0 = performance.now();
+        const renderFx = (now) => {
+          const elapsed = (now - t0) / 1000;
+          const p = Math.min(1, elapsed / (durationMs / 1000));
+          const fadeOut = p > 0.78 ? Math.max(0, 1 - (p - 0.78) / 0.22) : 1;
+
+          if (bgCtx && bgCv) {
+            bgCtx.clearRect(0, 0, bgCv.width, bgCv.height);
+            bgCtx.save();
+            bgCtx.globalCompositeOperation = 'lighter';
+
+            // Signature DNF Awakening FX: dual expanding shockwave rings + rising kinetic speed-lines
+            if (elapsed < 0.72) {
+              const rp = elapsed / 0.72;
+              const easeR = 1 - Math.pow(1 - rp, 3);
+              const rad1 = 76 + easeR * 560;
+              const alpha1 = (1 - rp) * 0.74;
+              bgCtx.strokeStyle = `rgba(${accRgb}, ${alpha1.toFixed(3)})`;
+              bgCtx.lineWidth = Math.max(1.5, 13 * (1 - rp));
+              bgCtx.beginPath();
+              bgCtx.ellipse(640, 410, rad1, rad1 * 0.68, 0, 0, Math.PI * 2);
+              bgCtx.stroke();
+
+              const rad2 = 44 + easeR * 395;
+              bgCtx.strokeStyle = `rgba(255, 248, 224, ${(alpha1 * 0.86).toFixed(3)})`;
+              bgCtx.lineWidth = Math.max(1, 4.5 * (1 - rp));
+              bgCtx.beginPath();
+              bgCtx.ellipse(640, 410, rad2, rad2 * 0.68, 0, 0, Math.PI * 2);
+              bgCtx.stroke();
+            }
+            for (const s of streaks) {
+              const sy = s.y + s.vy * elapsed;
+              const wrappedY = ((sy % 920) + 920) % 920 - 120;
+              const grad = bgCtx.createLinearGradient(s.x, wrappedY, s.x, wrappedY + s.len);
+              const col = s.hot ? '255, 246, 214' : accRgb;
+              grad.addColorStop(0, `rgba(${col}, 0)`);
+              grad.addColorStop(0.45, `rgba(${col}, ${(s.a * fadeOut).toFixed(3)})`);
+              grad.addColorStop(1, `rgba(${acc2Rgb}, 0)`);
+              bgCtx.strokeStyle = grad;
+              bgCtx.lineWidth = s.w;
+              bgCtx.beginPath();
+              bgCtx.moveTo(s.x, wrappedY);
+              bgCtx.lineTo(s.x, wrappedY + s.len);
+              bgCtx.stroke();
+            }
+            bgCtx.restore();
+          }
+
+          if (p < 1) {
+            this._dnfFxRaf = requestAnimationFrame(renderFx);
+          } else {
+            this._dnfFxRaf = 0;
+          }
+        };
+
+        let finished = false;
+        const finish = () => {
+          if (finished) return;
+          finished = true;
+          if (this._dnfCutInTimer) {
+            clearTimeout(this._dnfCutInTimer);
+            this._dnfCutInTimer = null;
+          }
+          if (this._dnfFxRaf) {
+            cancelAnimationFrame(this._dnfFxRaf);
+            this._dnfFxRaf = 0;
+          }
+          if (bgCtx && bgCv) bgCtx.clearRect(0, 0, bgCv.width, bgCv.height);
+          if (fgCtx && fgCv) fgCtx.clearRect(0, 0, fgCv.width, fgCv.height);
+          el.onclick = null;
+          el.classList.remove('playing');
+          el.classList.add('hidden');
+          resolve();
+        };
+        el.onclick = finish;
+        el.classList.remove('hidden', 'playing');
+        void el.offsetWidth;
+        el.classList.add('playing');
+        this._dnfFxRaf = requestAnimationFrame(renderFx);
+        this.pulseHeroMedallion();
+        if (this.audio && this.audio.playRankStamp) this.audio.playRankStamp('S');
+        this._dnfCutInTimer = setTimeout(finish, durationMs);
+      });
+    }
+
+    // v20.3 W3 / W6 Full-Screen Hero Evolution Ceremony Modal
+    openHeroEvolutionModal(stage, onComplete) {
+      const modal = $('hero-evo-modal');
+      if (!modal || !this.run || !M.pickHeroEvolutionOptions) {
+        if (onComplete) onComplete();
+        return;
+      }
+      this.run.pendingHeroEvoStage = stage;
+      this.meta.saveActiveRun(this.run);
+
+      const effHero = this.refreshEffectiveHero() || this.run.hero;
+      const baseHero = this.meta.getHero(effHero.id) || effHero;
+      const pickedIds = (this.run.heroEvolutions || []).map((e) => e.id);
+      const pack = M.pickHeroEvolutionOptions(baseHero.id, stage, pickedIds);
+
+      const acc = baseHero.accent || '#ffd966';
+      const acc2 = baseHero.accent2 || '#ff5c8a';
+      modal.style.setProperty('--evo-acc', acc);
+      modal.style.setProperty('--evo-acc2', acc2);
+      modal.style.setProperty('--evo-acc-rgb', this._hexToRgbCsv(acc, '255, 217, 102'));
+
+      const img = $('v20-evo-portrait');
+      if (img) {
+        img.src = baseHero.portrait || '';
+        img.alt = baseHero.name || '';
+        img.style.objectPosition = baseHero.slicePos || '50% 20%';
+      }
+      if ($('v20-evo-code')) $('v20-evo-code').textContent = `NO.${baseHero.code || '01'} · ${baseHero.codename || ''}`;
+      if ($('v20-evo-hero-name')) $('v20-evo-hero-name').textContent = baseHero.name || '';
+      if ($('v20-evo-quote')) $('v20-evo-quote').textContent = pack.quote || '';
+      if ($('v20-evo-stage-badge')) {
+        $('v20-evo-stage-badge').textContent = stage === 2 ? '第 3 波突破 · Ⅰ → Ⅱ 阶' : '第 6 波突破 · Ⅱ → Ⅲ 阶';
+      }
+
+      const curWrap = $('v20-evo-current-traits');
+      if (curWrap) {
+        const prevEvos = this.run.heroEvolutions || [];
+        curWrap.innerHTML = `
+          <div class="v20-ect-row"><span>初始被动</span><p>${richText(baseHero.desc || '')}</p></div>
+          ${prevEvos.map((ev) => `<div class="v20-ect-row is-evo"><span>Ⅱ阶已选 · ${esc(ev.name)}</span><p>${richText(ev.desc)}</p></div>`).join('')}
+        `;
+      }
+
+      const cardsWrap = $('v20-evo-cards');
+      if (cardsWrap) {
+        cardsWrap.innerHTML = pack.options.map((opt, idx) => {
+          const isEx = opt.kind === 'exclusive';
+          return `
+            <button type="button" class="v20-evo-card ${isEx ? 'is-exclusive' : 'is-general'}" data-evo-idx="${idx}">
+              <div class="v20-ec-top">
+                <span class="v20-ec-badge ${isEx ? 'ex' : 'gen'}">${isEx ? '主将专属进化' : '通用规则进化'}</span>
+                <span class="v20-ec-stage">${stage === 2 ? 'Ⅱ 阶' : 'Ⅲ 阶'}</span>
+              </div>
+              <strong class="v20-ec-name">${esc(opt.name)}</strong>
+              <p class="v20-ec-desc">${richText(opt.desc)}</p>
+              <span class="v20-ec-cta">选择此项进化 →</span>
+            </button>
+          `;
+        }).join('');
+
+        cardsWrap.querySelectorAll('[data-evo-idx]').forEach((btn) => {
+          btn.onclick = async () => {
+            const chosen = pack.options[Number(btn.dataset.evoIdx)];
+            if (!chosen) return;
+            modal.classList.add('hidden');
+            this.run.heroEvolutions = [...(this.run.heroEvolutions || []), chosen];
+            this.run.pendingHeroEvoStage = null;
+
+            // Apply immediate one-off evolution grants
+            const f = chosen.fx || {};
+            if (f.immediateGold) this.run.gold += f.immediateGold;
+            if (f.immediateAllSlotsUp) {
+              const sl = this.run.slotLevels || { slot1: 1, slot2: 1, slot3: 1, hand: 1 };
+              sl.slot1 += f.immediateAllSlotsUp;
+              sl.slot2 += f.immediateAllSlotsUp;
+              sl.slot3 += f.immediateAllSlotsUp;
+              sl.hand += f.immediateAllSlotsUp;
+              this.run.slotLevels = sl;
+            }
+            this.refreshEffectiveHero();
+            if (f.immediateHeal) {
+              this.run.squadHp = Math.min(this.run.squadMaxHp, (this.run.squadHp || this.run.squadMaxHp) + f.immediateHeal);
+            }
+            if (f.grantHighRelic) {
+              const pool = D.getActiveRelics(this.run.activeThemes || []).filter((r) => (r.tier === 'S' || r.tier === 'SSS') && !this.run.relics.some((o) => o.id === r.id));
+              if (this.run.relics.length < (this.run.maxRelicSlots || 5) && pool.length > 0) {
+                const pick = pool[Math.floor(Math.random() * pool.length)];
+                this.run.relics.push(D.makeRelicInstance(pick));
+                this.toast(`主将赐予秘宝：【${pick.name}】`);
+              } else {
+                this.run.gold += 14;
+                (this.run.roster || []).forEach((h) => { h.atk += 12; });
+                this.toast('秘宝槽已满：转为 +14G 与全队永久 +12 攻！');
+              }
+            }
+            this.meta.saveActiveRun(this.run);
+
+            await this.playDnfAwakeningCutIn(
+              `${stage === 2 ? 'Ⅱ阶觉醒' : 'Ⅲ阶觉醒'} · ${chosen.name}`,
+              chosen.desc,
+              { style: stage === 3 ? 'eclipse' : 'rise', kicker: `NO.${baseHero.code || '01'} · ${baseHero.codename || ''} · ${stage === 2 ? 'Ⅱ' : 'Ⅲ'}`, duration: stage === 3 ? 1120 : 1060 }
+            );
+            if (onComplete) onComplete();
+          };
+        });
+      }
+
+      modal.classList.remove('hidden');
+      if (this.audio && this.audio.playPickup) this.audio.playPickup();
+    }
+
+    // Pure Preview-mode Hero Evolution Ceremony (for Effect Preview Studio inspection, zero run mutation)
+    previewHeroEvolutionModal(heroId, stage = 2) {
+      const modal = $('hero-evo-modal');
+      if (!modal || !M.pickHeroEvolutionOptions) return;
+      const baseHero = this.meta.getHero(heroId) || M.HEROES_META[0];
+      const pack = M.pickHeroEvolutionOptions(baseHero.id, stage, []);
+      const acc = baseHero.accent || '#ffd966';
+      const acc2 = baseHero.accent2 || '#ff5c8a';
+      modal.style.setProperty('--evo-acc', acc);
+      modal.style.setProperty('--evo-acc2', acc2);
+      modal.style.setProperty('--evo-acc-rgb', this._hexToRgbCsv(acc, '255, 217, 102'));
+
+      const img = $('v20-evo-portrait');
+      if (img) {
+        img.src = baseHero.portrait || '';
+        img.alt = baseHero.name || '';
+        img.style.objectPosition = baseHero.slicePos || '50% 20%';
+      }
+      if ($('v20-evo-code')) $('v20-evo-code').textContent = `NO.${baseHero.code || '01'} · ${baseHero.codename || ''} · 预览模式`;
+      if ($('v20-evo-hero-name')) $('v20-evo-hero-name').textContent = baseHero.name || '';
+      if ($('v20-evo-quote')) $('v20-evo-quote').textContent = pack.quote || '';
+      if ($('v20-evo-stage-badge')) {
+        $('v20-evo-stage-badge').textContent = stage === 2 ? '预览 · 第 3 波突破 (Ⅰ → Ⅱ 阶)' : '预览 · 第 6 波突破 (Ⅱ → Ⅲ 阶)';
+      }
+      const curWrap = $('v20-evo-current-traits');
+      if (curWrap) {
+        curWrap.innerHTML = `<div class="v20-ect-row"><span>初始被动</span><p>${richText(baseHero.desc || '')}</p></div>`;
+      }
+      const cardsWrap = $('v20-evo-cards');
+      if (cardsWrap) {
+        cardsWrap.innerHTML = pack.options.map((opt, idx) => {
+          const isEx = opt.kind === 'exclusive';
+          return `
+            <button type="button" class="v20-evo-card ${isEx ? 'is-exclusive' : 'is-general'}" data-evo-idx="${idx}">
+              <div class="v20-ec-top">
+                <span class="v20-ec-badge ${isEx ? 'ex' : 'gen'}">${isEx ? '主将专属进化' : '通用规则进化'}</span>
+                <span class="v20-ec-stage">${stage === 2 ? 'Ⅱ 阶' : 'Ⅲ 阶'}</span>
+              </div>
+              <strong class="v20-ec-name">${esc(opt.name)}</strong>
+              <p class="v20-ec-desc">${richText(opt.desc)}</p>
+              <span class="v20-ec-cta">点此预览觉醒演出 →</span>
+            </button>
+          `;
+        }).join('');
+        cardsWrap.querySelectorAll('[data-evo-idx]').forEach((btn) => {
+          btn.onclick = async () => {
+            const chosen = pack.options[Number(btn.dataset.evoIdx)];
+            modal.classList.add('hidden');
+            if (chosen) {
+              await this.playDnfAwakeningCutIn(
+                `${stage === 2 ? 'Ⅱ阶觉醒' : 'Ⅲ阶觉醒'} · ${chosen.name}`,
+                chosen.desc,
+                { hero: baseHero, kicker: `NO.${baseHero.code || '01'} · ${baseHero.codename || ''} · ${stage === 2 ? 'Ⅱ' : 'Ⅲ'}`, duration: 1050 }
+              );
+            }
+          };
+        });
+      }
+      modal.onclick = (ev) => {
+        if (ev.target === modal) {
+          modal.classList.add('hidden');
+          modal.onclick = null;
+        }
+      };
+      modal.classList.remove('hidden');
+      if (this.audio && this.audio.playPickup) this.audio.playPickup();
     }
 
     triggerHeroCutIn(title, sub = '', opts = {}) {
@@ -2525,8 +2971,8 @@
         });
       }
       if (this.run.hero && this.run.hero.id && this.meta.getHero) {
-        const latestHero = this.meta.getHero(this.run.hero.id);
-        if (latestHero) this.run.hero.desc = latestHero.desc;
+        this.run.heroEvolutions = Array.isArray(this.run.heroEvolutions) ? this.run.heroEvolutions : [];
+        this.refreshEffectiveHero();
       }
       this.selectedRelicUid = null;
       if (this.heroMusterStage) this.heroMusterStage.stop();
@@ -2535,7 +2981,9 @@
       $('title-screen-view').classList.add('hidden');
       $('deck-select-modal').classList.add('hidden');
       this._closePayoutModal();
-      if (this.run.phase === 'shop') {
+      if (this.run.pendingHeroEvoStage) {
+        this.openHeroEvolutionModal(this.run.pendingHeroEvoStage, () => this.openShop());
+      } else if (this.run.phase === 'shop') {
         this.openShop();
       } else {
         this.startWaveBattle(this.run.wave);
@@ -2569,8 +3017,8 @@
         heavyDmg: Math.round(rawBoss.heavyDmg * asc.dmgMult),
         ultDmg: Math.round(rawBoss.ultDmg * asc.dmgMult)
       };
-      const hero = (this.run.hero && this.meta.getHero(this.run.hero.id)) || this.run.hero;
-      this.run.hero = hero;
+      const hero = this.refreshEffectiveHero() || (this.run.hero && this.meta.getHero(this.run.hero.id)) || this.run.hero;
+      const evoFx = hero.evoFx || {};
       this.applyBattleHeroVisuals(hero);
       const extraDiscards = this.run.relics.filter((r) => r.id === 'r_disc_extra').length * 2 + (hero.extraDiscards || 0) + (asc.discardDelta || 0);
       const drawPile = (this.run.isTutorial && wave === 1) ? this._tutorialDrawPile(this.run.roster) : shuffle(this.run.roster);
@@ -2579,7 +3027,7 @@
       if (typeof this.run.squadHp !== 'number' || this.run.squadHp <= 0) this.run.squadHp = maxHp;
       this.run.squadHp = Math.min(maxHp, this.run.squadHp);
       this.run.squadMaxHp = maxHp;
-      const baseHandLimit = Math.max(4, D.HAND_SIZE + (asc.handDelta || 0));
+      const baseHandLimit = Math.max(4, D.HAND_SIZE + (asc.handDelta || 0) + (evoFx.handLimitBonus || 0));
 
       this.battle = {
         wave,
@@ -2606,7 +3054,12 @@
         waveImmortalBuff: false,
         waveGambleWins: 0,
         waveJackpotActive: false,
-        bossVuln: false,
+        waveFreeDiscardUsed: false,
+        waveFirstDiscardHealUsed: false,
+        waveSoloDoubleUsed: false,
+        wavePoisonDetonateUsed: false,
+        dnfCutInUsedThisWave: false,
+        bossVuln: Boolean(evoFx.startBossVuln),
         bossStunned: false,
         bossCharging: false,
         bossThorns: false,
@@ -2754,6 +3207,14 @@
 
       this.prepareBossIntent();
       this.drawToHandSize();
+      const extraDraw = (b.round >= 2 && b.heroPassive && b.heroPassive.evoFx && b.heroPassive.evoFx.extraDrawPerPlay) || 0;
+      if (extraDraw > 0) {
+        const origLimit = b.handLimit;
+        b.handLimit = origLimit + extraDraw;
+        this.drawToHandSize();
+        b.handLimit = origLimit;
+        this.flashHeroEvoProc(`顺手 +${extraDraw}抽`);
+      }
 
       const startEvents = E.onRoundStart(b);
       for (const ev of startEvents) {
@@ -2789,6 +3250,15 @@
       if (!hero) return;
       const curIdx = b.slots.findIndex((s) => s && s.uid === heroUid);
       const maxSlot = b.slot3Locked ? 2 : 3;
+      if (this.tutorial && this.tutorial.blocksDrag()) return;
+      const tutSlot = this.tutorial && this.tutorial.active ? this.tutorial.allowedDropSlot() : -1;
+      if (tutSlot >= 0) {
+        if (preferredIdx >= 0 && preferredIdx !== tutSlot) {
+          this.toast(`请先拖到高亮的 ${tutSlot + 1} 号位`);
+          return;
+        }
+        preferredIdx = tutSlot;
+      }
 
       if (preferredIdx >= 0 && preferredIdx < maxSlot) {
         if (curIdx === preferredIdx) return;
@@ -2878,6 +3348,7 @@
 
     swapSlots(idxA, idxB) {
       if (this.busy) return;
+      if (this.tutorial && this.tutorial.locksBridgeUnits()) return;
       const b = this.battle;
       if (idxA < 0 || idxB < 0 || idxA >= 3 || idxB >= 3) return;
       if (b.slot3Locked && (idxA === 2 || idxB === 2)) return;
@@ -2978,7 +3449,19 @@
       b.slots = b.slots.map((s) => (s && pickedUids.has(s.uid) ? null : s));
       const remainingHand = b.hand.slice();
 
-      b.discardsLeft -= 1;
+      const evoFx = (b.heroPassive && b.heroPassive.evoFx) || {};
+      if (evoFx.freeFirstDiscard && !b.waveFreeDiscardUsed) {
+        b.waveFreeDiscardUsed = true;
+        this.flashHeroEvoProc('顺手·Ⅱ 免费换牌');
+      } else {
+        b.discardsLeft -= 1;
+      }
+      if (evoFx.firstDiscardHeal && !b.waveFirstDiscardHealUsed) {
+        b.waveFirstDiscardHealUsed = true;
+        b.squadHp = Math.min(b.squadMaxHp, b.squadHp + evoFx.firstDiscardHeal);
+        this.run.squadHp = b.squadHp;
+        this.flashHeroEvoProc(`洗牌·Ⅱ +${evoFx.firstDiscardHeal}血`);
+      }
       this.discardMode = false;
       this.discardPicks.clear();
       this.inspectedCardUid = null;
@@ -3027,13 +3510,27 @@
       const preBreakProgress = b.bossBreakProgress;
       const preBreakThreshold = b.bossBreakThreshold;
 
+      const prevPeakHit = this.run.peakHit || 0;
       const strikeRes = E.executeStrike(b, slotted, remainingHand, this.run.roster);
-      if (strikeRes.directDmg >= preStrikeSnap.bossHp + preStrikeSnap.bossShield) {
-        this.triggerHeroCutIn('终结斩杀！', `单手直伤 ${strikeRes.directDmg}`, { color: '#ffd966' });
-      } else if (preCharging && preBreakProgress + strikeRes.directDmg >= preBreakThreshold) {
-        this.triggerHeroCutIn('破招强袭！', `打断蓄力 · 易伤 ×1.5`, { color: '#7be8ff' });
-      } else if (strikeRes.directDmg >= 220) {
-        this.triggerHeroCutIn('绝技连携！', `爆发直伤 ${strikeRes.directDmg}`);
+      if (strikeRes.evoProcs && strikeRes.evoProcs.length > 0) {
+        this.flashHeroEvoProc(strikeRes.evoProcs);
+      }
+      const isLethalKill = strikeRes.directDmg >= preStrikeSnap.bossHp + preStrikeSnap.bossShield;
+      const isNewPeakBurst = strikeRes.directDmg >= 650 && strikeRes.directDmg > prevPeakHit;
+      if (!isLethalKill) {
+        if (!b.dnfCutInUsedThisWave && isNewPeakBurst) {
+          b.dnfCutInUsedThisWave = true;
+          await this.playDnfAwakeningCutIn(
+            '巅峰爆发！',
+            `单手直伤 ${strikeRes.directDmg.toLocaleString()}`,
+            { style: 'eclipse', duration: 1120 }
+          );
+          if (this._battleToken !== token) return;
+        } else if (preCharging && preBreakProgress + strikeRes.directDmg >= preBreakThreshold) {
+          this.triggerHeroCutIn('破招强袭！', `打断蓄力 · 易伤 ×1.5`, { color: '#7be8ff' });
+        } else if (strikeRes.directDmg >= 220) {
+          this.triggerHeroCutIn('绝技连携！', `爆发直伤 ${strikeRes.directDmg}`);
+        }
       }
       this.run.gold = b.gold;
       if (strikeRes.directDmg > this.run.peakHit) this.run.peakHit = strikeRes.directDmg;
@@ -3327,9 +3824,10 @@
         const totalEarn = baseReward + interest + roundBonus + bloodBonus;
         this.run.gold += totalEarn;
 
-        // 血条跨波继承：过波只回复 30%，不再回满
+        // 血条跨波继承：过波只回复 30%（+进化加成），不再回满
         const hpBeforeRest = b.squadHp;
-        const restHeal = Math.round(b.squadMaxHp * D.WAVE_CLEAR_HEAL_PCT);
+        const restPct = D.WAVE_CLEAR_HEAL_PCT + ((this.run.hero.evoFx && this.run.hero.evoFx.extraRestHealPct) || 0);
+        const restHeal = Math.round(b.squadMaxHp * restPct);
         this.run.squadHp = Math.min(b.squadMaxHp, Math.max(1, b.squadHp) + restHeal);
         this.run.squadMaxHp = b.squadMaxHp;
         const restGained = this.run.squadHp - Math.max(1, hpBeforeRest);
@@ -3436,15 +3934,24 @@
           };
         }
 
-        nextBtn.className = `v16-po-cta ${isFinalClear ? 'gold' : 'win'}`;
-        nextBtn.textContent = isFinalClear ? '凯旋回廊 · 领奖解锁新英雄 →' : '进入商店 · 招募与构筑 →';
+        const evoStageAfterWave = (!isFinalClear && b.wave === 3) ? 2 : (!isFinalClear && b.wave === 6) ? 3 : 0;
+        nextBtn.className = `v16-po-cta ${isFinalClear || evoStageAfterWave ? 'gold' : 'win'}`;
+        nextBtn.textContent = isFinalClear
+          ? '凯旋回廊 · 领奖解锁新英雄 →'
+          : evoStageAfterWave
+          ? `主将觉醒 · 选择 ${evoStageAfterWave === 2 ? 'Ⅱ' : 'Ⅲ'} 阶进化 →`
+          : '进入商店 · 招募与构筑 →';
         nextBtn.onclick = () => {
           this._closePayoutModal();
           if (isFinalClear) {
             this.openPrepHall();
           } else {
             this.run.wave += 1;
-            this.openShop();
+            if (evoStageAfterWave) {
+              this.openHeroEvolutionModal(evoStageAfterWave, () => this.openShop());
+            } else {
+              this.openShop();
+            }
           }
         };
 
@@ -3626,14 +4133,31 @@
       };
     }
 
-    makePlayEventHooks(snap) {
+    makePlayEventHooks(snap, opts = {}) {
       const pulseBar = (el) => {
         if (!el) return;
         el.classList.remove('hp-bar-hit');
         void el.offsetWidth;
         el.classList.add('hp-bar-hit');
       };
+      let lethalCutInPlayed = false;
       return {
+        onBeforeBossDamage: async (ev, dmg, ignoreShield = false) => {
+          if (!snap || lethalCutInPlayed || snap.bossHp <= 0) return;
+          const effHp = ignoreShield ? snap.bossHp : (snap.bossHp + (snap.bossShield || 0));
+          if ((Number(dmg) || 0) < effHp) return;
+          lethalCutInPlayed = true;
+          const b = this.battle;
+          const tok = this._battleToken || 0;
+          const subText = opts.lethalSub || `致死一击 ${Math.round(dmg).toLocaleString()}`;
+          if (b && !b.dnfCutInUsedThisWave) {
+            b.dnfCutInUsedThisWave = true;
+            await this.playDnfAwakeningCutIn('终结斩杀！', subText, { style: 'rise', color: '#ffd966', duration: 1080 });
+            if (this._battleToken !== tok) return;
+          } else {
+            this.triggerHeroCutIn('终结斩杀！', subText, { color: '#ffd966' });
+          }
+        },
         onBossDamage: (dmg, ignoreShield = false) => {
           if (!snap) { this.syncBattleHudOnly(); return; }
           let rem = Math.max(0, Number(dmg) || 0);
@@ -3856,6 +4380,7 @@
               return;
             }
             if (sy > 465) {
+              if (this.tutorial && this.tutorial.locksBridgeUnits()) return;
               // Pulled down into mirror lake / hand area -> recall naturally back to hand!
               if (this.inspectedSlotIdx === fromIdx) this.inspectedSlotIdx = -1;
               b.slots[fromIdx] = null;
@@ -4052,7 +4577,7 @@
           if (this.busy || (ev.button !== undefined && ev.button !== 0)) return;
           const startX = ev.clientX;
           const startY = ev.clientY;
-          const canDrag = !this.pureFilterMode && !slottedUids.has(uid);
+          const canDrag = !this.pureFilterMode && !slottedUids.has(uid) && !card.classList.contains('tut-nodrag') && !(this.tutorial && this.tutorial.blocksDrag());
           let dragging = false;
 
           const getStagePos = (clientX, clientY) => {
@@ -4504,7 +5029,9 @@
       this.closeShopInspector();
 
       const asc = this.meta.getAscension(this.run.ascension || 0);
-      this.shop = { rerollCost: asc.rerollCost || 3, relicOffers: [], packSold: {} };
+      const effHero = this.refreshEffectiveHero() || this.run.hero;
+      const freeFirst = Boolean(effHero && effHero.evoFx && effHero.evoFx.freeFirstReroll);
+      this.shop = { rerollCost: asc.rerollCost || 3, freeRerollLeft: freeFirst ? 1 : 0, relicOffers: [], packSold: {} };
       this.rollShopOffers(false);
       if (this.run.isTutorial) {
         const vuln = D.RELICS.find((r) => r.id === 'r_vuln_mult');
@@ -4532,12 +5059,18 @@
     }
 
     rerollShop() {
-      if (this.run.gold < this.shop.rerollCost) {
+      const isFree = this.shop && this.shop.freeRerollLeft > 0;
+      if (!isFree && this.run.gold < this.shop.rerollCost) {
         this.toast(`金币不足（需 ${this.shop.rerollCost}G）`);
         return;
       }
       this.closeShopInspector();
-      this.spendGold(this.shop.rerollCost);
+      if (isFree) {
+        this.shop.freeRerollLeft -= 1;
+        this.toast('主将进化【金库生息】：本波首次刷新免费！');
+      } else {
+        this.spendGold(this.shop.rerollCost);
+      }
       this.rollShopOffers(false);
       this.audio.playPickup();
       if (this.tavernShopStage) this.tavernShopStage.triggerCelebrate('#ffd966');
@@ -4889,7 +5422,7 @@
             ${extraTop}
             <div class="v14-card-top">
               <span class="v14-tier tier-${h.tier}">${h.tier}</span>
-              <span class="v14-theme-pill" style="background:${theme.bg};color:${theme.color}">${theme.short}</span>
+              <span class="v14-theme-pill" data-theme-id="${esc(h.theme || 'core')}" style="background:${theme.bg};color:${theme.color}">${theme.short}</span>
               <span class="v14-card-atk ${grown ? 'grown' : ''}">${pxIcon('atk')}${h.atk}</span>
             </div>
             <div class="v14-card-hero-stage">
@@ -5291,9 +5824,43 @@
         }
         pipEl.innerHTML = pips.join('');
       }
+      const effHero = this.refreshEffectiveHero() || run.hero;
+      const baseHero = this.meta.getHero(effHero.id) || effHero;
+      const evoTier = effHero.evoTier || 1;
+      const roman = evoTier >= 3 ? 'Ⅲ' : evoTier === 2 ? 'Ⅱ' : 'Ⅰ';
+      const evos = Array.isArray(run.heroEvolutions) ? run.heroEvolutions : [];
+      const shortHeroName = (baseHero.name || '').replace(/^英雄\d+\s*·\s*/, '') || baseHero.name;
       $('hud-hearts').innerHTML = `
-        <span class="camp-hero-name">${esc(run.hero.name)}</span>
+        <div class="camp-hero-wrap">
+          <button type="button" id="camp-hero-chip" class="camp-hero-chip ${evoTier >= 2 ? 'is-evolved' : ''}" title="点击查看主将词条与进化">
+            <img class="camp-hero-ava" src="${esc(baseHero.portrait || '')}" alt="" style="object-position:${esc(baseHero.avatarPos || '50% 22%')};" />
+            <span class="camp-hero-name">${esc(shortHeroName)}</span>
+            <span class="camp-hero-tier ${evoTier >= 2 ? 'is-evolved' : ''}">${roman}</span>
+          </button>
+          <div id="camp-hero-popover" class="camp-hero-popover hidden">
+            <div class="chp-head">
+              <strong>${esc(baseHero.name || '')}</strong>
+              <span>NO.${esc(baseHero.code || '01')} · ${roman}阶</span>
+            </div>
+            <div class="chp-sec">主将初始被动</div>
+            <div class="chp-desc">${richText(baseHero.desc || '')}</div>
+            ${evos.length > 0 ? `<div class="chp-sec">已觉醒进化</div>${evos.map((ev, idx) => `
+              <div class="chp-evo-row">
+                <span class="chp-evo-tag">${ev.kind === 'exclusive' ? '专属' : '通用'}·${idx === 0 ? 'Ⅱ' : 'Ⅲ'}</span>
+                <div><b>${esc(ev.name)}</b><p>${richText(ev.desc)}</p></div>
+              </div>
+            `).join('')}` : `<div class="chp-hint">通关第 3 / 6 波 Boss 后可触发主将进化</div>`}
+          </div>
+        </div>
       `;
+      const campChip = $('camp-hero-chip');
+      if (campChip) {
+        campChip.onclick = (ev) => {
+          ev.stopPropagation();
+          const pop = $('camp-hero-popover');
+          if (pop) pop.classList.toggle('hidden');
+        };
+      }
 
       const maxSlots = run.maxRelicSlots || 5;
       if (run.relics.length >= maxSlots && window.MT.tips) window.MT.tips.show('rack_full', '秘宝栏满了：点顶部已装备的秘宝可以<b>出售</b>腾出位置。');
@@ -5458,7 +6025,9 @@
       const adRerollBtn = $('btn-shop-ad-reroll');
       adRerollBtn.disabled = run.adShopRerollLeft <= 0;
       adRerollBtn.innerHTML = run.adShopRerollLeft > 0 ? `${pxIcon('play')} 免费刷新` : '已用';
-      $('btn-shop-reroll').innerHTML = `刷新 <b>${pxIcon('gold')}${this.shop.rerollCost}</b>`;
+      $('btn-shop-reroll').innerHTML = (this.shop && this.shop.freeRerollLeft > 0)
+        ? `免费刷新 <b>0G</b>`
+        : `刷新 <b>${pxIcon('gold')}${this.shop.rerollCost}</b>`;
 
       // 5. Relic shelf
       const rRow = $('shop-relics-row');

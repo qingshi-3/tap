@@ -62,6 +62,26 @@
       this._showFinish();
     }
 
+    allowedDropSlot() {
+      if (!this.active) return -1;
+      const st = this.steps[this.idx];
+      return st && typeof st.allowSlot === 'number' ? st.allowSlot : -1;
+    }
+
+    locksBridgeUnits() {
+      if (!this.active) return false;
+      const st = this.steps[this.idx];
+      if (!st) return false;
+      const allowCards = st.allowCards ? st.allowCards() : [];
+      return allowCards !== 'all';
+    }
+
+    blocksDrag() {
+      if (!this.active) return false;
+      const st = this.steps[this.idx];
+      return Boolean(st && st.noDrag);
+    }
+
     // ─── helpers on game state ───────────────────────────────────────
     get b() { return this.app.battle; }
     get run() { return this.app.run; }
@@ -83,7 +103,8 @@
         text,
         target: () => {
           const h = T._handCard(id);
-          return [T._cardEl(h && h.uid), { x: SLOT_X[slot] - 70, y: 250, w: 140, h: 190 }];
+          const metrics = document.querySelector('#fc-core-content .v14-fc-metrics');
+          return [T._cardEl(h && h.uid), { x: SLOT_X[slot] - 70, y: 250, w: 140, h: 190 }, metrics];
         },
         finger: () => {
           const h = T._handCard(id);
@@ -91,6 +112,7 @@
           return el ? { from: el, to: { x: SLOT_X[slot], y: 350 } } : null;
         },
         allowCards: () => { const h = T._handCard(id); return h ? [h.uid] : []; },
+        allowSlot: slot,
         done: () => T._slotIs(slot, id)
       });
       return [
@@ -124,7 +146,7 @@
         dragStep('st_drummer', 2, '<b>【复读鼓手】</b>放 <b>3 号位</b>：<br>它出手后，让<b>左边的剑客再出手一次</b>！'),
         {
           text: '底部会预告这一手的伤害。<b>出手顺序</b>决定了组合能不能打出来。<br>点<b>【出击】</b>破招！',
-          target: () => [$('bt-forecast-bar'), $('btn-bt-strike')],
+          target: () => [document.querySelector('#fc-core-content .v14-fc-metrics') || $('bt-forecast-bar'), $('btn-bt-strike')],
           finger: () => ({ tap: $('btn-bt-strike') }),
           allowButtons: ['btn-bt-strike'],
           done: () => T._battleIdle(3) || T._visible('payout-modal')
@@ -148,7 +170,7 @@
           target: () => [$('btn-bt-discard')],
           finger: () => ({ tap: $('btn-bt-discard') }),
           allowButtons: ['btn-bt-discard'],
-          allowCards: () => [...(T.app.discardPicks || [])],
+          allowCards: () => [],
           noDrag: true,
           done: () => T.b && T.b.discardsLeft < T._discardsAtStep,
           onEnter: () => { T._discardsAtStep = T.b ? T.b.discardsLeft : 0; },
@@ -166,14 +188,16 @@
           text: '赢了！打赢一波有<b>赏金</b>，没花完的金币每 <b>5G 生 1G 利息</b>，小队还会回一点血。',
           target: () => [$('po-card')],
           button: '好的',
-          ready: () => T._visible('payout-modal') && !$('po-next-btn').disabled
+          ready: () => T._visible('payout-modal') && !$('po-next-btn').disabled,
+          skipIf: () => T.run && T.run.phase === 'shop' && T._visible('market-main-stage')
         },
         {
           text: '点这里去<b>备战营地</b>。',
           target: () => [$('po-next-btn')],
           finger: () => ({ tap: $('po-next-btn') }),
           allowButtons: ['po-next-btn'],
-          done: () => T.run && T.run.phase === 'shop' && T._visible('market-main-stage')
+          done: () => T.run && T.run.phase === 'shop' && T._visible('market-main-stage'),
+          skipIf: () => T.run && T.run.phase === 'shop' && T._visible('market-main-stage')
         },
         {
           text: '这里是<b>备战营地</b>。<br>每打完一波都会回到这里，用金币强化小队，再迎战下一个 Boss。',
@@ -245,16 +269,20 @@
 
     _tick() {
       if (!this.active) return;
-      const st = this.steps[this.idx];
+      let st = this.steps[this.idx];
       if (!st) return;
-      if (st.skipIf && st.skipIf()) { this._next(); return; }
-      const ready = !st.ready || st.ready();
+      while (st && ((st.skipIf && st.skipIf()) || (st.done && st.done()))) {
+        this._next();
+        st = this.steps[this.idx];
+      }
+      if (!st) return;
+      const battleBusy = Boolean(this.app.busy && !$('battle-view').classList.contains('hidden') && !this._visible('payout-modal'));
+      const ready = !battleBusy && (!st.ready || st.ready());
       this.root.classList.toggle('waiting', !ready);
       if (!ready) { this._unlockAll(); return; }
       if (!this._readyShown) { this._readyShown = true; this._renderBubble(st, true); }
       this._applyLocks(st);
       this._place(st);
-      if (st.done && st.done()) this._next();
     }
 
     // ─── input locks (touch-safe: only the step's targets stay usable) ─
@@ -295,12 +323,20 @@
       root.id = 'tut-root';
       root.className = 'tut-root hidden';
       root.innerHTML = `
-        <div class="tut-dim" data-d="t" aria-hidden="true"></div>
-        <div class="tut-dim" data-d="b" aria-hidden="true"></div>
-        <div class="tut-dim" data-d="l" aria-hidden="true"></div>
-        <div class="tut-dim" data-d="r" aria-hidden="true"></div>
+        <svg class="tut-dim-svg" viewBox="0 0 ${SW} ${SH}" width="${SW}" height="${SH}" aria-hidden="true">
+          <defs>
+            <mask id="tut-dim-mask">
+              <rect x="0" y="0" width="${SW}" height="${SH}" fill="white" />
+              <rect class="tut-mask-rect" x="0" y="0" width="0" height="0" fill="black" />
+              <rect class="tut-mask-rect" x="0" y="0" width="0" height="0" fill="black" />
+              <rect class="tut-mask-rect" x="0" y="0" width="0" height="0" fill="black" />
+            </mask>
+          </defs>
+          <rect x="0" y="0" width="${SW}" height="${SH}" fill="rgba(6, 5, 4, 0.62)" mask="url(#tut-dim-mask)" />
+        </svg>
         <div class="tut-hole" aria-hidden="true"></div>
         <div class="tut-hole2" aria-hidden="true"></div>
+        <div class="tut-hole3" aria-hidden="true"></div>
         <div class="tut-finger" aria-hidden="true"><i></i></div>
         <div class="tut-bubble" role="dialog" aria-live="polite">
           <div class="tut-text"></div>
@@ -357,7 +393,7 @@
       this.root.querySelector('.tut-finish').classList.remove('hidden');
       this.root.querySelector('.tut-bubble').classList.add('hidden');
       this.root.querySelector('.tut-finger').classList.add('hidden');
-      this.root.querySelectorAll('.tut-hole, .tut-hole2').forEach((h) => h.classList.add('hidden'));
+      this.root.querySelectorAll('.tut-hole, .tut-hole2, .tut-hole3').forEach((h) => h.classList.add('hidden'));
       this._unlockAll();
       clearInterval(this.timer);
     }
@@ -386,7 +422,7 @@
     }
 
     _place(st) {
-      const holes = [this.root.querySelector('.tut-hole'), this.root.querySelector('.tut-hole2')];
+      const holes = [this.root.querySelector('.tut-hole'), this.root.querySelector('.tut-hole2'), this.root.querySelector('.tut-hole3')];
       const rects = (st.target ? st.target() : []).map((t) => this._toStage(t)).filter(Boolean);
       const pad = 8;
       holes.forEach((h, i) => {
@@ -402,22 +438,19 @@
       });
       const noDim = !rects.length || Boolean(st.float);
       this.root.classList.toggle('no-dim', noDim);
-      // four dim panels around the union of the spotlight rects
-      if (!noDim) {
-        const x0 = Math.min(...rects.map((r) => r.x)) - pad;
-        const y0 = Math.min(...rects.map((r) => r.y)) - pad;
-        const x1 = Math.max(...rects.map((r) => r.x + r.w)) + pad;
-        const y1 = Math.max(...rects.map((r) => r.y + r.h)) + pad;
-        const set = (d, l, t, w, h) => {
-          const el = this.root.querySelector(`.tut-dim[data-d="${d}"]`);
-          el.style.left = `${l}px`; el.style.top = `${t}px`;
-          el.style.width = `${Math.max(0, w)}px`; el.style.height = `${Math.max(0, h)}px`;
-        };
-        set('t', 0, 0, SW, y0);
-        set('b', 0, y1, SW, SH - y1);
-        set('l', 0, y0, x0, y1 - y0);
-        set('r', x1, y0, SW - x1, y1 - y0);
-      }
+      // exact SVG mask cutouts for each spotlight rect (no union bounding-box light leak)
+      this.root.querySelectorAll('.tut-mask-rect').forEach((m, i) => {
+        const r = !noDim && rects[i];
+        if (!r) {
+          m.setAttribute('width', '0');
+          m.setAttribute('height', '0');
+          return;
+        }
+        m.setAttribute('x', String(Math.max(0, r.x - pad)));
+        m.setAttribute('y', String(Math.max(0, r.y - pad)));
+        m.setAttribute('width', String(Math.max(0, r.w + pad * 2)));
+        m.setAttribute('height', String(Math.max(0, r.h + pad * 2)));
+      });
       // bubble: above the main target if it sits low, otherwise below; centred if none
       const bubble = this.root.querySelector('.tut-bubble');
       const bw = bubble.offsetWidth || 420;

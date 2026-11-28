@@ -492,6 +492,74 @@
     }
     if (state.heroPassive && state.heroPassive.emptySlotExtraMult && ctx.emptySlots > 0) {
       heroMult *= Math.pow(state.heroPassive.emptySlotExtraMult, ctx.emptySlots);
+      if (!isDryRun && state.heroPassive.evoTier >= 2 && ctx.evoProcs) ctx.evoProcs.add(`孤狼·${state.heroPassive.evoTier === 3 ? 'Ⅲ' : 'Ⅱ'} ×${state.heroPassive.emptySlotExtraMult}`);
+    }
+    // v20.3 Hero Evolution FX (pure theme-neutral scaling & multipliers with hard caps)
+    const evoFx = state.heroPassive && state.heroPassive.evoFx;
+    if (evoFx) {
+      if (evoFx.firstHandFlatAtk && state.round === 1) {
+        extraHeroAtk += evoFx.firstHandFlatAtk;
+        if (!isDryRun && ctx.evoProcs) ctx.evoProcs.add(`首手 +${evoFx.firstHandFlatAtk}攻`);
+      }
+      if (evoFx.atkPerRelic && state.relics && state.relics.length > 0) {
+        const gain = Math.min(evoFx.atkPerRelicCap || 36, state.relics.length * evoFx.atkPerRelic);
+        if (gain > 0) {
+          extraHeroAtk += gain;
+          if (!isDryRun && ctx.evoProcs) ctx.evoProcs.add(`宝库 +${gain}攻`);
+        }
+      }
+      if (evoFx.reserve3Mult && remainingHand && remainingHand.length >= 3) {
+        heroMult *= evoFx.reserve3Mult;
+        if (!isDryRun && ctx.evoProcs) ctx.evoProcs.add(`全能 ×${evoFx.reserve3Mult}`);
+      }
+      if (evoFx.shieldDmgPctPer10 && (state.squadShield || 0) >= 10) {
+        const pct = Math.min(evoFx.shieldDmgPctCap || 0.36, Math.floor(state.squadShield / 10) * evoFx.shieldDmgPctPer10);
+        if (pct > 0) {
+          heroMult *= +(1 + pct).toFixed(2);
+          if (!isDryRun && ctx.evoProcs) ctx.evoProcs.add(`壁垒 +${Math.round(pct * 100)}%`);
+        }
+      }
+      if (evoFx.discardDmgPct && (state.waveDiscardsCount || 0) > 0) {
+        const pct = Math.min(evoFx.discardDmgCap || 0.36, state.waveDiscardsCount * evoFx.discardDmgPct);
+        if (pct > 0) {
+          heroMult *= +(1 + pct).toFixed(2);
+          if (!isDryRun && ctx.evoProcs) ctx.evoProcs.add(`蓄势 +${Math.round(pct * 100)}%`);
+        }
+      }
+      if (evoFx.dmgPctPerInscrip) {
+        const cnt = (hero.redSeal ? 1 : 0) + (hero.glassBlade ? 1 : 0) + (hero.greedBadge ? 1 : 0) + (hero.ironPlated ? 1 : 0);
+        if (cnt > 0) {
+          const pct = Math.min(evoFx.dmgPctPerInscripCap || 0.54, cnt * evoFx.dmgPctPerInscrip);
+          heroMult *= +(1 + pct).toFixed(2);
+          if (!isDryRun && ctx.evoProcs) ctx.evoProcs.add(`铭文共鸣 +${Math.round(pct * 100)}%`);
+        }
+      }
+      if (evoFx.dmgPctPerRelic && state.relics && state.relics.length > 0) {
+        const pct = Math.min(evoFx.dmgPctPerRelicCap || 0.35, state.relics.length * evoFx.dmgPctPerRelic);
+        if (pct > 0) {
+          heroMult *= +(1 + pct).toFixed(2);
+          if (!isDryRun && ctx.evoProcs) ctx.evoProcs.add(`七星 +${Math.round(pct * 100)}%`);
+        }
+      }
+      if (evoFx.highRelicDmgPct && state.relics && state.relics.some((r) => r.tier === 'S' || r.tier === 'SSS')) {
+        heroMult *= +(1 + evoFx.highRelicDmgPct).toFixed(2);
+        if (!isDryRun && ctx.evoProcs) ctx.evoProcs.add(`深渊 +${Math.round(evoFx.highRelicDmgPct * 100)}%`);
+      }
+      if (evoFx.dmgPctPer10Gold && (state.gold || 0) >= 10) {
+        const pct = Math.min(evoFx.dmgPctPer10GoldCap || 0.30, Math.floor(state.gold / 10) * evoFx.dmgPctPer10Gold);
+        if (pct > 0) {
+          heroMult *= +(1 + pct).toFixed(2);
+          if (!isDryRun && ctx.evoProcs) ctx.evoProcs.add(`黄金威压 +${Math.round(pct * 100)}%`);
+        }
+      }
+      if (evoFx.fullSquadMult && ctx.emptySlots === 0) {
+        heroMult *= evoFx.fullSquadMult;
+        if (!isDryRun && ctx.evoProcs) ctx.evoProcs.add(`三军齐发 ×${evoFx.fullSquadMult}`);
+      }
+      if (evoFx.echoSlot2Mult && ctx.isEchoSlot2) {
+        heroMult *= evoFx.echoSlot2Mult;
+        if (!isDryRun && ctx.evoProcs) ctx.evoProcs.add(`回响 ×${evoFx.echoSlot2Mult}`);
+      }
     }
     if (hero.multPerWaveDiscard && state.waveDiscardsCount > 0) {
       heroMult *= +(1 + state.waveDiscardsCount * hero.multPerWaveDiscard).toFixed(2);
@@ -961,7 +1029,7 @@
     }
 
     const slot1InfectBonus = (workSlots[0] && workSlots[0].slot1InfectTeammates) ? workSlots[0].slot1InfectTeammates : 0;
-    const ctx = { hitIndex: 0, emptySlots, slot1InfectBonus };
+    const ctx = { hitIndex: 0, emptySlots, slot1InfectBonus, evoProcs: new Set() };
     let directDmg = 0;
     let safetyCap = 0;
 
@@ -982,6 +1050,7 @@
           leftHero,
           ampFromLeftMult,
           isRetrigger: Boolean(opts.isRetrigger),
+          isEchoSlot2: Boolean(opts.isEchoSlot2),
           get hitIndex() { return ctx.hitIndex; },
           set hitIndex(v) { ctx.hitIndex = v; }
         },
@@ -1117,11 +1186,36 @@
           }
         }
 
-        // Hero06 Passive: Slot 3 first strike triggers Slot 2 once
+        // Hero06 Passive: Slot 3 first strike triggers Slot 2 once (+ v20.3 W3/W6 evolution hooks)
         if (i === 2 && !hero06Fired && workState.heroPassive && workState.heroPassive.slot3TriggersSlot2 && workSlots[1]) {
           hero06Fired = true;
+          const hEvoFx = workState.heroPassive.evoFx || {};
           bumpRetriggerScale(workState, events, isDryRun);
-          runSlotStrike(1, { isRetrigger: true });
+          runSlotStrike(1, { isRetrigger: true, isEchoSlot2: true });
+          if (hEvoFx.firstHandSlot3TriggersSlot1 && workState.round === 1 && workSlots[0]) {
+            bumpRetriggerScale(workState, events, isDryRun);
+            runSlotStrike(0, { isRetrigger: true });
+            if (!isDryRun && ctx.evoProcs) ctx.evoProcs.add('三重奏鸣·Ⅲ');
+          }
+        }
+
+        // Hero05 W6 Evolution: Solo first strike per wave strikes twice
+        if (emptySlots === 2 && workState.heroPassive && workState.heroPassive.evoFx && workState.heroPassive.evoFx.soloFirstStrikeDouble && !workState.waveSoloDoubleUsed && workState.bossHp > 0) {
+          workState.waveSoloDoubleUsed = true;
+          bumpRetriggerScale(workState, events, isDryRun);
+          runSlotStrike(i, { isRetrigger: true });
+          if (!isDryRun && ctx.evoProcs) ctx.evoProcs.add('独行连斩·Ⅲ');
+        }
+
+        // Hero07 W6 Evolution: First hit of wave against poisoned boss detonates poison damage (no consume)
+        if (workState.heroPassive && workState.heroPassive.evoFx && workState.heroPassive.evoFx.firstHitDetonatePoisonMult && !workState.wavePoisonDetonateUsed && (workState.bossPoison || 0) > 0 && workState.bossHp > 0) {
+          workState.wavePoisonDetonateUsed = true;
+          const detDmg = Math.min(workState.heroPassive.evoFx.firstHitDetonateCap || 240, workState.bossPoison * workState.heroPassive.evoFx.firstHitDetonatePoisonMult);
+          if (detDmg > 0) {
+            directDmg += detDmg;
+            dealDamageToBoss(workState, detDmg, { ignoreShield: true, isEndPoison: false }, events, isDryRun);
+            if (!isDryRun && ctx.evoProcs) ctx.evoProcs.add(`毒爆引燃 +${detDmg}`);
+          }
         }
 
         // Retrigger Left (st_drummer / c_grand_drummer)
@@ -1222,6 +1316,7 @@
       links,
       devouredUids,
       savedBySubUids,
+      evoProcs: Array.from(ctx.evoProcs),
       events
     };
   }
@@ -1331,9 +1426,13 @@
         }
       }
 
-      // Poison Decay (unless r_poi_keep)
+      // Poison Decay (unless r_poi_keep; v20.3 Hero07 W3 keeps a minimum poison floor)
       if (!hasRelic(state.relics, 'r_poi_keep')) {
         state.bossPoison = Math.ceil(state.bossPoison * 0.6);
+      }
+      const pFloor = state.heroPassive && state.heroPassive.evoFx && state.heroPassive.evoFx.poisonFloor;
+      if (pFloor && state.bossPoison > 0) {
+        state.bossPoison = Math.max(state.bossPoison, pFloor);
       }
     }
 

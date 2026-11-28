@@ -1864,6 +1864,18 @@
       for (const ev of events) {
         if (!this.running) break;
 
+        if (hooks.onBeforeBossDamage && ev.dmg > 0 && (
+          ev.type === 'strike' ||
+          ev.type === 'crown_bash' ||
+          ev.type === 'poison_detonate' ||
+          ev.type === 'poison_tick' ||
+          ev.type === 'revenge_hit'
+        )) {
+          const ignoreShield = ev.type === 'poison_detonate' || ev.type === 'poison_tick';
+          await hooks.onBeforeBossDamage(ev, ev.dmg, ignoreShield);
+          if (!this.running) break;
+        }
+
         if (ev.type === 'strike') {
           pitchStep += 1;
           const actor = (ev.slotIdx >= 0 && ev.slotIdx < 3) ? this.slotUnits[ev.slotIdx] : null;
