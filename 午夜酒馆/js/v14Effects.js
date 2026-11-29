@@ -721,11 +721,12 @@
   }
 
   // 秘宝状态文字：模板里的 {表达式} 用该秘宝的计数求值，如「当前 +{攻} 攻」
-  function statusText(relic) {
+  // st：当前战斗状态（可选）；不传时 手./回合./波. 计数显示为 0
+  function statusText(relic, st) {
     const t = tplOf(relic);
     if (!t || !t.status) return '';
     const owner = { kind: 'relic', ref: relic };
-    const get = (name) => getCounter(owner, name, {});
+    const get = (name) => getCounter(owner, name, st || {});
     return String(t.status).replace(/\{([^}]+)\}/g, (m, src) => {
       try { const v = compile(src).fn(get); return String(+Number(v).toFixed(2)); } catch (e) { return m; }
     });

@@ -3490,7 +3490,7 @@
           );
           if (this._battleToken !== token) return;
         } else if (preCharging && preBreakProgress + strikeRes.directDmg >= preBreakThreshold) {
-          this.triggerHeroCutIn('破招强袭！', `打断蓄力 · 易伤 ×1.5`, { color: '#7be8ff' });
+          this.triggerHeroCutIn('破招强袭！', `打断蓄力 · 眩晕 ×1.5`, { color: '#7be8ff' });
         } else if (strikeRes.directDmg >= 220) {
           this.triggerHeroCutIn('绝技连携！', `爆发直伤 ${strikeRes.directDmg}`);
         }
@@ -4954,7 +4954,7 @@
     }
 
     formatRelicLiveStat(r) {
-      const t = window.MT.V14_FX ? window.MT.V14_FX.statusText(r) : '';
+      const t = window.MT.V14_FX ? window.MT.V14_FX.statusText(r, this.battle) : '';
       return t || r.short;
     }
 

@@ -1,7 +1,7 @@
 // 由 tools/content.cjs 从 数据表/*.xlsx 生成，请勿手改（改表后运行 node tools/content.cjs build）
 window.MT = window.MT || {};
 window.MT.CONTENT = {
- "version": 1795928855399,
+ "version": 1795930331695,
  "units": [
   {
    "id": "st_blade",
@@ -296,7 +296,7 @@ window.MT.CONTENT = {
    "cost": 4,
    "tag": "经济/养成",
    "short": "出手+2G 消费+攻",
-   "desc": "出手 +2G；商店每花 3G，自身永久 +12 攻击。",
+   "desc": "出手 +2G；商店每花 5G，自身永久 +12 攻击。",
    "isBridge": false,
    "unitId": "f3_grandmasternoshrak",
    "vfx": "pfx_coin_drop",
@@ -320,22 +320,22 @@ window.MT.CONTENT = {
     },
     {
      "trigger": "商店花费",
-     "cond": "花费>=3",
+     "cond": "花费>=5",
      "action": "成长",
-     "value": "floor(花费/3)*12",
+     "value": "floor(花费/5)*12",
      "param": "自身",
      "limit": ""
     },
     {
      "trigger": "商店花费",
-     "cond": "花费>=3",
+     "cond": "花费>=5",
      "action": "计数",
-     "value": "-floor(花费/3)*3",
+     "value": "-floor(花费/5)*5",
      "param": "花费",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "原：每花 3G +12，扫描 +60.5% 全卡第一"
   },
   {
    "id": "c_grand_drummer",
@@ -3302,8 +3302,8 @@ window.MT.CONTENT = {
    "atk": 36,
    "cost": 5,
    "tag": "吞噬",
-   "short": "吞左 全额继承",
-   "desc": "上阵时吞掉左侧队友，永久继承其 100% 攻击，本次伤害 ×1.3。",
+   "short": "吞左 继承70%",
+   "desc": "上阵时吞掉左侧队友，永久继承其 70% 攻击，本次伤害 ×1.3。",
    "isBridge": false,
    "unitId": "boss_chaosknight",
    "vfx": "pfx_void_scythe",
@@ -3321,7 +3321,7 @@ window.MT.CONTENT = {
      "trigger": "上阵",
      "cond": "has_left",
      "action": "吞噬",
-     "value": "1",
+     "value": "0.7",
      "param": "",
      "limit": ""
     },
@@ -3334,7 +3334,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "原：100% 继承，吞噬剑客 50% 已扫描 +43.5%；未扫描"
   },
   {
    "id": "u_sac_lich",
@@ -3979,8 +3979,8 @@ window.MT.CONTENT = {
    "cost": 6,
    "cat": "scale",
    "short": "再动+0.08×",
-   "desc": "每次触发【再动/补刀】，全队永久 +0.08× 伤害倍率。",
-   "status": "当前 ×{1+倍}",
+   "desc": "每次触发【再动/补刀】，全队永久 +0.08× 伤害倍率（上限 +2.0×）。",
+   "status": "当前 ×{1+min(2,倍)}",
    "init": {},
    "isBridge": false,
    "icon": "icon-20f207666182d15e5dafa811",
@@ -3998,12 +3998,12 @@ window.MT.CONTENT = {
      "trigger": "任意出手",
      "cond": "倍>0",
      "action": "倍率",
-     "value": "1+倍",
+     "value": "1+min(2,倍)",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "原：无上限"
   },
   {
    "id": "r_wave_scale",
@@ -4081,7 +4081,7 @@ window.MT.CONTENT = {
    "cost": 7,
    "cat": "rule",
    "short": "3号回1号",
-   "desc": "3 号位出手后，1 号位再出手 1 次（每手限 1 次）。",
+   "desc": "本手三个出战位都行动完后，若 1、3 号位都有人，1 号位再出手 1 次。",
    "status": "",
    "init": {},
    "isBridge": false,
@@ -4707,8 +4707,8 @@ window.MT.CONTENT = {
    "cost": 4,
    "cat": "scale",
    "short": "单层毒+1",
-   "desc": "每施加 1 次【剧毒】，每层毒伤永久 +1（基础 10/层）。",
-   "status": "单层毒 +{层伤}",
+   "desc": "本波每施加 1 次【剧毒】，每层毒伤 +1（基础 10/层，过波清零）。",
+   "status": "单层毒 +{波.层伤}",
    "init": {},
    "requiresSource": "poison",
    "isBridge": false,
@@ -4720,19 +4720,19 @@ window.MT.CONTENT = {
      "cond": "",
      "action": "计数",
      "value": "1",
-     "param": "层伤",
+     "param": "波.层伤",
      "limit": ""
     },
     {
      "trigger": "常驻",
      "cond": "",
      "action": "修正",
-     "value": "层伤",
+     "value": "波.层伤",
      "param": "单层毒伤",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "原：永久累积不清零，后期失控"
   },
   {
    "id": "r_poi_spread",
@@ -5255,7 +5255,7 @@ window.MT.CONTENT = {
    "cost": 7,
    "cat": "retrig",
    "short": "退场3号再动",
-   "desc": "本手有队员被吞噬退场时，3 号位额外再出手 1 次。",
+   "desc": "本手每有 1 名队员被吞噬退场，3 号位额外再出手 1 次。",
    "status": "",
    "init": {},
    "isBridge": false,

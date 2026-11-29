@@ -7,7 +7,7 @@
   const LEGACY_KEY = 'mt_v14_1_meta_v1';
 
   const HEROES_META = [
-    { id: 'hero_01', code: '01', codename: 'CRIMSON BLADE', group: '基础主力', accent: '#ffd966', accent2: '#ff5c8a', uiAccent: '#b8323f', portrait: './assets/heroes/hero_01.webp?v=252', cutout: './assets/heroes/cutout/hero_01.webp?v=278', slicePos: '50% 20%', avatarPos: '50% 22%', name: '英雄01 · 标准',     cost: 0,  unitId: 'f1_spellbladeadept', desc: '8 张起手，每波 2 次换牌，无特殊效果。' },
+    { id: 'hero_01', code: '01', codename: 'CRIMSON BLADE', group: '基础主力', accent: '#ffd966', accent2: '#ff5c8a', uiAccent: '#b8323f', portrait: './assets/heroes/hero_01.webp?v=252', cutout: './assets/heroes/cutout/hero_01.webp?v=278', slicePos: '50% 20%', avatarPos: '50% 22%', name: '英雄01 · 标准',     cost: 0,  unitId: 'f1_spellbladeadept', desc: '8 张初始牌组、手牌上限 6、每波 2 次换牌，无特殊效果。' },
     { id: 'hero_02', code: '02', codename: 'AEGIS MAIDEN',  group: '基础主力', accent: '#6be5ff', accent2: '#3a88ff', uiAccent: '#5fb6d6', portrait: './assets/heroes/hero_02.webp?v=252', cutout: './assets/heroes/cutout/hero_02.webp?v=278', slicePos: '48% 20%', avatarPos: '48% 22%', name: '英雄02 · 护盾',     cost: 12, unitId: 'f1_3rdgeneral',      desc: '每波开局 +15 护盾，小队血量上限 +15。', startShield: 15, maxHpBonus: 15 },
     { id: 'hero_03', code: '03', codename: 'PHANTOM DEAL',  group: '基础主力', accent: '#4ef0c4', accent2: '#38a6e8', uiAccent: '#2f8a64', portrait: './assets/heroes/hero_03.webp?v=252', cutout: './assets/heroes/cutout/hero_03.webp?v=278', slicePos: '50% 22%', avatarPos: '50% 28%', name: '英雄03 · 换牌+1',   cost: 16, unitId: 'f2_altgeneral',      desc: '每波换牌次数 +1，过波赏金 -1G。', extraDiscards: 1, rewardDelta: -1 },
     { id: 'hero_05', code: '04', codename: 'LONE ECLIPSE',  group: '基础主力', accent: '#ff7a52', accent2: '#ffd24c', uiAccent: '#d0782a', portrait: './assets/heroes/hero_05.webp?v=252', cutout: './assets/heroes/cutout/hero_05.webp?v=278', slicePos: '52% 20%', avatarPos: '55% 26%', name: '英雄05 · 孤狼',     cost: 20, unitId: 'f5_rancour',         desc: '场上每空 1 个出战位，全队伤害 ×1.25。', emptySlotExtraMult: 1.25 },
@@ -568,7 +568,7 @@
     { id: 'gen_hand_plus1',      kind: 'general', name: '广袖蓄锋', shortTag: '蓄锋', desc: '手牌上限 +1，且每波首手全队攻击 +18。', fx: { handLimitBonus: 1, firstHandFlatAtk: 18 } },
     { id: 'gen_wave_bounty',     kind: 'general', name: '战利倍增', shortTag: '赏金', desc: '立刻获得 +8G，且此后每波过关赏金 +3G。', fx: { immediateGold: 8, rewardDeltaBonus: 3 } },
     { id: 'gen_max_hp_heal',     kind: 'general', name: '坚韧生机', shortTag: '生机', desc: '小队血量上限 +25 并立刻回复 25 血，过波休整额外多回 10%。', fx: { maxHpBonus: 25, immediateHeal: 25, extraRestHealPct: 0.10 } },
-    { id: 'gen_boss_vuln_open',  kind: 'general', name: '破甲先声', shortTag: '破甲', desc: '每波开局第 1 回合使 Boss 陷入【易伤】（受到伤害 ×1.5）。', fx: { startBossVuln: true } }
+    { id: 'gen_boss_vuln_open',  kind: 'general', name: '破甲先声', shortTag: '破甲', desc: '每波开局第 1 回合使 Boss 陷入【易伤】（受到伤害 ×1.4）。', fx: { startBossVuln: true } }
   ];
 
   function pickHeroEvolutionOptions(heroId, stage, pickedIds = []) {
