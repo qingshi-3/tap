@@ -327,10 +327,31 @@ async function cmdScanEvos(args) {
   };
   const res = {};
   const fixedUnit = args.unit ? Number(args.unit) : 0;
+  const ckptPath = args.checkpoint ? path.resolve(args.checkpoint) : null;
+  const ckpt = (ckptPath && fs.existsSync(ckptPath)) ? JSON.parse(fs.readFileSync(ckptPath, 'utf8')) : { bases: {}, rows: [] };
+  const saveCkpt = () => {
+    if (!ckptPath) return;
+    fs.mkdirSync(path.dirname(ckptPath), { recursive: true });
+    fs.writeFileSync(ckptPath, JSON.stringify(ckpt));
+  };
+  const slim = (arr) => arr.map((r) => r.error ? { error: r.error } : { won: r.won, wavesCleared: r.wavesCleared, progress: r.progress });
+  const rowKey = (r) => `${r.hero}|${r.stage}|${r.id}`;
+  const cachedRows = new Map((ckpt.rows || []).map((r) => [rowKey(r), r]));
+
   const total = Object.keys(baseOf).length + (fixedUnit ? 0 : 1) + items.length;
   let k = 0;
   const go = async (label, cfg) => { k++; process.stderr.write(`\r扫描进化 ${k}/${total} ${label}            `); return pool.run(cfg, runs, seed); };
-  for (const [h, b] of Object.entries(baseOf)) res['base:' + h] = await go(b.label, b.cfg);
+  for (const [h, b] of Object.entries(baseOf)) {
+    if (ckpt.bases && ckpt.bases[h] && ckpt.bases[h].length === runs) {
+      k++;
+      res['base:' + h] = ckpt.bases[h];
+      console.log(`[续传] ${b.label}`);
+    } else {
+      const r = await go(b.label, b.cfg);
+      res['base:' + h] = r;
+      if (ckptPath) { ckpt.bases[h] = slim(r); saveCkpt(); }
+    }
+  }
   let unit = fixedUnit;
   let unitSe = 0;
   if (!fixedUnit) {
@@ -341,13 +362,30 @@ async function cmdScanEvos(args) {
   }
   const rows = [];
   for (const it of items) {
+    const rk = rowKey(it);
+    if (cachedRows.has(rk)) {
+      k++;
+      const r = cachedRows.get(rk);
+      rows.push(r);
+      console.log(`[续传] ${r.stage === 2 ? 'Ⅱ' : 'Ⅲ'} ${r.id} 点数 ${(r.pts >= 0 ? '+' : '') + r.pts.toFixed(1)} (到达后 ${(r.ptsReached >= 0 ? '+' : '') + r.ptsReached.toFixed(1)}, 通关 ${(r.dClear >= 0 ? '+' : '') + S.pct(r.dClear)})`);
+      continue;
+    }
     const A = await go(it.id, it.cfg);
     const B = res['base:' + it.hero];
     const pd = pairedDelta(A, B);
     const pp = pairedProg(A, B);
     // 进化发生前各局完全一样，到达率用基线算
     const reach = S.avg(B.filter((r) => !r.error).map((r) => r.wavesCleared >= (M.HERO_EVO_AFTER_WAVE || { 2: 3, 3: 6 })[it.stage] ? 1 : 0));
-    rows.push({ hero: it.hero, stage: it.stage, kind: it.kind, id: it.id, name: it.name, dWaves: pd.dWaves, dProg: pp.m, seProg: pp.se, pts: pp.m / unit, ptsSe: pp.se / unit, ptsReached: reach > 0 ? pp.m / unit / reach : 0, dClear: pd.delta, seClear: pd.se, reach, clearA: S.summarize(A).clearRate });
+    const okA = A.filter((r) => !r.error);
+    const clearA = okA.length ? okA.filter((r) => r.won).length / okA.length : 0;
+    const row = { hero: it.hero, stage: it.stage, kind: it.kind, id: it.id, name: it.name, dWaves: pd.dWaves, dProg: pp.m, seProg: pp.se, pts: pp.m / unit, ptsSe: pp.se / unit, ptsReached: reach > 0 ? pp.m / unit / reach : 0, dClear: pd.delta, seClear: pd.se, reach, clearA };
+    rows.push(row);
+    console.log(`\n[完成 ${k}/${total}] ${row.stage === 2 ? 'Ⅱ' : 'Ⅲ'} ${row.hero} ${row.name}(${row.id}) 点数 ${(row.pts >= 0 ? '+' : '') + row.pts.toFixed(1)} ±${(1.96 * row.ptsSe).toFixed(1)} 到达后 ${(row.ptsReached >= 0 ? '+' : '') + row.ptsReached.toFixed(1)} 通关 ${(row.dClear >= 0 ? '+' : '') + S.pct(row.dClear)}`);
+    if (ckptPath) {
+      cachedRows.set(rk, row);
+      ckpt.rows = Array.from(cachedRows.values());
+      saveCkpt();
+    }
   }
   process.stderr.write('\n');
   pool.close();
@@ -356,7 +394,13 @@ async function cmdScanEvos(args) {
   const fmt = (x, d = 2) => (x >= 0 ? '+' : '') + x.toFixed(d);
   const head = ['阶', '类', '主将', '进化', 'id', '进度分', '点数', '±', '到达后点数', '通关率变化'];
   const toBody = (rs) => rs.map((r) => [r.stage === 2 ? 'Ⅱ' : 'Ⅲ', r.kind, heroName(r.hero), r.name, r.id, fmt(r.dProg), fmt(r.pts, 1), (1.96 * r.ptsSe).toFixed(1), fmt(r.ptsReached, 1), (r.dClear >= 0 ? '+' : '') + S.pct(r.dClear)]);
-  const bases = Object.keys(baseOf).map((h) => { const s0 = S.summarize(res['base:' + h]); return [heroName(h), S.pct(s0.clearRate), s0.avgWavesCleared.toFixed(2)]; });
+  const bases = Object.keys(baseOf).map((h) => {
+    const ok = res['base:' + h].filter((r) => !r.error);
+    const cr = ok.length ? ok.filter((r) => r.won).length / ok.length : 0;
+    const aw = S.avg(ok.map((r) => r.wavesCleared));
+    const ap = S.avg(ok.map((r) => prog(r)));
+    return [heroName(h), S.pct(cr), aw.toFixed(2), ap.toFixed(2)];
+  });
   const sorted = (st, kind) => rows.filter((r) => r.stage === st && r.kind === kind).sort((a, b) => b.pts - a.pts);
   const sections = [];
   for (const st of stages) for (const kind of ['专属', '通用']) {
@@ -380,7 +424,7 @@ async function cmdScanEvos(args) {
     '',
     '## 不进化基线',
     '',
-    S.mdTable(['主将', '通关率', '平均打过章数'], bases),
+    S.mdTable(['主将', '通关率', '平均打过章数', '进度分'], bases),
     '',
     ...sections
   ].join('\n');

@@ -237,6 +237,12 @@ class SimRun {
     this.E.onDiscard(b, discarded, remainingHand);
     b.discardPile.push(...discarded);
     this.drawToHandSize();
+    if (evoFx.extraDrawPerDiscard > 0) {
+      const origLimit = b.handLimit;
+      b.handLimit = Math.max(origLimit, b.hand.length) + evoFx.extraDrawPerDiscard;
+      this.drawToHandSize();
+      b.handLimit = origLimit;
+    }
     this.run.gold = b.gold;
     this.waveStat.discards += 1;
     this.waveStat.dmgDealt += Math.max(0, hpBefore - b.bossHp);
@@ -654,13 +660,29 @@ class SimRun {
     if (f.immediateHeal) {
       this.run.squadHp = Math.min(this.run.squadMaxHp, (this.run.squadHp || this.run.squadMaxHp) + f.immediateHeal);
     }
+    if (f.immediateInscriptions) {
+      const modKeys = ['redSeal', 'glassBlade', 'greedBadge', 'ironPlated'];
+      const cands = (this.run.roster || []).slice().sort((a, b) => {
+        const ca = modKeys.reduce((s, k) => s + (a[k] ? 1 : 0), 0);
+        const cb = modKeys.reduce((s, k) => s + (b[k] ? 1 : 0), 0);
+        return ca - cb;
+      });
+      let applied = 0;
+      for (const h of cands) {
+        if (applied >= f.immediateInscriptions) break;
+        const avail = modKeys.filter((k) => !h[k]);
+        if (!avail.length) continue;
+        h[avail[Math.floor(Math.random() * avail.length)]] = true;
+        applied++;
+      }
+    }
     if (f.grantHighRelic) {
       const pool = this.D.getActiveRelics(this.run.activeThemes || []).filter((r) => (r.tier === 'S' || r.tier === 'SSS') && !this.run.relics.some((o) => o.id === r.id));
       if (this.run.relics.length < (this.run.maxRelicSlots || 5) && pool.length > 0) {
         const pick = pool[Math.floor(Math.random() * pool.length)];
         this.run.relics.push(this.D.makeRelicInstance(pick));
       } else {
-        this.run.gold += 14;
+        this.run.gold += 18;
         (this.run.roster || []).forEach((h) => { h.atk += 12; });
       }
     }

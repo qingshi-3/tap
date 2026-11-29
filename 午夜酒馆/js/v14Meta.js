@@ -13,8 +13,8 @@
     { id: 'hero_05', code: '04', codename: 'LONE ECLIPSE',  group: '主力主将', accent: '#ff7a52', accent2: '#ffd24c', uiAccent: '#d0782a', portrait: './assets/heroes/hero_05.webp?v=252', cutout: './assets/heroes/cutout/hero_05.webp?v=278', slicePos: '52% 20%', avatarPos: '55% 26%', title: '孤狼日蚀', name: '琳恩',   cost: 28, unitId: 'f5_rancour',         skillType: '被动', skillName: '孤锋掠影', desc: '每空 1 个出战位：全队伤害 ×1.3，手牌最高攻队员从场下追打 1 次。', emptySlotExtraMult: 1.3, emptySlotHandStrikes: 1 },
     { id: 'hero_07', code: '05', codename: 'VENOM ROSE',    group: '主力主将', accent: '#7ef28a', accent2: '#a855f0', uiAccent: '#7a4fc2', portrait: './assets/heroes/hero_07.jpg?v=260',  cutout: './assets/heroes/cutout/hero_07.webp?v=278', slicePos: '50% 18%', avatarPos: '52% 24%', title: '暗夜蔷薇', name: '薇洛',   cost: 36, unitId: 'f4_blacksolus',      skillType: '被动', skillName: '蔷薇毒雾', desc: '每场开局给敌人施加 12 层【剧毒】。', startBossPoison: 12 },
     { id: 'hero_08', code: '06', codename: 'RUNE WEAVER',   group: '主力主将', accent: '#c97dff', accent2: '#ff7aa8', uiAccent: '#9b7fd4', portrait: './assets/heroes/hero_08.webp?v=252', cutout: './assets/heroes/cutout/hero_08.webp?v=278', slicePos: '52% 20%', avatarPos: '56% 26%', title: '星纹织者', name: '塞拉',   cost: 48, unitId: 'f3_grandmasternoshrak',skillType: '被动', skillName: '织纹附魔', desc: '铭文匣便宜 1G；招募包队员 40% 概率自带铭文。', inscriptionDiscount: 1, bonusHeroInscripRate: 0.40 },
-    { id: 'hero_09', code: '07', codename: 'VAULT KEEPER',  group: '主力主将', accent: '#ffe066', accent2: '#6be5ff', uiAccent: '#2f7fb8', portrait: './assets/heroes/hero_09.webp?v=252', cutout: './assets/heroes/cutout/hero_09.webp?v=278', slicePos: '50% 20%', avatarPos: '48% 26%', title: '星穹司库', name: '艾达',   cost: 60, unitId: 'f1_altgeneral',      skillType: '被动', skillName: '秘库典藏', desc: '初始秘宝槽 +1；每家店首件秘宝便宜 1G。', extraRelicSlots: 1, firstRelicDiscount: 1 },
-    { id: 'hero_10', code: '08', codename: 'ABYSS CROWN',   group: '主力主将', accent: '#ff5286', accent2: '#c97dff', uiAccent: '#8e2f5a', portrait: './assets/heroes/hero_10.webp?v=252', cutout: './assets/heroes/cutout/hero_10.webp?v=278', slicePos: '50% 20%', avatarPos: '52% 24%', title: '深渊王冠', name: '卡米拉', cost: 72, unitId: 'f4_reaperninemoons', skillType: '被动', skillName: '深渊献礼', desc: '开局获得 1 件随机 S/SSS 秘宝，但血量上限降至 80。', startHighRelic: true, maxHpBonus: -20 },
+    { id: 'hero_09', code: '07', codename: 'VAULT KEEPER',  group: '主力主将', accent: '#ffe066', accent2: '#6be5ff', uiAccent: '#2f7fb8', portrait: './assets/heroes/hero_09.webp?v=252', cutout: './assets/heroes/cutout/hero_09.webp?v=278', slicePos: '50% 20%', avatarPos: '48% 26%', title: '星穹司库', name: '艾达',   cost: 60, unitId: 'f1_altgeneral',      skillType: '被动', skillName: '秘库典藏', desc: '初始秘宝槽 +1（共 6 槽）。', extraRelicSlots: 1 },
+    { id: 'hero_10', code: '08', codename: 'ABYSS CROWN',   group: '主力主将', accent: '#ff5286', accent2: '#c97dff', uiAccent: '#8e2f5a', portrait: './assets/heroes/hero_10.webp?v=252', cutout: './assets/heroes/cutout/hero_10.webp?v=278', slicePos: '50% 20%', avatarPos: '52% 24%', title: '深渊王冠', name: '卡米拉', cost: 72, unitId: 'f4_reaperninemoons', skillType: '被动', skillName: '深渊献礼', desc: '开局获得 1 件随机 S/SSS 秘宝。', startHighRelic: true },
     { id: 'hero_04', code: '09', codename: 'GILDED QUEEN',  group: '主力主将', accent: '#f5b841', accent2: '#fff2a6', uiAccent: '#b07a3a', portrait: './assets/heroes/hero_04.webp?v=252', cutout: './assets/heroes/cutout/hero_04.webp?v=278', slicePos: '50% 20%', avatarPos: '52% 24%', title: '鎏金女王', name: '维奥拉', cost: 85, unitId: 'f3_allomancer',      skillType: '被动', skillName: '复利金库', desc: '开局自带 12G，每场利息上限提至 8G。', startGold: 12, maxInterest: 8 },
     { id: 'hero_06', code: '10', codename: 'ECHO DANCER',   group: '主力主将', accent: '#ff8c42', accent2: '#ff5286', uiAccent: '#c9577f', portrait: './assets/heroes/hero_06.jpg?v=260',  cutout: './assets/heroes/cutout/hero_06.webp?v=278', slicePos: '50% 18%', avatarPos: '36% 28%', title: '绯日舞者', name: '尤莉',   cost: 100, unitId: 'f2_grandmasterzendo',skillType: '被动', skillName: '双影回响', desc: '每手 3 号位首次出手后，2 号位额外再出手 1 次。', slot3TriggersSlot2: true }
   ];
@@ -497,42 +497,42 @@
       quoteW6: '「终局就在眼前，手里的牌就是全部底气。」',
       excludeGen: [],
       w3: { id: 'evo_h01_w3', kind: 'exclusive', tier: 2, name: '连环整备', shortTag: '整备·Ⅱ', desc: '【整备一击】每波可用次数 1 → 2。', fx: { burstExtraCharges: 1 } },
-      w6: { id: 'evo_h01_w6', kind: 'exclusive', tier: 3, name: '全力一击', shortTag: '全力·Ⅲ', desc: '【整备一击】倍率 ×1.4 → ×1.8。', fx: { burstMultOverride: 1.8 } }
+      w6: { id: 'evo_h01_w6', kind: 'exclusive', tier: 3, name: '全力一击', shortTag: '全力·Ⅲ', desc: '【整备一击】倍率 ×1.4 → ×2.0，且每波可用次数再 +1。', fx: { burstMultOverride: 2.0, burstExtraCharges: 1 } }
     },
     hero_02: {
       quoteW3: '「阵线已经筑牢，盾面所向即是锋芒。」',
       quoteW6: '「无人能破此壁垒，反击之时已至。」',
       excludeGen: ['gen_start_shield', 'gen_max_hp_heal'],
-      w3: { id: 'evo_h02_w3', kind: 'exclusive', tier: 2, name: '重甲启阵', shortTag: '重甲·Ⅱ', desc: '每波开局护盾 15 → 45，且每波首手全队攻击额外 +30。', fx: { extraStartShield: 30, firstHandFlatAtk: 30 } },
-      w6: { id: 'evo_h02_w6', kind: 'exclusive', tier: 3, name: '壁垒反震', shortTag: '壁垒·Ⅲ', desc: '小队持有护盾时，每有 10 点护盾使全队终伤 +8%（上限 +48%）。', fx: { shieldDmgPctPer10: 0.08, shieldDmgPctCap: 0.48 } }
+      w3: { id: 'evo_h02_w3', kind: 'exclusive', tier: 2, name: '重甲启阵', shortTag: '重甲·Ⅱ', desc: '每波开局护盾 15 → 60，且每波首手全队攻击额外 +45。', fx: { extraStartShield: 45, firstHandFlatAtk: 45 } },
+      w6: { id: 'evo_h02_w6', kind: 'exclusive', tier: 3, name: '壁垒反震', shortTag: '壁垒·Ⅲ', desc: '每回合开始 +15 护盾；小队持有护盾时，每 10 点护盾使全队终伤 +10%（上限 +60%）。', fx: { shieldDmgPctPer10: 0.10, shieldDmgPctCap: 0.60, roundStartShield: 15 } }
     },
     hero_03: {
       quoteW3: '「好牌不是等来的，是亲手洗出来的。」',
       quoteW6: '「每一次换牌，都在为致命一击蓄力。」',
       excludeGen: ['gen_extra_discard', 'gen_wave_bounty'],
-      w3: { id: 'evo_h03_w3', kind: 'exclusive', tier: 2, name: '无损洗牌', shortTag: '洗牌·Ⅱ', desc: '每波换牌次数再 +1；每波首次换牌回复 6 点生命。', fx: { extraDiscards: 1, firstDiscardHeal: 6 } },
-      w6: { id: 'evo_h03_w6', kind: 'exclusive', tier: 3, name: '换牌蓄势', shortTag: '蓄势·Ⅲ', desc: '本波每换过 1 次牌，全队本波伤害 +15%（上限 +60%）。', fx: { discardDmgPct: 0.15, discardDmgCap: 0.60 } }
+      w3: { id: 'evo_h03_w3', kind: 'exclusive', tier: 2, name: '无损洗牌', shortTag: '洗牌·Ⅱ', desc: '每波换牌次数再 +1，且每次换牌额外多抽 1 张手牌。', fx: { extraDiscards: 1, extraDrawPerDiscard: 1 } },
+      w6: { id: 'evo_h03_w6', kind: 'exclusive', tier: 3, name: '换牌蓄势', shortTag: '蓄势·Ⅲ', desc: '每波换牌次数再 +1；本波每换过 1 次牌，全队本波伤害 +20%（上限 +80%）。', fx: { discardDmgPct: 0.20, discardDmgCap: 0.80, extraDiscards: 1 } }
     },
     hero_05: {
       quoteW3: '「人多反倒碍事，空出的位置就是我的杀域。」',
       quoteW6: '「一人成军，一剑双影。」',
       excludeGen: ['gen_full_squad_mult', 'gen_all_slots_lv1'],
       w3: { id: 'evo_h05_w3', kind: 'exclusive', tier: 2, name: '孤锋绝影', shortTag: '孤狼·Ⅱ', desc: '场上每空 1 个出战位的伤害倍率由 ×1.3 强化至 ×1.5（单人 ×2.25）。', fx: { emptySlotMultOverride: 1.5 } },
-      w6: { id: 'evo_h05_w6', kind: 'exclusive', tier: 3, name: '独行连斩', shortTag: '独行·Ⅲ', desc: '场上仅上阵 1 名队员时，该队员每次出手后额外再追打 1 次。', fx: { soloFirstStrikeDouble: true, soloDoubleEveryHand: true } }
+      w6: { id: 'evo_h05_w6', kind: 'exclusive', tier: 3, name: '独行连斩', shortTag: '独行·Ⅲ', desc: '场上仅上阵 1 名队员时，该队员每次出手后额外再追打 2 次。', fx: { soloFirstStrikeDouble: true, soloDoubleEveryHand: true, soloExtraStrikes: 2 } }
     },
     hero_07: {
       quoteW3: '「毒雾已渗入骨髓，它再也甩不掉了。」',
       quoteW6: '「听见了吗？那是毒素同时引爆的声音。」',
       excludeGen: ['gen_boss_vuln_open'],
       w3: { id: 'evo_h07_w3', kind: 'exclusive', tier: 2, name: '浓毒蚀骨', shortTag: '浓毒·Ⅱ', desc: '每波开局给 Boss 挂毒 12 → 20 层；剧毒每回合结算伤害 +50%。', fx: { extraStartPoison: 8, poisonDmgPct: 0.5 } },
-      w6: { id: 'evo_h07_w6', kind: 'exclusive', tier: 3, name: '毒爆引燃', shortTag: '毒爆·Ⅲ', desc: '每手首次出手命中带毒 Boss 时，额外引爆当前毒层 ×5 的直伤（不耗层，单次上限为 Boss 最大生命的 4%）。', fx: { firstHitDetonatePoisonMult: 5, firstHitDetonateCapPct: 0.04, detonateEveryHand: true } }
+      w6: { id: 'evo_h07_w6', kind: 'exclusive', tier: 3, name: '毒爆引燃', shortTag: '毒爆·Ⅲ', desc: '每波开局额外给敌人挂 +20 层毒；每手首次出手命中带毒敌人时，引爆当前毒层 ×8 的直伤（上限目标最大生命 10%）。', fx: { extraStartPoison: 20, firstHitDetonatePoisonMult: 8, firstHitDetonateCapPct: 0.10, detonateEveryHand: true } }
     },
     hero_08: {
       quoteW3: '「普通武器已经不够用了，把符文刻深一点。」',
       quoteW6: '「铭文彼此呼应之时，战局便已注定。」',
       excludeGen: [],
-      w3: { id: 'evo_h08_w3', kind: 'exclusive', tier: 2, name: '大师铭刻', shortTag: '铭刻·Ⅱ', desc: '招募包必定自带随机铭文（40% → 100%），且铭文匣价格再 -1G（最低 1G）。', fx: { bonusInscripRateOverride: 1, extraInscripDiscount: 1 } },
-      w6: { id: 'evo_h08_w6', kind: 'exclusive', tier: 3, name: '符文共鸣', shortTag: '共鸣·Ⅲ', desc: '队员身上每有 1 条铭文，该队员出手伤害额外 +25%（单人上限 +75%）。', fx: { dmgPctPerInscrip: 0.25, dmgPctPerInscripCap: 0.75 } }
+      w3: { id: 'evo_h08_w3', kind: 'exclusive', tier: 2, name: '大师铭刻', shortTag: '铭刻·Ⅱ', desc: '立刻为 2 名队员刻上随机铭文；招募包必定自带随机铭文，且铭文匣价格再 -1G（最低 1G）。', fx: { immediateInscriptions: 2, bonusInscripRateOverride: 1, extraInscripDiscount: 1 } },
+      w6: { id: 'evo_h08_w6', kind: 'exclusive', tier: 3, name: '符文共鸣', shortTag: '共鸣·Ⅲ', desc: '队员身上每有 1 条铭文，该队员出手伤害额外 +35%（单人上限 +105%）。', fx: { dmgPctPerInscrip: 0.35, dmgPctPerInscripCap: 1.05 } }
     },
     hero_09: {
       quoteW3: '「秘宝越多，整支小队的星辉就越炽盛。」',
@@ -542,11 +542,11 @@
       w6: { id: 'evo_h09_w6', kind: 'exclusive', tier: 3, name: '七星秘匣', shortTag: '七星·Ⅲ', desc: '秘宝槽上限再 +1（共 7 槽），且每装备 1 件秘宝全队终伤 +7%（上限 +49%）。', fx: { extraRelicSlots: 1, dmgPctPerRelic: 0.07, dmgPctPerRelicCap: 0.49 } }
     },
     hero_10: {
-      quoteW3: '「深渊的代价已偿清，现在只剩纯粹的威压。」',
+      quoteW3: '「深渊的威压正在苏醒，无人可挡。」',
       quoteW6: '「再来一件王冠级秘宝，把对面彻底碾碎。」',
       excludeGen: ['gen_max_hp_heal'],
       w3: { id: 'evo_h10_w3', kind: 'exclusive', tier: 2, name: '深渊回春', shortTag: '深渊·Ⅱ', desc: '小队血量上限 +20（并立刻回复 20 血）；持有 S/SSS 秘宝时全队终伤 +25%。', fx: { maxHpBonus: 20, immediateHeal: 20, highRelicDmgPct: 0.25 } },
-      w6: { id: 'evo_h10_w6', kind: 'exclusive', tier: 3, name: '王冠再临', shortTag: '王冠·Ⅲ', desc: '立刻获赠 1 件随机 S/SSS 秘宝（若满槽则改为 +14G 且全队永久 +12 攻）。', fx: { grantHighRelic: true } }
+      w6: { id: 'evo_h10_w6', kind: 'exclusive', tier: 3, name: '王冠再临', shortTag: '王冠·Ⅲ', desc: '秘宝槽上限 +1 并立刻获赠 1 件随机 S/SSS 秘宝（满槽改为 +18G），且全队终伤 +25%。', fx: { extraRelicSlots: 1, grantHighRelic: true, teamDmgPct: 0.25 } }
     },
     hero_04: {
       quoteW3: '「会花钱，更要会让钱自己生钱。」',
@@ -566,13 +566,13 @@
 
   const GENERAL_EVOLUTIONS = [
     { id: 'gen_full_squad_mult', kind: 'general', name: '三军齐发', shortTag: '齐发', desc: '单手派满 3 名队员出战时，全队本次伤害 ×1.26。', fx: { fullSquadMult: 1.26 } },
-    { id: 'gen_all_slots_lv1',   kind: 'general', name: '全阵升阶', shortTag: '全阵', desc: '2 号与 3 号战位立刻免费 +1 级。', fx: { immediateSlotsUp: { slot2: 1, slot3: 1 } } },
-    { id: 'gen_start_shield',    kind: 'general', name: '铁壁先手', shortTag: '铁壁', desc: '每波开局额外获得 60 点护盾。', fx: { extraStartShield: 60 } },
+    { id: 'gen_all_slots_lv1',   kind: 'general', name: '全阵升阶', shortTag: '全阵', desc: '1、2、3 号战位立刻免费 +1 级。', fx: { immediateSlotsUp: { slot1: 1, slot2: 1, slot3: 1 } } },
+    { id: 'gen_start_shield',    kind: 'general', name: '铁壁先手', shortTag: '铁壁', desc: '每波开局获得 90 点护盾，且每回合开始额外 +15 护盾。', fx: { extraStartShield: 90, roundStartShield: 15 } },
     { id: 'gen_extra_discard',   kind: 'general', name: '神速整备', shortTag: '整备', desc: '每波换牌次数 +1，且每次出牌后额外多抽 1 张手牌。', fx: { extraDiscards: 1, extraDrawPerPlay: 1 } },
     { id: 'gen_hand_plus1',      kind: 'general', name: '广袖蓄锋', shortTag: '蓄锋', desc: '手牌上限 +1，且每波首手全队攻击 +30。', fx: { handLimitBonus: 1, firstHandFlatAtk: 30 } },
     { id: 'gen_wave_bounty',     kind: 'general', name: '战利倍增', shortTag: '赏金', desc: '立刻获得 +5G，且此后每波过关赏金 +1G。', fx: { immediateGold: 5, rewardDeltaBonus: 1 } },
-    { id: 'gen_max_hp_heal',     kind: 'general', name: '坚韧生机', shortTag: '生机', desc: '小队血量上限 +30 并立刻回满血，过波休整额外多回 15%。', fx: { maxHpBonus: 30, immediateHeal: 999, extraRestHealPct: 0.15 } },
-    { id: 'gen_boss_vuln_open',  kind: 'general', name: '破甲先声', shortTag: '破甲', desc: '每波第 1、2 回合使 Boss 陷入【易伤】（受到伤害 ×1.4）。', fx: { startBossVuln: true, bossVulnRounds: 2 } }
+    { id: 'gen_max_hp_heal',     kind: 'general', name: '坚韧生机', shortTag: '生机', desc: '小队血量上限 +45 并立刻回满，过波休整多回 20%，且全队终伤 +12%。', fx: { maxHpBonus: 45, immediateHeal: 999, extraRestHealPct: 0.20, teamDmgPct: 0.12 } },
+    { id: 'gen_boss_vuln_open',  kind: 'general', name: '破甲先声', shortTag: '破甲', desc: '每波前 4 回合使敌人陷入【易伤】（受伤害 ×1.4），且首手全队攻击 +30。', fx: { startBossVuln: true, bossVulnRounds: 4, firstHandFlatAtk: 30 } }
   ];
 
   function pickHeroEvolutionOptions(heroId, stage, pickedIds = []) {
@@ -637,6 +637,10 @@
       if (f.firstHitDetonateCapPct) fx.firstHitDetonateCapPct = f.firstHitDetonateCapPct;
       if (f.detonateEveryHand) fx.detonateEveryHand = true;
       if (f.slot1EchoEveryHand) fx.slot1EchoEveryHand = true;
+      if (f.extraDrawPerDiscard) fx.extraDrawPerDiscard = (fx.extraDrawPerDiscard || 0) + f.extraDrawPerDiscard;
+      if (f.roundStartShield) fx.roundStartShield = (fx.roundStartShield || 0) + f.roundStartShield;
+      if (f.soloExtraStrikes) fx.soloExtraStrikes = Math.max(fx.soloExtraStrikes || 1, f.soloExtraStrikes);
+      if (f.teamDmgPct) fx.teamDmgPct = (fx.teamDmgPct || 0) + f.teamDmgPct;
     }
     h.evoFx = fx;
     h.evoList = evos;

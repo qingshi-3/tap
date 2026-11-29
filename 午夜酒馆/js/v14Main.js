@@ -2797,6 +2797,23 @@
             if (f.immediateHeal) {
               this.run.squadHp = Math.min(this.run.squadMaxHp, (this.run.squadHp || this.run.squadMaxHp) + f.immediateHeal);
             }
+            if (f.immediateInscriptions) {
+              const modKeys = ['redSeal', 'glassBlade', 'greedBadge', 'ironPlated'];
+              const cands = (this.run.roster || []).slice().sort((a, b) => {
+                const ca = modKeys.reduce((s, k) => s + (a[k] ? 1 : 0), 0);
+                const cb = modKeys.reduce((s, k) => s + (b[k] ? 1 : 0), 0);
+                return ca - cb;
+              });
+              let applied = 0;
+              for (const h of cands) {
+                if (applied >= f.immediateInscriptions) break;
+                const avail = modKeys.filter((k) => !h[k]);
+                if (!avail.length) continue;
+                h[avail[Math.floor(Math.random() * avail.length)]] = true;
+                applied++;
+              }
+              if (applied > 0) this.toast(`大师铭刻：为 ${applied} 名队员刻上了随机铭文！`);
+            }
             if (f.grantHighRelic) {
               const pool = D.getActiveRelics(this.run.activeThemes || []).filter((r) => (r.tier === 'S' || r.tier === 'SSS') && !this.run.relics.some((o) => o.id === r.id));
               if (this.run.relics.length < (this.run.maxRelicSlots || 5) && pool.length > 0) {
@@ -2804,9 +2821,9 @@
                 this.run.relics.push(D.makeRelicInstance(pick));
                 this.toast(`主将赐予秘宝：【${pick.name}】`);
               } else {
-                this.run.gold += 14;
+                this.run.gold += 18;
                 (this.run.roster || []).forEach((h) => { h.atk += 12; });
-                this.toast('秘宝槽已满：转为 +14G 与全队永久 +12 攻！');
+                this.toast('秘宝槽已满：转为 +18G 与全队永久 +12 攻！');
               }
             }
             this.meta.saveActiveRun(this.run);
@@ -3564,6 +3581,13 @@
       if (L) L.onDiscard(this.run, b, discarded, { pure: false });
       b.discardPile.push(...discarded);
       this.drawToHandSize();
+      if (evoFx.extraDrawPerDiscard > 0) {
+        const origLimit = b.handLimit;
+        b.handLimit = Math.max(origLimit, b.hand.length) + evoFx.extraDrawPerDiscard;
+        this.drawToHandSize();
+        b.handLimit = origLimit;
+        this.flashHeroEvoProc(`洗牌·Ⅱ +${evoFx.extraDrawPerDiscard}抽`);
+      }
       this.newlyDrawnUids = new Set(b.hand.filter((h) => !prevHandUids.has(h.uid)).map((h) => h.uid));
       this.run.gold = b.gold;
 

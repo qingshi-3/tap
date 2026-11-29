@@ -173,6 +173,11 @@
     // 通用进化【破甲先声】：每波前 N 回合 Boss 易伤（必须在重置之后设置，否则会被上一行清掉）
     const vulnFx = state.heroPassive && state.heroPassive.evoFx;
     if (vulnFx && vulnFx.startBossVuln && (state.round || 1) <= (vulnFx.bossVulnRounds || 1)) state.bossVuln = true;
+    // 进化【每回合开始护盾】（壁垒反震 / 铁壁先手）
+    if (vulnFx && vulnFx.roundStartShield) {
+      state.squadShield = (state.squadShield || 0) + vulnFx.roundStartShield;
+      events.push({ type: 'shield_gain', amount: vulnFx.roundStartShield, label: '护盾' });
+    }
     state.roundDiscardsCount = 0;
     state.roundUsedDiscard = false;
     state.roundTeamAtkBonus = 0;
@@ -300,6 +305,7 @@
       }
       if (evoFx.fullSquadMult && emptySlots === 0) { heroMult *= evoFx.fullSquadMult; proc(`三军齐发 ×${evoFx.fullSquadMult}`); }
       if (evoFx.echoSlot2Mult && ctx.isEchoSlot2) { heroMult *= evoFx.echoSlot2Mult; proc(`回响 ×${evoFx.echoSlot2Mult}`); }
+      if (evoFx.teamDmgPct) { heroMult *= +(1 + evoFx.teamDmgPct).toFixed(2); proc(`终伤 +${Math.round(evoFx.teamDmgPct * 100)}%`); }
     }
 
     // --- 出手上下文 ---
@@ -604,12 +610,15 @@
             if (!isDryRun) bv.evoProcs.add('三重奏鸣·Ⅲ');
           }
         }
-        // 主将 05 进化：单人首击连斩
+        // 主将 05 进化：单人首击连斩（支持多段追打）
         if (emptySlots === 2 && workState.heroPassive && workState.heroPassive.evoFx && workState.heroPassive.evoFx.soloFirstStrikeDouble && !soloDoubledThisHand && (workState.heroPassive.evoFx.soloDoubleEveryHand || !workState.waveSoloDoubleUsed) && workState.bossHp > 0) {
           soloDoubledThisHand = true;
           workState.waveSoloDoubleUsed = true;
-          fireRetrig();
-          runSlotStrike(i, { isRetrigger: true });
+          const extraHits = workState.heroPassive.evoFx.soloExtraStrikes || 1;
+          for (let sh = 0; sh < extraHits && workState.bossHp > 0; sh++) {
+            fireRetrig();
+            runSlotStrike(i, { isRetrigger: true });
+          }
           if (!isDryRun) bv.evoProcs.add('独行连斩·Ⅲ');
         }
         // 主将 07 进化：本波首击引燃剧毒
