@@ -1347,7 +1347,7 @@
       // Update menu popover items
       const mDaily = $('v17-m-daily');
       if (mDaily) {
-        if (!d.dailyCheckedIn) { mDaily.textContent = '每日签到 (领 3~10 碎片)'; mDaily.disabled = false; }
+        if (!d.dailyCheckedIn) { mDaily.textContent = '每日签到 (领 5~10 碎片)'; mDaily.disabled = false; }
         else if (!d.dailyCheckinDoubled) { mDaily.textContent = `签到翻倍 (+${d.dailyCheckinBase}碎片)`; mDaily.disabled = false; }
         else { mDaily.textContent = '今日已签到'; mDaily.disabled = true; }
       }
@@ -1448,7 +1448,7 @@
       $('meta-orbs-badge').innerHTML = `${pxIcon('orb')} 宝珠 <b>${d.orbs}</b> · 碎片 ${d.shards || 0}/10`;
       const dailyBtn = $('btn-meta-daily-ad');
       if (!d.dailyCheckedIn) {
-        dailyBtn.innerHTML = `${pxIcon('gold')} 每日签到 (领 3~10 碎片)`;
+        dailyBtn.innerHTML = `${pxIcon('gold')} 每日签到 (领 5~10 碎片)`;
         dailyBtn.disabled = false;
       } else if (!d.dailyCheckinDoubled) {
         dailyBtn.innerHTML = `${pxIcon('play')} 签到翻倍 (+${d.dailyCheckinBase}碎片)`;

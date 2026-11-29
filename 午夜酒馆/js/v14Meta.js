@@ -9,14 +9,14 @@
   const HEROES_META = [
     { id: 'hero_01', code: '01', codename: 'CRIMSON BLADE', group: '基础主力', accent: '#ffd966', accent2: '#ff5c8a', uiAccent: '#b8323f', portrait: './assets/heroes/hero_01.webp?v=252', cutout: './assets/heroes/cutout/hero_01.webp?v=278', slicePos: '50% 20%', avatarPos: '50% 22%', name: '英雄01 · 标准',     cost: 0,  unitId: 'f1_spellbladeadept', desc: '8 张初始牌组、手牌上限 6、每波 2 次换牌，无特殊效果。' },
     { id: 'hero_02', code: '02', codename: 'AEGIS MAIDEN',  group: '基础主力', accent: '#6be5ff', accent2: '#3a88ff', uiAccent: '#5fb6d6', portrait: './assets/heroes/hero_02.webp?v=252', cutout: './assets/heroes/cutout/hero_02.webp?v=278', slicePos: '48% 20%', avatarPos: '48% 22%', name: '英雄02 · 护盾',     cost: 12, unitId: 'f1_3rdgeneral',      desc: '每波开局 +15 护盾，小队血量上限 +15。', startShield: 15, maxHpBonus: 15 },
-    { id: 'hero_03', code: '03', codename: 'PHANTOM DEAL',  group: '基础主力', accent: '#4ef0c4', accent2: '#38a6e8', uiAccent: '#2f8a64', portrait: './assets/heroes/hero_03.webp?v=252', cutout: './assets/heroes/cutout/hero_03.webp?v=278', slicePos: '50% 22%', avatarPos: '50% 28%', name: '英雄03 · 换牌+1',   cost: 16, unitId: 'f2_altgeneral',      desc: '每波换牌次数 +1，过波赏金 -1G。', extraDiscards: 1, rewardDelta: -1 },
-    { id: 'hero_05', code: '04', codename: 'LONE ECLIPSE',  group: '基础主力', accent: '#ff7a52', accent2: '#ffd24c', uiAccent: '#d0782a', portrait: './assets/heroes/hero_05.webp?v=252', cutout: './assets/heroes/cutout/hero_05.webp?v=278', slicePos: '52% 20%', avatarPos: '55% 26%', name: '英雄05 · 孤狼',     cost: 20, unitId: 'f5_rancour',         desc: '场上每空 1 个出战位，全队伤害 ×1.25。', emptySlotExtraMult: 1.25 },
-    { id: 'hero_07', code: '05', codename: 'VENOM ROSE',    group: '基础主力', accent: '#7ef28a', accent2: '#a855f0', uiAccent: '#7a4fc2', portrait: './assets/heroes/hero_07.jpg?v=260',  cutout: './assets/heroes/cutout/hero_07.webp?v=278', slicePos: '50% 18%', avatarPos: '52% 24%', name: '英雄07 · 挂毒',     cost: 25, unitId: 'f4_blacksolus',      desc: '每波开局给 Boss 挂 6 层【剧毒】。', startBossPoison: 6 },
-    { id: 'hero_08', code: '06', codename: 'RUNE WEAVER',   group: '基础主力', accent: '#c97dff', accent2: '#ff7aa8', uiAccent: '#9b7fd4', portrait: './assets/heroes/hero_08.webp?v=252', cutout: './assets/heroes/cutout/hero_08.webp?v=278', slicePos: '52% 20%', avatarPos: '56% 26%', name: '英雄08 · 铭文',     cost: 35, unitId: 'f3_grandmasternoshrak',desc: '铭文匣便宜 2G，招募包 40% 概率自带随机铭文。', inscriptionDiscount: 2, bonusHeroInscripRate: 0.40 },
-    { id: 'hero_09', code: '07', codename: 'VAULT KEEPER',  group: '基础主力', accent: '#ffe066', accent2: '#6be5ff', uiAccent: '#2f7fb8', portrait: './assets/heroes/hero_09.webp?v=252', cutout: './assets/heroes/cutout/hero_09.webp?v=278', slicePos: '50% 20%', avatarPos: '48% 26%', name: '英雄09 · 6秘宝槽',  cost: 40, unitId: 'f1_altgeneral',      desc: '秘宝槽上限 +1（共 6 槽）。', extraRelicSlots: 1 },
-    { id: 'hero_10', code: '08', codename: 'ABYSS CROWN',   group: '基础主力', accent: '#ff5286', accent2: '#c97dff', uiAccent: '#8e2f5a', portrait: './assets/heroes/hero_10.webp?v=252', cutout: './assets/heroes/cutout/hero_10.webp?v=278', slicePos: '50% 20%', avatarPos: '52% 24%', name: '英雄10 · 开局S秘宝',cost: 50, unitId: 'f4_reaperninemoons', desc: '开局自带 1 件随机 S/SSS 秘宝，小队血量上限降至 80。', startHighRelic: true, maxHpBonus: -20 },
-    { id: 'hero_04', code: '09', codename: 'GILDED QUEEN',  group: '基础主力', accent: '#f5b841', accent2: '#fff2a6', uiAccent: '#b07a3a', portrait: './assets/heroes/hero_04.webp?v=252', cutout: './assets/heroes/cutout/hero_04.webp?v=278', slicePos: '50% 20%', avatarPos: '52% 24%', name: '英雄04 · 经济',     cost: 55, unitId: 'f3_allomancer',      desc: '开局 12G（原 6G），每波利息上限提至 8G。', startGold: 12, maxInterest: 8 },
-    { id: 'hero_06', code: '10', codename: 'ECHO DANCER',   group: '基础主力', accent: '#ff8c42', accent2: '#ff5286', uiAccent: '#c9577f', portrait: './assets/heroes/hero_06.jpg?v=260',  cutout: './assets/heroes/cutout/hero_06.webp?v=278', slicePos: '50% 18%', avatarPos: '36% 28%', name: '英雄06 · 3号复读',  cost: 65, unitId: 'f2_grandmasterzendo',desc: '每手 3 号位首次出手后，2 号位额外再出手 1 次。', slot3TriggersSlot2: true }
+    { id: 'hero_03', code: '03', codename: 'PHANTOM DEAL',  group: '基础主力', accent: '#4ef0c4', accent2: '#38a6e8', uiAccent: '#2f8a64', portrait: './assets/heroes/hero_03.webp?v=252', cutout: './assets/heroes/cutout/hero_03.webp?v=278', slicePos: '50% 22%', avatarPos: '50% 28%', name: '英雄03 · 换牌+1',   cost: 20, unitId: 'f2_altgeneral',      desc: '每波换牌次数 +1，过波赏金 -1G。', extraDiscards: 1, rewardDelta: -1 },
+    { id: 'hero_05', code: '04', codename: 'LONE ECLIPSE',  group: '基础主力', accent: '#ff7a52', accent2: '#ffd24c', uiAccent: '#d0782a', portrait: './assets/heroes/hero_05.webp?v=252', cutout: './assets/heroes/cutout/hero_05.webp?v=278', slicePos: '52% 20%', avatarPos: '55% 26%', name: '英雄05 · 孤狼',     cost: 28, unitId: 'f5_rancour',         desc: '场上每空 1 个出战位，全队伤害 ×1.25。', emptySlotExtraMult: 1.25 },
+    { id: 'hero_07', code: '05', codename: 'VENOM ROSE',    group: '基础主力', accent: '#7ef28a', accent2: '#a855f0', uiAccent: '#7a4fc2', portrait: './assets/heroes/hero_07.jpg?v=260',  cutout: './assets/heroes/cutout/hero_07.webp?v=278', slicePos: '50% 18%', avatarPos: '52% 24%', name: '英雄07 · 挂毒',     cost: 36, unitId: 'f4_blacksolus',      desc: '每波开局给 Boss 挂 6 层【剧毒】。', startBossPoison: 6 },
+    { id: 'hero_08', code: '06', codename: 'RUNE WEAVER',   group: '基础主力', accent: '#c97dff', accent2: '#ff7aa8', uiAccent: '#9b7fd4', portrait: './assets/heroes/hero_08.webp?v=252', cutout: './assets/heroes/cutout/hero_08.webp?v=278', slicePos: '52% 20%', avatarPos: '56% 26%', name: '英雄08 · 铭文',     cost: 48, unitId: 'f3_grandmasternoshrak',desc: '铭文匣便宜 2G，招募包 40% 概率自带随机铭文。', inscriptionDiscount: 2, bonusHeroInscripRate: 0.40 },
+    { id: 'hero_09', code: '07', codename: 'VAULT KEEPER',  group: '基础主力', accent: '#ffe066', accent2: '#6be5ff', uiAccent: '#2f7fb8', portrait: './assets/heroes/hero_09.webp?v=252', cutout: './assets/heroes/cutout/hero_09.webp?v=278', slicePos: '50% 20%', avatarPos: '48% 26%', name: '英雄09 · 6秘宝槽',  cost: 60, unitId: 'f1_altgeneral',      desc: '秘宝槽上限 +1（共 6 槽）。', extraRelicSlots: 1 },
+    { id: 'hero_10', code: '08', codename: 'ABYSS CROWN',   group: '基础主力', accent: '#ff5286', accent2: '#c97dff', uiAccent: '#8e2f5a', portrait: './assets/heroes/hero_10.webp?v=252', cutout: './assets/heroes/cutout/hero_10.webp?v=278', slicePos: '50% 20%', avatarPos: '52% 24%', name: '英雄10 · 开局S秘宝',cost: 72, unitId: 'f4_reaperninemoons', desc: '开局自带 1 件随机 S/SSS 秘宝，小队血量上限降至 80。', startHighRelic: true, maxHpBonus: -20 },
+    { id: 'hero_04', code: '09', codename: 'GILDED QUEEN',  group: '基础主力', accent: '#f5b841', accent2: '#fff2a6', uiAccent: '#b07a3a', portrait: './assets/heroes/hero_04.webp?v=252', cutout: './assets/heroes/cutout/hero_04.webp?v=278', slicePos: '50% 20%', avatarPos: '52% 24%', name: '英雄04 · 经济',     cost: 85, unitId: 'f3_allomancer',      desc: '开局 12G（原 6G），每波利息上限提至 8G。', startGold: 12, maxInterest: 8 },
+    { id: 'hero_06', code: '10', codename: 'ECHO DANCER',   group: '基础主力', accent: '#ff8c42', accent2: '#ff5286', uiAccent: '#c9577f', portrait: './assets/heroes/hero_06.jpg?v=260',  cutout: './assets/heroes/cutout/hero_06.webp?v=278', slicePos: '50% 18%', avatarPos: '36% 28%', name: '英雄06 · 3号复读',  cost: 100, unitId: 'f2_grandmasterzendo',desc: '每手 3 号位首次出手后，2 号位额外再出手 1 次。', slot3TriggersSlot2: true }
   ];
 
   // 26 Preview-only Heroes (6 Backup + 20 Expansion) — strictly isolated from playable roster, runs, and preloader
@@ -65,20 +65,20 @@
     { id: 'discard', name: '主题包 · 换牌', cost: 0,  live: true,  desc: '免费开放 · 弃牌飞刀、弃牌加攻与免费追打' },
     { id: 'shield',  name: '主题包 · 盾反', cost: 0,  live: true,  desc: '免费开放 · 叠盾抗伤、借势蓄力与护盾反击' },
     { id: 'poison',  name: '主题包 · 剧毒', cost: 0,  live: true,  desc: '免费开放 · 叠毒翻倍、吞毒加攻与毒伤产金' },
-    { id: 'frost',   name: '主题包 · 极寒', cost: 15, live: true,  desc: '已实装 · 叠冰降攻、10 层冻结与碎冰爆发' },
-    { id: 'hand',    name: '主题包 · 留手', cost: 20, live: true,  desc: '已实装 · 留手增伤、场下追打与满手爆发' },
-    { id: 'summon',  name: '主题包 · 献祭', cost: 30, live: true,  desc: '已实装 · 吞噬继承、空位招剑灵与退场爆发' },
-    { id: 'blood',   name: '主题包 · 燃血', cost: 35, live: true,  desc: '已实装 · 扣血换伤、残血再动与锁血反杀' },
-    { id: 'dice',    name: '主题包 · 赌博', cost: 45, live: true,  desc: '已实装 · 抛币掷骰、灌铅改命与押金再动' }
+    { id: 'frost',   name: '主题包 · 极寒', cost: 18, live: true,  desc: '已实装 · 叠冰降攻、10 层冻结与碎冰爆发' },
+    { id: 'hand',    name: '主题包 · 留手', cost: 30, live: true,  desc: '已实装 · 留手增伤、场下追打与满手爆发' },
+    { id: 'summon',  name: '主题包 · 献祭', cost: 42, live: true,  desc: '已实装 · 吞噬继承、空位招剑灵与退场爆发' },
+    { id: 'blood',   name: '主题包 · 燃血', cost: 55, live: true,  desc: '已实装 · 扣血换伤、残血再动与锁血反杀' },
+    { id: 'dice',    name: '主题包 · 赌博', cost: 70, live: true,  desc: '已实装 · 抛币掷骰、灌铅改命与押金再动' }
   ];
 
   const ASCENSIONS = [
     { lv: 0, name: '标准难度', firstClearOrbs: 0,  hpMult: 1.0,  dmgMult: 1.0,  rerollCost: 3, handDelta: 0,  discardDelta: 0,  desc: '标准 8 波平衡体验。' },
-    { lv: 1, name: '进阶 1',   firstClearOrbs: 5,  hpMult: 1.20, dmgMult: 1.0,  rerollCost: 3, handDelta: 0,  discardDelta: 0,  desc: 'Boss 血量 +20%（首通赠 +5 宝珠）。' },
-    { lv: 2, name: '进阶 2',   firstClearOrbs: 8,  hpMult: 1.25, dmgMult: 1.0,  rerollCost: 4, handDelta: 0,  discardDelta: 0,  desc: '血量 +25% · 商店刷新涨至 4G（首通赠 +8 宝珠）。' },
-    { lv: 3, name: '进阶 3',   firstClearOrbs: 10, hpMult: 1.30, dmgMult: 1.15, rerollCost: 4, handDelta: 0,  discardDelta: 0,  desc: '血量 +30% · Boss 攻击 +15%（首通赠 +10 宝珠）。' },
-    { lv: 4, name: '进阶 4',   firstClearOrbs: 12, hpMult: 1.35, dmgMult: 1.15, rerollCost: 4, handDelta: -1, discardDelta: 0,  desc: '手牌上限 6→5 张（首通赠 +12 宝珠）。' },
-    { lv: 5, name: '进阶 5',   firstClearOrbs: 15, hpMult: 1.45, dmgMult: 1.20, rerollCost: 4, handDelta: -1, discardDelta: -1, desc: '基础换牌 2→1 次 · 终极挑战（首通赠 +15 宝珠）。' }
+    { lv: 1, name: '进阶 1',   firstClearOrbs: 3,  hpMult: 1.20, dmgMult: 1.0,  rerollCost: 3, handDelta: 0,  discardDelta: 0,  desc: 'Boss 血量 +20%（首通赠 +3 宝珠）。' },
+    { lv: 2, name: '进阶 2',   firstClearOrbs: 4,  hpMult: 1.25, dmgMult: 1.0,  rerollCost: 4, handDelta: 0,  discardDelta: 0,  desc: '血量 +25% · 商店刷新涨至 4G（首通赠 +4 宝珠）。' },
+    { lv: 3, name: '进阶 3',   firstClearOrbs: 5,  hpMult: 1.30, dmgMult: 1.15, rerollCost: 4, handDelta: 0,  discardDelta: 0,  desc: '血量 +30% · Boss 攻击 +15%（首通赠 +5 宝珠）。' },
+    { lv: 4, name: '进阶 4',   firstClearOrbs: 6,  hpMult: 1.35, dmgMult: 1.15, rerollCost: 4, handDelta: -1, discardDelta: 0,  desc: '手牌上限 6→5 张（首通赠 +6 宝珠）。' },
+    { lv: 5, name: '进阶 5',   firstClearOrbs: 8,  hpMult: 1.45, dmgMult: 1.20, rerollCost: 4, handDelta: -1, discardDelta: -1, desc: '基础换牌 2→1 次 · 终极挑战（首通赠 +8 宝珠）。' }
   ];
 
   function todayKey() {
@@ -87,14 +87,15 @@
   }
 
   // ─── Meta economy (tuned for an ad-funded free launch) ───────────────────
-  // Front-loaded: the first unlock lands on day one, the curve then climbs so
-  // unlocking everything is a ~6-week goal (~3 weeks for players who watch the
-  // settlement ×2 ad). Validate with: node sim/cli.js economy
+  // Front-loaded: the first unlock lands on day one, the curve then climbs
+  // steeply so unlocking everything is a ~3-month goal at 5 runs/day (~7 weeks
+  // for players who watch the settlement ×2 ad, ~5 weeks for strong players who
+  // do). Validate with: node sim/cli.js economy
   const ECONOMY = {
     SHARDS_PER_ORB: 10,
-    SHARDS_PER_WAVE: 3,      // per wave cleared, win or lose
-    CLEAR_BONUS: 15,         // extra for clearing all 8 waves
-    ASC_BONUS_PER_LV: 0.2,   // +20% run shards per difficulty level
+    SHARDS_PER_WAVE: 2,      // per wave cleared, win or lose
+    CLEAR_BONUS: 10,         // extra for clearing all 8 waves
+    ASC_BONUS_PER_LV: 0.1,   // +10% run shards per difficulty level
     DAILY_FIRST_RUN: 10,     // first finished run of the day
     CHECKIN_MIN: 5,
     CHECKIN_MAX: 10
@@ -372,7 +373,6 @@
       this.save();
     }
 
-    // 2 shards/wave + 4 clear bonus => W8 = 20 shards (2 orbs; 4 orbs with ad!)
     // Run reward: per wave cleared (losing still pays), a clear bonus, and a
     // difficulty multiplier. bonusMult is the random-themes +25%.
     calcRunShards(wavesCleared, clearedAll, bonusMult = 1.0, ascLv = 0) {

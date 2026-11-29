@@ -425,12 +425,25 @@ async function cmdEconomy(args) {
   const total = unlockables.reduce((a, u) => a + u.cost, 0);
   const RAMP = Number(args.ramp || 30);       // runs until a player plays like the expert AI
   const AD_RATE = Number(args['ad-rate'] || 0.8); // share of settlements an ad watcher doubles
-  const ACH = 115;                              // one-time achievement shards, earned over the first week
+  const ACH = 115;                              // one-time achievement shards (v14TapBridge.js), earned over the first week
+  const TUTORIAL = 10;                          // one-time tutorial reward (shards)
+  // Difficulty first-clear orbs: approximated as "level L is first cleared once the
+  // player has banked 2·L expected standard clears" (harder levels need practice).
+  const ASC = (G.META.ASCENSIONS || []).filter((a) => a.firstClearOrbs > 0).map((a) => ({ need: 2 * a.lv, orbs: a.firstClearOrbs }));
 
-  const walk = (runsPerDay, ads) => {
-    let shards = 0;
+  // Strong human player (assumed, not simulated): 60% clears, ~6.4 waves a run
+  // (65% / 6.6 with revive + reroll ads). The expert AI clears far less often.
+  const PRO = { win: 0.60, waves: 6.4 };
+  const PRO_ADS = { win: 0.65, waves: 6.6 };
+  for (const p of [PRO, PRO_ADS]) {
+    p.avg = p.waves * EC.SHARDS_PER_WAVE + p.win * EC.CLEAR_BONUS;
+  }
+  const walk = (runsPerDay, ads, pro = false) => {
+    let shards = TUTORIAL;
     let orbs = 10;
     let played = 0;
+    let wins = 0;
+    const ascLeft = ASC.slice();
     const left = unlockables.slice();
     const got = [];
     for (let day = 1; day <= 400 && left.length; day++) {
@@ -439,9 +452,13 @@ async function cmdEconomy(args) {
       if (day <= 7) shards += ACH / 7;
       for (let k = 0; k < runsPerDay; k++) {
         const w = Math.min(1, played / RAMP);
-        const nov = ads ? B.noviceAds.avg : B.novice.avg;
-        const exp = ads ? B.expertAds.avg : B.expert.avg;
+        const nb = ads ? B.noviceAds : B.novice;
+        const eb = pro ? (ads ? PRO_ADS : PRO) : (ads ? B.expertAds : B.expert);
+        const nov = nb.avg;
+        const exp = eb.avg;
         let gain = nov * (1 - w) + exp * w;
+        wins += nb.win * (1 - w) + eb.win * w;
+        while (ascLeft.length && wins >= ascLeft[0].need) orbs += ascLeft.shift().orbs;
         if (ads) gain *= 1 + AD_RATE;
         if (k === 0) gain += EC.DAILY_FIRST_RUN;
         shards += gain;
@@ -455,21 +472,21 @@ async function cmdEconomy(args) {
       }
     }
     const at = (n) => (got[n - 1] ? `第 ${got[n - 1].day} 天（第 ${got[n - 1].run} 局）` : '400 天内未达成');
-    return { first: at(1), half: at(Math.ceil(unlockables.length / 2)), all: at(unlockables.length), got };
+    return { first: at(1), third: at(3), half: at(Math.ceil(unlockables.length / 2)), all: at(unlockables.length), got };
   };
-  const profiles = [['轻度 · 每天 3 局', 3], ['常规 · 每天 5 局', 5]];
+  const profiles = [['轻度 · 每天 3 局', 3], ['常规 · 每天 5 局', 5], ['高手 · 每天 5 局', 5, true]];
   const rows = [];
-  for (const [label, n] of profiles) {
+  for (const [label, n, pro] of profiles) {
     for (const ads of [false, true]) {
-      const r = walk(n, ads);
-      rows.push([`${label}${ads ? ' · 看广告' : ''}`, r.first, r.half, r.all]);
+      const r = walk(n, ads, pro);
+      rows.push([`${label}${ads ? ' · 看广告' : ''}`, r.first, r.third, r.half, r.all]);
     }
   }
   const md = [
     '# 局外经济节奏推算',
     '',
     `每批 ${runs} 局 · 英雄01 · 标准难度 · 三个免费流派。碎片公式：每过一波 ${EC.SHARDS_PER_WAVE}，通关 +${EC.CLEAR_BONUS}，每日首局 +${EC.DAILY_FIRST_RUN}，签到 ${EC.CHECKIN_MIN}~${EC.CHECKIN_MAX}，${EC.SHARDS_PER_ORB} 碎片 = 1 宝珠。`,
-    `玩家模型：前 ${RAMP} 局从新手 AI 线性过渡到老手 AI；看广告的玩家 ${Math.round(AD_RATE * 100)}% 的结算会翻倍，签到也翻倍，并能用 1 次复活和 1 次保底刷新。成就 ${ACH} 碎片在第一周内拿完。`,
+    `玩家模型：前 ${RAMP} 局从新手 AI 线性过渡到老手 AI；看广告的玩家 ${Math.round(AD_RATE * 100)}% 的结算会翻倍，签到也翻倍，并能用 1 次复活和 1 次保底刷新。成就 ${ACH} 碎片在第一周内拿完；教程 ${TUTORIAL} 碎片；进阶首通宝珠 ${ASC.map((a) => a.orbs).join('/')}（按累计通关 ${ASC.map((a) => a.need).join('/')} 次估算拿到）。只按标准难度算局内碎片，不含随机流派 +25% 和难度加成。高手档是假设值（通关 60%、平均过 6.4 波，看广告 65% / 6.6 波），不是模拟结果。`,
     '',
     '| 批次 | 平均过波 | 通关率 | 每局碎片 |',
     '|---|---|---|---|',
@@ -478,8 +495,8 @@ async function cmdEconomy(args) {
     '',
     `待解锁 ${unlockables.length} 项，合计 ${total} 宝珠：${unlockables.map((u) => u.cost).join(' / ')}`,
     '',
-    '| 玩家 | 第一个解锁 | 解锁一半 | 全部解锁 |',
-    '|---|---|---|---|',
+    '| 玩家 | 第一个解锁 | 第三个解锁 | 解锁一半 | 全部解锁 |',
+    '|---|---|---|---|---|',
     ...rows.map((r) => `| ${r.join(' | ')} |`)
   ].join('\n');
   console.log(md);
