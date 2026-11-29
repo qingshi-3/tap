@@ -498,8 +498,11 @@
 .item-card .item-card-icon { width: 58px; height: 58px; object-fit: contain; image-rendering: pixelated; margin: 4px 0 3px; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.5)); }
 .item-card .v14-card-perk {
   white-space: normal !important; height: auto !important; max-height: none !important;
-  display: -webkit-box !important; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden !important;
-  text-overflow: clip !important; line-height: 1.35 !important; padding: 3px 6px !important; text-align: center;
+  flex: 1 1 auto !important;
+  display: flex !important; align-items: center !important; justify-content: center !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  font-size: 11px !important; line-height: 1.34 !important; padding: 4px 6px !important; text-align: center;
 }
 
 /* packs: collector-grade gilded foil booster packs */
@@ -857,3 +860,240 @@
   border-color: color-mix(in srgb, var(--tc) 78%, #fff0c2) !important;
 }
 .frame-float .camp-rslot-stat { bottom: -6px; }
+
+/* ─── 16-fight chapter/outpost + mixed goods + contract shop layout ─── */
+.camp-vs-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+.camp-skip-btn {
+  --tag-col: #ffd966;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 10px;
+  font: inherit;
+  cursor: pointer;
+  color: #f6ebd6;
+  background: linear-gradient(180deg, rgba(28, 22, 18, 0.94), rgba(14, 11, 9, 0.96));
+  border: 1px solid color-mix(in srgb, var(--tag-col) 62%, #d4ae68);
+  box-shadow: inset 0 1px 0 rgba(255, 245, 210, 0.16), 0 3px 0 #07050c;
+  transition: transform 0.12s, filter 0.12s;
+}
+.camp-skip-btn:hover { filter: brightness(1.16); transform: translateY(-1px); }
+.camp-skip-btn:active { transform: translateY(2px); }
+.camp-skip-top { font-size: 12.5px; color: var(--tag-col); letter-spacing: 0.5px; text-shadow: 0 1px 0 #07050c; }
+.camp-skip-sub { font-size: 10.5px; color: #cfc3ad; }
+
+/* 4-column goods shelf when 扩充货架 contract is owned */
+.camp-relics-row.cols-4 { gap: 6px; }
+.camp-relics-row.cols-4 .camp-relic,
+.camp-relics-row.cols-4 .relic-altar,
+.camp-relics-row.cols-4 .relic-plate { width: 148px; }
+.camp-relics-row.cols-4 .relic-altar canvas.lv-fx { width: 144px; }
+.camp-relics-row.cols-4 .relic-name { font-size: 13.5px; }
+.camp-relics-row.cols-4 .relic-perk { font-size: 10.5px; }
+
+/* Slot upgrade standing card inside the mixed goods shelf — frameless floating altar matching relics! */
+.camp-goods-slot .slot-altar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  box-shadow: none;
+}
+.slot-altar-crest {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, color-mix(in srgb, var(--slot-col) 36%, rgba(18, 14, 10, 0.82)) 0%, rgba(12, 9, 7, 0.72) 64%, transparent 78%);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--slot-col) 78%, #fff0c2), 0 0 22px color-mix(in srgb, var(--slot-col) 40%, transparent), 0 5px 0 rgba(0, 0, 0, 0.55);
+  animation: relicFloat 3.2s ease-in-out infinite;
+}
+.slot-altar-svg { width: 48px; height: 48px; display: block; image-rendering: pixelated; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.65)); }
+.slot-altar-lv {
+  margin-top: 8px;
+  padding: 1px 10px;
+  font-size: 11px;
+  color: #fff3cf;
+  background: rgba(10, 8, 6, 0.84);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--slot-col) 65%, #d4ae68), 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+.relic-tier-pill.slot-pill {
+  background: var(--slot-col, #7ef28a);
+  color: #0e0a07;
+}
+.relic-half-pill {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  padding: 2px 6px;
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #1a0d05;
+  background: linear-gradient(180deg, #ffe98a, #f2a93b);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+}
+.price-orig {
+  font-size: 10.5px;
+  color: rgba(24, 16, 6, 0.55);
+  margin-right: 3px;
+}
+
+/* Upgrade pack & big/free pack variants */
+.camp-pack.upgrade { --pk1: #165e36; --pk2: #0a2a18; --pk-hi: #8cf59a; --pk-rim: #b8ffbf; }
+.camp-pack.is-big .camp-pack-face {
+  box-shadow:
+    inset 0 0 0 2px #0a0806,
+    inset 0 0 0 3.5px #ffe58f,
+    inset 0 0 0 5px #140b08,
+    inset 0 0 14px rgba(255, 224, 128, 0.25),
+    inset 0 -18px 24px rgba(0, 0, 0, 0.55);
+}
+.camp-pack.is-free .camp-pack-count {
+  color: #161006;
+  background: linear-gradient(180deg, #ffe98a, #e2b24e);
+}
+
+/* Contract slot (Boss shops — frameless floating icon + obsidian-gold plate) */
+.camp-group.contract { flex: 1; min-width: 0; padding: 0 0 14px; display: flex; }
+.camp-contract {
+  --c-col: #ffd966;
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0;
+  font: inherit;
+  color: var(--c-bone);
+  text-align: center;
+  cursor: pointer;
+  border: 0;
+  background: none;
+  transition: transform 0.14s cubic-bezier(.3, 1.5, .5, 1), filter 0.14s;
+}
+.camp-contract:hover:not(:disabled) { transform: translateY(-6px); filter: brightness(1.1); }
+.camp-contract.poor .camp-contract-altar, .camp-contract.poor .camp-contract-plate { filter: saturate(0.55) brightness(0.8); }
+.camp-contract.sold { opacity: 0.35; filter: grayscale(1); cursor: default; }
+.camp-contract-altar {
+  width: 100%;
+  height: 120px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.camp-contract-icon {
+  width: 84px;
+  height: 84px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--c-col) 34%, transparent) 0%, color-mix(in srgb, var(--c-col) 10%, transparent) 54%, transparent 76%);
+  animation: relicFloat 3.4s ease-in-out infinite;
+}
+.camp-contract-img {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 5px 0 rgba(0, 0, 0, 0.65)) drop-shadow(0 0 16px color-mix(in srgb, var(--c-col) 48%, transparent));
+}
+.camp-contract-plate {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 8px 12px 7px;
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 244, 214, 0.02) 0 1px, transparent 1px 8px),
+    linear-gradient(180deg, #241c15 0%, #15100d 62%, #0e0b09 100%);
+  box-shadow:
+    inset 0 0 0 1.5px #090706,
+    inset 0 0 0 2.5px rgba(212, 174, 104, 0.42),
+    inset 0 2px 0 2px color-mix(in srgb, var(--c-col) 80%, #ffe7a8),
+    0 5px 12px rgba(0, 0, 0, 0.58);
+}
+.camp-contract-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 11px;
+}
+.camp-contract-tag {
+  padding: 1px 6px;
+  background: var(--c-col);
+  color: #140e08;
+  font-weight: 900;
+}
+.camp-contract-once { color: #d8c9ac; }
+.camp-contract-name { font-size: 17px; color: #fff5de; text-shadow: 0 2px 0 #080605; line-height: 1.15; }
+.camp-contract-short { font-size: 12.5px; color: var(--c-col); font-weight: 700; }
+.camp-contract-desc { font-size: 11px; line-height: 1.35; color: #cfc4b0; }
+.camp-contract-foot { width: 100%; display: flex; justify-content: center; padding-top: 4px; border-top: 1px solid rgba(212, 174, 104, 0.18); }
+
+.camp-contract-locked { cursor: default; }
+.camp-contract-locked:hover { transform: none !important; filter: none !important; }
+.camp-contract-seal {
+  width: 72px;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.72;
+}
+.camp-contract-seal svg { width: 64px; height: 64px; }
+.camp-contract-plate.is-locked {
+  box-shadow:
+    inset 0 0 0 1.5px #090706,
+    inset 0 0 0 2.5px rgba(212, 174, 104, 0.24),
+    0 5px 12px rgba(0, 0, 0, 0.5);
+}
+.camp-contract-tag.is-dim {
+  background: rgba(212, 174, 104, 0.25);
+  color: #e2cfa8;
+}
+.camp-ci-owned {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(212, 174, 104, 0.16);
+}
+.camp-ci-chip {
+  padding: 1px 6px;
+  font-size: 10.5px;
+  background: rgba(12, 10, 8, 0.85);
+  border: 1px solid rgba(212, 174, 104, 0.4);
+}
+.pr-slot-emblem {
+  width: 60px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pr-slot-emblem svg { width: 52px; height: 52px; }

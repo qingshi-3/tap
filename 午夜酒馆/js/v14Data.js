@@ -74,7 +74,7 @@
       desc: '永久移除 1 名队员（牌组至少保留 4 人）。' }
   ];
 
-  // === 4 Slot Upgrades (Replaces Poker Hand Level-Ups!) ===
+  // === 4 Slot Upgrades (Replaces Poker Hand Level-Ups; now single-purchase shop goods) ===
   const SLOT_UPGRADES = [
     { id: 'slot1', name: '1号位 · 先锋', cost: 4, color: '#78b7ff', short: '升级 +15攻 +12盾',
       desc: '每升 1 级：1 号位出手 +15 攻击、+12 护盾。' },
@@ -86,23 +86,120 @@
       desc: '每升 1 级：回合结束时留在手牌的队员永久 +6 攻击。' }
   ];
 
+  function getSlotUpgradeCost(slotId, currentLv = 1) {
+    const u = SLOT_UPGRADES.find((x) => x.id === slotId);
+    const base = u ? u.cost : 4;
+    return base + Math.max(0, (currentLv || 1) - 1);
+  }
+
+  // === 5 Shop Booster Packs (random 2 per shop, chapter-weighted) ===
   const PACKS = [
     {
-      id: 'pack_hero', name: '稀客招募包', subtitle: '4选1 招募队员', cost: 4, count: 4,
+      id: 'pack_hero', kind: 'hero', size: 'normal', name: '普通招募包', subtitle: '4选1 招募队员', cost: 4, count: 4,
       icon: 'icon-c73309688fafee8ff6bcb5cd', accent: '#6be5ff', glow: '#369cff', burstVfx: 'fx_f6_winterswake',
       desc: '4 选 1 招募队员加入牌组（概率自带随机铭文）。'
     },
     {
-      id: 'pack_inscription', name: '铭文匣', subtitle: '3选1 强化铭文', cost: 4, count: 3,
+      id: 'pack_hero_deluxe', kind: 'hero', size: 'big', name: '精选招募包', subtitle: '6选1 招募队员', cost: 6, count: 6,
+      icon: 'icon-c73309688fafee8ff6bcb5cd', accent: '#ffd966', glow: '#ff9c36', burstVfx: 'fx_f6_winterswake',
+      desc: '6 选 1 招募队员加入牌组（更多选项，更易凑齐核心）。'
+    },
+    {
+      id: 'pack_inscription', kind: 'inscription', size: 'normal', name: '普通铭文匣', subtitle: '3选1 强化铭文', cost: 4, count: 3,
       icon: 'icon-0d75e9fcb8c79b6b313ec227', accent: '#df7dff', glow: '#a93dff', burstVfx: 'fx_f4_shadownova',
       desc: '3 选 1 铭文强化队员：双连印、玻璃刃、贪财徽、铁壁甲、克隆或驱逐。'
+    },
+    {
+      id: 'pack_inscription_big', kind: 'inscription', size: 'big', name: '大铭文匣', subtitle: '5选1 强化铭文', cost: 6, count: 5,
+      icon: 'icon-0d75e9fcb8c79b6b313ec227', accent: '#ff9ee8', glow: '#c84dff', burstVfx: 'fx_f4_shadownova',
+      desc: '5 选 1 铭文强化队员，几乎覆盖全铭文池，后期精修利器。'
+    },
+    {
+      id: 'pack_upgrade', kind: 'upgrade', size: 'normal', name: '强化包', subtitle: '2选1 站位强化', cost: 4, count: 2,
+      icon: 'icon-466a5b65794d8ccb2a0b2c48', accent: '#7ef28a', glow: '#38c76a', burstVfx: 'fx_f6_winterswake',
+      desc: '从随机 2 个站位强化中 2 选 1，立刻提升对应站位等级。'
     }
   ];
 
-  // === 8 Recalibrated Active Mirror-Lake Bosses (GPT Fix #1) ===
+  // Chapter-based pack weights: early favors recruit, late favors inscription
+  function getPackWeightsForChapter(chapter = 1) {
+    if (chapter <= 2) {
+      return { pack_hero: 52, pack_hero_deluxe: 12, pack_inscription: 16, pack_inscription_big: 4, pack_upgrade: 16 };
+    }
+    if (chapter <= 5) {
+      return { pack_hero: 26, pack_hero_deluxe: 18, pack_inscription: 22, pack_inscription_big: 14, pack_upgrade: 20 };
+    }
+    return { pack_hero: 12, pack_hero_deluxe: 18, pack_inscription: 24, pack_inscription_big: 26, pack_upgrade: 20 };
+  }
+
+  function rollShopPackIds(chapter = 1, guaranteeRecruit = false) {
+    const weights = getPackWeightsForChapter(chapter);
+    const entries = PACKS.map((p) => ({ id: p.id, w: weights[p.id] || 10 }));
+    const totalW = entries.reduce((s, e) => s + e.w, 0);
+    const pickOne = () => {
+      let r = Math.random() * totalW;
+      for (const e of entries) {
+        r -= e.w;
+        if (r <= 0) return e.id;
+      }
+      return entries[0].id;
+    };
+    const res = [];
+    if (guaranteeRecruit) {
+      res.push(Math.random() < 0.8 ? 'pack_hero' : 'pack_hero_deluxe');
+    } else {
+      res.push(pickOne());
+    }
+    res.push(pickOne());
+    return res;
+  }
+
+  // === 5 Tavern Contracts (Balatro Vouchers — Boss-shop only, max 1 purchase per run) ===
+  const CONTRACTS = [
+    { id: 'c_extra_shelf',      name: '扩充货架',   cost: 9,  color: '#ffd966', icon: 'icon-869de204d8fbc7464e607644',
+      short: '商品格 +1',     desc: '每家商店的货架商品格永久 +1（3 格 → 4 格），本局立即生效。' },
+    { id: 'c_regular_discount', name: '熟客折扣',   cost: 8,  color: '#6be5ff', icon: 'icon-d7fb4a7519b997571b4ff455',
+      short: '刷新基础价 -1G', desc: '商店刷新基础价格永久 -1G（最低 1G），本局立即生效。' },
+    { id: 'c_compound_ledger',  name: '复利账本',   cost: 9,  color: '#7ef28a', icon: 'icon-e4ce3c3a0cb7e1c7a1cc0927',
+      short: '利息上限 +2G',   desc: '每场战斗结算的金币利息上限永久 +2G（如 5G → 7G）。' },
+    { id: 'c_thick_pack',       name: '加厚包装',   cost: 8,  color: '#df7dff', icon: 'icon-c73309688fafee8ff6bcb5cd',
+      short: '卡包选项 +1',    desc: '本局开启任意卡包时，可选牌数永久 +1。' },
+    { id: 'c_relic_cabinet',    name: '秘宝陈列柜', cost: 10, color: '#ff8a6b', icon: 'icon-585d48d205e145d530bfa722',
+      short: '秘宝槽 +1',      desc: '可同时装备的秘宝上限永久 +1，立即生效。' }
+  ];
+
+  // === 4 Outpost Skip Tags ===
+  const SKIP_TAGS = [
+    { id: 'tag_big_pack',   name: '大包券', color: '#df7dff', short: '下家店送免费大卡包',
+      desc: '下家商店免费赠送 1 个精选招募包或大铭文匣（0G 开启）。' },
+    { id: 'tag_half_relic', name: '半价券', color: '#ffd966', short: '下家店秘宝半价',
+      desc: '下家商店随机 1 件秘宝半价出售。' },
+    { id: 'tag_cash',       name: '现金',   color: '#7ef28a', short: '立即 +8G',
+      desc: '跳过前哨战并立即获得 +8G 军资。' },
+    { id: 'tag_reroll',     name: '刷新券', color: '#6be5ff', short: '下家店免费刷新 2 次',
+      desc: '下家商店获得 2 次免费刷新机会。' }
+  ];
+
+  function rollSkipTag() {
+    return SKIP_TAGS[Math.floor(Math.random() * SKIP_TAGS.length)];
+  }
+
+  // === 8 Outpost Enemies (Graded Duelyst units: Ch1-2 档1, Ch3-4 档2, Ch5-6 档3, Ch7-8 档4) ===
+  const OUTPOST_POOL = [
+    { id: 'o_spellblade', unitId: 'f1_ranged',                     name: '巡逻弓手', title: '前哨斥候', trait: '常规突袭', vfx: 'pfx_heavy_cleave',    pattern: ['heavy', 'heavy', 'heavy', 'heavy'] },
+    { id: 'o_sparrow',    unitId: 'f2_caster',                     name: '绯衣术士', title: '前哨斥候', trait: '常规突袭', vfx: 'pfx_zap_hit',         pattern: ['heavy', 'heavy', 'heavy', 'heavy'] },
+    { id: 'o_allomancer', unitId: 'neutral_mercarchonspellbinder', name: '金翼缚法者', title: '前哨卫兵', trait: '常规突袭', vfx: 'pfx_flame_pillar',    pattern: ['heavy', 'heavy', 'heavy', 'heavy'] },
+    { id: 'o_reaper',     unitId: 'neutral_mercgambitgirl',        name: '红巾游侠', title: '前哨伏兵', trait: '常规突袭', vfx: 'pfx_blood_claws',     pattern: ['heavy', 'heavy', 'heavy', 'heavy'] },
+    { id: 'o_rancour',    unitId: 'f5_primordialgazer',            name: '原初凝视者', title: '前哨精锐', trait: '常规突袭', vfx: 'pfx_acid_splash',     pattern: ['heavy', 'heavy', 'heavy', 'heavy'] },
+    { id: 'o_seraphim',   unitId: 'f6_frostdrake',                 name: '晶棘霜龙', title: '前哨精锐', trait: '常规突袭', vfx: 'pfx_ice_spikes',      pattern: ['heavy', 'heavy', 'heavy', 'heavy'] },
+    { id: 'o_solus',      unitId: 'neutral_mercflamebloodwarlock', name: '焰骨术师', title: '前哨统领', trait: '常规突袭', vfx: 'pfx_shadow_tendrils', pattern: ['heavy', 'heavy', 'heavy', 'heavy'] },
+    { id: 'o_crusader',   unitId: 'neutral_monsterdancingblades',  name: '悬刃构装', title: '终末前哨', trait: '常规突袭', vfx: 'pfx_dark_explosion',  pattern: ['heavy', 'heavy', 'heavy', 'heavy'] }
+  ];
+
+  // === 8 Recalibrated Active Mirror-Lake Bosses (All 档4–档5 Boss sprites) ===
   const BOSS_POOL = [
     { id: 'b_antiswarm',  unitId: 'boss_antiswarm',       name: '噬群巨魔',   title: '先锋',     trait: '高伤重击',          vfx: 'pfx_acid_splash',     pattern: ['heavy', 'charge', 'heavy', 'heavy'] },
-    { id: 'b_decepticle', unitId: 'boss_decepticle',      name: '幻影构装',   title: '机械卫兵', trait: '护盾防御',          vfx: 'pfx_zap_hit',         pattern: ['shield', 'charge', 'heavy', 'shield'] },
+    { id: 'b_decepticle', unitId: 'boss_decepticleprime', name: '幻影构装',   title: '机械卫兵', trait: '护盾防御',          vfx: 'pfx_zap_hit',         pattern: ['shield', 'charge', 'heavy', 'shield'] },
     { id: 'b_solfist',    unitId: 'boss_solfist',         name: '烈阳铁拳',   title: '熔火守门', trait: '受击反伤',          vfx: 'pfx_flame_pillar',    pattern: ['heavy', 'charge', 'thorns', 'heavy'] },
     { id: 'b_vampire',    unitId: 'boss_vampire',         name: '猩红伯爵',   title: '血月领主', trait: '封锁 3 号位',       vfx: 'pfx_blood_claws',     pattern: ['charge', 'heavy', 'lock3', 'heavy'] },
     { id: 'b_boreal',     unitId: 'boss_borealjuggernaut',name: '极北冰巨兽', title: '永冬霸主', trait: '护盾 · 封锁 3 号位', vfx: 'pfx_ice_spikes',      pattern: ['lock3', 'charge', 'shield', 'heavy'] },
@@ -111,38 +208,61 @@
     { id: 'b_skyfall',    unitId: 'boss_skyfalltyrant',   name: '天陨暴君',   title: '终末之影', trait: '反伤 · 封锁 3 号位', vfx: 'pfx_dark_explosion',  pattern: ['charge', 'thorns', 'lock3', 'heavy'] }
   ];
 
-  // Calibrated Wave Curve (Smooth W1-W2 onboarding; steep W4-W8 pressure for ~20-30% zero-ad clear rate!)
-  // Tuned 2026-11-28 with sim (node sim/cli.js run): W1–W3 eased so new players
-  // get past the opening (novice AI W2 39%→87%, W3 cumulative 12%→50%), W4 softened,
-  // and W6–W8 hardened so the late game is not a victory lap. Expert AI clear rate
-  // stays ~30% at 标准; per-wave pass from W4: 70 / 69 / 81 / 86 / 88%.
+  // 8 Chapters × (Outpost -> Boss) = 16 Fights & 16 Shops
   const WAVE_CONFIG = [
-    { wave: 1, hp: 480,   heavyDmg: 22, ultDmg: 32, baseReward: 7,  bossIdx: 0 },
-    { wave: 2, hp: 740,   heavyDmg: 26, ultDmg: 38, baseReward: 8,  bossIdx: 1 },
-    { wave: 3, hp: 1300,  heavyDmg: 28, ultDmg: 40, baseReward: 9,  bossIdx: 2 },
-    { wave: 4, hp: 2900,  heavyDmg: 38, ultDmg: 52, baseReward: 10, bossIdx: 3 },
-    { wave: 5, hp: 5800,  heavyDmg: 46, ultDmg: 60, baseReward: 11, bossIdx: 4 },
-    { wave: 6, hp: 12500, heavyDmg: 50, ultDmg: 63, baseReward: 12, bossIdx: 5 },
-    { wave: 7, hp: 24000, heavyDmg: 54, ultDmg: 66, baseReward: 13, bossIdx: 6 },
-    { wave: 8, hp: 44000, heavyDmg: 62, ultDmg: 74, baseReward: 16, bossIdx: 7 }
+    { wave: 1, hp: 480,   heavyDmg: 22, ultDmg: 32, baseReward: 5,  bossIdx: 0, outpost: { hp: 240,   heavyDmg: 12, baseReward: 3, maxRounds: 3, enemyIdx: 0 } },
+    { wave: 2, hp: 740,   heavyDmg: 26, ultDmg: 38, baseReward: 5,  bossIdx: 1, outpost: { hp: 400,   heavyDmg: 14, baseReward: 3, maxRounds: 3, enemyIdx: 1 } },
+    { wave: 3, hp: 1300,  heavyDmg: 28, ultDmg: 40, baseReward: 6,  bossIdx: 2, outpost: { hp: 720,   heavyDmg: 16, baseReward: 4, maxRounds: 3, enemyIdx: 2 } },
+    { wave: 4, hp: 2900,  heavyDmg: 38, ultDmg: 52, baseReward: 6,  bossIdx: 3, outpost: { hp: 1550,  heavyDmg: 20, baseReward: 4, maxRounds: 3, enemyIdx: 3 } },
+    { wave: 5, hp: 5800,  heavyDmg: 46, ultDmg: 60, baseReward: 7,  bossIdx: 4, outpost: { hp: 3100,  heavyDmg: 24, baseReward: 4, maxRounds: 3, enemyIdx: 4 } },
+    { wave: 6, hp: 12500, heavyDmg: 50, ultDmg: 63, baseReward: 7,  bossIdx: 5, outpost: { hp: 6600,  heavyDmg: 27, baseReward: 5, maxRounds: 3, enemyIdx: 5 } },
+    { wave: 7, hp: 24000, heavyDmg: 54, ultDmg: 66, baseReward: 8,  bossIdx: 6, outpost: { hp: 12800, heavyDmg: 30, baseReward: 5, maxRounds: 3, enemyIdx: 6 } },
+    { wave: 8, hp: 44000, heavyDmg: 62, ultDmg: 74, baseReward: 10, bossIdx: 7, outpost: { hp: 23500, heavyDmg: 34, baseReward: 6, maxRounds: 3, enemyIdx: 7 } }
   ];
 
-  function getWaveBoss(wave) {
-    const idx = Math.min(WAVE_CONFIG.length - 1, Math.max(0, wave - 1));
+  function getStageEncounter(chapter, stage = 'boss') {
+    const idx = Math.min(WAVE_CONFIG.length - 1, Math.max(0, chapter - 1));
     const cfg = WAVE_CONFIG[idx];
-    const extraScale = wave > 8 ? Math.pow(1.62, wave - 8) : 1;
+    const extraScale = chapter > 8 ? Math.pow(1.62, chapter - 8) : 1;
+    if (stage === 'outpost') {
+      const oc = cfg.outpost;
+      const tpl = OUTPOST_POOL[oc.enemyIdx] || OUTPOST_POOL[idx];
+      const maxHp = Math.round(oc.hp * extraScale);
+      return {
+        ...tpl,
+        wave: chapter,
+        chapter,
+        stage: 'outpost',
+        isOutpost: true,
+        maxRounds: oc.maxRounds || 3,
+        maxHp,
+        heavyDmg: oc.heavyDmg,
+        ultDmg: oc.heavyDmg,
+        breakThreshold: Math.round(maxHp * 0.35),
+        shieldGain: 0,
+        reward: oc.baseReward + (chapter > 8 ? 1 : 0)
+      };
+    }
     const tpl = BOSS_POOL[cfg.bossIdx];
     const maxHp = Math.round(cfg.hp * extraScale);
     return {
       ...tpl,
-      wave,
+      wave: chapter,
+      chapter,
+      stage: 'boss',
+      isOutpost: false,
+      maxRounds: 4,
       maxHp,
       heavyDmg: cfg.heavyDmg,
       ultDmg: cfg.ultDmg,
       breakThreshold: Math.round(maxHp * 0.28),
       shieldGain: Math.round(maxHp * 0.20),
-      reward: cfg.baseReward + (wave > 8 ? 2 : 0)
+      reward: cfg.baseReward + (chapter > 8 ? 2 : 0)
     };
+  }
+
+  function getWaveBoss(wave, stage = 'boss') {
+    return getStageEncounter(wave, stage);
   }
 
   let _uidSeq = 1;
@@ -253,17 +373,25 @@
     INSCRIPTIONS,
     SLOT_UPGRADES,
     PACKS,
+    CONTRACTS,
+    SKIP_TAGS,
+    OUTPOST_POOL,
     BOSS_POOL,
     WAVE_CONFIG,
     SQUAD_MAX_HP: 100,
-    MAX_ROUNDS: 4,            // 速胜基准：4 回合内击杀拿速胜金；第 4 回合后不再判负
-    BERSERK_MULT: 1.5,        // 第 5 回合起「日蚀狂暴」：Boss 重击固定 ×1.5
+    MAX_ROUNDS: 4,            // Boss 速胜基准：4 回合内击杀拿速胜金；前哨战为 3 回合
+    BERSERK_MULT: 1.5,        // 超出速胜基准回合起「日蚀狂暴」：重击固定 ×1.5
     HARD_ROUND_CAP: 10,       // 安全上限，仅防极端堆盾卡死，正常不应触发
-    WAVE_CLEAR_HEAL_PCT: 0.30,// 血条跨波继承：过波回复最大血量 30%
+    WAVE_CLEAR_HEAL_PCT: 0.30,// 血条跨波继承：Boss 战过关回复最大血量 30%（前哨战不回血）
     REVIVE_HP_PCT: 0.50,      // 广告复活时血量回到 50%
     BASE_DISCARDS: 2,
     HAND_SIZE: 6,
     BASE_POISON_PER_STACK: 10,
+    getSlotUpgradeCost,
+    getPackWeightsForChapter,
+    rollShopPackIds,
+    rollSkipTag,
+    getStageEncounter,
     getWaveBoss,
     makeHeroInstance,
     cloneHeroInstance,

@@ -78,6 +78,7 @@
   --pk1: #7d1927; --pk2: #380910; --pk-hi: #ff9c8a; --pk-rim: #e6c178;
 }
 .kind-ins .pr-pack { --pk1: #412178; --pk2: #190a36; --pk-hi: #c8a2ff; --pk-rim: #d8c2ff; }
+.kind-upgrade .pr-pack { --pk1: #165e36; --pk2: #0a2a18; --pk-hi: #8cf59a; --pk-rim: #b8ffbf; }
 .pr-pack.gone, .pr-root.is-open .pr-pack:not(.torn) { display: none; }
 .pr-pack-foil { position: absolute; inset: 0; display: block; filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.72)); animation: prPackFloat 3s ease-in-out infinite; }
 @keyframes prPackFloat { 50% { transform: translateY(-8px) rotate(-1deg); } }
@@ -355,13 +356,18 @@
   .pr-rays, .pr-pack-foil, .pr-card-glow, .pr-card .pr-inner { animation: none !important; }
 }
 
-/* inscriptions have no stats row to read, so their perk line may wrap */
-#pr-root .pr-front .pr-ins-card .v14-card-perk {
+/* inscriptions have no stats row to read, so their perk line wraps freely with zero truncation */
+#pr-root .pr-front .pr-ins-card .v14-card-perk,
+#pr-root .pr-front .item-card .v14-card-perk {
   white-space: normal !important; height: auto !important; max-height: none !important;
-  display: -webkit-box !important; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden !important;
-  text-overflow: clip !important; line-height: 1.35 !important; padding: 3px 6px !important; text-align: center;
+  flex: 1 1 auto !important;
+  display: flex !important; align-items: center !important; justify-content: center !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  font-size: 11px !important; line-height: 1.34 !important; padding: 4px 6px !important; text-align: center;
 }
-#pr-root .pr-front .pr-ins-card .v14-card-hero-stage { flex: 0 0 auto !important; }
+#pr-root .pr-front .pr-ins-card .v14-card-hero-stage,
+#pr-root .pr-front .item-card .v14-card-hero-stage { flex: 0 0 auto !important; }
 
 /* hero cards inside pack reveal: compact sprite + full multi-line player description */
 #pr-root .pr-front .v14-card.pr-hero-card {

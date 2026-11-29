@@ -6,14 +6,26 @@
 
 ## 启动方式
 
-在项目目录下启动本地静态服务器即可试玩（无需构建或安装依赖）：
+在项目目录下启动本地服务即可试玩（无需构建或安装依赖，使用 `server.js` 会在每局正常结束时自动把核心数据记录写入 `data/run-logs/runs.jsonl` 并随 Git 追踪）：
 
 ```bash
 cd 午夜酒馆
-python -m http.server 8091 --bind 127.0.0.1
+node server.js
 ```
 
 随后在浏览器打开：<http://localhost:8091>
+
+如仅做纯静态预览，也可继续使用 `python -m http.server 8091 --bind 127.0.0.1`（不加载本地对局记录器）。
+
+### 打包上传包体注意事项（必须剥离本地分析文件）
+
+本地对局记录功能**仅用于本地试玩分析**，`index.html` 本身不引用 `js/runLogger.js`（由 `server.js` 在本地运行时动态注入）。上传 TapTap H5 游戏包体时，**直接排除以下文件/目录即可 100% 干净剥离**：
+
+- `server.js`
+- `js/runLogger.js`
+- `data/run-logs/`
+
+剥离后主游戏逻辑（`js/v14Main.js`）中的钩子自动空转，零报错、零多余请求。
 
 ## TapTap 应用
 

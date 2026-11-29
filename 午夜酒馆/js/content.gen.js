@@ -1,7 +1,7 @@
 // 由 tools/content.cjs 从 数据表/*.xlsx 生成，请勿手改（改表后运行 node tools/content.cjs build）
 window.MT = window.MT || {};
 window.MT.CONTENT = {
- "version": 1795930331695,
+ "version": 1795933982191,
  "units": [
   {
    "id": "st_blade",
@@ -17,7 +17,7 @@ window.MT.CONTENT = {
    "short": "无特殊效果",
    "desc": "无特殊效果。",
    "isBridge": false,
-   "unitId": "f1_spellbladeadept",
+   "unitId": "f1_melee",
    "vfx": "pfx_sword_slash",
    "placeholder": false,
    "effects": [],
@@ -38,7 +38,7 @@ window.MT.CONTENT = {
    "short": "出手 +40 护盾",
    "desc": "出手时获得 +40 护盾。",
    "isBridge": false,
-   "unitId": "f1_3rdgeneral",
+   "unitId": "f1_silverguardsquire",
    "vfx": "pfx_blunt_hit",
    "placeholder": false,
    "effects": [
@@ -68,7 +68,7 @@ window.MT.CONTENT = {
    "short": "出手挂【易伤】",
    "desc": "出手命中后给 Boss 挂【易伤】。",
    "isBridge": false,
-   "unitId": "f3_sister",
+   "unitId": "f1_caster",
    "vfx": "pfx_thrust",
    "placeholder": false,
    "effects": [
@@ -98,7 +98,7 @@ window.MT.CONTENT = {
    "short": "出手左侧再动",
    "desc": "出手后，让紧邻左侧的队员再出手 1 次。",
    "isBridge": false,
-   "unitId": "f2_grandmasterzendo",
+   "unitId": "f1_silvermanevanguard",
    "vfx": "pfx_magic_circle",
    "placeholder": false,
    "effects": [
@@ -128,7 +128,7 @@ window.MT.CONTENT = {
    "short": "出手/弃牌 +1G",
    "desc": "出手或换牌弃掉时，获得 +1G。",
    "isBridge": false,
-   "unitId": "f3_allomancer",
+   "unitId": "f1_special",
    "vfx": "pfx_coin_drop",
    "placeholder": false,
    "effects": [
@@ -166,7 +166,7 @@ window.MT.CONTENT = {
    "short": "左动补刀 +4攻",
    "desc": "左侧队友每次出手时补砍 1 刀，每补砍 1 次自身永久 +4 攻击。",
    "isBridge": false,
-   "unitId": "f2_sparrowhawk",
+   "unitId": "f1_altgeneral",
    "vfx": "pfx_dagger_flurry",
    "placeholder": false,
    "effects": [
@@ -203,7 +203,7 @@ window.MT.CONTENT = {
    "short": "出手每空位 ×1.8",
    "desc": "本手每空 1 个出战位，自身本次伤害 ×1.8（单人上阵 ×3.24）。",
    "isBridge": false,
-   "unitId": "f5_rancour",
+   "unitId": "f1_caliber-o",
    "vfx": "pfx_heavy_cleave",
    "placeholder": false,
    "effects": [
@@ -232,7 +232,7 @@ window.MT.CONTENT = {
    "short": "留手每击 +8攻",
    "desc": "留在手牌时，场上每出手 1 次，自身永久 +8 攻击。",
    "isBridge": false,
-   "unitId": "f5_grandmasterkraigon",
+   "unitId": "f1_azuritelion",
    "vfx": "pfx_double_slash",
    "placeholder": false,
    "effects": [
@@ -261,7 +261,7 @@ window.MT.CONTENT = {
    "short": "出手右侧 ×2.0",
    "desc": "自身不攻击，使紧邻右侧队员本次伤害 ×2.0。",
    "isBridge": false,
-   "unitId": "f1_altgeneral",
+   "unitId": "neutral_aethermaster",
    "vfx": "pfx_holy_pillar",
    "placeholder": false,
    "effects": [
@@ -298,7 +298,7 @@ window.MT.CONTENT = {
    "short": "出手+2G 消费+攻",
    "desc": "出手 +2G；商店每花 5G，自身永久 +12 攻击。",
    "isBridge": false,
-   "unitId": "f3_grandmasternoshrak",
+   "unitId": "f1_elyxstormblade",
    "vfx": "pfx_coin_drop",
    "placeholder": false,
    "effects": [
@@ -351,7 +351,7 @@ window.MT.CONTENT = {
    "short": "出手继左攻再动",
    "desc": "继承左侧队员 60% 攻击出手，并让左侧队员立刻再出手 1 次。",
    "isBridge": false,
-   "unitId": "f2_demononi",
+   "unitId": "f1_altgeneraltier2",
    "vfx": "pfx_spin_slash",
    "placeholder": false,
    "effects": [
@@ -388,7 +388,7 @@ window.MT.CONTENT = {
    "short": "弃牌蓄飞刀",
    "desc": "换牌弃掉时蓄出飞刀（初 2 把，每次换牌永久 +1 把），随本手首位队员齐射。",
    "isBridge": false,
-   "unitId": "f2_altgeneral",
+   "unitId": "f2_hammonnladeseeker",
    "vfx": "pfx_dagger_flurry",
    "placeholder": false,
    "effects": [
@@ -425,7 +425,7 @@ window.MT.CONTENT = {
    "short": "弃牌加全队攻+1G",
    "desc": "换牌弃掉时永久 +15 攻击，将自身全部攻击加给本回合全队，并 +1G。",
    "isBridge": false,
-   "unitId": "f6_altgeneral",
+   "unitId": "f2_keshraifanblade",
    "vfx": "pfx_cyan_slash",
    "placeholder": false,
    "effects": [
@@ -470,7 +470,7 @@ window.MT.CONTENT = {
    "short": "弃牌最左追打",
    "desc": "换牌弃掉时，手牌最左侧队员随本手首次出击免费追打 1 次。",
    "isBridge": true,
-   "unitId": "f4_3rdgeneral",
+   "unitId": "f2_altgeneral",
    "vfx": "pfx_mana_burst",
    "placeholder": false,
    "effects": [
@@ -499,7 +499,7 @@ window.MT.CONTENT = {
    "short": "出手每弃 +0.4×",
    "desc": "本波换牌每弃掉 1 张牌，自身本次伤害倍率 +0.4×。",
    "isBridge": false,
-   "unitId": "f4_reaperninemoons",
+   "unitId": "f2_altgeneraltier2",
    "vfx": "pfx_scythe_reap",
    "placeholder": false,
    "effects": [
@@ -528,7 +528,7 @@ window.MT.CONTENT = {
    "short": "出手+盾 1号成长",
    "desc": "出手获得护盾（初 50）；站 1 号位挨打存活后，永久 +12 护盾与 +15 攻击。",
    "isBridge": false,
-   "unitId": "f3_nimbus",
+   "unitId": "f1_general",
    "vfx": "pfx_shield_block",
    "placeholder": false,
    "effects": [
@@ -573,7 +573,7 @@ window.MT.CONTENT = {
    "short": "出手+25盾 盾转攻",
    "desc": "出手 +25 护盾，并将当前护盾的 120% 转为本次额外攻击。",
    "isBridge": false,
-   "unitId": "f1_peacekeeper2",
+   "unitId": "f1_sunstonemaiden",
    "vfx": "pfx_parry",
    "placeholder": false,
    "effects": [
@@ -610,7 +610,7 @@ window.MT.CONTENT = {
    "short": "站1号承伤→3号",
    "desc": "站 1 号位 +28 护盾；本回合 Boss 造成的总伤害，有 60% 转为下回合 3 号位攻击。",
    "isBridge": true,
-   "unitId": "f6_grandmasterembla",
+   "unitId": "neutral_arakiheadhunter",
    "vfx": "pfx_zap_hit",
    "placeholder": false,
    "effects": [
@@ -647,7 +647,7 @@ window.MT.CONTENT = {
    "short": "出手耗半盾重击",
    "desc": "出手消耗一半护盾，每点追加 +8 攻击；每消耗 20 护盾自身永久 +15 攻击。",
    "isBridge": false,
-   "unitId": "f5_rex",
+   "unitId": "f1_tier2general",
    "vfx": "pfx_hammer_smash",
    "placeholder": false,
    "effects": [
@@ -700,7 +700,7 @@ window.MT.CONTENT = {
    "short": "出手挂10毒 1号传染",
    "desc": "出手挂 10 层【剧毒】；站 1 号位时，本回合后续队友命中额外 +3 层毒。",
    "isBridge": false,
-   "unitId": "f4_blacksolus",
+   "unitId": "f5_earthwalker",
    "vfx": "pfx_acid_splash",
    "placeholder": false,
    "effects": [
@@ -737,7 +737,7 @@ window.MT.CONTENT = {
    "short": "出手挂毒 毒×1.5",
    "desc": "出手挂 6 层毒并使 Boss 毒层 ×1.5；击杀中毒 Boss 后挂毒永久 +4 层。",
    "isBridge": false,
-   "unitId": "f4_altgeneral",
+   "unitId": "f5_general",
    "vfx": "pfx_spore_burst",
    "placeholder": false,
    "effects": [
@@ -782,7 +782,7 @@ window.MT.CONTENT = {
    "short": "出手挂毒/吞毒",
    "desc": "Boss 无毒时挂 12 层毒；有毒则吞掉一半，每层使自身永久 +3 攻击、全队本回合 +5 攻击。",
    "isBridge": true,
-   "unitId": "f5_sister",
+   "unitId": "f5_kolossus",
    "vfx": "pfx_venom_bolt",
    "placeholder": false,
    "effects": [
@@ -843,7 +843,7 @@ window.MT.CONTENT = {
    "short": "出手结算【剧毒】",
    "desc": "出手时立刻结算 1 次 Boss 身上的【剧毒】（无视护盾，不减层数）。",
    "isBridge": false,
-   "unitId": "f6_ghostseraphim",
+   "unitId": "f5_altgeneral",
    "vfx": "pfx_venom_blast",
    "placeholder": false,
    "effects": [
@@ -872,7 +872,7 @@ window.MT.CONTENT = {
    "short": "出手挂4【冰霜】",
    "desc": "出手给 Boss 挂 4 层【冰霜】。",
    "isBridge": false,
-   "unitId": "f6_3rdgeneral",
+   "unitId": "f6_minitreant",
    "vfx": "pfx_ice_spikes",
    "placeholder": false,
    "effects": [
@@ -901,7 +901,7 @@ window.MT.CONTENT = {
    "short": "出手碎冰 ×1.8",
    "desc": "攻击带【冰霜】的 Boss 时伤害 ×1.8，每次触发自身永久 +8 攻击。",
    "isBridge": false,
-   "unitId": "f6_altgeneral",
+   "unitId": "f6_arcticrhyno",
    "vfx": "pfx_ice_shatter",
    "placeholder": false,
    "effects": [
@@ -938,7 +938,7 @@ window.MT.CONTENT = {
    "short": "站1号+盾 盾挂冰",
    "desc": "站 1 号位 +22 护盾；出手时每有 10 点护盾，额外给 Boss 挂 +1 层【冰霜】。",
    "isBridge": true,
-   "unitId": "f6_grandmasterembla",
+   "unitId": "f6_altgeneral",
    "vfx": "pfx_snowflake_burst",
    "placeholder": false,
    "effects": [
@@ -975,7 +975,7 @@ window.MT.CONTENT = {
    "short": "出手清冰爆发",
    "desc": "出手清空 Boss 全部【冰霜】，每层追加 +25 攻击与 +18% 伤害。",
    "isBridge": false,
-   "unitId": "f6_ghostseraphim",
+   "unitId": "f6_altgeneraltier2",
    "vfx": "pfx_frost_nova",
    "placeholder": false,
    "effects": [
@@ -1028,7 +1028,7 @@ window.MT.CONTENT = {
    "short": "留手全队 ×1.25",
    "desc": "留在手牌不出时，场上所有队员伤害 ×1.25。",
    "isBridge": false,
-   "unitId": "f1_peacekeeper2",
+   "unitId": "f3_glassmirage",
    "vfx": "pfx_parry",
    "placeholder": false,
    "effects": [
@@ -1057,7 +1057,7 @@ window.MT.CONTENT = {
    "short": "留手 +2G +12攻",
    "desc": "留在手牌时，每回合结束 +2G 且自身永久 +12 攻击。",
    "isBridge": false,
-   "unitId": "f3_allomancer",
+   "unitId": "f3_general",
    "vfx": "pfx_coin_drop",
    "placeholder": false,
    "effects": [
@@ -1094,7 +1094,7 @@ window.MT.CONTENT = {
    "short": "最左随3号追打",
    "desc": "留在手牌最左侧时，3 号位每次出手后，自身从手牌免费追打 1 次。",
    "isBridge": true,
-   "unitId": "f2_sparrowhawk",
+   "unitId": "f3_anubis",
    "vfx": "pfx_emerald_double",
    "placeholder": false,
    "effects": [
@@ -1123,7 +1123,7 @@ window.MT.CONTENT = {
    "short": "出手每留手 ×1.35",
    "desc": "出手时每留有 1 张手牌，自身伤害 ×1.35（留 5 张 ×4.48）。",
    "isBridge": false,
-   "unitId": "f5_grandmasterkraigon",
+   "unitId": "f3_altgeneral",
    "vfx": "pfx_gold_cleave",
    "placeholder": false,
    "effects": [
@@ -1152,7 +1152,7 @@ window.MT.CONTENT = {
    "short": "上阵吞左 ×1.6",
    "desc": "上阵时吞掉左侧队友（本波退场），永久继承其 50% 攻击，本次伤害 ×1.6。",
    "isBridge": false,
-   "unitId": "f4_blacksolus",
+   "unitId": "f4_bloodmoon",
    "vfx": "pfx_void_scythe",
    "placeholder": false,
    "effects": [
@@ -1197,7 +1197,7 @@ window.MT.CONTENT = {
    "short": "退场全队 +15攻",
    "desc": "被吞噬或玻璃刃退场时，全牌组永久 +15 攻击并 +3G。",
    "isBridge": false,
-   "unitId": "f2_grandmasterzendo",
+   "unitId": "f4_daemongate",
    "vfx": "pfx_hex_sigil",
    "placeholder": false,
    "effects": [
@@ -1234,7 +1234,7 @@ window.MT.CONTENT = {
    "short": "出手空位招剑灵",
    "desc": "出手时若有空出战位，召唤 1 名剑灵补砍 1 刀（继承 80% 攻击且吃秘宝）。",
    "isBridge": true,
-   "unitId": "f3_sister",
+   "unitId": "f4_juggernaut",
    "vfx": "pfx_spawn_portal",
    "placeholder": false,
    "effects": [
@@ -1263,7 +1263,7 @@ window.MT.CONTENT = {
    "short": "出手每退场 ×1.8",
    "desc": "本波每有 1 名队员退场，自身本次伤害 ×1.8。",
    "isBridge": false,
-   "unitId": "f4_reaperninemoons",
+   "unitId": "f4_altgeneral",
    "vfx": "pfx_dark_explosion",
    "placeholder": false,
    "effects": [
@@ -1292,7 +1292,7 @@ window.MT.CONTENT = {
    "short": "出手扣8血 ×1.75",
    "desc": "出手扣小队 8 血（至少留 1 血），本次伤害 ×1.75 且自身永久 +8 攻击。",
    "isBridge": false,
-   "unitId": "f5_rancour",
+   "unitId": "f4_daemondeep",
    "vfx": "pfx_blood_claws",
    "placeholder": false,
    "effects": [
@@ -1337,7 +1337,7 @@ window.MT.CONTENT = {
    "short": "出手回12血 残血×",
    "desc": "出手回复小队 12 血；当前血量 ≤60% 时，本次伤害 ×1.8。",
    "isBridge": false,
-   "unitId": "f4_3rdgeneral",
+   "unitId": "f4_daemonvoid",
    "vfx": "pfx_blood_drain",
    "placeholder": false,
    "effects": [
@@ -1374,7 +1374,7 @@ window.MT.CONTENT = {
    "short": "出手扣血+盾【易伤】",
    "desc": "出手扣小队 10 血，获得 +35 护盾并给 Boss 挂【易伤】。",
    "isBridge": true,
-   "unitId": "f1_3rdgeneral",
+   "unitId": "f2_ogremonk02",
    "vfx": "pfx_blood_smite",
    "placeholder": false,
    "effects": [
@@ -1419,7 +1419,7 @@ window.MT.CONTENT = {
    "short": "出手损1%血+3%",
    "desc": "小队每损失 1% 血量，自身伤害 +3%（10% 血时 ×3.7）。",
    "isBridge": false,
-   "unitId": "f2_demononi",
+   "unitId": "f4_altgeneraltier2",
    "vfx": "pfx_blood_cleave",
    "placeholder": false,
    "effects": [
@@ -1448,7 +1448,7 @@ window.MT.CONTENT = {
    "short": "出手抛币 ×2.2/+2G",
    "desc": "出手抛硬币（50% 正面）：正面伤害 ×2.2，反面 +2G。",
    "isBridge": false,
-   "unitId": "f3_allomancer",
+   "unitId": "f3_obelyskduskwind",
    "vfx": "pfx_coin_drop",
    "placeholder": false,
    "effects": [
@@ -1493,7 +1493,7 @@ window.MT.CONTENT = {
    "short": "出手掷骰盾/攻/×",
    "desc": "出手掷骰：低点 +20 护盾，中点永久 +14 攻击，高点本次伤害 ×2.4。",
    "isBridge": false,
-   "unitId": "f2_sparrowhawk",
+   "unitId": "f3_onyxpantheran",
    "vfx": "pfx_star_fall",
    "placeholder": false,
    "effects": [
@@ -1546,7 +1546,7 @@ window.MT.CONTENT = {
    "short": "出手押2G左再动",
    "desc": "持有 ≥2G 时自动押 2G：左侧队员立刻再出手 1 次，且 50% 返还 4G。",
    "isBridge": true,
-   "unitId": "f3_grandmasternoshrak",
+   "unitId": "f2_stormkage",
    "vfx": "pfx_collect_burst",
    "placeholder": false,
    "effects": [
@@ -1599,7 +1599,7 @@ window.MT.CONTENT = {
    "short": "出手每正面 ×1.45",
    "desc": "本波每触发 1 次赌博正面/高点，自身本次伤害 ×1.45。",
    "isBridge": false,
-   "unitId": "f1_altgeneral",
+   "unitId": "f3_altgeneraltier2",
    "vfx": "pfx_royal_crit",
    "placeholder": false,
    "effects": [
@@ -1628,9 +1628,9 @@ window.MT.CONTENT = {
    "short": "站2号 ×1.4",
    "desc": "站在 2 号位出手时，本次伤害 ×1.4。",
    "isBridge": false,
-   "unitId": "f1_peacekeeper2",
+   "unitId": "f1_support",
    "vfx": "pfx_thrust",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -1657,9 +1657,9 @@ window.MT.CONTENT = {
    "short": "左有队友 +22攻",
    "desc": "左侧有队友时，出手 +22 攻击。",
    "isBridge": false,
-   "unitId": "f4_3rdgeneral",
+   "unitId": "neutral_beastrepulsion",
    "vfx": "pfx_double_slash",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -1686,9 +1686,9 @@ window.MT.CONTENT = {
    "short": "右侧队友 +24攻",
    "desc": "紧邻右侧的队友每次出手 +24 攻击。",
    "isBridge": false,
-   "unitId": "f5_rex",
+   "unitId": "neutral_bloodstonealchemist",
    "vfx": "pfx_magic_circle",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "任意出手",
@@ -1715,9 +1715,9 @@ window.MT.CONTENT = {
    "short": "出手/留手 +1G",
    "desc": "出手 +1G；留在手牌时，每回合结束 +1G。",
    "isBridge": false,
-   "unitId": "neutral_astralcrusader",
+   "unitId": "neutral_captainhankheart",
    "vfx": "pfx_coin_drop",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -1752,9 +1752,9 @@ window.MT.CONTENT = {
    "short": "每次出手 +5攻",
    "desc": "每次出手命中后，自身永久 +5 攻击。",
    "isBridge": false,
-   "unitId": "f6_3rdgeneral",
+   "unitId": "neutral_dreamgazer",
    "vfx": "pfx_sword_slash",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身命中",
@@ -1781,9 +1781,9 @@ window.MT.CONTENT = {
    "short": "站1号 后排+14攻",
    "desc": "站在 1 号位时：出手 +15 护盾，本手 2、3 号位每次出手 +14 攻击。",
    "isBridge": false,
-   "unitId": "boss_solfist",
+   "unitId": "f1_grandmasterzir",
    "vfx": "pfx_holy_pillar",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -1818,9 +1818,9 @@ window.MT.CONTENT = {
    "short": "每手行动 2 次",
    "desc": "每手额外行动 1 次（会触发再动类效果）。",
    "isBridge": false,
-   "unitId": "f1_3rdgeneral",
+   "unitId": "f1_ironcliffeguardian",
    "vfx": "pfx_spin_slash",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "出手次数",
@@ -1847,9 +1847,9 @@ window.MT.CONTENT = {
    "short": "每段连击 +25%",
    "desc": "出手时，本手每已出手 1 次，本次伤害 +25%。排在复读、跟打之后收益最大。",
    "isBridge": false,
-   "unitId": "boss_shinkagezendo",
+   "unitId": "neutral_arrowwhistler",
    "vfx": "pfx_double_slash",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -1876,9 +1876,9 @@ window.MT.CONTENT = {
    "short": "3号指挥 前排再动",
    "desc": "站在 3 号位行动后，让 1 号位与 2 号位各再出手 1 次（每手限 1 次）。",
    "isBridge": false,
-   "unitId": "boss_manaman",
+   "unitId": "neutral_astralcrusader",
    "vfx": "pfx_holy_pillar",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身行动后",
@@ -1913,9 +1913,9 @@ window.MT.CONTENT = {
    "short": "弃牌 全队+12攻",
    "desc": "被换牌弃掉时，本回合全队每次出手 +12 攻击。",
    "isBridge": false,
-   "unitId": "f2_sparrowhawk",
+   "unitId": "f2_special",
    "vfx": "pfx_cyan_slash",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "被弃",
@@ -1942,9 +1942,9 @@ window.MT.CONTENT = {
    "short": "弃牌1刀 每弃+10",
    "desc": "被弃时蓄 1 把飞刀；出手时本回合每弃 1 张牌 +10 攻击。",
    "isBridge": false,
-   "unitId": "f2_grandmasterzendo",
+   "unitId": "f2_support",
    "vfx": "pfx_dagger_flurry",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "被弃",
@@ -1979,9 +1979,9 @@ window.MT.CONTENT = {
    "short": "被弃永久 +10攻",
    "desc": "被换牌弃掉时，自身永久 +10 攻击。",
    "isBridge": false,
-   "unitId": "f6_altgeneral",
+   "unitId": "neutral_fog",
    "vfx": "pfx_mana_burst",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "被弃",
@@ -2008,9 +2008,9 @@ window.MT.CONTENT = {
    "short": "弃牌 最左+15攻",
    "desc": "被弃时，手牌最左侧的队员永久 +15 攻击。",
    "isBridge": false,
-   "unitId": "boss_decepticle",
+   "unitId": "f2_chakriavatar",
    "vfx": "pfx_cyan_slash",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "被弃",
@@ -2037,9 +2037,9 @@ window.MT.CONTENT = {
    "short": "弃牌+25盾 盾转攻",
    "desc": "被弃时小队 +25 护盾；出手时当前护盾的 50% 转为本次攻击。",
    "isBridge": true,
-   "unitId": "f2_demononi",
+   "unitId": "f2_general",
    "vfx": "pfx_parry",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "被弃",
@@ -2074,9 +2074,9 @@ window.MT.CONTENT = {
    "short": "飞刀×1.6 弃牌2刀",
    "desc": "在场或在手时，所有飞刀伤害 ×1.6；被弃时蓄 2 把飞刀。",
    "isBridge": false,
-   "unitId": "f4_reaperninemoons",
+   "unitId": "neutral_blacklocust",
    "vfx": "pfx_dagger_flurry",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "任意出手",
@@ -2111,9 +2111,9 @@ window.MT.CONTENT = {
    "short": "每换牌 全队+35%",
    "desc": "在场或在手时，本回合每换牌 1 次，全队伤害 +35%（可叠加）。",
    "isBridge": false,
-   "unitId": "boss_wujin",
+   "unitId": "f2_tier2general",
    "vfx": "pfx_scythe_reap",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "换牌动作",
@@ -2156,9 +2156,9 @@ window.MT.CONTENT = {
    "short": "出手+30盾 有盾+18",
    "desc": "出手 +30 护盾；出手时若已有护盾，本次 +18 攻击。",
    "isBridge": false,
-   "unitId": "f1_3rdgeneral",
+   "unitId": "neutral_golemnature",
    "vfx": "pfx_shield_block",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -2193,9 +2193,9 @@ window.MT.CONTENT = {
    "short": "出手+20盾 1号+45",
    "desc": "出手 +20 护盾；站在 1 号位时改为 +45 护盾。",
    "isBridge": false,
-   "unitId": "f1_peacekeeper2",
+   "unitId": "neutral_golemrunesand",
    "vfx": "pfx_shield_block",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -2230,9 +2230,9 @@ window.MT.CONTENT = {
    "short": "出手+20盾 回5血",
    "desc": "出手 +20 护盾，并回复小队 5 血。",
    "isBridge": false,
-   "unitId": "f5_rex",
+   "unitId": "neutral_golemsteel",
    "vfx": "pfx_holy_pillar",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -2267,9 +2267,9 @@ window.MT.CONTENT = {
    "short": "挡下伤害 ×2反弹",
    "desc": "出手 +20 护盾。在出战位时，Boss 攻击被护盾挡下的部分 ×2 反弹给 Boss。",
    "isBridge": false,
-   "unitId": "f6_ghostseraphim",
+   "unitId": "f1_sunriser",
    "vfx": "pfx_parry",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -2304,9 +2304,9 @@ window.MT.CONTENT = {
    "short": "留手+18盾 盾转攻",
    "desc": "留在手牌时，每回合结束 +18 护盾；出手时当前护盾的 80% 转为本次攻击。",
    "isBridge": true,
-   "unitId": "boss_borealjuggernaut",
+   "unitId": "f1_sunstonetemplar",
    "vfx": "pfx_hammer_smash",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "手末",
@@ -2341,9 +2341,9 @@ window.MT.CONTENT = {
    "short": "出手护盾翻倍",
    "desc": "出手时，小队护盾翻倍（最多 +80）。",
    "isBridge": false,
-   "unitId": "f3_nimbus",
+   "unitId": "neutral_dilotas_attack",
    "vfx": "pfx_zap_hit",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -2370,9 +2370,9 @@ window.MT.CONTENT = {
    "short": "获盾全队加攻",
    "desc": "在场或在手时，小队每获得 1 次护盾，本回合全队 +6 攻击；出手追加当前护盾 ×1.5 的攻击。",
    "isBridge": false,
-   "unitId": "boss_antiswarm",
+   "unitId": "neutral_bonereaper",
    "vfx": "pfx_hammer_smash",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "获得护盾",
@@ -2415,9 +2415,9 @@ window.MT.CONTENT = {
    "short": "挂6毒 高毒+4",
    "desc": "出手挂 6 层剧毒；Boss 已有 ≥10 层毒时额外 +4 层。",
    "isBridge": false,
-   "unitId": "f3_sister",
+   "unitId": "f5_magma",
    "vfx": "pfx_venom_bolt",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身命中",
@@ -2452,9 +2452,9 @@ window.MT.CONTENT = {
    "short": "留手挂5毒",
    "desc": "出手挂 4 层毒；留在手牌时，每回合结束挂 5 层毒（当回合就会结算）。",
    "isBridge": true,
-   "unitId": "f5_sister",
+   "unitId": "f5_support",
    "vfx": "pfx_spore_burst",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身命中",
@@ -2489,9 +2489,9 @@ window.MT.CONTENT = {
    "short": "被弃挂8毒",
    "desc": "出手挂 3 层毒；被换牌弃掉时挂 8 层毒。",
    "isBridge": true,
-   "unitId": "f4_blacksolus",
+   "unitId": "f4_darkspine",
    "vfx": "pfx_acid_splash",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身命中",
@@ -2526,9 +2526,9 @@ window.MT.CONTENT = {
    "short": "每5毒 +12攻",
    "desc": "出手时 Boss 每有 5 层毒，本次 +12 攻击（最多 +120）。",
    "isBridge": false,
-   "unitId": "f6_grandmasterembla",
+   "unitId": "f5_grimrock",
    "vfx": "pfx_venom_blast",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -2555,9 +2555,9 @@ window.MT.CONTENT = {
    "short": "3号位 半毒爆",
    "desc": "站在 3 号位命中后，立刻结算 50% 剧毒伤害（不减层）；之后挂 5 层毒。",
    "isBridge": false,
-   "unitId": "f4_altgeneral",
+   "unitId": "f5_mankatorwarbeast",
    "vfx": "pfx_spore_burst",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身命中",
@@ -2592,9 +2592,9 @@ window.MT.CONTENT = {
    "short": "每层毒 +2%伤",
    "desc": "出手时 Boss 每层剧毒使本次伤害 +2%（最多 +80%）；命中后挂 8 层毒。",
    "isBridge": false,
-   "unitId": "boss_invader",
+   "unitId": "f5_kujata",
    "vfx": "pfx_acid_splash",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -2629,9 +2629,9 @@ window.MT.CONTENT = {
    "short": "毒不衰减 毒伤+5",
    "desc": "在场或在手时，剧毒结算后不再衰减，且每层毒伤 +5；出手挂 6 层毒。",
    "isBridge": false,
-   "unitId": "boss_chaosknight",
+   "unitId": "f5_altgeneraltier2",
    "vfx": "pfx_venom_blast",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "常驻",
@@ -2674,9 +2674,9 @@ window.MT.CONTENT = {
    "short": "挂3冰 冻结×1.6",
    "desc": "出手挂 3 层冰霜；攻击已冻结的 Boss 时伤害 ×1.6。",
    "isBridge": false,
-   "unitId": "f6_3rdgeneral",
+   "unitId": "f6_snowchaser",
    "vfx": "pfx_snowflake_burst",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -2711,9 +2711,9 @@ window.MT.CONTENT = {
    "short": "+18盾 挂2冰",
    "desc": "出手 +18 护盾，命中后挂 2 层冰霜。",
    "isBridge": true,
-   "unitId": "f6_ghostseraphim",
+   "unitId": "f6_spiritwolf",
    "vfx": "pfx_ice_spikes",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -2748,9 +2748,9 @@ window.MT.CONTENT = {
    "short": "留手 队友命中+1冰",
    "desc": "留在手牌时，队友每次命中给 Boss 挂 1 层冰霜（每手最多 4 次）。",
    "isBridge": false,
-   "unitId": "f6_grandmasterembla",
+   "unitId": "f6_wolfraven",
    "vfx": "pfx_snowflake_burst",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "任意命中",
@@ -2777,9 +2777,9 @@ window.MT.CONTENT = {
    "short": "每层冰 +7攻",
    "desc": "出手时 Boss 每层冰霜 +7 攻击。",
    "isBridge": false,
-   "unitId": "f3_nimbus",
+   "unitId": "f6_draugarlord",
    "vfx": "pfx_ice_spikes",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -2806,9 +2806,9 @@ window.MT.CONTENT = {
    "short": "被弃挂4冰",
    "desc": "出手挂 2 层冰霜；被换牌弃掉时挂 4 层。",
    "isBridge": true,
-   "unitId": "f6_altgeneral",
+   "unitId": "f6_fenrirwarmaster",
    "vfx": "pfx_frost_nova",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身命中",
@@ -2843,9 +2843,9 @@ window.MT.CONTENT = {
    "short": "冻结时 3倍真伤",
    "desc": "在场或在手时，Boss 被冻结的瞬间受到自身攻击 ×3 的真实伤害；攻击冻结的 Boss 伤害 ×1.6。",
    "isBridge": false,
-   "unitId": "boss_borealjuggernaut",
+   "unitId": "f6_justice",
    "vfx": "pfx_ice_shatter",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "冻结",
@@ -2880,9 +2880,9 @@ window.MT.CONTENT = {
    "short": "冻结后 全队×1.5",
    "desc": "出手挂 5 层冰霜。在场或在手时 Boss 本波被冻结过，之后全队伤害 ×1.5。",
    "isBridge": false,
-   "unitId": "boss_skyfalltyrant",
+   "unitId": "f6_tier2general",
    "vfx": "pfx_frost_nova",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "冻结",
@@ -2933,9 +2933,9 @@ window.MT.CONTENT = {
    "short": "留手 每击+6攻",
    "desc": "留在手牌时，场上每次出手 +6 攻击。",
    "isBridge": false,
-   "unitId": "f3_allomancer",
+   "unitId": "f3_obelyskgoldenflame",
    "vfx": "pfx_emerald_double",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "任意出手",
@@ -2962,9 +2962,9 @@ window.MT.CONTENT = {
    "short": "留手永久 +8攻",
    "desc": "留在手牌时，每回合结束自身永久 +8 攻击。",
    "isBridge": false,
-   "unitId": "f5_grandmasterkraigon",
+   "unitId": "f3_palacetrinketeer",
    "vfx": "pfx_parry",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "手末",
@@ -2991,9 +2991,9 @@ window.MT.CONTENT = {
    "short": "留手+1G 弃+2G",
    "desc": "留在手牌时，每回合结束 +1G；被换牌弃掉时 +2G。",
    "isBridge": false,
-   "unitId": "f3_grandmasternoshrak",
+   "unitId": "f3_sandhowler",
    "vfx": "pfx_coin_drop",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "手末",
@@ -3028,9 +3028,9 @@ window.MT.CONTENT = {
    "short": "留手 最左+12攻",
    "desc": "留在手牌时，每回合结束让手牌最左侧队员永久 +12 攻击。",
    "isBridge": false,
-   "unitId": "f1_spellbladeadept",
+   "unitId": "f3_pyromancer",
    "vfx": "pfx_emerald_double",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "手末",
@@ -3057,9 +3057,9 @@ window.MT.CONTENT = {
    "short": "最左随1号追打",
    "desc": "留在手牌最左侧时，1 号位每次行动后，自身从手牌追打 1 次。",
    "isBridge": false,
-   "unitId": "f2_sparrowhawk",
+   "unitId": "f3_zodiac",
    "vfx": "pfx_gold_cleave",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "任意行动后",
@@ -3086,9 +3086,9 @@ window.MT.CONTENT = {
    "short": "借手牌最高 60%攻",
    "desc": "出手时，借用手牌中最高攻击的 60% 作为本次额外攻击。",
    "isBridge": false,
-   "unitId": "f4_3rdgeneral",
+   "unitId": "neutral_eclipse",
    "vfx": "pfx_double_slash",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -3115,9 +3115,9 @@ window.MT.CONTENT = {
    "short": "留手 全队×1.4",
    "desc": "留在手牌时，场上每次出手伤害 ×1.4；手牌 ≥4 张时再 ×1.4。",
    "isBridge": false,
-   "unitId": "boss_shinkagezendo",
+   "unitId": "f3_tier2general",
    "vfx": "pfx_gold_cleave",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "任意出手",
@@ -3152,9 +3152,9 @@ window.MT.CONTENT = {
    "short": "退场 +3G +25盾",
    "desc": "被吞噬或退场时，+3G 并获得 25 护盾。",
    "isBridge": false,
-   "unitId": "f4_3rdgeneral",
+   "unitId": "f4_engulfingshadow",
    "vfx": "pfx_dark_explosion",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身退场",
@@ -3189,9 +3189,9 @@ window.MT.CONTENT = {
    "short": "有人退场 +12攻",
    "desc": "在场或在手时，任意队员退场，自身永久 +12 攻击。",
    "isBridge": false,
-   "unitId": "f4_blacksolus",
+   "unitId": "f4_nightsorrow",
    "vfx": "pfx_hex_sigil",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "退场",
@@ -3220,7 +3220,7 @@ window.MT.CONTENT = {
    "isBridge": false,
    "unitId": "f4_reaperninemoons",
    "vfx": "pfx_void_scythe",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "上阵",
@@ -3247,9 +3247,9 @@ window.MT.CONTENT = {
    "short": "退场 全队+自身攻",
    "desc": "被吞噬或退场时，本回合全队每次出手获得它的全部攻击。",
    "isBridge": false,
-   "unitId": "boss_cindera",
+   "unitId": "f4_general",
    "vfx": "pfx_dark_explosion",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身退场",
@@ -3276,9 +3276,9 @@ window.MT.CONTENT = {
    "short": "每退场 +28攻",
    "desc": "本波每有 1 名队员退场，出手 +28 攻击。",
    "isBridge": false,
-   "unitId": "f4_altgeneral",
+   "unitId": "f4_shadowdancer",
    "vfx": "pfx_spawn_portal",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -3305,9 +3305,9 @@ window.MT.CONTENT = {
    "short": "吞左 继承70%",
    "desc": "上阵时吞掉左侧队友，永久继承其 70% 攻击，本次伤害 ×1.3。",
    "isBridge": false,
-   "unitId": "boss_chaosknight",
+   "unitId": "neutral_firestarter",
    "vfx": "pfx_void_scythe",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "上阵",
@@ -3350,9 +3350,9 @@ window.MT.CONTENT = {
    "short": "每退场 全队×1.25",
    "desc": "在场或在手时，本波每有 1 名队员退场，全队伤害 ×1.25（叠乘）。",
    "isBridge": false,
-   "unitId": "boss_antiswarm",
+   "unitId": "f4_blacksolus",
    "vfx": "pfx_hex_sigil",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "任意出手",
@@ -3387,9 +3387,9 @@ window.MT.CONTENT = {
    "short": "扣5血 +30攻",
    "desc": "出手扣小队 5 血（至少留 1 血），本次 +30 攻击。",
    "isBridge": false,
-   "unitId": "f5_rancour",
+   "unitId": "neutral_luxignis",
    "vfx": "pfx_blood_cleave",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -3424,9 +3424,9 @@ window.MT.CONTENT = {
    "short": "回8血 留手回5",
    "desc": "出手回复 8 血；留在手牌时，每回合结束回复 5 血。",
    "isBridge": false,
-   "unitId": "f5_sister",
+   "unitId": "neutral_mechaz0rcannon",
    "vfx": "pfx_blood_drain",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -3461,9 +3461,9 @@ window.MT.CONTENT = {
    "short": "残血 ×1.6",
    "desc": "小队血量 ≤50% 时，本次伤害 ×1.6。",
    "isBridge": false,
-   "unitId": "boss_vampire",
+   "unitId": "neutral_mechaz0rhelm",
    "vfx": "pfx_blood_claws",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -3490,9 +3490,9 @@ window.MT.CONTENT = {
    "short": "掉血永久 +5攻",
    "desc": "在场或在手时，小队每次掉血（含自扣与挨打），自身永久 +5 攻击。",
    "isBridge": false,
-   "unitId": "f5_grandmasterkraigon",
+   "unitId": "f4_siren",
    "vfx": "pfx_blood_smite",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "掉血",
@@ -3519,9 +3519,9 @@ window.MT.CONTENT = {
    "short": "扣6血 右侧×1.7",
    "desc": "出手扣小队 6 血；紧邻右侧的队友本次伤害 ×1.7。",
    "isBridge": false,
-   "unitId": "f5_rex",
+   "unitId": "f2_lanternfox",
    "vfx": "pfx_blood_drain",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -3556,9 +3556,9 @@ window.MT.CONTENT = {
    "short": "吸血 残血×1.8",
    "desc": "血量 ≤50% 时伤害 ×1.8；命中后回复本次伤害 3% 的血（最多 15）。",
    "isBridge": false,
-   "unitId": "boss_vampire",
+   "unitId": "neutral_hollowgrovekeeper",
    "vfx": "pfx_blood_drain",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -3593,9 +3593,9 @@ window.MT.CONTENT = {
    "short": "扣血 全队按损血增伤",
    "desc": "出手扣小队 12 血。在场或在手时，小队每损失 1% 血量，全队伤害 +1.5%。",
    "isBridge": false,
-   "unitId": "boss_cindera",
+   "unitId": "f4_tier2general",
    "vfx": "pfx_blood_smite",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -3638,9 +3638,9 @@ window.MT.CONTENT = {
    "short": "抛币 +3G/+25攻",
    "desc": "出手抛硬币：正面 +3G，反面本次 +25 攻击。",
    "isBridge": false,
-   "unitId": "f3_grandmasternoshrak",
+   "unitId": "neutral_mechaz0rsword",
    "vfx": "pfx_coin_drop",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -3683,9 +3683,9 @@ window.MT.CONTENT = {
    "short": "留手抛币 +3G",
    "desc": "留在手牌时，每回合结束抛硬币，正面 +3G。",
    "isBridge": false,
-   "unitId": "f2_demononi",
+   "unitId": "neutral_mechaz0rwing",
    "vfx": "pfx_coin_drop",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "手末",
@@ -3720,9 +3720,9 @@ window.MT.CONTENT = {
    "short": "掷骰 +点数×12攻",
    "desc": "出手掷骰，本次 + 点数×12 攻击。",
    "isBridge": false,
-   "unitId": "f1_altgeneral",
+   "unitId": "neutral_mercarcanelimiter",
    "vfx": "pfx_star_fall",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -3757,9 +3757,9 @@ window.MT.CONTENT = {
    "short": "押3G 正面×3",
    "desc": "持有 ≥3G 时出手自动押 3G 抛硬币：正面本次伤害 ×3 并赢回 6G。钱不够则普通出手。",
    "isBridge": false,
-   "unitId": "boss_manaman",
+   "unitId": "f3_zodiac02",
    "vfx": "pfx_royal_crit",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -3810,9 +3810,9 @@ window.MT.CONTENT = {
    "short": "每次正面 +6攻",
    "desc": "在场或在手时，每次赌博正面，自身永久 +6 攻击。",
    "isBridge": false,
-   "unitId": "f3_allomancer",
+   "unitId": "f2_mage4winds",
    "vfx": "pfx_collect_burst",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "赌博",
@@ -3839,9 +3839,9 @@ window.MT.CONTENT = {
    "short": "连抛 每正面×1.5",
    "desc": "出手连续抛硬币直到反面（最多 4 次），每次正面本次伤害 ×1.5。",
    "isBridge": false,
-   "unitId": "boss_decepticle",
+   "unitId": "neutral_mechaz0rsuper",
    "vfx": "pfx_star_fall",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "自身出手",
@@ -3876,9 +3876,9 @@ window.MT.CONTENT = {
    "short": "正面率+15% 正面加攻",
    "desc": "在场或在手时，赌博正面率 +15%；每次正面本回合全队 +15 攻击。",
    "isBridge": false,
-   "unitId": "boss_skyfalltyrant",
+   "unitId": "neutral_chaoselemental",
    "vfx": "pfx_royal_crit",
-   "placeholder": true,
+   "placeholder": false,
    "effects": [
     {
      "trigger": "常驻",

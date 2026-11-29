@@ -1109,6 +1109,7 @@
       this.bossPoison = state.bossPoison || 0;
       this.bossVuln = Boolean(state.bossVuln);
       this.bossStunned = Boolean(state.bossStunned);
+      this.slotLevels = state.slotLevels || { slot1: 1, slot2: 1, slot3: 1, hand: 1 };
       if (this.boss) {
         if (state.bossHp <= 0) {
           if (this.boss.alive && !this.boss.dying) {
@@ -3479,42 +3480,50 @@
         ctx.restore();
       }
 
-      // Unified Pixel-Art Slot Plaques (1号位 / 2号位 / 3号位) + Frameless Overhead Unit Stats
+      // Unified Pixel-Art Slot Plaques (1号位 / 2号位 / 3号位) + Live Slot Upgrade Level & Bonus
       const SLOT_STYLES = [
-        { label: '1号位', fg: '#9ad0ff', hi: '#c9e8ff', bg: '#102238', shade: '#081322', border: '#5c9ee6', glow: 'rgba(120, 183, 255, 0.42)' },
-        { label: '2号位', fg: '#ffe484', hi: '#fff4c2', bg: '#2e220b', shade: '#191104', border: '#d9ab43', glow: 'rgba(255, 217, 102, 0.42)' },
-        { label: '3号位', fg: '#ff9688', hi: '#ffd0c9', bg: '#361318', shade: '#1d080b', border: '#d95c50', glow: 'rgba(255, 123, 107, 0.42)' }
+        { key: 'slot1', label: '1号位', fg: '#9ad0ff', hi: '#c9e8ff', bg: '#102238', shade: '#081322', border: '#5c9ee6', glow: 'rgba(120, 183, 255, 0.42)' },
+        { key: 'slot2', label: '2号位', fg: '#ffe484', hi: '#fff4c2', bg: '#2e220b', shade: '#191104', border: '#d9ab43', glow: 'rgba(255, 217, 102, 0.42)' },
+        { key: 'slot3', label: '3号位', fg: '#ff9688', hi: '#ffd0c9', bg: '#361318', shade: '#1d080b', border: '#d95c50', glow: 'rgba(255, 123, 107, 0.42)' }
       ];
+      const slMap = this.slotLevels || { slot1: 1, slot2: 1, slot3: 1, hand: 1 };
       for (let i = 0; i < 3; i++) {
         const sx = SLOT_X[i];
         const locked = i === 2 && this.slot3Locked;
         const u = this.slotUnits[i];
         const occupied = Boolean(u && !u.isDragging);
         const st = SLOT_STYLES[i];
+        const slotLv = slMap[st.key] || 1;
+        const upg = Math.max(0, slotLv - 1);
+        const bonusText = upg <= 0 ? ''
+          : i === 0 ? `+${upg * 15}攻 +${upg * 12}盾`
+          : i === 1 ? `+${upg * 28}攻`
+          : `×${(1 + upg * 0.25).toFixed(2).replace(/\.?0+$/, '')}伤`;
 
         ctx.save();
         // 1. Recessed pixel stone foothold bar on the bridge parapet
-        const barW = 72;
+        const barW = upg > 0 ? 86 : 72;
         const barX = Math.round(sx - barW / 2);
         ctx.fillStyle = '#07060e';
         ctx.fillRect(barX - 2, BRIDGE_Y - 2, barW + 4, 4);
-        ctx.fillStyle = locked ? '#6bd8ee' : (occupied ? st.hi : st.border);
-        ctx.globalAlpha = occupied || locked ? 0.96 : 0.62;
+        ctx.fillStyle = locked ? '#6bd8ee' : (occupied || upg > 0 ? st.hi : st.border);
+        ctx.globalAlpha = occupied || locked || upg > 0 ? 0.96 : 0.62;
         ctx.fillRect(barX, BRIDGE_Y - 1, barW, 2);
         // Pixel end gems
         ctx.fillRect(barX - 2, BRIDGE_Y - 3, 2, 4);
         ctx.fillRect(barX + barW, BRIDGE_Y - 3, 2, 4);
 
-        // 2. Pixel-beveled RPG nameplate embedded in the stone bridge below (zero web-box feel!)
-        const pillW = locked ? 74 : 58;
+        // 2. Pixel-beveled RPG nameplate embedded in the stone bridge below
+        const pillText = locked ? '3号封锁' : (upg > 0 ? `${st.label} Lv.${slotLv}` : st.label);
+        const pillW = locked ? 74 : (upg > 0 ? 88 : 58);
         const pillH = 20;
         const px = Math.round(sx - pillW / 2);
         const py = BRIDGE_Y + 8;
         const bgCol = locked ? '#0e2838' : st.bg;
-        const bdCol = locked ? '#7ce6ff' : (occupied ? st.hi : st.border);
+        const bdCol = locked ? '#7ce6ff' : (occupied || upg > 0 ? st.hi : st.border);
         const shCol = locked ? '#07141e' : st.shade;
 
-        ctx.globalAlpha = occupied || locked ? 1 : 0.86;
+        ctx.globalAlpha = occupied || locked || upg > 0 ? 1 : 0.86;
         // 2px stepped pixel drop shadow + black pixel outline
         ctx.fillStyle = '#06050c';
         ctx.fillRect(px + 2, py - 2, pillW - 4, pillH + 4);
@@ -3545,8 +3554,19 @@
           ctx.fillStyle = '#9ef4ff';
           ctx.fillText('3号封锁', Math.round(sx + 7), py + pillH / 2 + 0.5);
         } else {
-          ctx.fillStyle = occupied ? '#fff9e6' : st.fg;
-          ctx.fillText(st.label, Math.round(sx), py + pillH / 2 + 0.5);
+          ctx.fillStyle = occupied || upg > 0 ? '#fff9e6' : st.fg;
+          ctx.fillText(pillText, Math.round(sx), py + pillH / 2 + 0.5);
+        }
+
+        // 2b. Active slot upgrade bonus line floated ABOVE the slot (empty: above foothold; occupied: above unit head)
+        if (!locked && bonusText) {
+          const buffY = occupied ? (BRIDGE_Y - 182) : (BRIDGE_Y - 22);
+          ctx.font = '13px "FusionPixel", monospace';
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = 'rgba(6, 5, 12, 0.95)';
+          ctx.strokeText(bonusText, Math.round(sx), buffY);
+          ctx.fillStyle = st.hi;
+          ctx.fillText(bonusText, Math.round(sx), buffY);
         }
         ctx.restore();
 
@@ -3563,7 +3583,7 @@
           return { ...c, icoW, txtW, w: icoW + (c.icon ? 3 : 0) + txtW };
         });
         const totalW = items.reduce((a, b) => a + b.w, 0) + gap * (items.length - 1);
-        const headY = BRIDGE_Y - 118;
+        const headY = BRIDGE_Y - 158;
 
         let curX = Math.round(sx - totalW / 2);
         ctx.textAlign = 'left';

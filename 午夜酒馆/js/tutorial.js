@@ -214,7 +214,7 @@
           target: () => [document.querySelector('.camp-relic[data-buyr="0"]')],
           finger: () => ({ tap: document.querySelector('.camp-relic[data-buyr="0"]') }),
           allowShop: ['.camp-relic[data-buyr="0"]'],
-          done: () => T.app.inspectedShopKey === 'relic:0' || (T.run && T.run.relics.length > 0)
+          done: () => T.app.inspectedShopKey === 'relic:0' || T.app.inspectedShopKey === 'goods:0' || (T.run && T.run.relics.length > 0)
         },
         {
           text: '看好了就点<b>【确认购入】</b>（或者再点一下秘宝）买下它。',
@@ -238,8 +238,8 @@
           done: () => !T.app.activePackState && T.run && T.run.roster.length > T._rosterAtPack
         },
         {
-          text: '<b>战位强化</b>会永久提升对应出手位，以后金币多了可以考虑。',
-          target: () => [document.querySelector('#shop-packs-row .camp-group.slots')],
+          text: '右侧展示<b>站位等级与首领契约</b>；击败首领后会出现强力永久契约，货架上也会随机刷出单次站位强化。',
+          target: () => [document.querySelector('#shop-packs-row .camp-group.contract')],
           button: '好的'
         },
         {
@@ -288,9 +288,8 @@
     // ─── input locks (touch-safe: only the step's targets stay usable) ─
     _applyLocks(st) {
       const battleOn = !$('battle-view').classList.contains('hidden');
-      const lockAllBattle = st.button && !st.allowCards && !st.allowButtons;
-      // hand cards
-      const allowCards = st.allowCards ? st.allowCards() : (lockAllBattle ? [] : 'all');
+      // hand cards: default locked unless the step explicitly allows cards
+      const allowCards = st.allowCards ? st.allowCards() : [];
       document.querySelectorAll('#bt-cards-row .v14-card').forEach((el) => {
         const ok = allowCards === 'all' || allowCards.includes(el.dataset.uid);
         el.classList.toggle('tut-locked', !ok);

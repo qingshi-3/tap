@@ -14,14 +14,14 @@
           "width": 53,
           "height": 61,
           "count": 14,
-          "ms": 96.0,
+          "ms": 96,
           "cols": 14,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 34,
           "trimY": 55,
-          "anchorX": 31.0,
-          "anchorY": 10.0,
+          "anchorX": 31,
+          "anchorY": 10,
           "resourceKey": "f1ThirdGeneralBreathing",
           "kind": "animation",
           "framePrefix": "f1_3rdgeneral_breathing_",
@@ -34,14 +34,14 @@
           "width": 129,
           "height": 120,
           "count": 32,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 15,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 0,
           "trimY": 4,
-          "anchorX": 65.0,
-          "anchorY": 61.0,
+          "anchorX": 65,
+          "anchorY": 61,
           "resourceKey": "f1ThirdGeneralAttack",
           "kind": "animation",
           "framePrefix": "f1_3rdgeneral_attack_",
@@ -64,14 +64,14 @@
           "width": 73,
           "height": 49,
           "count": 14,
-          "ms": 96.0,
+          "ms": 96,
           "cols": 14,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 25,
           "trimY": 35,
-          "anchorX": 25.0,
-          "anchorY": 15.0,
+          "anchorX": 25,
+          "anchorY": 15,
           "resourceKey": "f1AltGeneralBreathing",
           "kind": "animation",
           "framePrefix": "f1_altgeneral_breathing_",
@@ -84,14 +84,14 @@
           "width": 97,
           "height": 83,
           "count": 33,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 21,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 3,
           "trimY": 6,
-          "anchorX": 47.0,
-          "anchorY": 44.0,
+          "anchorX": 47,
+          "anchorY": 44,
           "resourceKey": "f1AltGeneralAttack",
           "kind": "animation",
           "framePrefix": "f1_altgeneral_attack_",
@@ -114,14 +114,14 @@
           "width": 47,
           "height": 37,
           "count": 14,
-          "ms": 72.0,
+          "ms": 72,
           "cols": 14,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 47,
           "trimY": 77,
-          "anchorX": 18.0,
-          "anchorY": -12.0,
+          "anchorX": 18,
+          "anchorY": -12,
           "resourceKey": "f1SpellbladeAdeptBreathing",
           "kind": "animation",
           "framePrefix": "f1_spellbladeadept_breathing_",
@@ -134,14 +134,14 @@
           "width": 109,
           "height": 106,
           "count": 34,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 18,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 21,
           "trimY": 24,
-          "anchorX": 44.0,
-          "anchorY": 41.0,
+          "anchorX": 44,
+          "anchorY": 41,
           "resourceKey": "f1SpellbladeAdeptAttack",
           "kind": "animation",
           "framePrefix": "f1_spellbladeadept_attack_",
@@ -164,14 +164,14 @@
           "width": 43,
           "height": 54,
           "count": 15,
-          "ms": 72.0,
+          "ms": 72,
           "cols": 15,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 26,
           "trimY": 30,
-          "anchorX": 24.0,
-          "anchorY": 20.0,
+          "anchorX": 24,
+          "anchorY": 20,
           "resourceKey": "f1Peacekeeper2Breathing",
           "kind": "animation",
           "framePrefix": "f1_peacekeeper2_breathing_",
@@ -184,14 +184,14 @@
           "width": 99,
           "height": 91,
           "count": 32,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 20,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 0,
           "trimY": 8,
-          "anchorX": 50.0,
-          "anchorY": 42.0,
+          "anchorX": 50,
+          "anchorY": 42,
           "resourceKey": "f1Peacekeeper2Attack",
           "kind": "animation",
           "framePrefix": "f1_peacekeeper2_attack_",
@@ -214,14 +214,14 @@
           "width": 59,
           "height": 46,
           "count": 14,
-          "ms": 96.0,
+          "ms": 96,
           "cols": 14,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 27,
           "trimY": 68,
-          "anchorX": 38.0,
-          "anchorY": -3.0,
+          "anchorX": 38,
+          "anchorY": -3,
           "resourceKey": "f2AltGeneralBreathing",
           "kind": "animation",
           "framePrefix": "f2_altgeneral_breathing_",
@@ -234,14 +234,14 @@
           "width": 80,
           "height": 92,
           "count": 20,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 20,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 26,
           "trimY": 32,
-          "anchorX": 39.0,
-          "anchorY": 33.0,
+          "anchorX": 39,
+          "anchorY": 33,
           "resourceKey": "f2AltGeneralAttack",
           "kind": "animation",
           "framePrefix": "f2_altgeneral_attack_",
@@ -264,14 +264,14 @@
           "width": 49,
           "height": 57,
           "count": 14,
-          "ms": 72.0,
+          "ms": 72,
           "cols": 14,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 47,
           "trimY": 57,
-          "anchorX": 18.0,
-          "anchorY": 8.0,
+          "anchorX": 18,
+          "anchorY": 8,
           "resourceKey": "f2GradmasterZendoBreathing",
           "kind": "animation",
           "framePrefix": "f2_grandmasterzendo_breathing_",
@@ -284,14 +284,14 @@
           "width": 108,
           "height": 116,
           "count": 38,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 18,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 15,
           "trimY": 4,
-          "anchorX": 50.0,
-          "anchorY": 61.0,
+          "anchorX": 50,
+          "anchorY": 61,
           "resourceKey": "f2GradmasterZendoAttack",
           "kind": "animation",
           "framePrefix": "f2_grandmasterzendo_attack_",
@@ -314,14 +314,14 @@
           "width": 45,
           "height": 53,
           "count": 14,
-          "ms": 72.0,
+          "ms": 72,
           "cols": 14,
           "sourceWidth": 120,
           "sourceHeight": 120,
           "trimX": 41,
           "trimY": 51,
-          "anchorX": 19.0,
-          "anchorY": 9.0,
+          "anchorX": 19,
+          "anchorY": 9,
           "resourceKey": "f2DemonOniBreathing",
           "kind": "animation",
           "framePrefix": "f2_demononi_breathing_",
@@ -334,14 +334,14 @@
           "width": 117,
           "height": 106,
           "count": 32,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 17,
           "sourceWidth": 120,
           "sourceHeight": 120,
           "trimX": 3,
           "trimY": 9,
-          "anchorX": 57.0,
-          "anchorY": 51.0,
+          "anchorX": 57,
+          "anchorY": 51,
           "resourceKey": "f2DemonOniAttack",
           "kind": "animation",
           "framePrefix": "f2_demononi_attack_",
@@ -364,14 +364,14 @@
           "width": 42,
           "height": 54,
           "count": 14,
-          "ms": 72.0,
+          "ms": 72,
           "cols": 14,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 44,
           "trimY": 60,
-          "anchorX": 21.0,
-          "anchorY": 5.0,
+          "anchorX": 21,
+          "anchorY": 5,
           "resourceKey": "f2SparrowhawkBreathing",
           "kind": "animation",
           "framePrefix": "f2_sparrowhawk_breathing_",
@@ -384,14 +384,14 @@
           "width": 86,
           "height": 56,
           "count": 35,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 23,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 44,
           "trimY": 60,
-          "anchorX": 21.0,
-          "anchorY": 5.0,
+          "anchorX": 21,
+          "anchorY": 5,
           "resourceKey": "f2SparrowhawkAttack",
           "kind": "animation",
           "framePrefix": "f2_sparrowhawk_attack_",
@@ -414,14 +414,14 @@
           "width": 53,
           "height": 57,
           "count": 14,
-          "ms": 72.0,
+          "ms": 72,
           "cols": 14,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 34,
           "trimY": 27,
-          "anchorX": 16.0,
-          "anchorY": 23.0,
+          "anchorX": 16,
+          "anchorY": 23,
           "resourceKey": "f3AllomancerBreathing",
           "kind": "animation",
           "framePrefix": "f3_allomancer_breathing_",
@@ -434,14 +434,14 @@
           "width": 93,
           "height": 99,
           "count": 54,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 22,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 2,
           "trimY": 0,
-          "anchorX": 48.0,
-          "anchorY": 50.0,
+          "anchorX": 48,
+          "anchorY": 50,
           "resourceKey": "f3AllomancerAttack",
           "kind": "animation",
           "framePrefix": "f3_allomancer_attack_",
@@ -464,14 +464,14 @@
           "width": 49,
           "height": 51,
           "count": 14,
-          "ms": 72.0,
+          "ms": 72,
           "cols": 14,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 27,
           "trimY": 34,
-          "anchorX": 23.0,
-          "anchorY": 16.0,
+          "anchorX": 23,
+          "anchorY": 16,
           "resourceKey": "f3NimbusBreathing",
           "kind": "animation",
           "framePrefix": "f3_nimbus_breathing_",
@@ -484,14 +484,14 @@
           "width": 83,
           "height": 88,
           "count": 44,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 24,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 17,
           "trimY": 2,
-          "anchorX": 33.0,
-          "anchorY": 48.0,
+          "anchorX": 33,
+          "anchorY": 48,
           "resourceKey": "f3NimbusAttack",
           "kind": "animation",
           "framePrefix": "f3_nimbus_attack_",
@@ -514,14 +514,14 @@
           "width": 68,
           "height": 48,
           "count": 14,
-          "ms": 80.0,
+          "ms": 80,
           "cols": 14,
           "sourceWidth": 120,
           "sourceHeight": 120,
           "trimX": 23,
           "trimY": 56,
-          "anchorX": 37.0,
-          "anchorY": 4.0,
+          "anchorX": 37,
+          "anchorY": 4,
           "resourceKey": "f3SisterBreathing",
           "kind": "animation",
           "framePrefix": "f3_sister_breathing_",
@@ -534,14 +534,14 @@
           "width": 107,
           "height": 52,
           "count": 39,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 19,
           "sourceWidth": 120,
           "sourceHeight": 120,
           "trimX": 13,
           "trimY": 52,
-          "anchorX": 47.0,
-          "anchorY": 8.0,
+          "anchorX": 47,
+          "anchorY": 8,
           "resourceKey": "f3SisterAttack",
           "kind": "animation",
           "framePrefix": "f3_sister_attack_",
@@ -564,14 +564,14 @@
           "width": 82,
           "height": 64,
           "count": 14,
-          "ms": 72.0,
+          "ms": 72,
           "cols": 14,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 32,
           "trimY": 49,
-          "anchorX": 33.0,
-          "anchorY": 16.0,
+          "anchorX": 33,
+          "anchorY": 16,
           "resourceKey": "f3NoshRakBreathing",
           "kind": "animation",
           "framePrefix": "f3_grandmasternoshrak_breathing_",
@@ -584,14 +584,14 @@
           "width": 117,
           "height": 127,
           "count": 35,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 17,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 13,
           "trimY": 0,
-          "anchorX": 52.0,
-          "anchorY": 65.0,
+          "anchorX": 52,
+          "anchorY": 65,
           "resourceKey": "f3NoshRakAttack",
           "kind": "animation",
           "framePrefix": "f3_grandmasternoshrak_attack_",
@@ -614,14 +614,14 @@
           "width": 51,
           "height": 49,
           "count": 14,
-          "ms": 96.0,
+          "ms": 96,
           "cols": 14,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 37,
           "trimY": 62,
-          "anchorX": 28.0,
-          "anchorY": 3.0,
+          "anchorX": 28,
+          "anchorY": 3,
           "resourceKey": "f4AltGeneralBreathing",
           "kind": "animation",
           "framePrefix": "f4_altgeneral_breathing_",
@@ -634,14 +634,14 @@
           "width": 123,
           "height": 121,
           "count": 29,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 16,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 5,
           "trimY": 1,
-          "anchorX": 60.0,
-          "anchorY": 64.0,
+          "anchorX": 60,
+          "anchorY": 64,
           "resourceKey": "f4AltGeneralAttack",
           "kind": "animation",
           "framePrefix": "f4_altgeneral_attack_",
@@ -664,14 +664,14 @@
           "width": 49,
           "height": 68,
           "count": 12,
-          "ms": 104.0,
+          "ms": 104,
           "cols": 12,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 20,
           "trimY": 20,
-          "anchorX": 30.0,
-          "anchorY": 30.0,
+          "anchorX": 30,
+          "anchorY": 30,
           "resourceKey": "f4BlackSolusBreathing",
           "kind": "animation",
           "framePrefix": "f4_blacksolus_breathing_",
@@ -684,14 +684,14 @@
           "width": 91,
           "height": 100,
           "count": 35,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 22,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 4,
           "trimY": 0,
-          "anchorX": 46.0,
-          "anchorY": 50.0,
+          "anchorX": 46,
+          "anchorY": 50,
           "resourceKey": "f4BlackSolusAttack",
           "kind": "animation",
           "framePrefix": "f4_blacksolus_attack_",
@@ -714,14 +714,14 @@
           "width": 52,
           "height": 50,
           "count": 14,
-          "ms": 96.0,
+          "ms": 96,
           "cols": 14,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 38,
           "trimY": 64,
-          "anchorX": 27.0,
-          "anchorY": 1.0,
+          "anchorX": 27,
+          "anchorY": 1,
           "resourceKey": "f4ThirdGeneralBreathing",
           "kind": "animation",
           "framePrefix": "f4_3rdgeneral_breathing_",
@@ -734,14 +734,14 @@
           "width": 130,
           "height": 129,
           "count": 33,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 15,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 0,
           "trimY": 0,
-          "anchorX": 65.0,
-          "anchorY": 65.0,
+          "anchorX": 65,
+          "anchorY": 65,
           "resourceKey": "f4ThirdGeneralAttack",
           "kind": "animation",
           "framePrefix": "f4_3rdgeneral_attack_",
@@ -764,14 +764,14 @@
           "width": 41,
           "height": 43,
           "count": 10,
-          "ms": 96.0,
+          "ms": 96,
           "cols": 10,
           "sourceWidth": 90,
           "sourceHeight": 90,
           "trimX": 26,
           "trimY": 25,
-          "anchorX": 19.0,
-          "anchorY": 20.0,
+          "anchorX": 19,
+          "anchorY": 20,
           "resourceKey": "f4ReaperNineMoonsBreathing",
           "kind": "animation",
           "framePrefix": "f4_reaperninemoons_breathing_",
@@ -784,14 +784,14 @@
           "width": 84,
           "height": 72,
           "count": 31,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 24,
           "sourceWidth": 90,
           "sourceHeight": 90,
           "trimX": 6,
           "trimY": 3,
-          "anchorX": 39.0,
-          "anchorY": 42.0,
+          "anchorX": 39,
+          "anchorY": 42,
           "resourceKey": "f4ReaperNineMoonsAttack",
           "kind": "animation",
           "framePrefix": "f4_reaperninemoons_attack_",
@@ -814,14 +814,14 @@
           "width": 50,
           "height": 69,
           "count": 14,
-          "ms": 72.0,
+          "ms": 72,
           "cols": 14,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 34,
           "trimY": 45,
-          "anchorX": 31.0,
-          "anchorY": 20.0,
+          "anchorX": 31,
+          "anchorY": 20,
           "resourceKey": "f5RancourBreathing",
           "kind": "animation",
           "framePrefix": "f5_rancour_breathing_",
@@ -834,14 +834,14 @@
           "width": 116,
           "height": 130,
           "count": 43,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 17,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 14,
           "trimY": 0,
-          "anchorX": 51.0,
-          "anchorY": 65.0,
+          "anchorX": 51,
+          "anchorY": 65,
           "resourceKey": "f5RancourAttack",
           "kind": "animation",
           "framePrefix": "f5_rancour_attack_",
@@ -864,14 +864,14 @@
           "width": 39,
           "height": 21,
           "count": 14,
-          "ms": 96.0,
+          "ms": 96,
           "cols": 14,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 30,
           "trimY": 63,
-          "anchorX": 20.0,
-          "anchorY": -13.0,
+          "anchorX": 20,
+          "anchorY": -13,
           "resourceKey": "f5RexBreathing",
           "kind": "animation",
           "framePrefix": "f5_rex_breathing_",
@@ -884,14 +884,14 @@
           "width": 59,
           "height": 56,
           "count": 34,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 34,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 29,
           "trimY": 39,
-          "anchorX": 21.0,
-          "anchorY": 11.0,
+          "anchorX": 21,
+          "anchorY": 11,
           "resourceKey": "f5RexAttack",
           "kind": "animation",
           "framePrefix": "f5_rex_attack_",
@@ -914,14 +914,14 @@
           "width": 61,
           "height": 57,
           "count": 14,
-          "ms": 72.0,
+          "ms": 72,
           "cols": 14,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 28,
           "trimY": 58,
-          "anchorX": 37.0,
-          "anchorY": 7.0,
+          "anchorX": 37,
+          "anchorY": 7,
           "resourceKey": "f5GrandmasterKraigonBreathing",
           "kind": "animation",
           "framePrefix": "f5_grandmasterkraigon_breathing_",
@@ -934,14 +934,14 @@
           "width": 119,
           "height": 102,
           "count": 33,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 17,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 11,
           "trimY": 28,
-          "anchorX": 54.0,
-          "anchorY": 37.0,
+          "anchorX": 54,
+          "anchorY": 37,
           "resourceKey": "f5GrandmasterKraigonAttack",
           "kind": "animation",
           "framePrefix": "f5_grandmasterkraigon_attack_",
@@ -964,14 +964,14 @@
           "width": 48,
           "height": 51,
           "count": 12,
-          "ms": 80.0,
+          "ms": 80,
           "cols": 12,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 30,
           "trimY": 33,
-          "anchorX": 20.0,
-          "anchorY": 17.0,
+          "anchorX": 20,
+          "anchorY": 17,
           "resourceKey": "f5SisterBreathing",
           "kind": "animation",
           "framePrefix": "f5_sister_breathing_",
@@ -984,14 +984,14 @@
           "width": 99,
           "height": 86,
           "count": 32,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 20,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 0,
           "trimY": 5,
-          "anchorX": 50.0,
-          "anchorY": 45.0,
+          "anchorX": 50,
+          "anchorY": 45,
           "resourceKey": "f5SisterAttack",
           "kind": "animation",
           "framePrefix": "f5_sister_attack_",
@@ -1014,14 +1014,14 @@
           "width": 66,
           "height": 43,
           "count": 16,
-          "ms": 96.0,
+          "ms": 96,
           "cols": 16,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 14,
           "trimY": 41,
-          "anchorX": 36.0,
-          "anchorY": 9.0,
+          "anchorX": 36,
+          "anchorY": 9,
           "resourceKey": "f6ThirdGeneralBreathing",
           "kind": "animation",
           "framePrefix": "f6_3rdgeneral_breathing_",
@@ -1034,14 +1034,14 @@
           "width": 92,
           "height": 78,
           "count": 26,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 22,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 6,
           "trimY": 19,
-          "anchorX": 44.0,
-          "anchorY": 31.0,
+          "anchorX": 44,
+          "anchorY": 31,
           "resourceKey": "f6ThirdGeneralAttack",
           "kind": "animation",
           "framePrefix": "f6_3rdgeneral_attack_",
@@ -1064,14 +1064,14 @@
           "width": 68,
           "height": 65,
           "count": 12,
-          "ms": 96.0,
+          "ms": 96,
           "cols": 12,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 13,
           "trimY": 20,
-          "anchorX": 37.0,
-          "anchorY": 30.0,
+          "anchorX": 37,
+          "anchorY": 30,
           "resourceKey": "f6AltGeneralBreathing",
           "kind": "animation",
           "framePrefix": "f6_altgeneral_breathing_",
@@ -1084,14 +1084,14 @@
           "width": 100,
           "height": 100,
           "count": 34,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 20,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 0,
           "trimY": 0,
-          "anchorX": 50.0,
-          "anchorY": 50.0,
+          "anchorX": 50,
+          "anchorY": 50,
           "resourceKey": "f6AltGeneralAttack",
           "kind": "animation",
           "framePrefix": "f6_altgeneral_attack_",
@@ -1114,14 +1114,14 @@
           "width": 66,
           "height": 52,
           "count": 14,
-          "ms": 72.0,
+          "ms": 72,
           "cols": 14,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 40,
           "trimY": 62,
-          "anchorX": 25.0,
-          "anchorY": 3.0,
+          "anchorX": 25,
+          "anchorY": 3,
           "resourceKey": "f6EmblaBreathing",
           "kind": "animation",
           "framePrefix": "f6_grandmasterembla_breathing_",
@@ -1134,14 +1134,14 @@
           "width": 125,
           "height": 118,
           "count": 38,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 16,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 5,
           "trimY": 12,
-          "anchorX": 60.0,
-          "anchorY": 53.0,
+          "anchorX": 60,
+          "anchorY": 53,
           "resourceKey": "f6EmblaAttack",
           "kind": "animation",
           "framePrefix": "f6_grandmasterembla_attack_",
@@ -1164,14 +1164,14 @@
           "width": 52,
           "height": 48,
           "count": 14,
-          "ms": 72.0,
+          "ms": 72,
           "cols": 14,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 36,
           "trimY": 67,
-          "anchorX": 29.0,
-          "anchorY": -2.0,
+          "anchorX": 29,
+          "anchorY": -2,
           "resourceKey": "f6GhostSeraphimBreathing",
           "kind": "animation",
           "framePrefix": "f6_ghostseraphim_breathing_",
@@ -1184,14 +1184,14 @@
           "width": 107,
           "height": 130,
           "count": 40,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 19,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 23,
           "trimY": 0,
-          "anchorX": 42.0,
-          "anchorY": 65.0,
+          "anchorX": 42,
+          "anchorY": 65,
           "resourceKey": "f6GhostSeraphimAttack",
           "kind": "animation",
           "framePrefix": "f6_ghostseraphim_attack_",
@@ -1214,14 +1214,14 @@
           "width": 50,
           "height": 69,
           "count": 14,
-          "ms": 72.0,
+          "ms": 72,
           "cols": 14,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 34,
           "trimY": 45,
-          "anchorX": 31.0,
-          "anchorY": 20.0,
+          "anchorX": 31,
+          "anchorY": 20,
           "resourceKey": "bossAntiswarmBreathing",
           "kind": "animation",
           "framePrefix": "boss_antiswarm_breathing_",
@@ -1234,14 +1234,14 @@
           "width": 116,
           "height": 130,
           "count": 43,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 17,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 14,
           "trimY": 0,
-          "anchorX": 51.0,
-          "anchorY": 65.0,
+          "anchorX": 51,
+          "anchorY": 65,
           "resourceKey": "bossAntiswarmAttack",
           "kind": "animation",
           "framePrefix": "boss_antiswarm_attack_",
@@ -1264,14 +1264,14 @@
           "width": 77,
           "height": 62,
           "count": 14,
-          "ms": 104.0,
+          "ms": 104,
           "cols": 14,
           "sourceWidth": 140,
           "sourceHeight": 140,
           "trimX": 44,
           "trimY": 62,
-          "anchorX": 26.0,
-          "anchorY": 8.0,
+          "anchorX": 26,
+          "anchorY": 8,
           "resourceKey": "bossChaosKnightBreathing",
           "kind": "animation",
           "framePrefix": "boss_chaosknight_breathing_",
@@ -1284,14 +1284,14 @@
           "width": 109,
           "height": 134,
           "count": 39,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 18,
           "sourceWidth": 140,
           "sourceHeight": 140,
           "trimX": 31,
           "trimY": 0,
-          "anchorX": 39.0,
-          "anchorY": 70.0,
+          "anchorX": 39,
+          "anchorY": 70,
           "resourceKey": "bossChaosKnightAttack",
           "kind": "animation",
           "framePrefix": "boss_chaosknight_attack_",
@@ -1314,14 +1314,14 @@
           "width": 38,
           "height": 60,
           "count": 14,
-          "ms": 72.0,
+          "ms": 72,
           "cols": 14,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 48,
           "trimY": 55,
-          "anchorX": 17.0,
-          "anchorY": 10.0,
+          "anchorX": 17,
+          "anchorY": 10,
           "resourceKey": "bossCinderaBreathing",
           "kind": "animation",
           "framePrefix": "boss_cindera_breathing_",
@@ -1334,14 +1334,14 @@
           "width": 124,
           "height": 106,
           "count": 40,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 16,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 6,
           "trimY": 19,
-          "anchorX": 59.0,
-          "anchorY": 46.0,
+          "anchorX": 59,
+          "anchorY": 46,
           "resourceKey": "bossCinderaAttack",
           "kind": "animation",
           "framePrefix": "boss_cindera_attack_",
@@ -1364,14 +1364,14 @@
           "width": 76,
           "height": 50,
           "count": 14,
-          "ms": 72.0,
+          "ms": 72,
           "cols": 14,
           "sourceWidth": 120,
           "sourceHeight": 120,
           "trimX": 27,
           "trimY": 55,
-          "anchorX": 33.0,
-          "anchorY": 5.0,
+          "anchorX": 33,
+          "anchorY": 5,
           "resourceKey": "bossBorealJuggernautBreathing",
           "kind": "animation",
           "framePrefix": "boss_borealjuggernaut_breathing_",
@@ -1384,14 +1384,14 @@
           "width": 105,
           "height": 115,
           "count": 26,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 19,
           "sourceWidth": 120,
           "sourceHeight": 120,
           "trimX": 8,
           "trimY": 2,
-          "anchorX": 52.0,
-          "anchorY": 58.0,
+          "anchorX": 52,
+          "anchorY": 58,
           "resourceKey": "bossBorealJuggernautAttack",
           "kind": "animation",
           "framePrefix": "boss_borealjuggernaut_attack_",
@@ -1414,14 +1414,14 @@
           "width": 71,
           "height": 75,
           "count": 14,
-          "ms": 72.0,
+          "ms": 72,
           "cols": 14,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 20,
           "trimY": 9,
-          "anchorX": 30.0,
-          "anchorY": 41.0,
+          "anchorX": 30,
+          "anchorY": 41,
           "resourceKey": "bossSkyfallTyrantBreathing",
           "kind": "animation",
           "framePrefix": "boss_skyfalltyrant_breathing_",
@@ -1434,14 +1434,14 @@
           "width": 93,
           "height": 100,
           "count": 32,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 22,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 7,
           "trimY": 0,
-          "anchorX": 43.0,
-          "anchorY": 50.0,
+          "anchorX": 43,
+          "anchorY": 50,
           "resourceKey": "bossSkyfallTyrantAttack",
           "kind": "animation",
           "framePrefix": "boss_skyfalltyrant_attack_",
@@ -1464,14 +1464,14 @@
           "width": 31,
           "height": 38,
           "count": 14,
-          "ms": 72.0,
+          "ms": 72,
           "cols": 14,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 35,
           "trimY": 46,
-          "anchorX": 15.0,
-          "anchorY": 4.0,
+          "anchorX": 15,
+          "anchorY": 4,
           "resourceKey": "bossDecepticleBreathing",
           "kind": "animation",
           "framePrefix": "boss_decepticle_breathing_",
@@ -1484,14 +1484,14 @@
           "width": 68,
           "height": 55,
           "count": 42,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 30,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 30,
           "trimY": 29,
-          "anchorX": 20.0,
-          "anchorY": 21.0,
+          "anchorX": 20,
+          "anchorY": 21,
           "resourceKey": "bossDecepticleAttack",
           "kind": "animation",
           "framePrefix": "boss_decepticle_attack_",
@@ -1514,14 +1514,14 @@
           "width": 49,
           "height": 47,
           "count": 12,
-          "ms": 80.0,
+          "ms": 80,
           "cols": 12,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 24,
           "trimY": 37,
-          "anchorX": 26.0,
-          "anchorY": 13.0,
+          "anchorX": 26,
+          "anchorY": 13,
           "resourceKey": "bossSolfistBreathing",
           "kind": "animation",
           "framePrefix": "boss_solfist_breathing_",
@@ -1534,14 +1534,14 @@
           "width": 80,
           "height": 65,
           "count": 41,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 25,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 19,
           "trimY": 27,
-          "anchorX": 31.0,
-          "anchorY": 23.0,
+          "anchorX": 31,
+          "anchorY": 23,
           "resourceKey": "bossSolfistAttack",
           "kind": "animation",
           "framePrefix": "boss_solfist_attack_",
@@ -1564,14 +1564,14 @@
           "width": 65,
           "height": 44,
           "count": 14,
-          "ms": 80.0,
+          "ms": 80,
           "cols": 14,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 20,
           "trimY": 37,
-          "anchorX": 30.0,
-          "anchorY": 13.0,
+          "anchorX": 30,
+          "anchorY": 13,
           "resourceKey": "bossVampireBreathing",
           "kind": "animation",
           "framePrefix": "boss_vampire_breathing_",
@@ -1584,14 +1584,14 @@
           "width": 94,
           "height": 73,
           "count": 39,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 21,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 6,
           "trimY": 16,
-          "anchorX": 44.0,
-          "anchorY": 34.0,
+          "anchorX": 44,
+          "anchorY": 34,
           "resourceKey": "bossVampireAttack",
           "kind": "animation",
           "framePrefix": "boss_vampire_attack_",
@@ -1614,14 +1614,14 @@
           "width": 49,
           "height": 57,
           "count": 14,
-          "ms": 72.0,
+          "ms": 72,
           "cols": 14,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 47,
           "trimY": 57,
-          "anchorX": 18.0,
-          "anchorY": 8.0,
+          "anchorX": 18,
+          "anchorY": 8,
           "resourceKey": "bossShinkageZendoBreathing",
           "kind": "animation",
           "framePrefix": "boss_shinkagezendo_breathing_",
@@ -1634,14 +1634,14 @@
           "width": 108,
           "height": 116,
           "count": 38,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 18,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 15,
           "trimY": 4,
-          "anchorX": 50.0,
-          "anchorY": 61.0,
+          "anchorX": 50,
+          "anchorY": 61,
           "resourceKey": "bossShinkageZendoAttack",
           "kind": "animation",
           "framePrefix": "boss_shinkagezendo_attack_",
@@ -1664,14 +1664,14 @@
           "width": 82,
           "height": 64,
           "count": 14,
-          "ms": 72.0,
+          "ms": 72,
           "cols": 14,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 32,
           "trimY": 49,
-          "anchorX": 33.0,
-          "anchorY": 16.0,
+          "anchorX": 33,
+          "anchorY": 16,
           "resourceKey": "bossInvaderBreathing",
           "kind": "animation",
           "framePrefix": "boss_invader_breathing_",
@@ -1684,14 +1684,14 @@
           "width": 117,
           "height": 127,
           "count": 35,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 17,
           "sourceWidth": 130,
           "sourceHeight": 130,
           "trimX": 13,
           "trimY": 0,
-          "anchorX": 52.0,
-          "anchorY": 65.0,
+          "anchorX": 52,
+          "anchorY": 65,
           "resourceKey": "bossInvaderAttack",
           "kind": "animation",
           "framePrefix": "boss_invader_attack_",
@@ -1714,14 +1714,14 @@
           "width": 49,
           "height": 68,
           "count": 12,
-          "ms": 104.0,
+          "ms": 104,
           "cols": 12,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 20,
           "trimY": 20,
-          "anchorX": 30.0,
-          "anchorY": 30.0,
+          "anchorX": 30,
+          "anchorY": 30,
           "resourceKey": "bossManaManBreathing",
           "kind": "animation",
           "framePrefix": "boss_manaman_breathing_",
@@ -1734,14 +1734,14 @@
           "width": 91,
           "height": 100,
           "count": 35,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 22,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 4,
           "trimY": 0,
-          "anchorX": 46.0,
-          "anchorY": 50.0,
+          "anchorX": 46,
+          "anchorY": 50,
           "resourceKey": "bossManaManAttack",
           "kind": "animation",
           "framePrefix": "boss_manaman_attack_",
@@ -1764,14 +1764,14 @@
           "width": 46,
           "height": 44,
           "count": 14,
-          "ms": 72.0,
+          "ms": 72,
           "cols": 14,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 26,
           "trimY": 40,
-          "anchorX": 24.0,
-          "anchorY": 10.0,
+          "anchorX": 24,
+          "anchorY": 10,
           "resourceKey": "bossWujinBreathing",
           "kind": "animation",
           "framePrefix": "boss_wujin_breathing_",
@@ -1784,14 +1784,14 @@
           "width": 93,
           "height": 86,
           "count": 32,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 22,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 7,
           "trimY": 0,
-          "anchorX": 43.0,
-          "anchorY": 50.0,
+          "anchorX": 43,
+          "anchorY": 50,
           "resourceKey": "bossWujinAttack",
           "kind": "animation",
           "framePrefix": "boss_wujin_attack_",
@@ -1814,14 +1814,14 @@
           "width": 62,
           "height": 48,
           "count": 14,
-          "ms": 80.0,
+          "ms": 80,
           "cols": 14,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 27,
           "trimY": 34,
-          "anchorX": 23.0,
-          "anchorY": 16.0,
+          "anchorX": 23,
+          "anchorY": 16,
           "resourceKey": "neutralAstralCrusaderBreathing",
           "kind": "animation",
           "framePrefix": "neutral_astralcrusader_breathing_",
@@ -1834,20 +1834,2990 @@
           "width": 84,
           "height": 97,
           "count": 29,
-          "ms": 64.0,
+          "ms": 64,
           "cols": 24,
           "sourceWidth": 100,
           "sourceHeight": 100,
           "trimX": 16,
           "trimY": 3,
-          "anchorX": 34.0,
-          "anchorY": 47.0,
+          "anchorX": 34,
+          "anchorY": 47,
           "resourceKey": "neutralAstralCrusaderAttack",
           "kind": "animation",
           "framePrefix": "neutral_astralcrusader_attack_",
           "plist": "resources/units/neutral_astralcrusader.plist",
           "anchorSource": "original-canvas-center",
           "timingSource": "original-frame-delay"
+        }
+      }
+    },
+    "f1_melee": {
+      "name": "Windblade Adept",
+      "grade": 1,
+      "group": "f1",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f1_melee_idle.png",
+          "width": 33,
+          "height": 39,
+          "count": 8,
+          "ms": 100,
+          "cols": 8,
+          "anchorX": 16,
+          "anchorY": 39
+        },
+        "attack": {
+          "path": "assets/units/f1_melee_attack.png",
+          "width": 68,
+          "height": 62,
+          "count": 16,
+          "ms": 100,
+          "cols": 16,
+          "anchorX": 31,
+          "anchorY": 53
+        }
+      }
+    },
+    "f1_silverguardsquire": {
+      "name": "Silverguard Squire",
+      "grade": 1,
+      "group": "f1",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f1_silverguardsquire_idle.png",
+          "width": 39,
+          "height": 34,
+          "count": 10,
+          "ms": 100,
+          "cols": 10,
+          "anchorX": 20,
+          "anchorY": 34
+        },
+        "attack": {
+          "path": "assets/units/f1_silverguardsquire_attack.png",
+          "width": 52,
+          "height": 47,
+          "count": 13,
+          "ms": 100,
+          "cols": 13,
+          "anchorX": 20,
+          "anchorY": 43
+        }
+      }
+    },
+    "f1_caster": {
+      "name": "Lightchaser",
+      "grade": 2,
+      "group": "f1",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f1_caster_idle.png",
+          "width": 48,
+          "height": 47,
+          "count": 8,
+          "ms": 100,
+          "cols": 8,
+          "anchorX": 24,
+          "anchorY": 47
+        },
+        "attack": {
+          "path": "assets/units/f1_caster_attack.png",
+          "width": 46,
+          "height": 47,
+          "count": 9,
+          "ms": 100,
+          "cols": 9,
+          "anchorX": 22,
+          "anchorY": 47
+        }
+      }
+    },
+    "f1_silvermanevanguard": {
+      "name": "Lysian Brawler",
+      "grade": 2,
+      "group": "f1",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f1_silvermanevanguard_idle.png",
+          "width": 49,
+          "height": 36,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 24,
+          "anchorY": 36
+        },
+        "attack": {
+          "path": "assets/units/f1_silvermanevanguard_attack.png",
+          "width": 75,
+          "height": 72,
+          "count": 13,
+          "ms": 100,
+          "cols": 13,
+          "anchorX": 38,
+          "anchorY": 64
+        }
+      }
+    },
+    "f1_special": {
+      "name": "Arclyte Sentinel",
+      "grade": 2,
+      "group": "f1",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f1_special_idle.png",
+          "width": 71,
+          "height": 46,
+          "count": 8,
+          "ms": 100,
+          "cols": 8,
+          "anchorX": 36,
+          "anchorY": 46
+        },
+        "attack": {
+          "path": "assets/units/f1_special_attack.png",
+          "width": 77,
+          "height": 72,
+          "count": 15,
+          "ms": 100,
+          "cols": 15,
+          "anchorX": 38,
+          "anchorY": 64
+        }
+      }
+    },
+    "f1_caliber-o": {
+      "name": "f1_caliber-o",
+      "grade": 4,
+      "group": "f1",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f1_caliber-o_idle.png",
+          "width": 75,
+          "height": 78,
+          "count": 13,
+          "ms": 100,
+          "cols": 13,
+          "anchorX": 38,
+          "anchorY": 78
+        },
+        "attack": {
+          "path": "assets/units/f1_caliber-o_attack.png",
+          "width": 114,
+          "height": 110,
+          "count": 29,
+          "ms": 100,
+          "cols": 29,
+          "anchorX": 55,
+          "anchorY": 94
+        }
+      }
+    },
+    "f1_azuritelion": {
+      "name": "Azurite Lion",
+      "grade": 3,
+      "group": "f1",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f1_azuritelion_idle.png",
+          "width": 70,
+          "height": 38,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 35,
+          "anchorY": 38
+        },
+        "attack": {
+          "path": "assets/units/f1_azuritelion_attack.png",
+          "width": 79,
+          "height": 73,
+          "count": 10,
+          "ms": 100,
+          "cols": 10,
+          "anchorX": 39,
+          "anchorY": 59
+        }
+      }
+    },
+    "neutral_aethermaster": {
+      "name": "Aethermaster",
+      "grade": 4,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_aethermaster_idle.png",
+          "width": 49,
+          "height": 63,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 24,
+          "anchorY": 63
+        },
+        "attack": {
+          "path": "assets/units/neutral_aethermaster_attack.png",
+          "width": 84,
+          "height": 94,
+          "count": 26,
+          "ms": 100,
+          "cols": 26,
+          "anchorX": 30,
+          "anchorY": 78
+        }
+      }
+    },
+    "f1_elyxstormblade": {
+      "name": "Elyx Stormblade",
+      "grade": 3,
+      "group": "f1",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f1_elyxstormblade_idle.png",
+          "width": 41,
+          "height": 37,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 20,
+          "anchorY": 37
+        },
+        "attack": {
+          "path": "assets/units/f1_elyxstormblade_attack.png",
+          "width": 68,
+          "height": 66,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 35,
+          "anchorY": 53
+        }
+      }
+    },
+    "f1_altgeneraltier2": {
+      "name": "f1_altgeneraltier2",
+      "grade": 5,
+      "group": "f1",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f1_altgeneraltier2_idle.png",
+          "width": 79,
+          "height": 56,
+          "count": 16,
+          "ms": 100,
+          "cols": 16,
+          "anchorX": 40,
+          "anchorY": 56
+        },
+        "attack": {
+          "path": "assets/units/f1_altgeneraltier2_attack.png",
+          "width": 122,
+          "height": 96,
+          "count": 28,
+          "ms": 100,
+          "cols": 28,
+          "anchorX": 78,
+          "anchorY": 82
+        }
+      }
+    },
+    "f2_hammonnladeseeker": {
+      "name": "Hamon Bladeseeker",
+      "grade": 4,
+      "group": "f2",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f2_hammonnladeseeker_idle.png",
+          "width": 43,
+          "height": 46,
+          "count": 13,
+          "ms": 100,
+          "cols": 13,
+          "anchorX": 22,
+          "anchorY": 46
+        },
+        "attack": {
+          "path": "assets/units/f2_hammonnladeseeker_attack.png",
+          "width": 70,
+          "height": 71,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 26,
+          "anchorY": 64
+        }
+      }
+    },
+    "f2_keshraifanblade": {
+      "name": "Keshrai Fanblade",
+      "grade": 2,
+      "group": "f2",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f2_keshraifanblade_idle.png",
+          "width": 44,
+          "height": 42,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 22,
+          "anchorY": 42
+        },
+        "attack": {
+          "path": "assets/units/f2_keshraifanblade_attack.png",
+          "width": 62,
+          "height": 55,
+          "count": 17,
+          "ms": 100,
+          "cols": 17,
+          "anchorX": 23,
+          "anchorY": 55
+        }
+      }
+    },
+    "f2_altgeneraltier2": {
+      "name": "f2_altgeneraltier2",
+      "grade": 5,
+      "group": "f2",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f2_altgeneraltier2_idle.png",
+          "width": 84,
+          "height": 76,
+          "count": 13,
+          "ms": 100,
+          "cols": 13,
+          "anchorX": 42,
+          "anchorY": 76
+        },
+        "attack": {
+          "path": "assets/units/f2_altgeneraltier2_attack.png",
+          "width": 106,
+          "height": 121,
+          "count": 28,
+          "ms": 100,
+          "cols": 28,
+          "anchorX": 36,
+          "anchorY": 111
+        }
+      }
+    },
+    "f1_general": {
+      "name": "Argeon Highmayne",
+      "grade": 3,
+      "group": "f1",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f1_general_idle.png",
+          "width": 49,
+          "height": 44,
+          "count": 11,
+          "ms": 100,
+          "cols": 11,
+          "anchorX": 24,
+          "anchorY": 44
+        },
+        "attack": {
+          "path": "assets/units/f1_general_attack.png",
+          "width": 87,
+          "height": 70,
+          "count": 23,
+          "ms": 100,
+          "cols": 23,
+          "anchorX": 39,
+          "anchorY": 64
+        }
+      }
+    },
+    "f1_sunstonemaiden": {
+      "name": "Sarlac the Eternal",
+      "grade": 2,
+      "group": "f1",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f1_sunstonemaiden_idle.png",
+          "width": 65,
+          "height": 41,
+          "count": 10,
+          "ms": 100,
+          "cols": 10,
+          "anchorX": 32,
+          "anchorY": 41
+        },
+        "attack": {
+          "path": "assets/units/f1_sunstonemaiden_attack.png",
+          "width": 78,
+          "height": 58,
+          "count": 13,
+          "ms": 100,
+          "cols": 13,
+          "anchorX": 45,
+          "anchorY": 57
+        }
+      }
+    },
+    "neutral_arakiheadhunter": {
+      "name": "Araki Headhunter",
+      "grade": 4,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_arakiheadhunter_idle.png",
+          "width": 83,
+          "height": 48,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 42,
+          "anchorY": 48
+        },
+        "attack": {
+          "path": "assets/units/neutral_arakiheadhunter_attack.png",
+          "width": 115,
+          "height": 92,
+          "count": 30,
+          "ms": 100,
+          "cols": 30,
+          "anchorX": 60,
+          "anchorY": 76
+        }
+      }
+    },
+    "f1_tier2general": {
+      "name": "f1_tier2general",
+      "grade": 5,
+      "group": "f1",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f1_tier2general_idle.png",
+          "width": 76,
+          "height": 47,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 38,
+          "anchorY": 47
+        },
+        "attack": {
+          "path": "assets/units/f1_tier2general_attack.png",
+          "width": 98,
+          "height": 98,
+          "count": 40,
+          "ms": 100,
+          "cols": 40,
+          "anchorX": 48,
+          "anchorY": 83
+        }
+      }
+    },
+    "f5_earthwalker": {
+      "name": "Earth Walker",
+      "grade": 2,
+      "group": "f5",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f5_earthwalker_idle.png",
+          "width": 38,
+          "height": 38,
+          "count": 13,
+          "ms": 100,
+          "cols": 13,
+          "anchorX": 19,
+          "anchorY": 38
+        },
+        "attack": {
+          "path": "assets/units/f5_earthwalker_attack.png",
+          "width": 62,
+          "height": 70,
+          "count": 28,
+          "ms": 100,
+          "cols": 28,
+          "anchorX": 25,
+          "anchorY": 58
+        }
+      }
+    },
+    "f5_general": {
+      "name": "Vaath the Immortal",
+      "grade": 3,
+      "group": "f5",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f5_general_idle.png",
+          "width": 59,
+          "height": 53,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 30,
+          "anchorY": 53
+        },
+        "attack": {
+          "path": "assets/units/f5_general_attack.png",
+          "width": 74,
+          "height": 66,
+          "count": 17,
+          "ms": 100,
+          "cols": 17,
+          "anchorX": 32,
+          "anchorY": 65
+        }
+      }
+    },
+    "f5_kolossus": {
+      "name": "Kolossus",
+      "grade": 4,
+      "group": "f5",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f5_kolossus_idle.png",
+          "width": 74,
+          "height": 62,
+          "count": 18,
+          "ms": 100,
+          "cols": 18,
+          "anchorX": 37,
+          "anchorY": 62
+        },
+        "attack": {
+          "path": "assets/units/f5_kolossus_attack.png",
+          "width": 76,
+          "height": 79,
+          "count": 19,
+          "ms": 100,
+          "cols": 19,
+          "anchorX": 36,
+          "anchorY": 64
+        }
+      }
+    },
+    "f5_altgeneral": {
+      "name": "Starhorn the Seeker",
+      "grade": 5,
+      "group": "f5",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f5_altgeneral_idle.png",
+          "width": 75,
+          "height": 69,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 38,
+          "anchorY": 69
+        },
+        "attack": {
+          "path": "assets/units/f5_altgeneral_attack.png",
+          "width": 126,
+          "height": 102,
+          "count": 19,
+          "ms": 100,
+          "cols": 19,
+          "anchorX": 50,
+          "anchorY": 95
+        }
+      }
+    },
+    "f6_minitreant": {
+      "name": "Treant",
+      "grade": 2,
+      "group": "f6",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f6_minitreant_idle.png",
+          "width": 43,
+          "height": 38,
+          "count": 13,
+          "ms": 100,
+          "cols": 13,
+          "anchorX": 22,
+          "anchorY": 38
+        },
+        "attack": {
+          "path": "assets/units/f6_minitreant_attack.png",
+          "width": 92,
+          "height": 71,
+          "count": 25,
+          "ms": 100,
+          "cols": 25,
+          "anchorX": 47,
+          "anchorY": 65
+        }
+      }
+    },
+    "f6_arcticrhyno": {
+      "name": "Frosthorn Rhyno",
+      "grade": 3,
+      "group": "f6",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f6_arcticrhyno_idle.png",
+          "width": 73,
+          "height": 41,
+          "count": 10,
+          "ms": 100,
+          "cols": 10,
+          "anchorX": 36,
+          "anchorY": 41
+        },
+        "attack": {
+          "path": "assets/units/f6_arcticrhyno_attack.png",
+          "width": 85,
+          "height": 70,
+          "count": 17,
+          "ms": 100,
+          "cols": 17,
+          "anchorX": 38,
+          "anchorY": 69
+        }
+      }
+    },
+    "f6_altgeneraltier2": {
+      "name": "f6_altgeneraltier2",
+      "grade": 5,
+      "group": "f6",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f6_altgeneraltier2_idle.png",
+          "width": 84,
+          "height": 73,
+          "count": 16,
+          "ms": 100,
+          "cols": 16,
+          "anchorX": 42,
+          "anchorY": 73
+        },
+        "attack": {
+          "path": "assets/units/f6_altgeneraltier2_attack.png",
+          "width": 129,
+          "height": 117,
+          "count": 30,
+          "ms": 100,
+          "cols": 30,
+          "anchorX": 70,
+          "anchorY": 109
+        }
+      }
+    },
+    "f3_glassmirage": {
+      "name": "Mirage Master",
+      "grade": 2,
+      "group": "f3",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f3_glassmirage_idle.png",
+          "width": 47,
+          "height": 26,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 24,
+          "anchorY": 26
+        },
+        "attack": {
+          "path": "assets/units/f3_glassmirage_attack.png",
+          "width": 67,
+          "height": 70,
+          "count": 13,
+          "ms": 100,
+          "cols": 13,
+          "anchorX": 26,
+          "anchorY": 57
+        }
+      }
+    },
+    "f3_general": {
+      "name": "Zirix Starstrider",
+      "grade": 3,
+      "group": "f3",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f3_general_idle.png",
+          "width": 58,
+          "height": 68,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 29,
+          "anchorY": 68
+        },
+        "attack": {
+          "path": "assets/units/f3_general_attack.png",
+          "width": 80,
+          "height": 69,
+          "count": 11,
+          "ms": 100,
+          "cols": 11,
+          "anchorX": 41,
+          "anchorY": 69
+        }
+      }
+    },
+    "f3_anubis": {
+      "name": "Oserix",
+      "grade": 4,
+      "group": "f3",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f3_anubis_idle.png",
+          "width": 55,
+          "height": 61,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 28,
+          "anchorY": 61
+        },
+        "attack": {
+          "path": "assets/units/f3_anubis_attack.png",
+          "width": 90,
+          "height": 78,
+          "count": 22,
+          "ms": 100,
+          "cols": 22,
+          "anchorX": 38,
+          "anchorY": 72
+        }
+      }
+    },
+    "f3_altgeneral": {
+      "name": "Scioness Sajj",
+      "grade": 5,
+      "group": "f3",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f3_altgeneral_idle.png",
+          "width": 75,
+          "height": 65,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 38,
+          "anchorY": 65
+        },
+        "attack": {
+          "path": "assets/units/f3_altgeneral_attack.png",
+          "width": 105,
+          "height": 100,
+          "count": 22,
+          "ms": 100,
+          "cols": 22,
+          "anchorX": 37,
+          "anchorY": 91
+        }
+      }
+    },
+    "f4_bloodmoon": {
+      "name": "Bloodtide Priestess",
+      "grade": 2,
+      "group": "f4",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f4_bloodmoon_idle.png",
+          "width": 34,
+          "height": 33,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 17,
+          "anchorY": 33
+        },
+        "attack": {
+          "path": "assets/units/f4_bloodmoon_attack.png",
+          "width": 69,
+          "height": 49,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 35,
+          "anchorY": 49
+        }
+      }
+    },
+    "f4_daemongate": {
+      "name": "Vorpal Reaverver",
+      "grade": 3,
+      "group": "f4",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f4_daemongate_idle.png",
+          "width": 59,
+          "height": 45,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 30,
+          "anchorY": 45
+        },
+        "attack": {
+          "path": "assets/units/f4_daemongate_attack.png",
+          "width": 74,
+          "height": 72,
+          "count": 16,
+          "ms": 100,
+          "cols": 16,
+          "anchorX": 45,
+          "anchorY": 62
+        }
+      }
+    },
+    "f4_juggernaut": {
+      "name": "Abyssal Juggernaut",
+      "grade": 4,
+      "group": "f4",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f4_juggernaut_idle.png",
+          "width": 67,
+          "height": 46,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 34,
+          "anchorY": 46
+        },
+        "attack": {
+          "path": "assets/units/f4_juggernaut_attack.png",
+          "width": 74,
+          "height": 51,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 36,
+          "anchorY": 49
+        }
+      }
+    },
+    "f4_daemondeep": {
+      "name": "Deepfire Devourer",
+      "grade": 2,
+      "group": "f4",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f4_daemondeep_idle.png",
+          "width": 43,
+          "height": 44,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 22,
+          "anchorY": 44
+        },
+        "attack": {
+          "path": "assets/units/f4_daemondeep_attack.png",
+          "width": 56,
+          "height": 45,
+          "count": 16,
+          "ms": 100,
+          "cols": 16,
+          "anchorX": 22,
+          "anchorY": 45
+        }
+      }
+    },
+    "f4_daemonvoid": {
+      "name": "Spectral Revenant",
+      "grade": 3,
+      "group": "f4",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f4_daemonvoid_idle.png",
+          "width": 62,
+          "height": 47,
+          "count": 16,
+          "ms": 100,
+          "cols": 16,
+          "anchorX": 31,
+          "anchorY": 47
+        },
+        "attack": {
+          "path": "assets/units/f4_daemonvoid_attack.png",
+          "width": 74,
+          "height": 79,
+          "count": 20,
+          "ms": 100,
+          "cols": 20,
+          "anchorX": 34,
+          "anchorY": 65
+        }
+      }
+    },
+    "f2_ogremonk02": {
+      "name": "Jade Monk",
+      "grade": 4,
+      "group": "f2",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f2_ogremonk02_idle.png",
+          "width": 61,
+          "height": 52,
+          "count": 11,
+          "ms": 100,
+          "cols": 11,
+          "anchorX": 30,
+          "anchorY": 52
+        },
+        "attack": {
+          "path": "assets/units/f2_ogremonk02_attack.png",
+          "width": 90,
+          "height": 93,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 46,
+          "anchorY": 77
+        }
+      }
+    },
+    "f4_altgeneraltier2": {
+      "name": "f4_altgeneraltier2",
+      "grade": 5,
+      "group": "f4",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f4_altgeneraltier2_idle.png",
+          "width": 85,
+          "height": 78,
+          "count": 13,
+          "ms": 100,
+          "cols": 13,
+          "anchorX": 42,
+          "anchorY": 78
+        },
+        "attack": {
+          "path": "assets/units/f4_altgeneraltier2_attack.png",
+          "width": 121,
+          "height": 113,
+          "count": 25,
+          "ms": 100,
+          "cols": 25,
+          "anchorX": 50,
+          "anchorY": 99
+        }
+      }
+    },
+    "f3_obelyskduskwind": {
+      "name": "Windstorm Obelysk",
+      "grade": 2,
+      "group": "f3",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f3_obelyskduskwind_idle.png",
+          "width": 48,
+          "height": 53,
+          "count": 11,
+          "ms": 100,
+          "cols": 11,
+          "anchorX": 24,
+          "anchorY": 53
+        },
+        "attack": {
+          "path": "assets/units/f3_obelyskduskwind_attack.png",
+          "width": 76,
+          "height": 65,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 39,
+          "anchorY": 65
+        }
+      }
+    },
+    "f3_onyxpantheran": {
+      "name": "Pantheran",
+      "grade": 3,
+      "group": "f3",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f3_onyxpantheran_idle.png",
+          "width": 74,
+          "height": 47,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 37,
+          "anchorY": 47
+        },
+        "attack": {
+          "path": "assets/units/f3_onyxpantheran_attack.png",
+          "width": 112,
+          "height": 120,
+          "count": 26,
+          "ms": 100,
+          "cols": 26,
+          "anchorX": 45,
+          "anchorY": 106
+        }
+      }
+    },
+    "f2_stormkage": {
+      "name": "Storm Kage",
+      "grade": 4,
+      "group": "f2",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f2_stormkage_idle.png",
+          "width": 55,
+          "height": 53,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 28,
+          "anchorY": 53
+        },
+        "attack": {
+          "path": "assets/units/f2_stormkage_attack.png",
+          "width": 70,
+          "height": 62,
+          "count": 20,
+          "ms": 100,
+          "cols": 20,
+          "anchorX": 38,
+          "anchorY": 63
+        }
+      }
+    },
+    "f3_altgeneraltier2": {
+      "name": "f3_altgeneraltier2",
+      "grade": 5,
+      "group": "f3",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f3_altgeneraltier2_idle.png",
+          "width": 94,
+          "height": 67,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 47,
+          "anchorY": 67
+        },
+        "attack": {
+          "path": "assets/units/f3_altgeneraltier2_attack.png",
+          "width": 114,
+          "height": 91,
+          "count": 25,
+          "ms": 100,
+          "cols": 25,
+          "anchorX": 42,
+          "anchorY": 84
+        }
+      }
+    },
+    "f1_support": {
+      "name": "Suntide Maiden",
+      "grade": 2,
+      "group": "f1",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f1_support_idle.png",
+          "width": 64,
+          "height": 44,
+          "count": 10,
+          "ms": 100,
+          "cols": 10,
+          "anchorX": 32,
+          "anchorY": 44
+        },
+        "attack": {
+          "path": "assets/units/f1_support_attack.png",
+          "width": 69,
+          "height": 48,
+          "count": 7,
+          "ms": 100,
+          "cols": 7,
+          "anchorX": 36,
+          "anchorY": 42
+        }
+      }
+    },
+    "neutral_beastrepulsion": {
+      "name": "Repulsor Beast",
+      "grade": 2,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_beastrepulsion_idle.png",
+          "width": 29,
+          "height": 38,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 14,
+          "anchorY": 38
+        },
+        "attack": {
+          "path": "assets/units/neutral_beastrepulsion_attack.png",
+          "width": 44,
+          "height": 41,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 14,
+          "anchorY": 41
+        }
+      }
+    },
+    "neutral_bloodstonealchemist": {
+      "name": "Bloodtear Alchemist",
+      "grade": 2,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_bloodstonealchemist_idle.png",
+          "width": 32,
+          "height": 32,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 16,
+          "anchorY": 32
+        },
+        "attack": {
+          "path": "assets/units/neutral_bloodstonealchemist_attack.png",
+          "width": 41,
+          "height": 53,
+          "count": 34,
+          "ms": 100,
+          "cols": 34,
+          "anchorX": 16,
+          "anchorY": 53
+        }
+      }
+    },
+    "neutral_captainhankheart": {
+      "name": "Captain Hank Hart",
+      "grade": 2,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_captainhankheart_idle.png",
+          "width": 38,
+          "height": 48,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 19,
+          "anchorY": 48
+        },
+        "attack": {
+          "path": "assets/units/neutral_captainhankheart_attack.png",
+          "width": 67,
+          "height": 54,
+          "count": 19,
+          "ms": 100,
+          "cols": 19,
+          "anchorX": 24,
+          "anchorY": 54
+        }
+      }
+    },
+    "neutral_dreamgazer": {
+      "name": "Dreamgazer",
+      "grade": 2,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_dreamgazer_idle.png",
+          "width": 48,
+          "height": 53,
+          "count": 17,
+          "ms": 100,
+          "cols": 17,
+          "anchorX": 24,
+          "anchorY": 53
+        },
+        "attack": {
+          "path": "assets/units/neutral_dreamgazer_attack.png",
+          "width": 92,
+          "height": 88,
+          "count": 27,
+          "ms": 100,
+          "cols": 27,
+          "anchorX": 46,
+          "anchorY": 84
+        }
+      }
+    },
+    "f1_grandmasterzir": {
+      "name": "Grandmaster Z'ir",
+      "grade": 3,
+      "group": "f1",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f1_grandmasterzir_idle.png",
+          "width": 75,
+          "height": 48,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 38,
+          "anchorY": 48
+        },
+        "attack": {
+          "path": "assets/units/f1_grandmasterzir_attack.png",
+          "width": 78,
+          "height": 63,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 40,
+          "anchorY": 62
+        }
+      }
+    },
+    "f1_ironcliffeguardian": {
+      "name": "Ironcliffe Guardian",
+      "grade": 3,
+      "group": "f1",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f1_ironcliffeguardian_idle.png",
+          "width": 58,
+          "height": 49,
+          "count": 18,
+          "ms": 100,
+          "cols": 18,
+          "anchorX": 29,
+          "anchorY": 49
+        },
+        "attack": {
+          "path": "assets/units/f1_ironcliffeguardian_attack.png",
+          "width": 67,
+          "height": 52,
+          "count": 18,
+          "ms": 100,
+          "cols": 18,
+          "anchorX": 35,
+          "anchorY": 52
+        }
+      }
+    },
+    "neutral_arrowwhistler": {
+      "name": "Arrow Whistler",
+      "grade": 4,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_arrowwhistler_idle.png",
+          "width": 60,
+          "height": 70,
+          "count": 18,
+          "ms": 100,
+          "cols": 18,
+          "anchorX": 30,
+          "anchorY": 70
+        },
+        "attack": {
+          "path": "assets/units/neutral_arrowwhistler_attack.png",
+          "width": 84,
+          "height": 72,
+          "count": 31,
+          "ms": 100,
+          "cols": 31,
+          "anchorX": 30,
+          "anchorY": 72
+        }
+      }
+    },
+    "f2_special": {
+      "name": "Tusk Boar",
+      "grade": 2,
+      "group": "f2",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f2_special_idle.png",
+          "width": 53,
+          "height": 46,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 26,
+          "anchorY": 46
+        },
+        "attack": {
+          "path": "assets/units/f2_special_attack.png",
+          "width": 54,
+          "height": 50,
+          "count": 11,
+          "ms": 100,
+          "cols": 11,
+          "anchorX": 26,
+          "anchorY": 48
+        }
+      }
+    },
+    "f2_support": {
+      "name": "Scarlet Viper",
+      "grade": 2,
+      "group": "f2",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f2_support_idle.png",
+          "width": 37,
+          "height": 37,
+          "count": 8,
+          "ms": 100,
+          "cols": 8,
+          "anchorX": 18,
+          "anchorY": 37
+        },
+        "attack": {
+          "path": "assets/units/f2_support_attack.png",
+          "width": 71,
+          "height": 56,
+          "count": 13,
+          "ms": 100,
+          "cols": 13,
+          "anchorX": 34,
+          "anchorY": 47
+        }
+      }
+    },
+    "neutral_fog": {
+      "name": "Fog",
+      "grade": 2,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_fog_idle.png",
+          "width": 34,
+          "height": 44,
+          "count": 16,
+          "ms": 100,
+          "cols": 16,
+          "anchorX": 17,
+          "anchorY": 44
+        },
+        "attack": {
+          "path": "assets/units/neutral_fog_attack.png",
+          "width": 101,
+          "height": 87,
+          "count": 31,
+          "ms": 100,
+          "cols": 31,
+          "anchorX": 51,
+          "anchorY": 69
+        }
+      }
+    },
+    "f2_chakriavatar": {
+      "name": "Chakri Avatar",
+      "grade": 3,
+      "group": "f2",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f2_chakriavatar_idle.png",
+          "width": 28,
+          "height": 34,
+          "count": 10,
+          "ms": 100,
+          "cols": 10,
+          "anchorX": 14,
+          "anchorY": 34
+        },
+        "attack": {
+          "path": "assets/units/f2_chakriavatar_attack.png",
+          "width": 75,
+          "height": 77,
+          "count": 31,
+          "ms": 100,
+          "cols": 31,
+          "anchorX": 34,
+          "anchorY": 62
+        }
+      }
+    },
+    "f2_general": {
+      "name": "Kaleos Xaan",
+      "grade": 3,
+      "group": "f2",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f2_general_idle.png",
+          "width": 45,
+          "height": 58,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 22,
+          "anchorY": 58
+        },
+        "attack": {
+          "path": "assets/units/f2_general_attack.png",
+          "width": 80,
+          "height": 65,
+          "count": 18,
+          "ms": 100,
+          "cols": 18,
+          "anchorX": 36,
+          "anchorY": 57
+        }
+      }
+    },
+    "neutral_blacklocust": {
+      "name": "Black Locust",
+      "grade": 4,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_blacklocust_idle.png",
+          "width": 52,
+          "height": 52,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 26,
+          "anchorY": 52
+        },
+        "attack": {
+          "path": "assets/units/neutral_blacklocust_attack.png",
+          "width": 88,
+          "height": 63,
+          "count": 21,
+          "ms": 100,
+          "cols": 21,
+          "anchorX": 32,
+          "anchorY": 59
+        }
+      }
+    },
+    "f2_tier2general": {
+      "name": "f2_tier2general",
+      "grade": 5,
+      "group": "f2",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f2_tier2general_idle.png",
+          "width": 75,
+          "height": 70,
+          "count": 16,
+          "ms": 100,
+          "cols": 16,
+          "anchorX": 38,
+          "anchorY": 70
+        },
+        "attack": {
+          "path": "assets/units/f2_tier2general_attack.png",
+          "width": 103,
+          "height": 94,
+          "count": 40,
+          "ms": 100,
+          "cols": 40,
+          "anchorX": 38,
+          "anchorY": 81
+        }
+      }
+    },
+    "neutral_golemnature": {
+      "name": "Brightmoss Golem",
+      "grade": 2,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_golemnature_idle.png",
+          "width": 46,
+          "height": 46,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 23,
+          "anchorY": 46
+        },
+        "attack": {
+          "path": "assets/units/neutral_golemnature_attack.png",
+          "width": 67,
+          "height": 59,
+          "count": 8,
+          "ms": 100,
+          "cols": 8,
+          "anchorX": 24,
+          "anchorY": 58
+        }
+      }
+    },
+    "neutral_golemrunesand": {
+      "name": "Skyrock Golem",
+      "grade": 2,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_golemrunesand_idle.png",
+          "width": 41,
+          "height": 37,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 20,
+          "anchorY": 37
+        },
+        "attack": {
+          "path": "assets/units/neutral_golemrunesand_attack.png",
+          "width": 64,
+          "height": 44,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 26,
+          "anchorY": 39
+        }
+      }
+    },
+    "neutral_golemsteel": {
+      "name": "Golem Metallurgist",
+      "grade": 2,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_golemsteel_idle.png",
+          "width": 40,
+          "height": 41,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 20,
+          "anchorY": 41
+        },
+        "attack": {
+          "path": "assets/units/neutral_golemsteel_attack.png",
+          "width": 61,
+          "height": 61,
+          "count": 10,
+          "ms": 100,
+          "cols": 10,
+          "anchorX": 22,
+          "anchorY": 50
+        }
+      }
+    },
+    "f1_sunriser": {
+      "name": "Sunriser",
+      "grade": 3,
+      "group": "f1",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f1_sunriser_idle.png",
+          "width": 53,
+          "height": 40,
+          "count": 9,
+          "ms": 100,
+          "cols": 9,
+          "anchorX": 26,
+          "anchorY": 40
+        },
+        "attack": {
+          "path": "assets/units/f1_sunriser_attack.png",
+          "width": 62,
+          "height": 72,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 32,
+          "anchorY": 60
+        }
+      }
+    },
+    "f1_sunstonetemplar": {
+      "name": "Sunstone Templar",
+      "grade": 3,
+      "group": "f1",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f1_sunstonetemplar_idle.png",
+          "width": 45,
+          "height": 45,
+          "count": 10,
+          "ms": 100,
+          "cols": 10,
+          "anchorX": 22,
+          "anchorY": 45
+        },
+        "attack": {
+          "path": "assets/units/f1_sunstonetemplar_attack.png",
+          "width": 51,
+          "height": 64,
+          "count": 19,
+          "ms": 100,
+          "cols": 19,
+          "anchorX": 26,
+          "anchorY": 64
+        }
+      }
+    },
+    "neutral_dilotas_attack": {
+      "name": "Dioltas",
+      "grade": 4,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_dilotas_attack_idle.png",
+          "width": 63,
+          "height": 49,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 32,
+          "anchorY": 49
+        },
+        "attack": {
+          "path": "assets/units/neutral_dilotas_attack_attack.png",
+          "width": 83,
+          "height": 68,
+          "count": 27,
+          "ms": 100,
+          "cols": 27,
+          "anchorX": 30,
+          "anchorY": 63
+        }
+      }
+    },
+    "neutral_bonereaper": {
+      "name": "Bonereaper",
+      "grade": 5,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_bonereaper_idle.png",
+          "width": 39,
+          "height": 59,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 20,
+          "anchorY": 59
+        },
+        "attack": {
+          "path": "assets/units/neutral_bonereaper_attack.png",
+          "width": 90,
+          "height": 86,
+          "count": 22,
+          "ms": 100,
+          "cols": 22,
+          "anchorX": 36,
+          "anchorY": 85
+        }
+      }
+    },
+    "f5_magma": {
+      "name": "Magma",
+      "grade": 2,
+      "group": "f5",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f5_magma_idle.png",
+          "width": 38,
+          "height": 29,
+          "count": 13,
+          "ms": 100,
+          "cols": 13,
+          "anchorX": 19,
+          "anchorY": 29
+        },
+        "attack": {
+          "path": "assets/units/f5_magma_attack.png",
+          "width": 53,
+          "height": 48,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 19,
+          "anchorY": 41
+        }
+      }
+    },
+    "f5_support": {
+      "name": "Elucidator",
+      "grade": 2,
+      "group": "f5",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f5_support_idle.png",
+          "width": 62,
+          "height": 33,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 31,
+          "anchorY": 33
+        },
+        "attack": {
+          "path": "assets/units/f5_support_attack.png",
+          "width": 80,
+          "height": 66,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 32,
+          "anchorY": 63
+        }
+      }
+    },
+    "f4_darkspine": {
+      "name": "Darkspine Elemental",
+      "grade": 2,
+      "group": "f4",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f4_darkspine_idle.png",
+          "width": 36,
+          "height": 43,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 18,
+          "anchorY": 43
+        },
+        "attack": {
+          "path": "assets/units/f4_darkspine_attack.png",
+          "width": 61,
+          "height": 46,
+          "count": 9,
+          "ms": 100,
+          "cols": 9,
+          "anchorX": 26,
+          "anchorY": 46
+        }
+      }
+    },
+    "f5_grimrock": {
+      "name": "Grimrock",
+      "grade": 3,
+      "group": "f5",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f5_grimrock_idle.png",
+          "width": 52,
+          "height": 41,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 26,
+          "anchorY": 41
+        },
+        "attack": {
+          "path": "assets/units/f5_grimrock_attack.png",
+          "width": 76,
+          "height": 78,
+          "count": 16,
+          "ms": 100,
+          "cols": 16,
+          "anchorX": 35,
+          "anchorY": 63
+        }
+      }
+    },
+    "f5_mankatorwarbeast": {
+      "name": "Makantor Warbeast",
+      "grade": 3,
+      "group": "f5",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f5_mankatorwarbeast_idle.png",
+          "width": 74,
+          "height": 44,
+          "count": 11,
+          "ms": 100,
+          "cols": 11,
+          "anchorX": 37,
+          "anchorY": 44
+        },
+        "attack": {
+          "path": "assets/units/f5_mankatorwarbeast_attack.png",
+          "width": 76,
+          "height": 77,
+          "count": 11,
+          "ms": 100,
+          "cols": 11,
+          "anchorX": 36,
+          "anchorY": 67
+        }
+      }
+    },
+    "f5_kujata": {
+      "name": "Kujata",
+      "grade": 4,
+      "group": "f5",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f5_kujata_idle.png",
+          "width": 50,
+          "height": 42,
+          "count": 16,
+          "ms": 100,
+          "cols": 16,
+          "anchorX": 25,
+          "anchorY": 42
+        },
+        "attack": {
+          "path": "assets/units/f5_kujata_attack.png",
+          "width": 69,
+          "height": 73,
+          "count": 26,
+          "ms": 100,
+          "cols": 26,
+          "anchorX": 32,
+          "anchorY": 63
+        }
+      }
+    },
+    "f5_altgeneraltier2": {
+      "name": "f5_altgeneraltier2",
+      "grade": 5,
+      "group": "f5",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f5_altgeneraltier2_idle.png",
+          "width": 103,
+          "height": 66,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 52,
+          "anchorY": 66
+        },
+        "attack": {
+          "path": "assets/units/f5_altgeneraltier2_attack.png",
+          "width": 127,
+          "height": 123,
+          "count": 35,
+          "ms": 100,
+          "cols": 35,
+          "anchorX": 66,
+          "anchorY": 113
+        }
+      }
+    },
+    "f6_snowchaser": {
+      "name": "Snow Chaser",
+      "grade": 2,
+      "group": "f6",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f6_snowchaser_idle.png",
+          "width": 53,
+          "height": 29,
+          "count": 20,
+          "ms": 100,
+          "cols": 20,
+          "anchorX": 26,
+          "anchorY": 29
+        },
+        "attack": {
+          "path": "assets/units/f6_snowchaser_attack.png",
+          "width": 77,
+          "height": 44,
+          "count": 23,
+          "ms": 100,
+          "cols": 23,
+          "anchorX": 34,
+          "anchorY": 37
+        }
+      }
+    },
+    "f6_spiritwolf": {
+      "name": "Ghost Wolf",
+      "grade": 2,
+      "group": "f6",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f6_spiritwolf_idle.png",
+          "width": 63,
+          "height": 39,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 32,
+          "anchorY": 39
+        },
+        "attack": {
+          "path": "assets/units/f6_spiritwolf_attack.png",
+          "width": 81,
+          "height": 78,
+          "count": 29,
+          "ms": 100,
+          "cols": 29,
+          "anchorX": 32,
+          "anchorY": 63
+        }
+      }
+    },
+    "f6_wolfraven": {
+      "name": "Wolfraven",
+      "grade": 2,
+      "group": "f6",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f6_wolfraven_idle.png",
+          "width": 50,
+          "height": 68,
+          "count": 10,
+          "ms": 100,
+          "cols": 10,
+          "anchorX": 25,
+          "anchorY": 68
+        },
+        "attack": {
+          "path": "assets/units/f6_wolfraven_attack.png",
+          "width": 79,
+          "height": 73,
+          "count": 9,
+          "ms": 100,
+          "cols": 9,
+          "anchorX": 30,
+          "anchorY": 68
+        }
+      }
+    },
+    "f6_draugarlord": {
+      "name": "Draugar Lord",
+      "grade": 3,
+      "group": "f6",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f6_draugarlord_idle.png",
+          "width": 68,
+          "height": 51,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 34,
+          "anchorY": 51
+        },
+        "attack": {
+          "path": "assets/units/f6_draugarlord_attack.png",
+          "width": 80,
+          "height": 71,
+          "count": 27,
+          "ms": 100,
+          "cols": 27,
+          "anchorX": 42,
+          "anchorY": 58
+        }
+      }
+    },
+    "f6_fenrirwarmaster": {
+      "name": "Fenrir Warmaster",
+      "grade": 3,
+      "group": "f6",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f6_fenrirwarmaster_idle.png",
+          "width": 48,
+          "height": 54,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 24,
+          "anchorY": 54
+        },
+        "attack": {
+          "path": "assets/units/f6_fenrirwarmaster_attack.png",
+          "width": 71,
+          "height": 62,
+          "count": 19,
+          "ms": 100,
+          "cols": 19,
+          "anchorX": 24,
+          "anchorY": 53
+        }
+      }
+    },
+    "f6_justice": {
+      "name": "Hearth-Sister",
+      "grade": 4,
+      "group": "f6",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f6_justice_idle.png",
+          "width": 59,
+          "height": 46,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 30,
+          "anchorY": 46
+        },
+        "attack": {
+          "path": "assets/units/f6_justice_attack.png",
+          "width": 66,
+          "height": 56,
+          "count": 17,
+          "ms": 100,
+          "cols": 17,
+          "anchorX": 32,
+          "anchorY": 56
+        }
+      }
+    },
+    "f6_tier2general": {
+      "name": "f6_tier2general",
+      "grade": 5,
+      "group": "f6",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f6_tier2general_idle.png",
+          "width": 69,
+          "height": 65,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 34,
+          "anchorY": 65
+        },
+        "attack": {
+          "path": "assets/units/f6_tier2general_attack.png",
+          "width": 108,
+          "height": 74,
+          "count": 40,
+          "ms": 100,
+          "cols": 40,
+          "anchorX": 42,
+          "anchorY": 71
+        }
+      }
+    },
+    "f3_obelyskgoldenflame": {
+      "name": "Fireblaze Obelysk",
+      "grade": 2,
+      "group": "f3",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f3_obelyskgoldenflame_idle.png",
+          "width": 40,
+          "height": 50,
+          "count": 11,
+          "ms": 100,
+          "cols": 11,
+          "anchorX": 20,
+          "anchorY": 50
+        },
+        "attack": {
+          "path": "assets/units/f3_obelyskgoldenflame_attack.png",
+          "width": 46,
+          "height": 63,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 21,
+          "anchorY": 64
+        }
+      }
+    },
+    "f3_palacetrinketeer": {
+      "name": "Imperial Mechanyst",
+      "grade": 2,
+      "group": "f3",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f3_palacetrinketeer_idle.png",
+          "width": 43,
+          "height": 37,
+          "count": 10,
+          "ms": 100,
+          "cols": 10,
+          "anchorX": 22,
+          "anchorY": 37
+        },
+        "attack": {
+          "path": "assets/units/f3_palacetrinketeer_attack.png",
+          "width": 65,
+          "height": 62,
+          "count": 9,
+          "ms": 100,
+          "cols": 9,
+          "anchorX": 22,
+          "anchorY": 60
+        }
+      }
+    },
+    "f3_sandhowler": {
+      "name": "Sand Howler",
+      "grade": 2,
+      "group": "f3",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f3_sandhowler_idle.png",
+          "width": 58,
+          "height": 54,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 29,
+          "anchorY": 54
+        },
+        "attack": {
+          "path": "assets/units/f3_sandhowler_attack.png",
+          "width": 78,
+          "height": 77,
+          "count": 24,
+          "ms": 100,
+          "cols": 24,
+          "anchorX": 36,
+          "anchorY": 71
+        }
+      }
+    },
+    "f3_pyromancer": {
+      "name": "Pyromancer",
+      "grade": 3,
+      "group": "f3",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f3_pyromancer_idle.png",
+          "width": 41,
+          "height": 51,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 20,
+          "anchorY": 51
+        },
+        "attack": {
+          "path": "assets/units/f3_pyromancer_attack.png",
+          "width": 63,
+          "height": 52,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 28,
+          "anchorY": 50
+        }
+      }
+    },
+    "f3_zodiac": {
+      "name": "f3_zodiac",
+      "grade": 3,
+      "group": "f3",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f3_zodiac_idle.png",
+          "width": 46,
+          "height": 48,
+          "count": 15,
+          "ms": 100,
+          "cols": 15,
+          "anchorX": 23,
+          "anchorY": 48
+        },
+        "attack": {
+          "path": "assets/units/f3_zodiac_attack.png",
+          "width": 88,
+          "height": 75,
+          "count": 22,
+          "ms": 100,
+          "cols": 22,
+          "anchorX": 34,
+          "anchorY": 64
+        }
+      }
+    },
+    "neutral_eclipse": {
+      "name": "Eclipse",
+      "grade": 4,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_eclipse_idle.png",
+          "width": 60,
+          "height": 54,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 30,
+          "anchorY": 54
+        },
+        "attack": {
+          "path": "assets/units/neutral_eclipse_attack.png",
+          "width": 89,
+          "height": 54,
+          "count": 21,
+          "ms": 100,
+          "cols": 21,
+          "anchorX": 45,
+          "anchorY": 59
+        }
+      }
+    },
+    "f3_tier2general": {
+      "name": "f3_tier2general",
+      "grade": 5,
+      "group": "f3",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f3_tier2general_idle.png",
+          "width": 71,
+          "height": 65,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 36,
+          "anchorY": 65
+        },
+        "attack": {
+          "path": "assets/units/f3_tier2general_attack.png",
+          "width": 107,
+          "height": 86,
+          "count": 22,
+          "ms": 100,
+          "cols": 22,
+          "anchorX": 36,
+          "anchorY": 85
+        }
+      }
+    },
+    "f4_engulfingshadow": {
+      "name": "Shadow Watcher",
+      "grade": 2,
+      "group": "f4",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f4_engulfingshadow_idle.png",
+          "width": 39,
+          "height": 42,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 20,
+          "anchorY": 42
+        },
+        "attack": {
+          "path": "assets/units/f4_engulfingshadow_attack.png",
+          "width": 48,
+          "height": 55,
+          "count": 13,
+          "ms": 100,
+          "cols": 13,
+          "anchorX": 26,
+          "anchorY": 55
+        }
+      }
+    },
+    "f4_nightsorrow": {
+      "name": "Nightsorrow Assassin",
+      "grade": 2,
+      "group": "f4",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f4_nightsorrow_idle.png",
+          "width": 32,
+          "height": 33,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 16,
+          "anchorY": 33
+        },
+        "attack": {
+          "path": "assets/units/f4_nightsorrow_attack.png",
+          "width": 59,
+          "height": 38,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 22,
+          "anchorY": 35
+        }
+      }
+    },
+    "f4_general": {
+      "name": "Lilithe Blightchaser",
+      "grade": 3,
+      "group": "f4",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f4_general_idle.png",
+          "width": 65,
+          "height": 51,
+          "count": 11,
+          "ms": 100,
+          "cols": 11,
+          "anchorX": 32,
+          "anchorY": 51
+        },
+        "attack": {
+          "path": "assets/units/f4_general_attack.png",
+          "width": 80,
+          "height": 68,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 48,
+          "anchorY": 64
+        }
+      }
+    },
+    "f4_shadowdancer": {
+      "name": "Shadowdancer",
+      "grade": 3,
+      "group": "f4",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f4_shadowdancer_idle.png",
+          "width": 25,
+          "height": 41,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 12,
+          "anchorY": 41
+        },
+        "attack": {
+          "path": "assets/units/f4_shadowdancer_attack.png",
+          "width": 58,
+          "height": 45,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 20,
+          "anchorY": 44
+        }
+      }
+    },
+    "neutral_firestarter": {
+      "name": "Firestarter",
+      "grade": 4,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_firestarter_idle.png",
+          "width": 48,
+          "height": 75,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 24,
+          "anchorY": 75
+        },
+        "attack": {
+          "path": "assets/units/neutral_firestarter_attack.png",
+          "width": 120,
+          "height": 130,
+          "count": 31,
+          "ms": 100,
+          "cols": 31,
+          "anchorX": 54,
+          "anchorY": 124
+        }
+      }
+    },
+    "neutral_luxignis": {
+      "name": "Lux Ignis",
+      "grade": 2,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_luxignis_idle.png",
+          "width": 46,
+          "height": 39,
+          "count": 17,
+          "ms": 100,
+          "cols": 17,
+          "anchorX": 23,
+          "anchorY": 39
+        },
+        "attack": {
+          "path": "assets/units/neutral_luxignis_attack.png",
+          "width": 67,
+          "height": 42,
+          "count": 36,
+          "ms": 100,
+          "cols": 36,
+          "anchorX": 32,
+          "anchorY": 42
+        }
+      }
+    },
+    "neutral_mechaz0rcannon": {
+      "name": "Cannon of MECHAZ0R",
+      "grade": 2,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_mechaz0rcannon_idle.png",
+          "width": 52,
+          "height": 40,
+          "count": 11,
+          "ms": 100,
+          "cols": 11,
+          "anchorX": 26,
+          "anchorY": 40
+        },
+        "attack": {
+          "path": "assets/units/neutral_mechaz0rcannon_attack.png",
+          "width": 54,
+          "height": 50,
+          "count": 13,
+          "ms": 100,
+          "cols": 13,
+          "anchorX": 25,
+          "anchorY": 50
+        }
+      }
+    },
+    "neutral_mechaz0rhelm": {
+      "name": "Helm of MECHAZ0R",
+      "grade": 2,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_mechaz0rhelm_idle.png",
+          "width": 28,
+          "height": 38,
+          "count": 11,
+          "ms": 100,
+          "cols": 11,
+          "anchorX": 14,
+          "anchorY": 38
+        },
+        "attack": {
+          "path": "assets/units/neutral_mechaz0rhelm_attack.png",
+          "width": 66,
+          "height": 73,
+          "count": 11,
+          "ms": 100,
+          "cols": 11,
+          "anchorX": 26,
+          "anchorY": 62
+        }
+      }
+    },
+    "f4_siren": {
+      "name": "Blood Siren",
+      "grade": 3,
+      "group": "f4",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f4_siren_idle.png",
+          "width": 30,
+          "height": 38,
+          "count": 10,
+          "ms": 100,
+          "cols": 10,
+          "anchorX": 15,
+          "anchorY": 38
+        },
+        "attack": {
+          "path": "assets/units/f4_siren_attack.png",
+          "width": 52,
+          "height": 37,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 26,
+          "anchorY": 36
+        }
+      }
+    },
+    "f2_lanternfox": {
+      "name": "Lantern Fox",
+      "grade": 3,
+      "group": "f2",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f2_lanternfox_idle.png",
+          "width": 46,
+          "height": 32,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 23,
+          "anchorY": 32
+        },
+        "attack": {
+          "path": "assets/units/f2_lanternfox_attack.png",
+          "width": 62,
+          "height": 65,
+          "count": 16,
+          "ms": 100,
+          "cols": 16,
+          "anchorX": 24,
+          "anchorY": 59
+        }
+      }
+    },
+    "neutral_hollowgrovekeeper": {
+      "name": "Hollow Grovekeeper",
+      "grade": 4,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_hollowgrovekeeper_idle.png",
+          "width": 56,
+          "height": 47,
+          "count": 20,
+          "ms": 100,
+          "cols": 20,
+          "anchorX": 28,
+          "anchorY": 47
+        },
+        "attack": {
+          "path": "assets/units/neutral_hollowgrovekeeper_attack.png",
+          "width": 93,
+          "height": 96,
+          "count": 40,
+          "ms": 100,
+          "cols": 40,
+          "anchorX": 52,
+          "anchorY": 84
+        }
+      }
+    },
+    "f4_tier2general": {
+      "name": "f4_tier2general",
+      "grade": 5,
+      "group": "f4",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f4_tier2general_idle.png",
+          "width": 68,
+          "height": 83,
+          "count": 20,
+          "ms": 100,
+          "cols": 20,
+          "anchorX": 34,
+          "anchorY": 83
+        },
+        "attack": {
+          "path": "assets/units/f4_tier2general_attack.png",
+          "width": 97,
+          "height": 100,
+          "count": 25,
+          "ms": 100,
+          "cols": 25,
+          "anchorX": 49,
+          "anchorY": 84
+        }
+      }
+    },
+    "neutral_mechaz0rsword": {
+      "name": "Sword of MECHAZ0R",
+      "grade": 2,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_mechaz0rsword_idle.png",
+          "width": 53,
+          "height": 36,
+          "count": 13,
+          "ms": 100,
+          "cols": 13,
+          "anchorX": 26,
+          "anchorY": 36
+        },
+        "attack": {
+          "path": "assets/units/neutral_mechaz0rsword_attack.png",
+          "width": 67,
+          "height": 76,
+          "count": 16,
+          "ms": 100,
+          "cols": 16,
+          "anchorX": 38,
+          "anchorY": 63
+        }
+      }
+    },
+    "neutral_mechaz0rwing": {
+      "name": "Wings of MECHAZ0R",
+      "grade": 2,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_mechaz0rwing_idle.png",
+          "width": 46,
+          "height": 42,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 23,
+          "anchorY": 42
+        },
+        "attack": {
+          "path": "assets/units/neutral_mechaz0rwing_attack.png",
+          "width": 58,
+          "height": 53,
+          "count": 13,
+          "ms": 100,
+          "cols": 13,
+          "anchorX": 28,
+          "anchorY": 54
+        }
+      }
+    },
+    "neutral_mercarcanelimiter": {
+      "name": "Lightbender",
+      "grade": 2,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_mercarcanelimiter_idle.png",
+          "width": 45,
+          "height": 48,
+          "count": 16,
+          "ms": 100,
+          "cols": 16,
+          "anchorX": 22,
+          "anchorY": 48
+        },
+        "attack": {
+          "path": "assets/units/neutral_mercarcanelimiter_attack.png",
+          "width": 71,
+          "height": 72,
+          "count": 21,
+          "ms": 100,
+          "cols": 21,
+          "anchorX": 30,
+          "anchorY": 61
+        }
+      }
+    },
+    "f3_zodiac02": {
+      "name": "Portal Guardian",
+      "grade": 3,
+      "group": "f3",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f3_zodiac02_idle.png",
+          "width": 46,
+          "height": 48,
+          "count": 15,
+          "ms": 100,
+          "cols": 15,
+          "anchorX": 23,
+          "anchorY": 48
+        },
+        "attack": {
+          "path": "assets/units/f3_zodiac02_attack.png",
+          "width": 84,
+          "height": 75,
+          "count": 21,
+          "ms": 100,
+          "cols": 21,
+          "anchorX": 36,
+          "anchorY": 64
+        }
+      }
+    },
+    "f2_mage4winds": {
+      "name": "Four Winds Magi",
+      "grade": 3,
+      "group": "f2",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f2_mage4winds_idle.png",
+          "width": 32,
+          "height": 40,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 16,
+          "anchorY": 40
+        },
+        "attack": {
+          "path": "assets/units/f2_mage4winds_attack.png",
+          "width": 80,
+          "height": 70,
+          "count": 13,
+          "ms": 100,
+          "cols": 13,
+          "anchorX": 41,
+          "anchorY": 61
+        }
+      }
+    },
+    "neutral_mechaz0rsuper": {
+      "name": "MECHAZ0R!",
+      "grade": 4,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_mechaz0rsuper_idle.png",
+          "width": 69,
+          "height": 52,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 34,
+          "anchorY": 52
+        },
+        "attack": {
+          "path": "assets/units/neutral_mechaz0rsuper_attack.png",
+          "width": 78,
+          "height": 65,
+          "count": 25,
+          "ms": 100,
+          "cols": 25,
+          "anchorX": 41,
+          "anchorY": 65
+        }
+      }
+    },
+    "neutral_chaoselemental": {
+      "name": "Chaos Elemental",
+      "grade": 5,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_chaoselemental_idle.png",
+          "width": 60,
+          "height": 65,
+          "count": 10,
+          "ms": 100,
+          "cols": 10,
+          "anchorX": 30,
+          "anchorY": 65
+        },
+        "attack": {
+          "path": "assets/units/neutral_chaoselemental_attack.png",
+          "width": 73,
+          "height": 96,
+          "count": 38,
+          "ms": 100,
+          "cols": 38,
+          "anchorX": 32,
+          "anchorY": 84
+        }
+      }
+    },
+    "f1_ranged": {
+      "name": "Rogue Warden",
+      "grade": 1,
+      "group": "f1",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f1_ranged_idle.png",
+          "width": 35,
+          "height": 46,
+          "count": 10,
+          "ms": 100,
+          "cols": 10,
+          "anchorX": 18,
+          "anchorY": 46
+        },
+        "attack": {
+          "path": "assets/units/f1_ranged_attack.png",
+          "width": 38,
+          "height": 48,
+          "count": 15,
+          "ms": 100,
+          "cols": 15,
+          "anchorX": 18,
+          "anchorY": 48
+        }
+      }
+    },
+    "f2_caster": {
+      "name": "Heartseeker",
+      "grade": 1,
+      "group": "f2",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f2_caster_idle.png",
+          "width": 30,
+          "height": 27,
+          "count": 8,
+          "ms": 100,
+          "cols": 8,
+          "anchorX": 15,
+          "anchorY": 27
+        },
+        "attack": {
+          "path": "assets/units/f2_caster_attack.png",
+          "width": 45,
+          "height": 30,
+          "count": 10,
+          "ms": 100,
+          "cols": 10,
+          "anchorX": 26,
+          "anchorY": 30
+        }
+      }
+    },
+    "neutral_mercarchonspellbinder": {
+      "name": "Archon Spellbinder",
+      "grade": 2,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_mercarchonspellbinder_idle.png",
+          "width": 48,
+          "height": 41,
+          "count": 11,
+          "ms": 100,
+          "cols": 11,
+          "anchorX": 24,
+          "anchorY": 41
+        },
+        "attack": {
+          "path": "assets/units/neutral_mercarchonspellbinder_attack.png",
+          "width": 76,
+          "height": 67,
+          "count": 29,
+          "ms": 100,
+          "cols": 29,
+          "anchorX": 40,
+          "anchorY": 58
+        }
+      }
+    },
+    "neutral_mercgambitgirl": {
+      "name": "Sojourner",
+      "grade": 2,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_mercgambitgirl_idle.png",
+          "width": 41,
+          "height": 36,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 20,
+          "anchorY": 36
+        },
+        "attack": {
+          "path": "assets/units/neutral_mercgambitgirl_attack.png",
+          "width": 55,
+          "height": 71,
+          "count": 15,
+          "ms": 100,
+          "cols": 15,
+          "anchorX": 20,
+          "anchorY": 60
+        }
+      }
+    },
+    "f5_primordialgazer": {
+      "name": "Primordial Gazer",
+      "grade": 3,
+      "group": "f5",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f5_primordialgazer_idle.png",
+          "width": 49,
+          "height": 40,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 24,
+          "anchorY": 40
+        },
+        "attack": {
+          "path": "assets/units/f5_primordialgazer_attack.png",
+          "width": 68,
+          "height": 47,
+          "count": 16,
+          "ms": 100,
+          "cols": 16,
+          "anchorX": 36,
+          "anchorY": 45
+        }
+      }
+    },
+    "f6_frostdrake": {
+      "name": "Ice Drake",
+      "grade": 3,
+      "group": "f6",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f6_frostdrake_idle.png",
+          "width": 77,
+          "height": 44,
+          "count": 18,
+          "ms": 100,
+          "cols": 18,
+          "anchorX": 38,
+          "anchorY": 44
+        },
+        "attack": {
+          "path": "assets/units/f6_frostdrake_attack.png",
+          "width": 78,
+          "height": 71,
+          "count": 28,
+          "ms": 100,
+          "cols": 28,
+          "anchorX": 31,
+          "anchorY": 61
+        }
+      }
+    },
+    "neutral_mercflamebloodwarlock": {
+      "name": "Flameblood Warlock",
+      "grade": 4,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_mercflamebloodwarlock_idle.png",
+          "width": 34,
+          "height": 47,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 17,
+          "anchorY": 47
+        },
+        "attack": {
+          "path": "assets/units/neutral_mercflamebloodwarlock_attack.png",
+          "width": 80,
+          "height": 70,
+          "count": 22,
+          "ms": 100,
+          "cols": 22,
+          "anchorX": 40,
+          "anchorY": 59
+        }
+      }
+    },
+    "neutral_monsterdancingblades": {
+      "name": "Dancing Blades",
+      "grade": 4,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_monsterdancingblades_idle.png",
+          "width": 66,
+          "height": 54,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 33,
+          "anchorY": 54
+        },
+        "attack": {
+          "path": "assets/units/neutral_monsterdancingblades_attack.png",
+          "width": 80,
+          "height": 80,
+          "count": 35,
+          "ms": 100,
+          "cols": 35,
+          "anchorX": 42,
+          "anchorY": 66
+        }
+      }
+    },
+    "boss_decepticleprime": {
+      "name": "boss_decepticleprime",
+      "grade": 4,
+      "group": "boss",
+      "actions": {
+        "idle": {
+          "path": "assets/units/boss_decepticleprime_idle.png",
+          "width": 66,
+          "height": 58,
+          "count": 13,
+          "ms": 100,
+          "cols": 13,
+          "anchorX": 33,
+          "anchorY": 58
+        },
+        "attack": {
+          "path": "assets/units/boss_decepticleprime_attack.png",
+          "width": 122,
+          "height": 129,
+          "count": 30,
+          "ms": 100,
+          "cols": 30,
+          "anchorX": 58,
+          "anchorY": 115
         }
       }
     }
@@ -1858,14 +4828,14 @@
       "width": 46,
       "height": 55,
       "count": 12,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 12,
       "sourceWidth": 46,
       "sourceHeight": 56,
       "trimX": 0,
       "trimY": 1,
-      "anchorX": 23.0,
-      "anchorY": 27.0,
+      "anchorX": 23,
+      "anchorY": 27,
       "resourceKey": "fxBuffSimpleGold",
       "kind": "animation",
       "framePrefix": "fx_buff_",
@@ -1882,14 +4852,14 @@
       "width": 182,
       "height": 211,
       "count": 10,
-      "ms": 32.0,
+      "ms": 32,
       "cols": 10,
       "sourceWidth": 200,
       "sourceHeight": 256,
       "trimX": 9,
       "trimY": 9,
-      "anchorX": 91.0,
-      "anchorY": 119.0,
+      "anchorX": 91,
+      "anchorY": 119,
       "resourceKey": "fxDistortionHexShield",
       "kind": "animation",
       "framePrefix": "distortion_hex_shield_",
@@ -1906,14 +4876,14 @@
       "width": 79,
       "height": 66,
       "count": 11,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 11,
       "sourceWidth": 80,
       "sourceHeight": 66,
       "trimX": 1,
       "trimY": 0,
-      "anchorX": 39.0,
-      "anchorY": 33.0,
+      "anchorX": 39,
+      "anchorY": 33,
       "resourceKey": "fxExplosionBigBall_MetalSlug",
       "kind": "animation",
       "framePrefix": "fx_explosionbig_",
@@ -1930,14 +4900,14 @@
       "width": 72,
       "height": 67,
       "count": 15,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 15,
       "sourceWidth": 72,
       "sourceHeight": 68,
       "trimX": 0,
       "trimY": 1,
-      "anchorX": 36.0,
-      "anchorY": 33.0,
+      "anchorX": 36,
+      "anchorY": 33,
       "resourceKey": "fxExplosionBigWhiteHot",
       "kind": "animation",
       "framePrefix": "fx_whitehotbig_",
@@ -1954,14 +4924,14 @@
       "width": 53,
       "height": 39,
       "count": 10,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 10,
       "sourceWidth": 54,
       "sourceHeight": 40,
       "trimX": 1,
       "trimY": 0,
-      "anchorX": 26.0,
-      "anchorY": 20.0,
+      "anchorX": 26,
+      "anchorY": 20,
       "resourceKey": "fxExplosionMediumIcyWhite",
       "kind": "animation",
       "framePrefix": "fx_explosionwhitesmokemedium_",
@@ -1978,14 +4948,14 @@
       "width": 76,
       "height": 69,
       "count": 10,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 10,
       "sourceWidth": 80,
       "sourceHeight": 80,
       "trimX": 0,
       "trimY": 6,
-      "anchorX": 40.0,
-      "anchorY": 34.0,
+      "anchorX": 40,
+      "anchorY": 34,
       "resourceKey": "fxFrozenIceBlock",
       "kind": "animation",
       "framePrefix": "fx_frozen_",
@@ -2002,14 +4972,14 @@
       "width": 71,
       "height": 55,
       "count": 7,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 7,
       "sourceWidth": 72,
       "sourceHeight": 56,
       "trimX": 0,
       "trimY": 1,
-      "anchorX": 36.0,
-      "anchorY": 27.0,
+      "anchorX": 36,
+      "anchorY": 27,
       "resourceKey": "fxImpactBigOrange",
       "kind": "animation",
       "framePrefix": "fx_impactorangebig_",
@@ -2026,14 +4996,14 @@
       "width": 71,
       "height": 55,
       "count": 7,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 7,
       "sourceWidth": 72,
       "sourceHeight": 56,
       "trimX": 0,
       "trimY": 1,
-      "anchorX": 36.0,
-      "anchorY": 27.0,
+      "anchorX": 36,
+      "anchorY": 27,
       "resourceKey": "fxImpactBlueBig",
       "kind": "animation",
       "framePrefix": "fx_impactbluebig_",
@@ -2050,14 +5020,14 @@
       "width": 71,
       "height": 55,
       "count": 7,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 7,
       "sourceWidth": 72,
       "sourceHeight": 56,
       "trimX": 0,
       "trimY": 1,
-      "anchorX": 36.0,
-      "anchorY": 27.0,
+      "anchorX": 36,
+      "anchorY": 27,
       "resourceKey": "fxImpactGreenBig",
       "kind": "animation",
       "framePrefix": "fx_impactgreenbig_",
@@ -2074,14 +5044,14 @@
       "width": 160,
       "height": 142,
       "count": 23,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 12,
       "sourceWidth": 180,
       "sourceHeight": 150,
       "trimX": 12,
       "trimY": 3,
-      "anchorX": 78.0,
-      "anchorY": 72.0,
+      "anchorX": 78,
+      "anchorY": 72,
       "resourceKey": "fx_crossslash",
       "kind": "animation",
       "framePrefix": "fx_crossslash_",
@@ -2098,14 +5068,14 @@
       "width": 69,
       "height": 70,
       "count": 23,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 23,
       "sourceWidth": 70,
       "sourceHeight": 70,
       "trimX": 1,
       "trimY": 0,
-      "anchorX": 34.0,
-      "anchorY": 35.0,
+      "anchorX": 34,
+      "anchorY": 35,
       "resourceKey": "fx_f1_holyimmolation",
       "kind": "animation",
       "framePrefix": "fx_f1_inmolation_",
@@ -2122,7 +5092,7 @@
       "width": 56,
       "height": 88,
       "count": 8,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 8,
       "sourceWidth": 125,
       "sourceHeight": 125,
@@ -2146,14 +5116,14 @@
       "width": 186,
       "height": 162,
       "count": 32,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 11,
       "sourceWidth": 200,
       "sourceHeight": 200,
       "trimX": 3,
       "trimY": 25,
-      "anchorX": 97.0,
-      "anchorY": 75.0,
+      "anchorX": 97,
+      "anchorY": 75,
       "resourceKey": "fx_f2_twilightreiki",
       "kind": "animation",
       "framePrefix": "fx_f2_twilightreiki_",
@@ -2170,14 +5140,14 @@
       "width": 174,
       "height": 164,
       "count": 22,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 11,
       "sourceWidth": 196,
       "sourceHeight": 196,
       "trimX": 13,
       "trimY": 6,
-      "anchorX": 85.0,
-      "anchorY": 92.0,
+      "anchorX": 85,
+      "anchorY": 92,
       "resourceKey": "fx_f4_shadownova",
       "kind": "animation",
       "framePrefix": "fx_f4_shadownova_",
@@ -2194,14 +5164,14 @@
       "width": 104,
       "height": 91,
       "count": 28,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 19,
       "sourceWidth": 180,
       "sourceHeight": 180,
       "trimX": 39,
       "trimY": 46,
-      "anchorX": 51.0,
-      "anchorY": 44.0,
+      "anchorX": 51,
+      "anchorY": 44,
       "resourceKey": "fx_f4_voidpulse",
       "kind": "animation",
       "framePrefix": "fx_f4_voidpulse_",
@@ -2218,14 +5188,14 @@
       "width": 119,
       "height": 82,
       "count": 13,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 13,
       "sourceWidth": 128,
       "sourceHeight": 128,
       "trimX": 8,
       "trimY": 30,
-      "anchorX": 56.0,
-      "anchorY": 34.0,
+      "anchorX": 56,
+      "anchorY": 34,
       "resourceKey": "fx_fireslash",
       "kind": "animation",
       "framePrefix": "fx_fireslash_",
@@ -2242,14 +5212,14 @@
       "width": 132,
       "height": 132,
       "count": 41,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 15,
       "sourceWidth": 140,
       "sourceHeight": 140,
       "trimX": 4,
       "trimY": 4,
-      "anchorX": 66.0,
-      "anchorY": 66.0,
+      "anchorX": 66,
+      "anchorY": 66,
       "resourceKey": "fx_flamesphere",
       "kind": "animation",
       "framePrefix": "fx_flamesphere_",
@@ -2266,14 +5236,14 @@
       "width": 115,
       "height": 139,
       "count": 30,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 17,
       "sourceWidth": 120,
       "sourceHeight": 150,
       "trimX": 2,
       "trimY": 6,
-      "anchorX": 58.0,
-      "anchorY": 69.0,
+      "anchorX": 58,
+      "anchorY": 69,
       "resourceKey": "fx_multislash_full",
       "kind": "animation",
       "framePrefix": "fx_multislash_full_",
@@ -2290,14 +5260,14 @@
       "width": 124,
       "height": 121,
       "count": 12,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 12,
       "sourceWidth": 128,
       "sourceHeight": 128,
       "trimX": 1,
       "trimY": 5,
-      "anchorX": 63.0,
-      "anchorY": 59.0,
+      "anchorX": 63,
+      "anchorY": 59,
       "resourceKey": "fx_slashfrenzy",
       "kind": "animation",
       "framePrefix": "fx_slashfrenzy_",
@@ -2314,14 +5284,14 @@
       "width": 75,
       "height": 74,
       "count": 19,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 19,
       "sourceWidth": 76,
       "sourceHeight": 74,
       "trimX": 0,
       "trimY": 0,
-      "anchorX": 38.0,
-      "anchorY": 37.0,
+      "anchorX": 38,
+      "anchorY": 37,
       "resourceKey": "fx_f1_decimate",
       "kind": "animation",
       "framePrefix": "fx_f1_decimate_",
@@ -2338,14 +5308,14 @@
       "width": 148,
       "height": 102,
       "count": 26,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 13,
       "sourceWidth": 180,
       "sourceHeight": 180,
       "trimX": 16,
       "trimY": 44,
-      "anchorX": 74.0,
-      "anchorY": 46.0,
+      "anchorX": 74,
+      "anchorY": 46,
       "resourceKey": "fx_f2_heavenseclipse",
       "kind": "animation",
       "framePrefix": "fx_f2_heavenseclipse_",
@@ -2362,14 +5332,14 @@
       "width": 66,
       "height": 166,
       "count": 31,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 31,
       "sourceWidth": 180,
       "sourceHeight": 180,
       "trimX": 61,
       "trimY": 3,
-      "anchorX": 29.0,
-      "anchorY": 87.0,
+      "anchorX": 29,
+      "anchorY": 87,
       "resourceKey": "fx_f2_eightgates_purpleflame",
       "kind": "animation",
       "framePrefix": "fx_f2_eightgates_purpleflame_",
@@ -2386,14 +5356,14 @@
       "width": 473,
       "height": 80,
       "count": 24,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 4,
       "sourceWidth": 480,
       "sourceHeight": 80,
       "trimX": 7,
       "trimY": 0,
-      "anchorX": 233.0,
-      "anchorY": 40.0,
+      "anchorX": 233,
+      "anchorY": 40,
       "resourceKey": "fx_f3_blaststarfire",
       "kind": "animation",
       "framePrefix": "fx_f3_blaststarfire_",
@@ -2410,14 +5380,14 @@
       "width": 142,
       "height": 241,
       "count": 39,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 14,
       "sourceWidth": 250,
       "sourceHeight": 250,
       "trimX": 43,
       "trimY": 5,
-      "anchorX": 82.0,
-      "anchorY": 120.0,
+      "anchorX": 82,
+      "anchorY": 120,
       "resourceKey": "fx_f3_cataclysmicfault",
       "kind": "animation",
       "framePrefix": "fx_f3_cataclysmicfault_",
@@ -2434,14 +5404,14 @@
       "width": 177,
       "height": 177,
       "count": 33,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 11,
       "sourceWidth": 180,
       "sourceHeight": 180,
       "trimX": 2,
       "trimY": 2,
-      "anchorX": 88.0,
-      "anchorY": 88.0,
+      "anchorX": 88,
+      "anchorY": 88,
       "resourceKey": "fx_f4_doom",
       "kind": "animation",
       "framePrefix": "fx_f4_doom_",
@@ -2458,14 +5428,14 @@
       "width": 334,
       "height": 133,
       "count": 31,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 6,
       "sourceWidth": 350,
       "sourceHeight": 200,
       "trimX": 8,
       "trimY": 46,
-      "anchorX": 167.0,
-      "anchorY": 54.0,
+      "anchorX": 167,
+      "anchorY": 54,
       "resourceKey": "fx_f5_flamingstampede",
       "kind": "animation",
       "framePrefix": "f5_fx_flamingstampede_",
@@ -2482,14 +5452,14 @@
       "width": 140,
       "height": 140,
       "count": 31,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 14,
       "sourceWidth": 180,
       "sourceHeight": 180,
       "trimX": 20,
       "trimY": 1,
-      "anchorX": 70.0,
-      "anchorY": 89.0,
+      "anchorX": 70,
+      "anchorY": 89,
       "resourceKey": "fx_f5_earthsphere_orange",
       "kind": "animation",
       "framePrefix": "fx_f5_earthsphere_orange_",
@@ -2506,14 +5476,14 @@
       "width": 178,
       "height": 176,
       "count": 29,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 11,
       "sourceWidth": 200,
       "sourceHeight": 200,
       "trimX": 11,
       "trimY": 16,
-      "anchorX": 89.0,
-      "anchorY": 84.0,
+      "anchorX": 89,
+      "anchorY": 84,
       "resourceKey": "fx_f6_winterswake",
       "kind": "animation",
       "framePrefix": "f6_fx_winterswake_",
@@ -2530,14 +5500,14 @@
       "width": 160,
       "height": 424,
       "count": 27,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 12,
       "sourceWidth": 160,
       "sourceHeight": 450,
       "trimX": 0,
       "trimY": 25,
-      "anchorX": 80.0,
-      "anchorY": 200.0,
+      "anchorX": 80,
+      "anchorY": 200,
       "resourceKey": "fx_f6_cryogenesis",
       "kind": "animation",
       "framePrefix": "fx_f6_cryogenesis_",
@@ -2554,14 +5524,14 @@
       "width": 63,
       "height": 69,
       "count": 13,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 13,
       "sourceWidth": 64,
       "sourceHeight": 70,
       "trimX": 1,
       "trimY": 1,
-      "anchorX": 31.0,
-      "anchorY": 34.0,
+      "anchorX": 31,
+      "anchorY": 34,
       "resourceKey": "fxFireTornado",
       "kind": "animation",
       "framePrefix": "fx_firetornado_",
@@ -2578,14 +5548,14 @@
       "width": 45,
       "height": 51,
       "count": 8,
-      "ms": 64.0,
+      "ms": 64,
       "cols": 8,
       "sourceWidth": 46,
       "sourceHeight": 52,
       "trimX": 1,
       "trimY": 0,
-      "anchorX": 22.0,
-      "anchorY": 26.0,
+      "anchorX": 22,
+      "anchorY": 26,
       "resourceKey": "fxLightningHitGreen",
       "kind": "animation",
       "framePrefix": "fx_lightninghitgreen_",

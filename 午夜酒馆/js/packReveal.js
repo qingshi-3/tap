@@ -68,9 +68,9 @@
 
       this.$('.pr-title b').textContent = opts.title || '';
       this.$('.pr-title span').textContent = opts.subtitle || '';
-      const kind = opts.kind === 'ins' ? 'ins' : 'hero';
+      const kind = opts.kind === 'ins' ? 'ins' : opts.kind === 'upgrade' ? 'upgrade' : 'hero';
       this.$('.pr-pack-emblem').innerHTML = this._packEmblemSvg(kind);
-      this.$('.pr-pack-sub').textContent = kind === 'hero' ? 'RARE RECRUIT' : 'ARCANE SEAL';
+      this.$('.pr-pack-sub').textContent = kind === 'hero' ? 'RARE RECRUIT' : kind === 'upgrade' ? 'SLOT FORGE' : 'ARCANE SEAL';
       this._renderCards();
       this._renderFoot();
       this._loop();
@@ -155,10 +155,13 @@
     _renderCards() {
       const { cards } = this.opts;
       const n = cards.length;
-      const gap = n >= 4 ? 26 : 44;
+      const gap = n >= 7 ? 14 : n === 6 ? 18 : n === 5 ? 20 : n === 4 ? 26 : 44;
       const total = n * CARD_W + (n - 1) * gap;
       const x0 = (W - total) / 2;
       const wrap = this.$('.pr-cards');
+      const wrapScale = total > W - 64 ? Math.min(1, (W - 64) / total) : 1;
+      wrap.style.transform = wrapScale < 1 ? `scale(${wrapScale.toFixed(3)})` : '';
+      wrap.style.transformOrigin = '640px 354px';
       wrap.innerHTML = cards.map((c, i) => {
         const x = Math.round(x0 + i * (CARD_W + gap));
         const dx = PACK_CX - (x + CARD_W / 2);
@@ -237,6 +240,15 @@
     }
 
     _packEmblemSvg(kind) {
+      if (kind === 'upgrade') {
+        return `<svg class="pr-pack-svg" viewBox="0 0 88 88" fill="none" aria-hidden="true">
+             <circle cx="44" cy="44" r="35" stroke="#9bf5a8" stroke-opacity="0.34" stroke-width="1.2" stroke-dasharray="3 3"/>
+             <circle cx="44" cy="44" r="27" fill="rgba(8,28,16,0.65)" stroke="#7ef28a" stroke-opacity="0.7" stroke-width="1.3"/>
+             <path d="M44 16 L64 38 L53 38 L53 68 L35 68 L35 38 L24 38 Z" fill="#2c7a45" stroke="#e4ffea" stroke-width="1.6"/>
+             <path d="M44 24 L56 37 L49 37 L49 62 L39 62 L39 37 L32 37 Z" fill="#7ef28a"/>
+             <circle cx="44" cy="44" r="3" fill="#ffffff"/>
+           </svg>`;
+      }
       return kind === 'hero'
         ? `<svg class="pr-pack-svg" viewBox="0 0 88 88" fill="none" aria-hidden="true">
              <circle cx="44" cy="44" r="36" stroke="#f2dba2" stroke-opacity="0.3" stroke-width="1.2" stroke-dasharray="3 3"/>

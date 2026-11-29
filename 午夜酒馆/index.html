@@ -252,7 +252,10 @@
 
           <section class="camp-vs" aria-label="下一战">
             <div id="boss-bounty-panel" class="camp-boss"></div>
-            <button id="btn-shop-next" class="camp-cta" data-pressable></button>
+            <div class="camp-vs-actions">
+              <button id="btn-shop-next" class="camp-cta" data-pressable></button>
+              <button id="btn-shop-skip" class="camp-skip-btn hidden" data-pressable></button>
+            </div>
           </section>
 
           <section class="camp-shelf" aria-label="商店">
@@ -265,7 +268,7 @@
               </span>
             </div>
             <div class="camp-shelf-row">
-              <div class="camp-group relics"><div class="camp-row-label">秘宝 <i>整局生效</i></div><div id="shop-relics-row" class="camp-relics-row"></div></div>
+              <div class="camp-group relics"><div class="camp-row-label">商品 <i>秘宝与强化</i></div><div id="shop-relics-row" class="camp-relics-row"></div></div>
               <div id="shop-packs-row" class="camp-lower"></div>
             </div>
           </section>
@@ -307,7 +310,7 @@
           <div id="pack-target-stage" class="hidden">
             <div id="pack-target-title"></div>
             <div id="pack-target-grid"></div>
-            <button id="btn-pack-target-back" class="steel-btn tavern-btn hud-mini-btn">← 返回重选塔罗</button>
+            <button id="btn-pack-target-back" class="steel-btn tavern-btn hud-mini-btn">← 返回重选铭文</button>
           </div>
           <div class="pack-footer" style="display:flex;gap:12px;justify-content:center;">
             <button id="btn-pack-ad-reroll" class="v14-ad-btn">重抽本包 (1/1)</button>
@@ -347,7 +350,7 @@
               <div class="v20-evo-vignette" aria-hidden="true"></div>
               <div class="v20-evo-nameplate">
                 <span id="v20-evo-code" class="v20-evo-code">NO.01 · CRIMSON BLADE</span>
-                <strong id="v20-evo-hero-name" class="v20-evo-hero-name">英雄01 · 整备</strong>
+                <strong id="v20-evo-hero-name" class="v20-evo-hero-name">露西娅</strong>
               </div>
             </div>
             <p id="v20-evo-quote" class="v20-evo-quote"></p>
@@ -507,6 +510,6 @@
   <script src="./js/tutorial.js?v=7"></script>
   <script src="./js/packReveal.js?v=6"></script>
   <script src="./js/v16PreviewStudio.js?v=16"></script>
-  <script src="./js/v14Main.js?v=291"></script>
+  <script src="./js/v14Main.js?v=292"></script>
 </body>
 </html>
