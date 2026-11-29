@@ -1036,25 +1036,26 @@
 
     buildUnitCompactChips(h) {
       const chips = [];
+      const D = window.MT.V14_DATA;
+      const ui = h.ui || ((D.ALL_HERO_MAP[h.tplId || h.id] || {}).ui) || {};
       const multTag = (h.redSeal ? '×2' : '') + (h.glassBlade ? '×2' : '');
       if (h.atk > 0) chips.push({ icon: 'atk', text: `${h.atk}${multTag}`, color: '#ffe266' });
-      const shd = (h.shieldVal || 0) + (h.ironPlated ? 18 : 0);
+      const shd = (ui.shield || 0) + (h.ironPlated ? 18 : 0);
       if (shd > 0) chips.push({ icon: 'shield', text: `+${shd}`, color: '#7be8ff' });
-      if (h.applyPoison > 0) chips.push({ icon: 'poison', text: `+${h.applyPoison}`, color: '#7ef28a' });
-      if (h.applyFrost > 0) chips.push({ icon: 'frost', text: `+${h.applyFrost}`, color: '#9ef2ff' });
-      const gold = (h.goldOnStrike || 0) + (h.greedBadge ? 2 : 0);
+      if (ui.poison > 0) chips.push({ icon: 'poison', text: `+${ui.poison}`, color: '#7ef28a' });
+      if (ui.frost > 0) chips.push({ icon: 'frost', text: `+${ui.frost}`, color: '#9ef2ff' });
+      const gold = (ui.gold || 0) + (h.greedBadge ? 2 : 0);
       if (gold > 0) chips.push({ icon: 'gold', text: `+${gold}`, color: '#ffd966' });
-      if (h.applyVuln) chips.push({ icon: 'vuln', text: '易伤', color: '#ff9ce6' });
-      if (h.retriggerLeft) chips.push({ text: '再动←', color: '#ffe89e' });
-      if (h.noAttackAmpRight) chips.push({ text: `→×${h.noAttackAmpRight}`, color: '#ff9666' });
-      if (h.inheritLeftRatio) chips.push({ text: '继承←', color: '#ffb8e6' });
-      if (h.devourLeftRatio) chips.push({ text: '吞噬←', color: '#d896ff' });
-      if (h.followPrev) chips.push({ text: '补刀', color: '#7be8ff' });
-      if (h.emptySlotMult) chips.push({ text: `孤狼×${h.emptySlotMult}`, color: '#ff8a5c' });
-      if (h.multPerRemainingHand) chips.push({ text: '留手×', color: '#7ef28a' });
-      if (h.selfHpCost) chips.push({ text: `-${h.selfHpCost}血`, color: '#ff6e8a' });
-      if (h.healOnStrike) chips.push({ text: `+${h.healOnStrike}血`, color: '#7ef28a' });
-      if (h.gambleChance) chips.push({ text: '赌倍', color: '#ffd966' });
+      if (ui.vuln) chips.push({ icon: 'vuln', text: '易伤', color: '#ff9ce6' });
+      if (ui.retrigLeft) chips.push({ text: '再动←', color: '#ffe89e' });
+      if (ui.ampRight) chips.push({ text: `→×${ui.ampRight}`, color: '#ff9666' });
+      if (ui.devour) chips.push({ text: '吞噬←', color: '#d896ff' });
+      if (ui.follow) chips.push({ text: '补刀', color: '#7be8ff' });
+      if (ui.emptyScale) chips.push({ text: '孤狼', color: '#ff8a5c' });
+      if (ui.handScale) chips.push({ text: '留手×', color: '#7ef28a' });
+      if (ui.selfHp) chips.push({ text: `-${ui.selfHp}血`, color: '#ff6e8a' });
+      if (ui.heal) chips.push({ text: `+${ui.heal}血`, color: '#7ef28a' });
+      if (ui.knives) chips.push({ text: '飞刀', color: '#6be5ff' });
       return chips.slice(0, 3);
     }
 

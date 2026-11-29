@@ -1,0 +1,768 @@
+// v14 效果系统：把单位 / 秘宝的效果从「代码里硬写 if」变成「数据行」。
+//
+// 一条效果 = 时机 + 条件 + 动作 + 数值 + 参数 + 限次，全部来自 数据表/*.xlsx（经 tools/content.cjs 导出到 js/content.gen.js）。
+//   · 时机 trigger：引擎在固定节点广播（出手前、命中后、换牌、受击、过波……），见 TRIGGERS。
+//   · 条件 cond / 数值 value：小表达式，如 `poison>=15`、`1.8^empty`、`floor(spend/5)*12`，变量见 VARS。
+//   · 动作 action：注册在 ACTIONS 里的处理函数；新增机制 = 在这里加一个动作，表格就能用。
+//   · 参数 param：动作的目标 / 计数名 / 修正键（每个动作自己解释）。
+//   · 限次 limit：`每手1` `每回合1` `每波2` `每局1`。
+// 计数器：动作「计数」写入拥有者自己的计数（秘宝存在 r.state，单位存在 h.fx）。
+//   计数名以 `手.` `回合.` `波.` 开头时，会在新的一手 / 回合 / 波自动归零（惰性：读时比对时间戳）。
+// 引擎（v14Engine.js）只负责流程骨架与广播，不认识任何具体单位或秘宝 id。
+(function () {
+  window.MT = window.MT || {};
+
+  // ---------------------------------------------------------------------------
+  // 1. 表达式：数字、变量、+ - * / % ^、比较、&& || !、三元 ?:、函数
+  // ---------------------------------------------------------------------------
+  const FUNCS = {
+    min: Math.min, max: Math.max, floor: Math.floor, ceil: Math.ceil,
+    round: Math.round, abs: Math.abs, pow: Math.pow,
+    clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+  };
+
+  function tokenize(src) {
+    const out = [];
+    let i = 0;
+    while (i < src.length) {
+      const ch = src[i];
+      if (/\s/.test(ch)) { i++; continue; }
+      if (/[0-9.]/.test(ch) && !(ch === '.' && !/[0-9]/.test(src[i + 1] || ''))) {
+        let j = i;
+        while (j < src.length && /[0-9.]/.test(src[j])) j++;
+        out.push({ t: 'num', v: parseFloat(src.slice(i, j)) });
+        i = j; continue;
+      }
+      if (/[\p{L}_]/u.test(ch)) {
+        let j = i;
+        while (j < src.length && /[\p{L}\p{N}_.]/u.test(src[j])) j++;
+        out.push({ t: 'id', v: src.slice(i, j) });
+        i = j; continue;
+      }
+      const two = src.slice(i, i + 2);
+      if (['==', '!=', '>=', '<=', '&&', '||'].includes(two)) { out.push({ t: 'op', v: two }); i += 2; continue; }
+      if ('+-*/%^()<>!?:,'.includes(ch)) { out.push({ t: 'op', v: ch }); i++; continue; }
+      // 全角符号容错（表格里常被输入法带出来）
+      const fw = { '（': '(', '）': ')', '，': ',', '＞': '>', '＜': '<', '＝': '=', '！': '!', '＊': '*', '×': '*', '＋': '+', '－': '-', '／': '/' }[ch];
+      if (fw) { src = src.slice(0, i) + fw + src.slice(i + 1); continue; }
+      throw new Error(`无法识别的字符「${ch}」`);
+    }
+    return out;
+  }
+
+  // Pratt 解析 → 闭包。优先级：?: < || < && < 比较 < +- < */% < ^ < 一元
+  function parseExpr(src) {
+    const toks = tokenize(String(src));
+    let p = 0;
+    const peek = () => toks[p];
+    const eat = (v) => {
+      const t = toks[p];
+      if (!t || t.v !== v) throw new Error(`缺少「${v}」`);
+      p++;
+    };
+    const BP = { '?': 1, '||': 2, '&&': 3, '==': 4, '!=': 4, '>=': 4, '<=': 4, '>': 4, '<': 4, '+': 5, '-': 5, '*': 6, '/': 6, '%': 6, '^': 7 };
+    const vars = new Set();
+
+    function nud() {
+      const t = toks[p++];
+      if (!t) throw new Error('表达式不完整');
+      if (t.t === 'num') return () => t.v;
+      if (t.t === 'id') {
+        if (peek() && peek().v === '(') {
+          const fn = FUNCS[t.v];
+          if (!fn) throw new Error(`未知函数「${t.v}」`);
+          p++;
+          const args = [];
+          if (peek() && peek().v !== ')') {
+            args.push(expr(0));
+            while (peek() && peek().v === ',') { p++; args.push(expr(0)); }
+          }
+          eat(')');
+          return (g) => fn(...args.map((a) => a(g)));
+        }
+        if (t.v === 'true') return () => 1;
+        if (t.v === 'false') return () => 0;
+        vars.add(t.v);
+        const name = t.v;
+        return (g) => g(name);
+      }
+      if (t.v === '(') { const e = expr(0); eat(')'); return e; }
+      if (t.v === '-') { const e = expr(8); return (g) => -e(g); }
+      if (t.v === '+') return expr(8);
+      if (t.v === '!') { const e = expr(8); return (g) => (e(g) ? 0 : 1); }
+      throw new Error(`意外的「${t.v}」`);
+    }
+
+    function expr(rbp) {
+      let left = nud();
+      while (peek() && peek().t === 'op' && (BP[peek().v] || 0) > rbp) {
+        const op = toks[p++].v;
+        if (op === '?') {
+          const a = expr(0); eat(':'); const b = expr(0);
+          const c = left; left = (g) => (c(g) ? a(g) : b(g));
+          continue;
+        }
+        const l = left;
+        const r = expr(op === '^' ? BP[op] - 1 : BP[op]); // ^ 右结合
+        switch (op) {
+          case '+': left = (g) => l(g) + r(g); break;
+          case '-': left = (g) => l(g) - r(g); break;
+          case '*': left = (g) => l(g) * r(g); break;
+          case '/': left = (g) => { const d = r(g); return d === 0 ? 0 : l(g) / d; }; break;
+          case '%': left = (g) => { const d = r(g); return d === 0 ? 0 : l(g) % d; }; break;
+          case '^': left = (g) => Math.pow(l(g), r(g)); break;
+          case '==': left = (g) => (l(g) === r(g) ? 1 : 0); break;
+          case '!=': left = (g) => (l(g) !== r(g) ? 1 : 0); break;
+          case '>=': left = (g) => (l(g) >= r(g) ? 1 : 0); break;
+          case '<=': left = (g) => (l(g) <= r(g) ? 1 : 0); break;
+          case '>': left = (g) => (l(g) > r(g) ? 1 : 0); break;
+          case '<': left = (g) => (l(g) < r(g) ? 1 : 0); break;
+          case '&&': left = (g) => (l(g) && r(g) ? 1 : 0); break;
+          case '||': left = (g) => (l(g) || r(g) ? 1 : 0); break;
+          default: throw new Error(`未知运算「${op}」`);
+        }
+      }
+      return left;
+    }
+
+    const fn = expr(0);
+    if (p < toks.length) throw new Error(`多余的「${toks[p].v}」`);
+    return { fn, vars: Array.from(vars) };
+  }
+
+  const _exprCache = new Map();
+  function compile(src) {
+    const key = String(src);
+    let c = _exprCache.get(key);
+    if (!c) { c = parseExpr(key); _exprCache.set(key, c); }
+    return c;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 2. 词典：时机 / 变量 / 动作 / 修正键 / 目标（导表工具也读这里做校验和生成「字典」页）
+  // ---------------------------------------------------------------------------
+  // scope：self = 只对拥有者本人触发；all = 对秘宝 + 出战单位 + 手牌单位广播；deck = 秘宝 + 整个牌组
+  const TRIGGERS = {
+    '自身出手':   { id: 'self_strike',  scope: 'self', calc: true, desc: '拥有者自己出手、算伤害前。可用 加攻/倍率 改本次伤害，也可加盾、扣血等。飞刀不触发自身效果。' },
+    '自身命中':   { id: 'self_hit',     scope: 'self', desc: '拥有者自己出手、伤害结算后。挂毒、叠冰、易伤、成长等。变量 dealt=本次伤害。' },
+    '自身行动后': { id: 'self_after',   scope: 'self', desc: '拥有者在出战位完成一次「行动」后（含其跟打链）。再动左侧、召灵、押注等。' },
+    '上阵':       { id: 'deploy',       scope: 'self', desc: '本手开始结算前，对每个出战单位触发一次。吞噬在这里。' },
+    '出手次数':   { id: 'acts',         scope: 'self+relic', desc: '决定出战位本手行动几次。单位只对自己生效；秘宝用 act_slot 判断位置。动作：额外出手。' },
+    '被弃':       { id: 'discarded',    scope: 'self', desc: '拥有者被换牌弃掉时（每张、每次触发）。' },
+    '自身退场':   { id: 'self_exhaust', scope: 'self', desc: '拥有者被吞噬或玻璃刃退场时。' },
+    '任意出手':   { id: 'any_strike',   scope: 'all', calc: true, desc: '任何一次出手算伤害时（不含拥有者自己）。秘宝的加攻/倍率基本都挂这里。变量 striker=出手者位置。' },
+    '任意命中':   { id: 'any_hit',      scope: 'all', desc: '任何一次出手伤害结算后（不含拥有者自己）。' },
+    '任意出手后': { id: 'any_after_strike', scope: 'all', desc: '出战位任意一次出手（含再动）结束后。影步跟打：条件 striker==slot-1。' },
+    '任意行动后': { id: 'any_after_act', scope: 'all', desc: '出战位每次「行动」结束后（主循环）。手牌援护：条件 in_hand && hand_pos==1 && striker==3。' },
+    '主循环后':   { id: 'loop_end',     scope: 'all', desc: '三个出战位都行动完、手末结算前。' },
+    '手末':       { id: 'hand_end',     scope: 'all', desc: '本手出手全部结束后。留手成长、留手产金。' },
+    '换牌':       { id: 'discard_card', scope: 'all', desc: '每弃掉一张牌触发一次（不含被弃者自己）。变量 cards=本次弃牌数。' },
+    '换牌动作':   { id: 'discard_act',  scope: 'all', desc: '每按一次换牌触发一次。变量 cards=本次弃牌数。' },
+    '回合开始':   { id: 'round_start',  scope: 'all', desc: '每回合开始。' },
+    '受击':       { id: 'squad_hit',    scope: 'all', desc: 'Boss 攻击我方后。变量 dmg=原始伤害，blocked=护盾挡下，lost=实际掉血。' },
+    '致命':       { id: 'lethal',       scope: 'all', desc: '小队血量将归零时。动作：锁血。' },
+    '毒结算':     { id: 'poison_tick',  scope: 'all', desc: '回合末剧毒扣血后。变量 tick=实际扣血。' },
+    '毒杀':       { id: 'poison_kill',  scope: 'deck', desc: 'Boss 被回合末剧毒毒死时（对整个牌组触发）。' },
+    '获得护盾':   { id: 'gain_shield',  scope: 'all', desc: '小队每次获得护盾。变量 stacks=获得量。不会被自己再次触发。' },
+    '施毒':       { id: 'gain_poison',  scope: 'all', desc: '每次给 Boss 挂毒。变量 stacks=层数。不会被自己再次触发。' },
+    '叠冰':       { id: 'gain_frost',   scope: 'all', desc: '每次给 Boss 挂冰霜。变量 stacks=层数。不会被自己再次触发。' },
+    '冻结':       { id: 'freeze',       scope: 'all', desc: 'Boss 冰霜叠满 10 层被冻结的瞬间。' },
+    '退场':       { id: 'exhaust',      scope: 'all', desc: '任意队员被吞噬或玻璃刃退场时。' },
+    '掉血':       { id: 'hp_loss',      scope: 'all', desc: '小队掉血（含自扣与挨打）。变量 lost=掉血量。' },
+    '赌博':       { id: 'gamble',       scope: 'all', desc: '每次赌博判定后。变量 win=1/0。' },
+    '再动':       { id: 'retrigger',    scope: 'all', desc: '每次发生再动/跟打/追打/召灵。' },
+    '过波':       { id: 'wave_clear',   scope: 'deck', desc: '打赢一波后结算奖励时。动作 金币 计入过波收入。' },
+    '商店花费':   { id: 'shop_spend',   scope: 'deck', desc: '商店每次花钱。变量 spend=金额。' },
+    '常驻':       { id: 'passive',      scope: 'all', desc: '不主动触发，只配合动作「修正」被引擎查询（出战或在手时生效；秘宝始终生效）。' }
+  };
+  const TRIGGER_BY_ID = {};
+  Object.entries(TRIGGERS).forEach(([k, v]) => { v.label = k; TRIGGER_BY_ID[v.id] = v; });
+
+  const VARS = {
+    atk: '拥有者当前攻击（单位）', base_atk: '拥有者模板攻击',
+    slot: '拥有者所在出战位 1~3，不在场为 0', in_hand: '拥有者在手牌中=1', hand_pos: '拥有者在手牌中的位置（1=最左）',
+    has_left: '拥有者左侧有队友=1', has_right: '拥有者右侧有队友=1',
+    s1: '1 号位有人=1', s2: '2 号位有人=1', s3: '3 号位有人=1',
+    striker: '当前出手者所在位置 1~3', self: '当前出手者就是拥有者=1', main: '本次是出战位的正常/再动出手（非飞刀、召灵、追打）=1',
+    left_atk: '当前出手者左侧队友的攻击', striker_atk: '当前出手者攻击',
+    act_slot: '「出手次数」时机里正在询问的位置 1~3',
+    hand: '剩余手牌数（未上阵）', hand1_atk: '手牌最左侧队员攻击', hand_max_atk: '手牌中最高攻击',
+    empty: '本手空出战位数', hit: '本手第几次出手', retrig: '本次是再动/跟打=1', knife: '本次是飞刀=1', ghost: '本次是场下追打=1',
+    poison: 'Boss 剧毒层数', frost: 'Boss 冰霜层数', frozen: 'Boss 已冻结=1', vuln: 'Boss 易伤=1', stunned: 'Boss 眩晕=1',
+    boss_hp: 'Boss 当前血量', boss_max_hp: 'Boss 最大血量', boss_hp_pct: 'Boss 血量比例 0~1', boss_shield: 'Boss 护盾',
+    shield: '小队护盾', hp: '小队血量', max_hp: '小队最大血量', hp_pct: '小队血量比例 0~1', lost_pct: '小队已损失血量百分比 0~100',
+    gold: '当前金币', round: '第几回合', wave: '第几波', relics: '秘宝数量', deck: '牌组人数',
+    wave_discards: '本波已弃牌数', round_discards: '本回合已弃牌数', used_discard: '本回合换过牌=1',
+    wave_exhaust: '本波退场人数', summons: '本波召灵次数', gamble_wins: '本波赌博正面次数',
+    dmg: '[受击] Boss 原始伤害', blocked: '[受击] 护盾挡下的伤害', lost: '[受击/掉血] 实际掉血',
+    dealt: '[命中] 本次造成的伤害', spend: '[商店花费] 金额', stacks: '[获得护盾/施毒/叠冰] 数量', tick: '[毒结算] 实际扣血',
+    cards: '[换牌] 本次弃牌数', win: '[抛币/赌博之后] 是否正面 1/0', roll: '[掷骰之后] 点数 1~6',
+    last: '同一拥有者本次触发里，上一个动作的返回值（耗盾量、吞毒量、连抛正面数……）'
+  };
+
+  // 修正键：mode=add 求和 / mult 连乘 / max 取最大 / flag 任一即真
+  const MODS = {
+    '护盾保留': { mode: 'max', def: 0, desc: '回合结束保留护盾的比例（0~1）' },
+    '毒保留':   { mode: 'max', def: 0.6, desc: '回合末剧毒结算后保留的比例（默认 0.6）' },
+    '冰保留':   { mode: 'max', def: 0, desc: '回合结束保留冰霜的比例' },
+    '单层毒伤': { mode: 'add', def: 0, desc: '每层剧毒额外伤害（基础 10）' },
+    '毒伤倍率': { mode: 'mult', def: 1, desc: '回合末毒伤与毒爆的倍率' },
+    '赌博概率': { mode: 'add', def: 0, desc: '抛币正面概率加成（基础 0.5，上限 0.9）；掷骰 ≥0.25 时取两次较高' },
+    '换牌触发': { mode: 'add', def: 0, desc: '弃牌触发的效果额外再触发几次' },
+    '换牌次数': { mode: 'add', def: 0, desc: '每波换牌次数上限加成（开波时读取）' },
+    '不攻击':   { mode: 'flag', def: 0, desc: '拥有者出手时不造成伤害（只放效果）' },
+    '复制右侧': { mode: 'flag', def: 0, desc: '秘宝：复制右侧相邻秘宝的出手加成' }
+  };
+
+  const TARGET_WORDS = ['自身', '左', '右', '1号', '2号', '3号', '全队', '手牌', '手牌最左', '随机手牌', '出战', '首张弃牌'];
+
+  // ---------------------------------------------------------------------------
+  // 3. 计数器与限次（惰性按时间戳归零）
+  // ---------------------------------------------------------------------------
+  function store(owner) {
+    if (owner.kind === 'relic') {
+      if (!owner.ref.state) owner.ref.state = {};
+      return owner.ref.state;
+    }
+    if (!owner.ref.fx) owner.ref.fx = {};
+    return owner.ref.fx;
+  }
+
+  function stampFor(name, st) {
+    if (name.startsWith('手.')) return 'h' + (st.handSeq || 0);
+    if (name.startsWith('回合.')) return 'r' + (st.wave || 0) + '_' + (st.round || 0);
+    if (name.startsWith('波.')) return 'w' + (st.wave || 0);
+    return null;
+  }
+
+  function getCounter(owner, name, st) {
+    const s = store(owner);
+    const stamp = stampFor(name, st || {});
+    if (stamp) {
+      const rec = s['@' + name];
+      return rec && rec.s === stamp ? rec.v : 0;
+    }
+    return Number(s[name]) || 0;
+  }
+
+  function setCounter(owner, name, v, st) {
+    const s = store(owner);
+    const stamp = stampFor(name, st || {});
+    const val = +Number(v).toFixed(4);
+    if (stamp) s['@' + name] = { s: stamp, v: val };
+    else s[name] = val;
+  }
+
+  const LIMIT_RE = /^每(手|回合|波|局)\s*(\d+)?\s*次?$/;
+  function limitScopeName(limit) {
+    const m = LIMIT_RE.exec(String(limit).trim());
+    if (!m) return null;
+    return { scope: m[1] === '局' ? '' : m[1] + '.', max: m[2] ? Number(m[2]) : 1 };
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4. 内容注册
+  // ---------------------------------------------------------------------------
+  const TPL = {};       // id -> 单位或秘宝模板
+  function register(list) {
+    for (const t of list || []) TPL[t.id] = t;
+  }
+  function tplOf(ref) {
+    return TPL[ref.tplId || ref.id] || ref;
+  }
+  function effectsOf(ref) {
+    const t = tplOf(ref);
+    return (t && t.effects) || [];
+  }
+
+  // ---------------------------------------------------------------------------
+  // 5. 拥有者与变量
+  // ---------------------------------------------------------------------------
+  // 战斗视图 bv：{ state, slots[3], hand[], roster[], events[], isDryRun, api, strike? }
+  function ownerFromRelic(r, idx) { return { kind: 'relic', ref: r, rackIdx: idx }; }
+  function ownerFromUnit(h, bv) {
+    const slotIdx = bv.slots ? bv.slots.findIndex((x) => x && x.uid === h.uid) : -1;
+    const handIdx = slotIdx < 0 && bv.hand ? bv.hand.findIndex((x) => x && x.uid === h.uid) : -1;
+    return { kind: 'unit', ref: h, slotIdx, handIdx };
+  }
+
+  function listOwners(bv, scope) {
+    const out = [];
+    const relics = (bv.state && bv.state.relics) || bv.relics || [];
+    relics.forEach((r, i) => out.push(ownerFromRelic(r, i)));
+    if (scope === 'deck') {
+      for (const h of bv.roster || []) out.push(ownerFromUnit(h, bv));
+      return out;
+    }
+    (bv.slots || []).forEach((h, i) => { if (h) out.push({ kind: 'unit', ref: h, slotIdx: i, handIdx: -1 }); });
+    (bv.hand || []).forEach((h, i) => { if (h) out.push({ kind: 'unit', ref: h, slotIdx: -1, handIdx: i }); });
+    return out;
+  }
+
+  function makeGetter(bv, owner, ev, chain) {
+    const st = bv.state || {};
+    const sk = bv.strike;
+    const hand = bv.hand || [];
+    const slots = bv.slots || [null, null, null];
+    return function get(name) {
+      if (Object.prototype.hasOwnProperty.call(chain, name)) return chain[name];
+      if (ev && Object.prototype.hasOwnProperty.call(ev, name)) return Number(ev[name]) || 0;
+      switch (name) {
+        case 'atk': return owner.kind === 'unit' ? (owner.ref.atk || 0) : 0;
+        case 'base_atk': return owner.kind === 'unit' ? (owner.ref.baseAtk || tplOf(owner.ref).atk || 0) : 0;
+        case 'slot': return owner.slotIdx >= 0 ? owner.slotIdx + 1 : 0;
+        case 'in_hand': return owner.handIdx >= 0 ? 1 : 0;
+        case 'hand_pos': return owner.handIdx >= 0 ? owner.handIdx + 1 : 0;
+        case 'has_left': return owner.slotIdx > 0 && slots[owner.slotIdx - 1] ? 1 : 0;
+        case 'has_right': return owner.slotIdx >= 0 && owner.slotIdx < 2 && slots[owner.slotIdx + 1] ? 1 : 0;
+        case 's1': return slots[0] ? 1 : 0;
+        case 's2': return slots[1] ? 1 : 0;
+        case 's3': return slots[2] ? 1 : 0;
+        case 'striker': return sk ? sk.slotIdx + 1 : 0;
+        case 'self': return sk && owner.kind === 'unit' && sk.hero && sk.hero.uid === owner.ref.uid ? 1 : 0;
+        case 'main': return sk && sk.main ? 1 : 0;
+        case 'left_atk': return sk && sk.leftHero ? (sk.leftHero.atk || 0) : 0;
+        case 'striker_atk': return sk && sk.hero ? (sk.hero.atk || 0) : 0;
+        case 'act_slot': return ev && ev.act_slot ? ev.act_slot : 0;
+        case 'hand': return hand.length;
+        case 'hand1_atk': return hand[0] ? (hand[0].atk || 0) : 0;
+        case 'hand_max_atk': return hand.reduce((m, h) => Math.max(m, h.atk || 0), 0);
+        case 'empty': return bv.emptySlots != null ? bv.emptySlots : slots.filter((x) => !x).length;
+        case 'hit': return sk ? sk.hitIndex : (bv.hitIndex || 0);
+        case 'retrig': return sk && sk.isRetrigger ? 1 : 0;
+        case 'knife': return sk && sk.isKnife ? 1 : 0;
+        case 'ghost': return sk && sk.isGhost ? 1 : 0;
+        case 'poison': return st.bossPoison || 0;
+        case 'frost': return st.bossFrost || 0;
+        case 'frozen': return st.bossFrozen ? 1 : 0;
+        case 'vuln': return st.bossVuln ? 1 : 0;
+        case 'stunned': return st.bossStunned ? 1 : 0;
+        case 'boss_hp': return st.bossHp || 0;
+        case 'boss_max_hp': return st.bossMaxHp || 0;
+        case 'boss_hp_pct': return st.bossMaxHp ? (st.bossHp || 0) / st.bossMaxHp : 0;
+        case 'boss_shield': return st.bossShield || 0;
+        case 'shield': return st.squadShield || 0;
+        case 'hp': return st.squadHp || 0;
+        case 'max_hp': return st.squadMaxHp || 0;
+        case 'hp_pct': return st.squadMaxHp ? (st.squadHp || 0) / st.squadMaxHp : 0;
+        case 'lost_pct': return st.squadMaxHp ? Math.max(0, Math.round(((st.squadMaxHp - st.squadHp) / st.squadMaxHp) * 100)) : 0;
+        case 'gold': return st.gold || 0;
+        case 'round': return st.round || 0;
+        case 'wave': return st.wave || 0;
+        case 'relics': return ((st.relics || bv.relics) || []).length;
+        case 'deck': return (bv.roster || []).length;
+        case 'wave_discards': return st.waveDiscardsCount || 0;
+        case 'round_discards': return st.roundDiscardsCount || 0;
+        case 'used_discard': return st.roundUsedDiscard ? 1 : 0;
+        case 'wave_exhaust': return st.waveExhaustCount || 0;
+        case 'summons': return st.waveSummonCount || 0;
+        case 'gamble_wins': return st.waveGambleWins || 0;
+        default:
+          if (VARS[name]) return 0; // 事件变量在别的时机里读，视为 0
+          return getCounter(owner, name, st);
+      }
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // 6. 动作
+  // ---------------------------------------------------------------------------
+  const HALT = { halt: true };
+
+  function ownerName(owner) {
+    const t = tplOf(owner.ref);
+    return owner.kind === 'relic' ? (t.short || t.name || '') : (owner.ref.shortName || t.shortName || '');
+  }
+
+  function resolveUnits(bv, owner, param) {
+    const slots = bv.slots || [];
+    const hand = bv.hand || [];
+    const p = String(param || '自身').trim();
+    switch (p) {
+      case '自身': return owner.kind === 'unit' ? [owner.ref] : [];
+      case '左': return owner.slotIdx > 0 && slots[owner.slotIdx - 1] ? [slots[owner.slotIdx - 1]] : [];
+      case '右': return owner.slotIdx >= 0 && owner.slotIdx < 2 && slots[owner.slotIdx + 1] ? [slots[owner.slotIdx + 1]] : [];
+      case '1号': return slots[0] ? [slots[0]] : [];
+      case '2号': return slots[1] ? [slots[1]] : [];
+      case '3号': return slots[2] ? [slots[2]] : [];
+      case '出战': return slots.filter(Boolean);
+      case '手牌': return hand.slice();
+      case '手牌最左': return hand[0] ? [hand[0]] : [];
+      case '随机手牌': return hand.length ? [hand[Math.floor(Math.random() * hand.length)]] : [];
+      case '全队': return (bv.roster && bv.roster.length) ? bv.roster.slice() : slots.filter(Boolean).concat(hand);
+      default: return [];
+    }
+  }
+
+  function slotOfTarget(bv, owner, param) {
+    const p = String(param || '').trim();
+    if (p === '左') return owner.slotIdx > 0 ? owner.slotIdx - 1 : -1;
+    if (p === '右') return owner.slotIdx >= 0 && owner.slotIdx < 2 ? owner.slotIdx + 1 : -1;
+    if (p === '自身') return owner.slotIdx;
+    const m = /^([123])号$/.exec(p);
+    return m ? Number(m[1]) - 1 : -1;
+  }
+
+  function pushEv(bv, e) { if (!bv.isDryRun && bv.events) bv.events.push(e); }
+
+  function gambleRate(bv) {
+    return Math.min(0.9, 0.5 + queryMod(bv, '赌博概率'));
+  }
+
+  const ACTIONS = {
+    '加攻': { calc: true, desc: '本次出手攻击 +数值', run(bv, o, v) {
+      const sk = bv.strike; if (!sk || !v) return 0;
+      sk.add(o, Math.round(v), 1); return v;
+    } },
+    '倍率': { calc: true, desc: '本次出手伤害 ×数值', run(bv, o, v) {
+      const sk = bv.strike; if (!sk || !v || v === 1) return 0;
+      sk.add(o, 0, +Number(v).toFixed(3)); return v;
+    } },
+    '不攻击': { desc: '本次出手不造成伤害（用于纯辅助单位，配合 自身出手）', run(bv) {
+      if (bv.strike) bv.strike.cancelled = true; return 1;
+    } },
+    '护盾': { desc: '小队获得护盾', run(bv, o, v) { const n = Math.round(v); bv.api.addShield(n, ownerName(o)); return n; } },
+    '挂毒': { desc: '给 Boss 挂剧毒', run(bv, o, v) { const n = Math.round(v); bv.api.addPoison(n); return n; } },
+    '叠冰': { desc: '给 Boss 挂冰霜', run(bv, o, v) { const n = Math.round(v); bv.api.addFrost(n); return n; } },
+    '易伤': { desc: '给 Boss 挂易伤（本回合，伤害 ×1.4）', run(bv) {
+      const st = bv.state; if (!st.bossVuln) { st.bossVuln = true; pushEv(bv, { type: 'boss_vuln' }); } return 1;
+    } },
+    '金币': { desc: '获得金币（过波时机里计入过波收入）', run(bv, o, v) {
+      const n = Math.round(v); if (!n) return 0;
+      bv.state.gold = (bv.state.gold || 0) + n;
+      pushEv(bv, { type: 'gold_gain', amount: n, heroUid: o.kind === 'unit' ? o.ref.uid : undefined, label: ownerName(o) });
+      return n;
+    } },
+    '回血': { desc: '小队回血', run(bv, o, v) {
+      const st = bv.state; const before = st.squadHp;
+      st.squadHp = Math.min(st.squadMaxHp, st.squadHp + Math.round(v)); return st.squadHp - before;
+    } },
+    '扣血': { desc: '小队扣血（至少留 1 血），会触发「掉血」', run(bv, o, v) {
+      const st = bv.state; const cost = Math.min(Math.max(0, st.squadHp - 1), Math.round(v));
+      if (cost > 0) { st.squadHp -= cost; bv.api.hpLoss(cost); } return cost;
+    } },
+    '伤害': { desc: '直接对 Boss 造成伤害。参数：真伤（无视护盾）/ 不破招（不计入打断蓄力），可用空格同时写', run(bv, o, v, param) {
+      const p = String(param || '');
+      return bv.api.damage(Math.round(v), { ignoreShield: p.includes('真伤'), isEndPoison: p.includes('不破招'), label: ownerName(o) });
+    } },
+    '毒爆': { desc: '立刻结算 数值×当前剧毒伤害（无视护盾，默认不减层）。参数 消耗 = 结算后清空剧毒', run(bv, o, v, param) {
+      const st = bv.state; if (!(st.bossPoison > 0)) return 0;
+      const dmg = Math.round(st.bossPoison * bv.api.poisonPerStack() * (v || 1) * queryMod(bv, '毒伤倍率'));
+      bv.api.damage(dmg, { ignoreShield: true, label: '毒爆' });
+      pushEv(bv, { type: 'poison_detonate', dmg, stacks: st.bossPoison });
+      if (String(param || '').includes('消耗')) st.bossPoison = 0;
+      return dmg;
+    } },
+    '耗盾': { desc: '消耗 数值 比例的小队护盾，返回消耗量（给下一行用 last）', run(bv, o, v) {
+      const st = bv.state; const n = Math.floor((st.squadShield || 0) * Math.min(1, v || 0));
+      if (n <= 0) return 0; st.squadShield -= n;
+      pushEv(bv, { type: 'shield_consume', amount: n, total: st.squadShield }); return n;
+    } },
+    '吞毒': { desc: '吞掉 数值 比例的 Boss 剧毒（至少 1 层），返回吞掉层数', run(bv, o, v) {
+      const st = bv.state; if (!(st.bossPoison > 0)) return 0;
+      const n = Math.max(1, Math.floor(st.bossPoison * Math.min(1, v || 0))); st.bossPoison -= n; return n;
+    } },
+    '清冰': { desc: '清空 Boss 冰霜（解除冻结），返回清掉层数', run(bv) {
+      const st = bv.state; const n = st.bossFrost || 0; if (!n) return 0;
+      st.bossFrost = 0; st.bossFrozen = false; pushEv(bv, { type: 'ach_trigger', id: 'ach_freeze_boss' }); return n;
+    } },
+    '成长': { desc: '永久 +攻击。参数=目标：自身/左/右/1号/2号/3号/出战/手牌/手牌最左/随机手牌/全队（默认自身）', run(bv, o, v, param) {
+      const n = Math.round(v); if (!n) return 0;
+      const targets = resolveUnits(bv, o, param);
+      for (const h of targets) {
+        h.atk = (h.atk || 0) + n;
+        pushEv(bv, (bv.hand || []).some((x) => x.uid === h.uid)
+          ? { type: 'hand_grow', heroUid: h.uid, amount: n }
+          : { type: 'hero_grow', heroUid: h.uid, text: `+${n}永久攻` });
+      }
+      return n * targets.length;
+    } },
+    '本回合加攻': { desc: '本回合全队之后每次出手 +数值 攻击', run(bv, o, v) {
+      const n = Math.round(v); if (!n) return 0;
+      bv.state.roundTeamAtkBonus = (bv.state.roundTeamAtkBonus || 0) + n;
+      pushEv(bv, { type: 'toast', text: `${ownerName(o)}：本回合全队出手 +${n} 战力` }); return n;
+    } },
+    '下回合位加攻': { desc: '下回合 参数 号位每次出手 +数值 攻击（参数填 1/2/3）', run(bv, o, v, param) {
+      const slot = Math.max(1, Math.min(3, Number(String(param).replace('号', '')) || 3));
+      const n = Math.round(v); if (!n) return 0;
+      const st = bv.state; st.nextSlotAtk = st.nextSlotAtk || [0, 0, 0];
+      st.nextSlotAtk[slot - 1] += n;
+      pushEv(bv, { type: 'toast', text: `${ownerName(o)}：下回合 ${slot} 号位战力 +${n}` }); return n;
+    } },
+    '计数': { desc: '拥有者的计数器 +数值。参数=计数名（默认 n）；`手.` `回合.` `波.` 开头自动按期归零', run(bv, o, v, param) {
+      const name = String(param || 'n').trim() || 'n';
+      const nv = getCounter(o, name, bv.state) + (Number(v) || 0);
+      setCounter(o, name, nv, bv.state);
+      if (o.kind === 'relic' && v) pushEv(bv, { type: 'relic_grow', relicUid: o.ref.uid, text: `${ownerName(o)} ${v > 0 ? '+' : ''}${+Number(v).toFixed(2)}` });
+      return nv;
+    } },
+    '设定': { desc: '把计数器设为数值。参数=计数名', run(bv, o, v, param) {
+      setCounter(o, String(param || 'n').trim() || 'n', Number(v) || 0, bv.state); return v;
+    } },
+    '再动': { desc: '让目标立刻再出手 1 次。参数：左/右/自身/1号/2号/3号（出战位）；拥有者在手牌时「自身」= 从手牌追打', run(bv, o, v, param) {
+      if (!bv.api.strikeSlot) return 0;
+      const p = String(param || '自身').trim();
+      if (p === '自身' && o.kind === 'unit' && o.handIdx >= 0) {
+        bv.api.ghostStrike(o.ref, bv.strike ? bv.strike.slotIdx : 2); return 1;
+      }
+      const idx = slotOfTarget(bv, o, p);
+      if (idx < 0 || !bv.slots[idx]) return 0;
+      bv.api.strikeSlot(idx, { isRetrigger: true }); return 1;
+    } },
+    '额外出手': { desc: '（出手次数 时机）本手额外行动 数值 次', run(bv, o, v, param, ev) {
+      if (ev) ev.extraActs = (ev.extraActs || 0) + Math.round(v); return v;
+    } },
+    '首击后追打': { desc: '目标在本手第一次出手后追加出手 1 次。参数：手牌最左/自身', run(bv, o, v, param) {
+      if (!bv.api.queueAfterFirst) return 0;
+      const t = resolveUnits(bv, o, param || '手牌最左')[0]; if (!t) return 0;
+      bv.api.queueAfterFirst(t, ownerName(o)); return 1;
+    } },
+    '手末追打': { desc: '目标在本手最后从场下追打 1 次。参数：首张弃牌/手牌最左/自身', run(bv, o, v, param, ev) {
+      if (!bv.api.queueHandEnd) return 0;
+      const p = String(param || '自身');
+      const t = p === '首张弃牌' ? (ev && ev._firstDiscard) : resolveUnits(bv, o, p)[0];
+      if (!t) return 0; bv.api.queueHandEnd(t, ownerName(o)); return 1;
+    } },
+    '飞刀': { desc: '蓄 数值 把飞刀（复制拥有者），随本手首位出手者齐射', run(bv, o, v) {
+      const n = Math.round(v); if (!n || o.kind !== 'unit' || !bv.api.queueKnives) return 0;
+      bv.api.queueKnives(o.ref, n); return n;
+    } },
+    '吞噬': { desc: '（上阵）吞掉左侧队友使其本波退场，永久继承其 数值 比例攻击，返回继承量', run(bv, o, v) {
+      if (!bv.api.devourLeft || o.kind !== 'unit') return 0;
+      return bv.api.devourLeft(o, v);
+    } },
+    '召灵': { desc: '召唤剑灵补砍 1 刀（攻击 = 拥有者攻击×数值，吃秘宝加成）', run(bv, o, v) {
+      if (!bv.api.summon || o.kind !== 'unit') return 0;
+      bv.api.summon(o, v); return 1;
+    } },
+    '抛币': { desc: '赌博判定（正面概率 0.5 + 修正 赌博概率）。之后的行用 win 判断。模拟预估时按反面算', run(bv, o, v, p, ev, chain) {
+      const win = !bv.isDryRun && Math.random() < gambleRate(bv);
+      chain.win = win ? 1 : 0; bv.api.gamble(win);
+      if (bv.isDryRun && bv.forecastFlags) bv.forecastFlags.gamble = true;
+      return chain.win;
+    } },
+    '连抛': { desc: '连续抛币直到反面，最多 数值 次，返回正面次数（last）', run(bv, o, v, p, ev, chain) {
+      let wins = 0; const max = Math.max(1, Math.round(v || 3));
+      for (let i = 0; i < max; i++) {
+        const win = !bv.isDryRun && Math.random() < gambleRate(bv);
+        bv.api.gamble(win); if (!win) break; wins++;
+      }
+      chain.win = wins > 0 ? 1 : 0;
+      if (bv.isDryRun && bv.forecastFlags) bv.forecastFlags.gamble = true;
+      return wins;
+    } },
+    '掷骰': { desc: '掷 1~6 点（赌博概率修正 ≥0.25 时掷两次取高），5~6 点算赌博正面。之后的行用 roll 判断', run(bv, o, v, p, ev, chain) {
+      let roll = bv.isDryRun ? 1 : 1 + Math.floor(Math.random() * 6);
+      if (!bv.isDryRun && queryMod(bv, '赌博概率') >= 0.25) roll = Math.max(roll, 1 + Math.floor(Math.random() * 6));
+      chain.roll = roll; chain.win = roll >= 5 ? 1 : 0; bv.api.gamble(roll >= 5);
+      if (bv.isDryRun && bv.forecastFlags) bv.forecastFlags.gamble = true;
+      return roll;
+    } },
+    '押注': { desc: '花 数值 金币；钱不够则本拥有者本次后续动作全部跳过', run(bv, o, v) {
+      const n = Math.round(v); if ((bv.state.gold || 0) < n) return HALT;
+      bv.state.gold -= n; return n;
+    } },
+    '锁血': { desc: '（致命 时机）血量锁定为 1', run(bv) { bv.state.squadHp = 1; if (bv.lethal) bv.lethal.saved = true; return 1; } },
+    '免退场': { desc: '（退场 时机）本次退场的队员改为回到弃牌堆（遗言照常触发）', run(bv, o, v, p, ev) {
+      if (ev) ev.saved = true; pushEv(bv, { type: 'toast', text: `${ownerName(o)}：队员触发遗言后回到弃牌堆！` }); return 1;
+    } },
+    '修正': { desc: '（常驻 时机）声明一个被引擎查询的修正。参数=修正键，见字典', run() { return 0; } },
+    '提示': { desc: '飘一条提示文字（参数=文字）', run(bv, o, v, param) { pushEv(bv, { type: 'toast', text: String(param || '') }); return 0; } }
+  };
+
+  // ---------------------------------------------------------------------------
+  // 7. 分发
+  // ---------------------------------------------------------------------------
+  const _firing = new Set(); // 防止「获得护盾 → 加盾 → 获得护盾」这类自激
+
+  function runOwner(bv, owner, trigLabel, ev) {
+    const effs = effectsOf(owner.ref);
+    if (!effs.length) return;
+    const chain = { last: 0 };
+    for (let i = 0; i < effs.length; i++) {
+      const e = effs[i];
+      if (e.trigger !== trigLabel) continue;
+      if (e.action === '修正') continue;
+      const get = makeGetter(bv, owner, ev, chain);
+      // 限次
+      let limitKey = null; let lim = null;
+      if (e.limit) {
+        lim = limitScopeName(e.limit);
+        if (lim) {
+          limitKey = lim.scope + '#' + i;
+          if (getCounter(owner, limitKey, bv.state) >= lim.max) continue;
+        }
+      }
+      if (e.cond && !compile(e.cond).fn(get)) continue;
+      const v = e.value === '' || e.value == null ? 1 : compile(e.value).fn(get);
+      const act = ACTIONS[e.action];
+      if (!act) continue;
+      const ret = act.run(bv, owner, v, e.param, ev, chain);
+      if (ret === HALT) break;
+      chain.last = typeof ret === 'number' ? ret : 0;
+      if (limitKey) setCounter(owner, limitKey, getCounter(owner, limitKey, bv.state) + 1, bv.state);
+    }
+  }
+
+  function fireOwner(bv, trigLabel, owner, ev) {
+    runOwner(bv, owner, trigLabel, ev);
+  }
+
+  // 广播：按 秘宝(左→右) → 出战位 → 手牌 的顺序；exclude = 出手者本人（任意* 时机不含自己）
+  function fire(bv, trigLabel, ev, opts = {}) {
+    const trig = TRIGGERS[trigLabel];
+    if (!trig) return ev;
+    if (_firing.has(trigLabel) && trigLabel.match(/^(获得护盾|施毒|叠冰|掉血|赌博|再动|退场|任意出手后|任意行动后)$/)) return ev;
+    _firing.add(trigLabel);
+    try {
+      let owners = listOwners(bv, trig.scope === 'deck' ? 'deck' : 'all');
+      const relics = owners.filter((o) => o.kind === 'relic');
+      // 计算类时机：先算单位光环，再按秘宝栏左→右（秘宝飘字显示的是累计后的数）
+      if (trig.calc) owners = owners.filter((o) => o.kind === 'unit').concat(relics);
+      for (const o of owners) {
+        if (opts.excludeUid && o.kind === 'unit' && o.ref.uid === opts.excludeUid) continue;
+        if (opts.relicsOnly && o.kind !== 'relic') continue;
+        if (opts.unitsOnly && o.kind !== 'unit') continue;
+        // 复制右侧：只复制「计算」类时机，用右侧秘宝自己的计数
+        if (o.kind === 'relic' && trig.calc && hasModOnOwner(bv, o, '复制右侧')) {
+          const right = relics[o.rackIdx + 1];
+          if (right && !hasModOnOwner(bv, right, '复制右侧')) {
+            const saved = bv.strike && bv.strike.copyFrom;
+            if (bv.strike) bv.strike.copyFrom = o;
+            runOwner(bv, right, trigLabel, ev);
+            if (bv.strike) bv.strike.copyFrom = saved;
+          }
+          continue;
+        }
+        runOwner(bv, o, trigLabel, ev);
+      }
+    } finally {
+      _firing.delete(trigLabel);
+    }
+    return ev;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 8. 修正查询
+  // ---------------------------------------------------------------------------
+  function hasModOnOwner(bv, owner, key) {
+    return effectsOf(owner.ref).some((e) => e.trigger === '常驻' && e.action === '修正' && String(e.param).trim() === key);
+  }
+
+  function queryMod(bv, key) {
+    const def = MODS[key] || { mode: 'add', def: 0 };
+    let acc = def.def;
+    let found = false;
+    const owners = listOwners(bv, 'all');
+    for (const o of owners) {
+      for (const e of effectsOf(o.ref)) {
+        if (e.trigger !== '常驻' || e.action !== '修正' || String(e.param).trim() !== key) continue;
+        const get = makeGetter(bv, o, null, { last: 0 });
+        if (e.cond && !compile(e.cond).fn(get)) continue;
+        const v = e.value === '' || e.value == null ? 1 : compile(e.value).fn(get);
+        found = true;
+        if (def.mode === 'add') acc += v;
+        else if (def.mode === 'mult') acc *= v;
+        else if (def.mode === 'max') acc = Math.max(acc, v);
+        else if (def.mode === 'flag') acc = acc || (v ? 1 : 0);
+      }
+    }
+    return found ? acc : def.def;
+  }
+
+  function unitHasMod(h, key) {
+    return effectsOf(h).some((e) => e.trigger === '常驻' && e.action === '修正' && String(e.param).trim() === key);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 9. 给界面 / AI 用的派生信息（从效果行推出来，表格不用额外维护）
+  // ---------------------------------------------------------------------------
+  function constVal(e) {
+    try {
+      const c = compile(e.value === '' || e.value == null ? '1' : e.value);
+      if (c.vars.length) return null;
+      return c.fn(() => 0);
+    } catch (err) { return null; }
+  }
+
+  function deriveUi(tpl) {
+    const ui = { shield: 0, poison: 0, frost: 0, gold: 0, vuln: false, retrigLeft: false, ampRight: 0, follow: false, devour: false,
+      emptyScale: 0, handScale: false, handAura: false, handGrow: false, selfHp: 0, heal: 0, knives: 0, onDiscard: false, noAttack: false, marksLeftmost: false,
+      sources: {} };
+    for (const e of tpl.effects || []) {
+      const cv = constVal(e);
+      const cond = String(e.cond || '');
+      const t = e.trigger; const a = e.action;
+      if (t === '自身出手' && a === '护盾' && cv) ui.shield += cv;
+      if ((t === '自身命中' || t === '自身出手') && a === '挂毒' && cv) ui.poison += cv;
+      if ((t === '自身命中' || t === '自身出手') && a === '叠冰' && cv) ui.frost += cv;
+      if ((t === '自身出手' || t === '自身命中') && a === '金币' && cv) ui.gold += cv;
+      if (a === '易伤' && t.startsWith('自身')) ui.vuln = true;
+      if (a === '再动' && String(e.param).trim() === '左') ui.retrigLeft = true;
+      if (t === '任意出手' && a === '倍率' && /striker\s*==\s*slot\s*\+\s*1/.test(cond)) ui.ampRight = cv || ui.ampRight || 1;
+      if (t === '任意出手后' && a === '再动' && /striker\s*==\s*slot\s*-\s*1/.test(cond)) ui.follow = true;
+      if (a === '吞噬') ui.devour = true;
+      if (t === '自身出手' && a === '倍率' && /empty/.test(String(e.value) + cond)) ui.emptyScale = 1;
+      if (t === '自身出手' && a === '倍率' && /\bhand\b/.test(String(e.value) + cond)) ui.handScale = true;
+      if ((t === '任意出手' || t === '任意命中') && /in_hand/.test(cond)) ui.handAura = true;
+      if (t === '手末' && /in_hand/.test(cond)) ui.handGrow = true;
+      if (a === '扣血' && t === '自身出手' && cv) ui.selfHp += cv;
+      if (a === '回血' && t === '自身出手' && cv) ui.heal += cv;
+      if (a === '飞刀') ui.knives += cv || 1;
+      if (t === '被弃') ui.onDiscard = true;
+      if (a === '不攻击' || (a === '修正' && String(e.param).trim() === '不攻击')) ui.noAttack = true;
+      if (a === '首击后追打' && (!e.param || String(e.param).trim() === '手牌最左')) ui.marksLeftmost = true;
+      if (a === '挂毒' || a === '吞毒') ui.sources.poison = true;
+      if (a === '护盾') ui.sources.shield = true;
+      if (a === '叠冰') ui.sources.frost = true;
+      if (t === '被弃') ui.sources.discard = true;
+    }
+    return ui;
+  }
+
+  // 秘宝状态文字：模板里的 {表达式} 用该秘宝的计数求值，如「当前 +{攻} 攻」
+  function statusText(relic) {
+    const t = tplOf(relic);
+    if (!t || !t.status) return '';
+    const owner = { kind: 'relic', ref: relic };
+    const get = (name) => getCounter(owner, name, {});
+    return String(t.status).replace(/\{([^}]+)\}/g, (m, src) => {
+      try { const v = compile(src).fn(get); return String(+Number(v).toFixed(2)); } catch (e) { return m; }
+    });
+  }
+
+  // 初始计数：「倍=0.25; 攻=0」
+  function initCounters(text) {
+    const out = {};
+    String(text || '').split(/[;；,，\n]/).forEach((seg) => {
+      const m = /^\s*([^=＝]+?)\s*[=＝]\s*(-?[0-9.]+)\s*$/.exec(seg);
+      if (m) out[m[1]] = Number(m[2]);
+    });
+    return out;
+  }
+
+  // 校验一条效果（导表工具使用）：返回错误字符串数组
+  function validateEffect(e) {
+    const errs = [];
+    if (!TRIGGERS[e.trigger]) errs.push(`未知时机「${e.trigger}」`);
+    if (!ACTIONS[e.action]) errs.push(`未知动作「${e.action}」`);
+    if (ACTIONS[e.action] && ACTIONS[e.action].calc && TRIGGERS[e.trigger] && !TRIGGERS[e.trigger].calc) {
+      errs.push(`动作「${e.action}」只能用在「自身出手 / 任意出手」时机`);
+    }
+    if (e.action === '修正' && !MODS[String(e.param).trim()]) errs.push(`未知修正键「${e.param}」`);
+    if (e.action === '修正' && e.trigger !== '常驻') errs.push('修正 只能写在 常驻 时机');
+    if (e.action === '额外出手' && e.trigger !== '出手次数') errs.push('额外出手 只能写在 出手次数 时机');
+    for (const [field, src] of [['条件', e.cond], ['数值', e.value]]) {
+      if (src === '' || src == null) continue;
+      try { compile(src); } catch (err) { errs.push(`${field}「${src}」写法有误：${err.message}`); }
+    }
+    if (e.limit && !limitScopeName(e.limit)) errs.push(`限次「${e.limit}」应写成 每手1 / 每回合1 / 每波2 / 每局1`);
+    return errs;
+  }
+
+  window.MT.V14_FX = {
+    TRIGGERS, TRIGGER_BY_ID, VARS, ACTIONS, MODS, TARGET_WORDS,
+    compile, register, tplOf, effectsOf, fire, fireOwner, ownerFromUnit, ownerFromRelic, listOwners,
+    queryMod, unitHasMod, getCounter, setCounter, deriveUi, statusText, initCounters, validateEffect, gambleRate
+  };
+})();

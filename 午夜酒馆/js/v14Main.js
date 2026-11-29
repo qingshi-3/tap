@@ -1057,50 +1057,18 @@
       this.toast('今日签到及翻倍已完成');
     }
 
+    // 卡面短描述：来自数据表「短描述」列
     getShortPerk(h) {
-      if (h.applyVuln && !h.bloodToShield) return '出手挂【易伤】';
-      if (h.retriggerLeft && h.inheritLeftAtkRatio) return '出手继左攻再动';
-      if (h.retriggerLeft) return '出手左侧再动';
-      if (h.goldOnDiscard && h.goldOnStrike) return '出手/弃牌 +1G';
-      if (h.followPrev) return '左动补刀 +4攻';
-      if (h.emptySlotMult) return '出手每空位 ×1.8';
-      if (h.inHandGrowPerStrike) return '留手每击 +8攻';
-      if (h.noAttackAmpRight) return '出手右侧 ×2.0';
-      if (h.growPerSpend3G) return '出手+2G 消费+攻';
-      if (h.knifeCount > 0) return `弃牌蓄 ${h.knifeCount} 刀`;
-      if (h.discardInjectTeamAtk) return '弃牌加全队攻+1G';
-      if (h.discardTriggerLeftmostHand) return '弃牌最左追打';
-      if (h.multPerWaveDiscard) return '出手每弃 +0.4×';
-      if (h.growOnSlot1SurviveShield) return `出手+${h.shieldVal}盾 1号成长`;
-      if (h.shieldToAtkRatio) return `出手+${h.shieldVal}盾 盾转攻`;
-      if (h.borrowHitToSlot3) return '站1号承伤→3号';
-      if (h.consumeHalfShieldMult) return '出手耗半盾重击';
-      if (h.slot1InfectTeammates) return `出手挂${h.applyPoison}毒 1号传染`;
-      if (h.multPoison) return `出手挂${h.applyPoison}毒 毒×1.5`;
-      if (h.poisonBloodBridge) return '出手挂毒/吞毒';
-      if (h.detonatePoison) return '出手结算【剧毒】';
-      if (h.applyFrost) return `出手挂${h.applyFrost}【冰霜】`;
-      if (h.shatterMult) return '出手碎冰 ×1.8';
-      if (h.shieldToFrostPer10) return '站1号+盾 盾挂冰';
-      if (h.consumeFrostBonusAtk) return '出手清冰爆发';
-      if (h.inHandTeamMult) return '留手全队 ×1.25';
-      if (h.inHandEndGold) return '留手 +2G +12攻';
-      if (h.leftmostAssistSlot3) return '最左随3号追打';
-      if (h.multPerRemainingHand) return '出手每留手 ×1.35';
-      if (h.devourLeftRatio) return '上阵吞左 ×1.6';
-      if (h.onExhaustTeamPermAtk) return '退场全队 +15攻';
-      if (h.summonBladeIfEmpty) return '出手空位招剑灵';
-      if (h.multPerWaveExhaust) return '出手每退场 ×1.8';
-      if (h.selfCostGrowAtk) return '出手扣8血 ×1.75';
-      if (h.healOnStrike) return '出手回12血 残血×';
-      if (h.bloodToShield) return '出手扣血+盾【易伤】';
-      if (h.missingHpPctMult) return '出手损1%血+3%';
-      if (h.gambleCoinMult) return '出手抛币 ×2.2/+2G';
-      if (h.gambleDiceMode) return '出手掷骰盾/攻/×';
-      if (h.retriggerLeftOnBet) return '出手押2G左再动';
-      if (h.multPerGambleWin) return '出手每正面 ×1.45';
-      if (h.shieldVal > 0) return `出手 +${h.shieldVal} 护盾`;
-      return '无特殊效果';
+      const tpl = (D.ALL_HERO_MAP && D.ALL_HERO_MAP[h.tplId || h.id]) || h;
+      return h.short || tpl.short || '无特殊效果';
+    }
+
+    // 从效果行派生的界面信息（护盾/挂毒/再动/增幅……），见 v14Effects.deriveUi
+    uiOf(h) {
+      if (!h) return {};
+      if (h.ui) return h.ui;
+      const tpl = D.ALL_HERO_MAP && D.ALL_HERO_MAP[h.tplId || h.id];
+      return (tpl && tpl.ui) || {};
     }
 
     getThemeFallbackGear(themeOrKind = 'core') {
@@ -2950,12 +2918,7 @@
       // Refresh static text fields from current templates so resumed runs always show latest copy
       if (Array.isArray(this.run.roster)) {
         this.run.roster.forEach((h) => {
-          const tpl = D.ALL_HERO_MAP && D.ALL_HERO_MAP[h.tplId || h.id];
-          if (tpl) {
-            h.desc = tpl.desc;
-            h.name = tpl.name;
-            h.shortName = tpl.shortName;
-          }
+          D.refreshHeroFromTpl(h);
         });
       }
       if (Array.isArray(this.run.relics)) {
@@ -3020,7 +2983,7 @@
       const hero = this.refreshEffectiveHero() || (this.run.hero && this.meta.getHero(this.run.hero.id)) || this.run.hero;
       const evoFx = hero.evoFx || {};
       this.applyBattleHeroVisuals(hero);
-      const extraDiscards = this.run.relics.filter((r) => r.id === 'r_disc_extra').length * 2 + (hero.extraDiscards || 0) + (asc.discardDelta || 0);
+      const extraDiscards = Math.round(E.relicMod(this.run.relics, '换牌次数')) + (hero.extraDiscards || 0) + (asc.discardDelta || 0);
       const drawPile = (this.run.isTutorial && wave === 1) ? this._tutorialDrawPile(this.run.roster) : shuffle(this.run.roster);
       const maxHp = Math.max(40, D.SQUAD_MAX_HP + (hero.maxHpBonus || 0));
       // 血条跨波继承：首波满血，之后沿用上一波结束时的血量
@@ -3814,14 +3777,13 @@
         if (b.wave === 1) this.tryUnlockAch('ach_first_w1');
         if (b.wave >= 4) this.tryUnlockAch('ach_clear_w4');
         if (b.wave >= 8) this.tryUnlockAch('ach_clear_w8');
-        E.onWaveClear(this.run.relics);
+        const fxWaveGold = E.onWaveClear(this.run.relics, b, this.run.roster);
 
         const baseReward = Math.max(1, b.bossCfg.reward + (this.run.hero.rewardDelta || 0));
         const maxInt = this.run.hero.maxInterest || 5;
         const interest = Math.min(maxInt, Math.floor(this.run.gold / 5));
         const roundBonus = Math.max(0, b.maxRounds - b.round);
-        const bloodBonus = (this.run.relics.some((r) => r.id === 'r_bld_heal') && b.squadHp <= b.squadMaxHp * 0.5) ? 4 : 0;
-        const totalEarn = baseReward + interest + roundBonus + bloodBonus;
+        const totalEarn = baseReward + interest + roundBonus + fxWaveGold;
         this.run.gold += totalEarn;
 
         // 血条跨波继承：过波只回复 30%（+进化加成），不再回满
@@ -3892,8 +3854,8 @@
         if (!isFinalClear) {
           lootItems.push({ label: '过波休整', sub: `回复 ${Math.round(D.WAVE_CLEAR_HEAL_PCT * 100)}% · 下一波 ${this.run.squadHp}/${this.run.squadMaxHp} 血`, val: `+${restGained} 血`, cls: restGained > 0 ? 'crimson' : 'dim' });
         }
-        if (bloodBonus > 0) {
-          lootItems.push({ label: '血瓶续命残血奖', sub: '血量 ≤50% 触发', val: `+${bloodBonus}G`, cls: 'crimson' });
+        if (fxWaveGold > 0) {
+          lootItems.push({ label: '秘宝与队员奖励', sub: '过波触发的额外收入', val: `+${fxWaveGold}G`, cls: 'crimson' });
         }
         if (isFinalClear) {
           lootItems.push({ label: '通关碎片', sub: `${this.run.totalKills} 波 + 通关奖励${(this.run.ascension || 0) > 0 ? ` · 难度 ${this.run.ascension} 加成` : ''}${mergedInfo}`, val: `+${shardsEarned} 碎片`, cls: 'cyan' });
@@ -4460,7 +4422,7 @@
         this._lastForecastHits = 0;
       }
 
-      const hasScav = b.hand.some((h) => h.discardTriggerLeftmostHand);
+      const hasScav = b.hand.some((h) => this.uiOf(h).marksLeftmost);
       const slottedUids = new Set(b.slots.filter(Boolean).map((h) => h.uid));
       const row = $('bt-cards-row');
       row.className = 'v14-hand-row';
@@ -4860,54 +4822,53 @@
         };
       };
 
-      // 1. Direct Overhead Bridge Ally Synergies ONLY
-      if ((u.retriggerLeft || u.inheritLeftRatio || u.devourLeftRatio) && slotIdx > 0 && b.slots[slotIdx - 1]) {
-        const lbl = u.devourLeftRatio ? '吞噬继承' : u.inheritLeftRatio ? '继承+再动' : '复读再动';
+      // 1. Direct Overhead Bridge Ally Synergies ONLY（全部由效果行派生）
+      const uU = this.uiOf(u);
+      const uiAt = (k) => this.uiOf(b.slots[k]);
+      if ((uU.retrigLeft || uU.devour) && slotIdx > 0 && b.slots[slotIdx - 1]) {
+        const lbl = uU.devour ? '吞噬继承' : '复读再动';
         meta.slots.add(slotIdx - 1); meta.slotColors[slotIdx - 1] = '#ffe266';
         arrows.push({ fromSlot: slotIdx, toSlot: slotIdx - 1, fromOy: -146, toOy: -146, fromX: ux, fromY: headY, toX: centers[slotIdx - 1], toY: headY, color: '#ffe266', glowRgb: '255, 220, 96', label: lbl, arcLift: 58, nodes: 9 });
       }
-      if (u.noAttackAmpRight && slotIdx < 2 && b.slots[slotIdx + 1]) {
+      if (uU.ampRight && slotIdx < 2 && b.slots[slotIdx + 1]) {
         meta.slots.add(slotIdx + 1); meta.slotColors[slotIdx + 1] = '#ff9666';
-        arrows.push({ fromSlot: slotIdx, toSlot: slotIdx + 1, fromOy: -146, toOy: -146, fromX: ux, fromY: headY, toX: centers[slotIdx + 1], toY: headY, color: '#ff9666', glowRgb: '255, 145, 92', label: `增伤 ×${u.noAttackAmpRight}`, arcLift: 58, nodes: 9 });
+        arrows.push({ fromSlot: slotIdx, toSlot: slotIdx + 1, fromOy: -146, toOy: -146, fromX: ux, fromY: headY, toX: centers[slotIdx + 1], toY: headY, color: '#ff9666', glowRgb: '255, 145, 92', label: `增伤 ×${uU.ampRight}`, arcLift: 58, nodes: 9 });
       }
-      if (slotIdx < 2 && b.slots[slotIdx + 1] && (b.slots[slotIdx + 1].retriggerLeft || b.slots[slotIdx + 1].inheritLeftRatio)) {
+      if (slotIdx < 2 && b.slots[slotIdx + 1] && uiAt(slotIdx + 1).retrigLeft) {
         meta.slots.add(slotIdx + 1); meta.slotColors[slotIdx + 1] = '#ffe266';
         arrows.push({ fromSlot: slotIdx + 1, toSlot: slotIdx, fromOy: -146, toOy: -146, fromX: centers[slotIdx + 1], fromY: headY, toX: ux, toY: headY, color: '#ffe266', glowRgb: '255, 220, 96', label: '触发再动', arcLift: 58, nodes: 9 });
       }
-      if (slotIdx > 0 && b.slots[slotIdx - 1] && b.slots[slotIdx - 1].noAttackAmpRight) {
+      if (slotIdx > 0 && b.slots[slotIdx - 1] && uiAt(slotIdx - 1).ampRight) {
         meta.slots.add(slotIdx - 1); meta.slotColors[slotIdx - 1] = '#ff9666';
-        arrows.push({ fromSlot: slotIdx - 1, toSlot: slotIdx, fromOy: -146, toOy: -146, fromX: centers[slotIdx - 1], fromY: headY, toX: ux, toY: headY, color: '#ff9666', glowRgb: '255, 145, 92', label: `受增伤 ×${b.slots[slotIdx - 1].noAttackAmpRight}`, arcLift: 58, nodes: 9 });
+        arrows.push({ fromSlot: slotIdx - 1, toSlot: slotIdx, fromOy: -146, toOy: -146, fromX: centers[slotIdx - 1], fromY: headY, toX: ux, toY: headY, color: '#ff9666', glowRgb: '255, 145, 92', label: `受增伤 ×${uiAt(slotIdx - 1).ampRight}`, arcLift: 58, nodes: 9 });
       }
-      if (u.followPrev) {
-        for (let j = 0; j < slotIdx; j++) {
-          if (b.slots[j]) {
-            meta.slots.add(j); meta.slotColors[j] = '#7be8ff';
-            arrows.push({ fromSlot: j, toSlot: slotIdx, fromOy: -146, toOy: -146, fromX: centers[j], fromY: headY, toX: ux, toY: headY, color: '#7be8ff', glowRgb: '110, 230, 255', label: '顺手补刀', arcLift: 54 + (slotIdx - j) * 14, nodes: 9 });
-          }
-        }
+      if (uU.follow && slotIdx > 0 && b.slots[slotIdx - 1]) {
+        const j = slotIdx - 1;
+        meta.slots.add(j); meta.slotColors[j] = '#7be8ff';
+        arrows.push({ fromSlot: j, toSlot: slotIdx, fromOy: -146, toOy: -146, fromX: centers[j], fromY: headY, toX: ux, toY: headY, color: '#7be8ff', glowRgb: '110, 230, 255', label: '顺手补刀', arcLift: 68, nodes: 9 });
       }
 
       // 2. Direct Unslotted Hand Card Interactions
       const slottedUids = new Set(b.slots.filter(Boolean).map((h) => h.uid));
       const remHand = b.hand.filter((h) => !slottedUids.has(h.uid));
-      if (u.multPerRemainingHand || u.handAtkBonus || u.triggerLeftmostHand) {
-        const targets = u.triggerLeftmostHand ? remHand.slice(0, 1) : remHand.slice(0, 3);
+      if (uU.handScale) {
+        const targets = remHand.slice(0, 3);
         for (const hc of targets) {
           meta.handUids.add(hc.uid);
           const el = document.querySelector(`#bt-cards-row .v14-card[data-uid="${hc.uid}"]`);
           const pt = toStage(el);
           if (pt) {
-            arrows.push({ fromSlot: slotIdx, fromOy: 6, fromX: ux, fromY: 422, toX: pt.x, toY: pt.y - 84, color: '#7ef28a', glowRgb: '126, 242, 138', label: u.triggerLeftmostHand ? '触发手牌' : '留手增伤', arcLift: 16, nodes: 7 });
+            arrows.push({ fromSlot: slotIdx, fromOy: 6, fromX: ux, fromY: 422, toX: pt.x, toY: pt.y - 84, color: '#7ef28a', glowRgb: '126, 242, 138', label: '留手增伤', arcLift: 16, nodes: 7 });
           }
         }
       }
       for (const hc of remHand) {
-        if (hc.inHandGrowPerStrike || hc.handCheerTeamAtk) {
+        if (this.uiOf(hc).handAura) {
           meta.handUids.add(hc.uid);
           const el = document.querySelector(`#bt-cards-row .v14-card[data-uid="${hc.uid}"]`);
           const pt = toStage(el);
           if (pt) {
-            arrows.push({ fromSlot: slotIdx, fromOy: 6, fromX: ux, fromY: 422, toX: pt.x, toY: pt.y - 84, color: '#7be8ff', glowRgb: '110, 230, 255', label: '出手成长', arcLift: 14, nodes: 7 });
+            arrows.push({ fromSlot: slotIdx, fromOy: 6, fromX: ux, fromY: 422, toX: pt.x, toY: pt.y - 84, color: '#7be8ff', glowRgb: '110, 230, 255', label: '场下联动', arcLift: 14, nodes: 7 });
           }
         }
       }
@@ -4915,13 +4876,12 @@
       // 3. Direct Equipped Relics in Center-Top #bt-relic-chain (high overhead arch!)
       for (const r of this.run.relics) {
         let relLabel = '';
-        if (r.id === 'r_slot1_repeat' && slotIdx === 0) relLabel = '1号再动';
-        else if (r.id === 'r_slot3_mult' && slotIdx === 2) relLabel = '3号增伤';
+        const rEffs = (window.MT.V14_FX && window.MT.V14_FX.effectsOf(r)) || [];
+        const slotRe = new RegExp('striker\\s*==\\s*' + (slotIdx + 1) + '(?!\\d)');
+        const actRe = new RegExp('act_slot\\s*==\\s*' + (slotIdx + 1) + '(?!\\d)');
+        if (rEffs.some((e) => slotRe.test(e.cond || '') || actRe.test(e.cond || ''))) relLabel = `${slotIdx + 1}号加成`;
         else if (r.theme === u.theme && u.theme !== 'core') relLabel = '主题联动';
-        else if ((r.id === 'r_gold_atk' || r.id === 'r_spend_scale' || r.id === 'r_wave_scale') && u.atk > 0) relLabel = '秘宝加成';
-        else if (r.id === 'r_retrig_scale' && (u.redSeal || u.retriggerLeft)) relLabel = '重触发增伤';
-        else if (u.shieldVal > 0 && r.theme === 'shield') relLabel = '护盾联动';
-        else if (u.applyPoison > 0 && r.theme === 'poison') relLabel = '剧毒联动';
+        else if (r.requiresSource && uU.sources && uU.sources[r.requiresSource]) relLabel = '流派联动';
         if (relLabel) {
           meta.relicUids.add(r.uid);
           const el = document.querySelector(`#bt-relic-chain .v14-relic-chip[data-ruid="${r.uid}"]`);
@@ -4933,12 +4893,12 @@
       }
 
       // 4. Boss Target Arrow ONLY for Special Debuffs (Pure crisp text, ZERO emojis!)
-      if (this.battleStage.boss && this.battleStage.boss.alive && (u.applyPoison > 0 || u.applyFrost > 0 || u.applyVuln)) {
+      if (this.battleStage.boss && this.battleStage.boss.alive && (uU.poison > 0 || uU.frost > 0 || uU.vuln)) {
         let bossLbl = '挂易伤 ×1.4';
         let bossCol = '#ff9666';
         let bossGlow = '255, 150, 102';
-        if (u.applyPoison > 0) { bossLbl = `挂毒 +${u.applyPoison}`; bossCol = '#7ef28a'; bossGlow = '126, 242, 138'; }
-        else if (u.applyFrost > 0) { bossLbl = `叠冰 +${u.applyFrost}`; bossCol = '#7be8ff'; bossGlow = '123, 232, 255'; }
+        if (uU.poison > 0) { bossLbl = `挂毒 +${uU.poison}`; bossCol = '#7ef28a'; bossGlow = '126, 242, 138'; }
+        else if (uU.frost > 0) { bossLbl = `叠冰 +${uU.frost}`; bossCol = '#7be8ff'; bossGlow = '123, 232, 255'; }
         meta.boss = true;
         meta.bossColor = bossCol;
         arrows.push({ fromSlot: slotIdx, fromOy: -146, fromX: ux, fromY: headY, toX: 935, toY: 222, color: bossCol, glowRgb: bossGlow, label: bossLbl, arcLift: 68 });
@@ -4994,13 +4954,8 @@
     }
 
     formatRelicLiveStat(r) {
-      if (r.id === 'r_spend_scale') return `当前 +${r.state.bonusAtk || 0} 攻`;
-      if (r.id === 'r_retrig_scale') return `当前 ×${(1 + (r.state.bonusMult || 0)).toFixed(2)}`;
-      if (r.id === 'r_wave_scale') return `当前 ×${(1 + (r.state.bonusMult || 0.25)).toFixed(2)}`;
-      if (r.id === 'r_disc_scale') return `当前 +${r.state.bonusAtk || 0} 攻`;
-      if (r.id === 'r_shd_scale') return `当前 +${r.state.bonusAtk || 0} 攻`;
-      if (r.id === 'r_poi_scale') return `单层毒 +${r.state.poisonPerStackBonus || 0}`;
-      return r.short;
+      const t = window.MT.V14_FX ? window.MT.V14_FX.statusText(r) : '';
+      return t || r.short;
     }
 
     // =========================================================================
@@ -5411,7 +5366,7 @@
     // <div class="v14-card v14-card-tier-X">.
     _unitCardInner(h, extraTop = '', opts = {}) {
       const theme = D.THEMES[h.theme] || D.THEMES.core;
-      const grown = h.atk > h.baseAtk || h.knifeCount > h.baseKnifeCount || h.shieldVal > h.baseShieldVal || h.applyPoison > h.baseApplyPoison;
+      const grown = D.heroHasGrown(h);
       const isPack = Boolean(opts.packMode);
       const shortPerk = this.getShortPerk(h);
       const perkText = isPack ? (h.desc || shortPerk) : shortPerk;

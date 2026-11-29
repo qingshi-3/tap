@@ -84,7 +84,7 @@ function arrangements(hand, maxSlot, partial = true) {
 }
 
 function cardSig(h) {
-  const s = [h.tplId, h.atk, h.shieldVal, h.knifeCount, h.applyPoison, h.redSeal ? 1 : 0, h.glassBlade ? 1 : 0, h.greedBadge ? 1 : 0, h.ironPlated ? 1 : 0, h.spendAcc || 0].join(',');
+  const s = [h.tplId, h.atk, JSON.stringify(h.fx || {}), h.redSeal ? 1 : 0, h.glassBlade ? 1 : 0, h.greedBadge ? 1 : 0, h.ironPlated ? 1 : 0].join(',');
   return s;
 }
 
@@ -125,7 +125,7 @@ class HeuristicAI {
     if (incoming > 0 && b.bossFrost > 0) incoming = Math.round(incoming * (b.bossFrozen ? 0.5 : Math.max(0.55, 1 - b.bossFrost * 0.05)));
     const hpLoss = Math.max(0, incoming - fc.shieldTotal);
     const hpAfter = b.squadHp - hpLoss;
-    if (hpAfter <= 0 && !b.relics.some((r) => r.id === 'r_bld_immortal')) return { score: -1000 + fc.directDmg / bossTotal, fc };
+    if (hpAfter <= 0 && !b.relics.some((r) => sim.G.FX.effectsOf(r).some((e) => e.action === '锁血'))) return { score: -1000 + fc.directDmg / bossTotal, fc };
     const dealt = fc.directDmg + fc.poisonEndDmg;
     if (fc.willPoisonKill) return { score: hpAfter, fc, kill: true };
     let left = Math.max(0, bossTotal - dealt);
@@ -159,7 +159,7 @@ class HeuristicAI {
 
   bestPlay(sim, b, useFull = true) {
     const maxSlot = b.slot3Locked ? 2 : 3;
-    const partial = b.hand.some((h) => h.emptySlotMult || h.devourLeftRatio) || (b.heroPassive && b.heroPassive.emptySlotExtraMult) || b.relics.some((r) => r.id === 'r_empty_bounty' || r.id === 'r_lone_mult');
+    const partial = b.hand.some((h) => h.ui && (h.ui.emptyScale || h.ui.devour)) || (b.heroPassive && b.heroPassive.emptySlotExtraMult) || b.relics.some((r) => sim.G.FX.effectsOf(r).some((e) => /empty/.test(e.cond + e.value)));
     const cands = arrangements(b.hand, maxSlot, partial);
     const scored = [];
     for (const slots of cands) {
@@ -181,7 +181,7 @@ class HeuristicAI {
   }
 
   cardWorth(h) {
-    return (h.atk || 0) + (h.shieldVal || 0) * 0.8 + (this.p.tierValue[h.tier] || 1) * 6 + (h.redSeal ? 40 : 0);
+    return (h.atk || 0) + ((h.ui && h.ui.shield) || 0) * 0.8 + (this.p.tierValue[h.tier] || 1) * 6 + (h.redSeal ? 40 : 0);
   }
 
   // 抽样评估一个换牌方案（在副本上执行游戏的 onDiscard + 抽牌，牌堆顺序重新洗，不偷看）

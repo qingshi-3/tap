@@ -146,6 +146,10 @@ function applyOverrides(G, ov) {
   for (const h of D.SHOP_HEROES) D.ALL_HERO_MAP[h.id] = h;
   for (const h of Object.values(D.STARTER_TEMPLATES)) D.ALL_HERO_MAP[h.id] = h;
   patchList(D.RELICS, ov.relics, (r) => { r.cost = r.cost || 5; });
+  // 覆盖后的模板重新登记到效果系统（效果按 tplId 查模板）
+  const FXR = G.FX;
+  if (FXR) { FXR.register(Object.values(D.ALL_HERO_MAP)); FXR.register(D.RELICS); }
+  for (const h of Object.values(D.ALL_HERO_MAP)) if (FXR) h.ui = FXR.deriveUi(h);
   patchList(G.HEROES, ov.heroes);
   patchList(D.BOSS_POOL, ov.bosses);
   if (ov.ascensions) {
@@ -183,7 +187,7 @@ function loadGame(opts = {}) {
   sandbox.__rng = () => rng();
   vm.createContext(sandbox);
   vm.runInContext('Math.random = function () { return __rng(); };', sandbox);
-  for (const f of ['v14Meta.js', 'v14Data.js', 'v14Engine.js']) {
+  for (const f of ['v14Meta.js', 'v14Effects.js', 'content.gen.js', 'v14Data.js', 'v14Engine.js']) {
     vm.runInContext(readJs(f), sandbox, { filename: f });
   }
   const mainSrc = readJs('v14Main.js');
@@ -204,6 +208,7 @@ function loadGame(opts = {}) {
   const extracted = factory(D, E);
   const G = {
     D, E, META,
+    FX: sandbox.MT.V14_FX,
     HEROES: META.HEROES_META,
     shuffle: extracted.shuffle,
     mainMethods: extracted.methods,

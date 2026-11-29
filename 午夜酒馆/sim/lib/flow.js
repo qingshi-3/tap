@@ -89,7 +89,7 @@ class SimRun {
       ultDmg: Math.round(rawBoss.ultDmg * asc.dmgMult)
     };
     const hero = this.run.hero;
-    const extraDiscards = this.run.relics.filter((r) => r.id === 'r_disc_extra').length * 2 + (hero.extraDiscards || 0) + (asc.discardDelta || 0);
+    const extraDiscards = Math.round(this.E.relicMod(this.run.relics, '换牌次数')) + (hero.extraDiscards || 0) + (asc.discardDelta || 0);
     const drawPile = this.G.shuffle(this.run.roster);
     const maxHp = Math.max(40, D.SQUAD_MAX_HP + (hero.maxHpBonus || 0));
     if (typeof this.run.squadHp !== 'number' || this.run.squadHp <= 0) this.run.squadHp = maxHp;
@@ -263,13 +263,12 @@ class SimRun {
     this.waveStats.push(ws);
     if (won) {
       this.run.totalKills += 1;
-      E.onWaveClear(this.run.relics);
+      const fxWaveGold = E.onWaveClear(this.run.relics, b, this.run.roster);
       const baseReward = Math.max(1, b.bossCfg.reward + (this.run.hero.rewardDelta || 0));
       const maxInt = this.run.hero.maxInterest || 5;
       const interest = Math.min(maxInt, Math.floor(this.run.gold / 5));
       const roundBonus = Math.max(0, b.maxRounds - b.round);
-      const bloodBonus = (this.run.relics.some((r) => r.id === 'r_bld_heal') && b.squadHp <= b.squadMaxHp * 0.5) ? 4 : 0;
-      const totalEarn = baseReward + interest + roundBonus + bloodBonus;
+      const totalEarn = baseReward + interest + roundBonus + fxWaveGold;
       this.run.gold += totalEarn;
       const restHeal = Math.round(b.squadMaxHp * D.WAVE_CLEAR_HEAL_PCT);
       this.run.squadHp = Math.min(b.squadMaxHp, Math.max(1, b.squadHp) + restHeal);
