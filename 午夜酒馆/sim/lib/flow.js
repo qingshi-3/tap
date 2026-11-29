@@ -1,5 +1,5 @@
 'use strict';
-// 一局游戏的无头流程：开局 → 8 波（每波若干回合）→ 每波后黑市。
+// 一局游戏的无头流程：开局 → 8 章 ×（前哨战 → 首领战），每场后进商店（16 战 16 店）。
 // 数值结算全部调用游戏本体的 V14_ENGINE；Boss 意图 / 抽牌 / 商店货架直接执行从 v14Main.js 摘出的原方法。
 // 下面「镜像」的部分对应 v14Main.js 中混有 UI 的同名方法，只保留会影响数值的语句。
 // 若游戏改了这些方法，loadGame.checkDrift() 会报出是哪一个，届时同步这里即可。
@@ -16,8 +16,13 @@ class SimRun {
     this.drawToHandSize = m.drawToHandSize;
     this.getRemainingHand = m.getRemainingHand;
     this.rollShopOffers = m.rollShopOffers;
+    this._rollSingleGoodsOffer = m._rollSingleGoodsOffer;
     this.getPackCost = m.getPackCost;
     this.log = [];
+  }
+
+  hasContract(id) {
+    return Boolean(this.run && Array.isArray(this.run.contracts) && this.run.contracts.includes(id));
   }
 
   getAscension(lv) {
@@ -61,19 +66,30 @@ class SimRun {
       ascension: asc.lv,
       activeThemes: themes,
       wave: 1,
+      chapter: 1,
+      stage: 'outpost',
+      lastClearedStage: null,
       maxWaves: 8,
+      chaptersCleared: 0,
       phase: 'battle',
       gold: hero.startGold || 6,
       roster: D.createStarterRoster(),
       relics: startRelics,
       maxRelicSlots: 5 + (hero.extraRelicSlots || 0),
       slotLevels: { slot1: 1, slot2: 1, slot3: 1, hand: 1 },
+      contracts: [],
+      activeContractId: null,
+      pendingSkipTags: [],
+      nextSkipTagId: null,
       totalKills: 0,
       peakHit: 0,
       adReviveLeft: cfg.ads ? 1 : 0,
       adShopRerollLeft: cfg.ads ? 1 : 0,
+      adShopRerollTier: 1,
       adPackRerollLeft: 0,
-      adFilterLeft: 0
+      adFilterLeft: 0,
+      adBossRerollLeft: 0,
+      encounterSeq: D.rollEncounterSeq ? D.rollEncounterSeq(8, Math.random, { forceBoss: cfg.forceBoss, noAffix: cfg.noAffix }) : null
     };
     // —— 模拟器专用：强制带卡 / 带秘宝（A/B 测试用）——
     for (const id of cfg.forceCards || []) {
@@ -88,13 +104,18 @@ class SimRun {
   }
 
   // ---- 镜像 v14Main.startWaveBattle（战斗状态初始化）----
-  startWaveBattle(wave) {
+  startWaveBattle(wave, stage = null) {
     const { D } = this;
+    const stg = stage || this.run.stage || 'boss';
+    this.run.wave = wave;
+    this.run.chapter = wave;
+    this.run.stage = stg;
     this.run.phase = 'battle';
-    const rawBoss = D.getWaveBoss(wave);
+    const rawBoss = D.getStageEncounter(wave, stg, this.run.encounterSeq);
     const asc = this.getAscension(this.run.ascension || 0);
     const bossCfg = {
       ...rawBoss,
+      armor: Math.round((rawBoss.armor || 0) * asc.hpMult),
       maxHp: Math.round(rawBoss.maxHp * asc.hpMult),
       breakThreshold: Math.round(rawBoss.breakThreshold * asc.hpMult),
       shieldGain: Math.round(rawBoss.shieldGain * asc.hpMult),
@@ -112,8 +133,11 @@ class SimRun {
     const baseHandLimit = Math.max(4, D.HAND_SIZE + (asc.handDelta || 0) + (evoFx.handLimitBonus || 0));
     this.battle = {
       wave,
+      chapter: wave,
+      stage: stg,
+      isOutpost: stg === 'outpost',
       round: 1,
-      maxRounds: D.MAX_ROUNDS,
+      maxRounds: bossCfg.maxRounds || D.MAX_ROUNDS,
       handLimit: baseHandLimit,
       bossCfg,
       heroPassive: hero,
@@ -169,7 +193,7 @@ class SimRun {
       slots: [null, null, null]
     };
     this.waveStat = {
-      wave, boss: bossCfg.id, bossHp: bossCfg.maxHp, hpStart: this.run.squadHp, rounds: 0,
+      wave, stage: stg, boss: bossCfg.id, traits: bossCfg.traits || [], bossHp: bossCfg.maxHp, hpStart: this.run.squadHp, rounds: 0,
       hpLost: 0, shieldBlocked: 0, berserkRounds: 0, ultTaken: 0, breaks: 0, discards: 0, peakHit: 0, dmgDealt: 0
     };
     this.beginRound();
@@ -195,7 +219,7 @@ class SimRun {
   // 返回 'win' 表示换牌技能直接打死了 Boss
   discard(uids) {
     const b = this.battle;
-    if (b.discardsLeft <= 0 || !uids.length) return 'continue';
+    if (b.discardsLeft <= 0 || b.discardSealed || !uids.length) return 'continue';
     const picked = new Set(uids);
     const discarded = b.hand.filter((h) => picked.has(h.uid));
     b.hand = b.hand.filter((h) => !picked.has(h.uid));
@@ -294,21 +318,44 @@ class SimRun {
     ws.hpEnd = b.squadHp;
     this.waveStats.push(ws);
     if (won) {
+      const isOutpost = Boolean(b.isOutpost);
       this.run.totalKills += 1;
+      if (!isOutpost) this.run.chaptersCleared = (this.run.chaptersCleared || 0) + 1;
       const fxWaveGold = E.onWaveClear(this.run.relics, b, this.run.roster);
       const baseReward = Math.max(1, b.bossCfg.reward + (this.run.hero.rewardDelta || 0));
-      const maxInt = this.run.hero.maxInterest || 5;
+      const maxInt = (this.run.hero.maxInterest || 5) + (this.hasContract('c_compound_ledger') ? 2 : 0);
       const interest = Math.min(maxInt, Math.floor(this.run.gold / 5));
       const roundBonus = Math.max(0, b.maxRounds - b.round);
       const totalEarn = baseReward + interest + roundBonus + fxWaveGold;
       this.run.gold += totalEarn;
-      const restPct = D.WAVE_CLEAR_HEAL_PCT + ((this.run.hero.evoFx && this.run.hero.evoFx.extraRestHealPct) || 0);
-      const restHeal = Math.round(b.squadMaxHp * restPct);
-      this.run.squadHp = Math.min(b.squadMaxHp, Math.max(1, b.squadHp) + restHeal);
+      // 前哨战不回血；首领战回 30%（+进化加成）
+      if (isOutpost) {
+        this.run.squadHp = Math.min(b.squadMaxHp, Math.max(1, b.squadHp));
+      } else {
+        const restPct = D.WAVE_CLEAR_HEAL_PCT + ((this.run.hero.evoFx && this.run.hero.evoFx.extraRestHealPct) || 0);
+        const restHeal = Math.round(b.squadMaxHp * restPct);
+        this.run.squadHp = Math.min(b.squadMaxHp, Math.max(1, b.squadHp) + restHeal);
+      }
       this.run.squadMaxHp = b.squadMaxHp;
       ws.goldEarned = totalEarn;
-      if (b.wave === this.run.maxWaves) return 'cleared';
-      this.run.wave += 1;
+      if (!isOutpost && b.wave === this.run.maxWaves) return 'cleared';
+      this.run.savedShop = null;
+      this.run.phase = 'shop';
+      if (isOutpost) {
+        this.run.lastClearedStage = 'outpost';
+        this.run.stage = 'boss';
+        this.run.nextSkipTagId = null;
+      } else {
+        this.run.lastClearedStage = 'boss';
+        this.run.wave += 1;
+        this.run.chapter = this.run.wave;
+        this.run.stage = 'outpost';
+        if (this.run.chapter >= 5 && (this.run.adShopRerollTier || 1) < 2) {
+          this.run.adShopRerollTier = 2;
+          if (this.cfg.ads) this.run.adShopRerollLeft = (this.run.adShopRerollLeft || 0) + 1;
+        }
+        this.run.nextSkipTagId = D.rollSkipTag ? D.rollSkipTag().id : null;
+      }
       return 'win';
     }
     if (this.run.adReviveLeft > 0) {
@@ -322,83 +369,71 @@ class SimRun {
 
   // ---- 镜像 v14Main.openShop / 商店操作 ----
   openShop() {
+    const { D } = this;
     this.run.phase = 'shop';
     const asc = this.getAscension(this.run.ascension || 0);
     const effHero = this.refreshEffectiveHero();
     const freeFirst = Boolean(effHero.evoFx && effHero.evoFx.freeFirstReroll);
-    this.shop = { rerollCost: asc.rerollCost || 3, freeRerollLeft: freeFirst ? 1 : 0, relicOffers: [], packSold: {} };
-    this.rollShopOffers(false);
+    const baseReroll = Math.max(1, (asc.rerollCost || 3) - (this.hasContract('c_regular_discount') ? 1 : 0));
+    const tags = Array.isArray(this.run.pendingSkipTags) ? [...this.run.pendingSkipTags] : [];
+    this.run.pendingSkipTags = [];
+    let tagFreeRerolls = 0;
+    let tagHalfRelic = false;
+    let tagBigPack = false;
+    for (const tid of tags) {
+      if (tid === 'tag_reroll') tagFreeRerolls += 2;
+      else if (tid === 'tag_half_relic') tagHalfRelic = true;
+      else if (tid === 'tag_big_pack') tagBigPack = true;
+    }
+    const isCh1PostOutpost = (this.run.wave === 1 && this.run.lastClearedStage === 'outpost');
+    const rolledPackIds = D.rollShopPackIds(this.run.wave, isCh1PostOutpost);
+    const extraPackChoices = this.hasContract('c_thick_pack') ? 1 : 0;
+    const packOffers = rolledPackIds.map((packId, idx) => ({ idx, packId, sold: false, free: false, contents: this._rollPackContents(packId, extraPackChoices) }));
+    if (tagBigPack && packOffers.length > 0) {
+      const bigId = Math.random() < 0.5 ? 'pack_hero_deluxe' : 'pack_inscription_big';
+      packOffers[0] = { idx: 0, packId: bigId, sold: false, free: true, contents: this._rollPackContents(bigId, extraPackChoices) };
+    }
+    const isBossShop = (this.run.lastClearedStage === 'boss');
+    let contractOffer = null;
+    if (isBossShop && Array.isArray(D.CONTRACTS)) {
+      const owned = new Set(this.run.contracts || []);
+      let cid = this.run.activeContractId;
+      if (!cid || owned.has(cid) || !D.CONTRACTS.some((c) => c.id === cid)) {
+        const avail = D.CONTRACTS.filter((c) => !owned.has(c.id));
+        cid = avail.length > 0 ? avail[Math.floor(Math.random() * avail.length)].id : null;
+        this.run.activeContractId = cid;
+      }
+      if (cid) {
+        const tpl = D.CONTRACTS.find((c) => c.id === cid);
+        if (tpl) contractOffer = { tpl, sold: false };
+      }
+    }
+    if (this.run.stage === 'outpost' && !this.run.nextSkipTagId && D.rollSkipTag) {
+      this.run.nextSkipTagId = D.rollSkipTag().id;
+    }
+    this.shop = {
+      rerollCost: baseReroll,
+      baseRerollCost: baseReroll,
+      freeRerollLeft: (freeFirst ? 1 : 0) + tagFreeRerolls,
+      goodsOffers: [],
+      relicOffers: [],
+      packOffers,
+      packSold: {},
+      contractOffer,
+      isBossShop
+    };
+    this.rollShopOffers(false, tagHalfRelic);
   }
 
-  spendGold(amount) {
-    this.run.gold -= amount;
-    this.E.onShopSpend(this.run.relics, this.run.roster, amount);
-  }
-
-  rerollShop() {
-    const isFree = this.shop.freeRerollLeft > 0;
-    if (!isFree && this.run.gold < this.shop.rerollCost) return false;
-    if (isFree) this.shop.freeRerollLeft -= 1;
-    else this.spendGold(this.shop.rerollCost);
-    this.rollShopOffers(false);
-    return true;
-  }
-
-  adRerollShop() {
-    if (this.run.adShopRerollLeft <= 0) return false;
-    this.run.adShopRerollLeft -= 1;
-    this.rollShopOffers(true);
-    return true;
-  }
-
-  relicCost(tpl) {
-    const disc = (this.run.hero && this.run.hero.firstRelicDiscount) || 0;
-    if (!disc || (this.shop && this.shop.firstRelicBought)) return tpl.cost || 0;
-    return Math.max(1, (tpl.cost || 0) - disc);
-  }
-
-  buyRelicOffer(idx) {
-    const offer = this.shop.relicOffers[idx];
-    if (!offer || offer.sold) return false;
-    if (this.run.relics.length >= this.run.maxRelicSlots) return false;
-    const price = this.relicCost(offer.tpl);
-    if (this.run.gold < price) return false;
-    this.spendGold(price);
-    this.run.relics.push(this.D.makeRelicInstance(offer.tpl));
-    offer.sold = true;
-    this.shop.firstRelicBought = true;
-    return true;
-  }
-
-  sellRelic(uid) {
-    const i = this.run.relics.findIndex((r) => r.uid === uid);
-    if (i < 0) return false;
-    const r = this.run.relics[i];
-    this.run.gold += Math.max(2, Math.floor(r.cost / 2));
-    this.run.relics.splice(i, 1);
-    return true;
-  }
-
-  upgradeSlot(slotId) {
-    const u = this.D.SLOT_UPGRADES.find((x) => x.id === slotId);
-    if (!u || this.run.gold < u.cost) return false;
-    this.spendGold(u.cost);
-    this.run.slotLevels[slotId] = (this.run.slotLevels[slotId] || 1) + 1;
-    return true;
-  }
-
-  // 买包并返回内容（招募包 → 侠客实例数组；铭文匣 → 铭文数组），之后用 pickPackHero / applyInscription 完成选择
-  openPack(packId) {
+  // ---- 镜像 v14Main._rollPackContents ----
+  _rollPackContents(packId, extraChoices = 0) {
     const { D } = this;
-    const pack = D.PACKS.find((p) => p.id === packId);
-    if (!pack || this.shop.packSold[packId]) return null;
-    const cost = this.getPackCost(pack);
-    if (this.run.gold < cost) return null;
-    this.spendGold(cost);
-    this.shop.packSold[packId] = true;
-    if (packId === 'pack_hero') {
+    const pack = (D.PACKS || []).find((p) => p.id === packId);
+    if (!pack) return null;
+    const pickCount = (pack.count || 3) + extraChoices;
+    if (pack.kind === 'hero') {
       const heroPool = D.getActiveShopHeroes(this.run.activeThemes).filter((h) => !(this.cfg.banCards || []).includes(h.id));
-      const picks = D.weightedPick(heroPool, 4);
+      const picks = D.weightedPick(heroPool, pickCount);
       const inscripRate = this.run.hero.bonusHeroInscripRate || 0.24;
       const instances = picks.map((tpl) => {
         const ov = {};
@@ -412,8 +447,154 @@ class SimRun {
       });
       return { type: 'hero', instances };
     }
-    const picks = this.G.shuffle(D.INSCRIPTIONS).slice(0, 3);
-    return { type: 'inscription', picks };
+    if (pack.kind === 'upgrade') {
+      const picks = this.G.shuffle(D.SLOT_UPGRADES).slice(0, Math.min(D.SLOT_UPGRADES.length, pickCount));
+      return { type: 'upgrade', pickIds: picks.map((u) => u.id) };
+    }
+    const picks = this.G.shuffle(D.INSCRIPTIONS).slice(0, Math.min(D.INSCRIPTIONS.length, pickCount));
+    return { type: 'inscription', pickIds: picks.map((x) => x.id) };
+  }
+
+  spendGold(amount) {
+    this.run.gold -= amount;
+    this.E.onShopSpend(this.run.relics, this.run.roster, amount);
+  }
+
+  // 刷新价每次 +1（免费刷新不涨）
+  rerollShop() {
+    const isFree = this.shop.freeRerollLeft > 0;
+    const curCost = this.shop.rerollCost;
+    if (!isFree && this.run.gold < curCost) return false;
+    if (isFree) this.shop.freeRerollLeft -= 1;
+    else { this.spendGold(curCost); this.shop.rerollCost = curCost + 1; }
+    this.rollShopOffers(false, false);
+    return true;
+  }
+
+  adRerollShop() {
+    if (this.run.adShopRerollLeft <= 0) return false;
+    this.run.adShopRerollLeft -= 1;
+    this.rollShopOffers(true, false);
+    return true;
+  }
+
+  relicCost(tpl) {
+    const disc = (this.run.hero && this.run.hero.firstRelicDiscount) || 0;
+    if (!disc || (this.shop && this.shop.firstRelicBought)) return tpl.cost || 0;
+    return Math.max(1, (tpl.cost || 0) - disc);
+  }
+
+  getGoodsOfferCost(offer) {
+    if (!offer) return 0;
+    if (offer.kind === 'slot') {
+      const lv = (this.run.slotLevels && this.run.slotLevels[offer.slotId]) || 1;
+      return this.D.getSlotUpgradeCost(offer.slotId, lv);
+    }
+    const base = this.relicCost(offer.tpl);
+    return offer.halfPrice ? Math.max(1, Math.floor(base / 2)) : base;
+  }
+
+  // ---- 镜像 v14Main.buyGoodsOffer（秘宝或站位强化）----
+  buyGoodsOffer(idx) {
+    const offer = (this.shop.goodsOffers || [])[idx];
+    if (!offer || offer.sold) return false;
+    const cost = this.getGoodsOfferCost(offer);
+    if (this.run.gold < cost) return false;
+    if (offer.kind === 'slot') {
+      this.spendGold(cost);
+      this.run.slotLevels[offer.slotId] = (this.run.slotLevels[offer.slotId] || 1) + 1;
+      offer.sold = true;
+      return true;
+    }
+    if (this.run.relics.length >= this.run.maxRelicSlots) return false;
+    this.spendGold(cost);
+    this.run.relics.push(this.D.makeRelicInstance(offer.tpl));
+    offer.sold = true;
+    this.shop.firstRelicBought = true;
+    return true;
+  }
+  buyRelicOffer(idx) { return this.buyGoodsOffer(idx); }
+
+  sellRelic(uid) {
+    const i = this.run.relics.findIndex((r) => r.uid === uid);
+    if (i < 0) return false;
+    const r = this.run.relics[i];
+    this.run.gold += Math.max(2, Math.floor(r.cost / 2));
+    this.run.relics.splice(i, 1);
+    return true;
+  }
+
+  // ---- 镜像 v14Main.buyContract ----
+  buyContract() {
+    const { D } = this;
+    const offer = this.shop && this.shop.contractOffer;
+    if (!offer || offer.sold) return false;
+    const c = offer.tpl;
+    if (this.run.gold < c.cost) return false;
+    this.spendGold(c.cost);
+    this.run.contracts.push(c.id);
+    this.run.activeContractId = null;
+    offer.sold = true;
+    if (c.id === 'c_relic_cabinet') {
+      this.run.maxRelicSlots = (this.run.maxRelicSlots || 5) + 1;
+    } else if (c.id === 'c_regular_discount') {
+      this.shop.baseRerollCost = Math.max(1, (this.shop.baseRerollCost || 3) - 1);
+      this.shop.rerollCost = Math.max(1, (this.shop.rerollCost || 3) - 1);
+    } else if (c.id === 'c_thick_pack') {
+      for (const po of (this.shop.packOffers || [])) {
+        if (po.sold || !po.contents) continue;
+        if (po.contents.type === 'hero') {
+          const usedIds = new Set(po.contents.instances.map((h) => h.tplId || h.id));
+          const extra = D.weightedPick(D.getActiveShopHeroes(this.run.activeThemes), 1, usedIds);
+          if (extra[0]) po.contents.instances.push(D.makeHeroInstance(extra[0]));
+        } else if (Array.isArray(po.contents.pickIds)) {
+          const src = po.contents.type === 'upgrade' ? D.SLOT_UPGRADES : D.INSCRIPTIONS;
+          const avail = src.filter((x) => !po.contents.pickIds.includes(x.id));
+          if (avail.length > 0) po.contents.pickIds.push(avail[Math.floor(Math.random() * avail.length)].id);
+        }
+      }
+    } else if (c.id === 'c_extra_shelf') {
+      const usedRelicIds = new Set([...this.run.relics.map((r) => r.id), ...(this.shop.goodsOffers || []).filter((o) => o.kind === 'relic').map((o) => o.tpl.id)]);
+      const usedSlotIds = new Set((this.shop.goodsOffers || []).filter((o) => o.kind === 'slot').map((o) => o.slotId));
+      const extra = this._rollSingleGoodsOffer(usedRelicIds, usedSlotIds, false, false);
+      if (extra) this.shop.goodsOffers.push(extra);
+    }
+    return true;
+  }
+
+  // ---- 镜像 v14Main.skipOutpost ----
+  skipOutpost() {
+    const { D } = this;
+    if (this.run.stage !== 'outpost') return false;
+    const tag = (D.SKIP_TAGS || []).find((t) => t.id === this.run.nextSkipTagId) || D.rollSkipTag();
+    this.run.nextSkipTagId = null;
+    if (tag) {
+      if (tag.id === 'tag_cash') this.run.gold += 8;
+      else this.run.pendingSkipTags.push(tag.id);
+    }
+    this.run.stage = 'boss';
+    (this.skipLog = this.skipLog || []).push({ wave: this.run.wave, tag: tag && tag.id });
+    return true;
+  }
+
+  // 镜像 v14Main.openPack：用开店时预先抽好的内容。返回 { type, instances | picks }
+  openPack(slotIdx) {
+    const { D } = this;
+    const offer = (this.shop.packOffers || [])[slotIdx];
+    if (!offer || offer.sold) return null;
+    const pack = D.PACKS.find((p) => p.id === offer.packId);
+    const cost = offer.free ? 0 : this.getPackCost(pack);
+    if (this.run.gold < cost) return null;
+    if (cost > 0) this.spendGold(cost);
+    offer.sold = true;
+    const rolled = offer.contents || this._rollPackContents(offer.packId, this.hasContract('c_thick_pack') ? 1 : 0);
+    if (rolled.type === 'hero') return { type: 'hero', instances: rolled.instances };
+    if (rolled.type === 'upgrade') return { type: 'upgrade', picks: rolled.pickIds.map((id) => D.SLOT_UPGRADES.find((u) => u.id === id)).filter(Boolean) };
+    return { type: 'inscription', picks: rolled.pickIds.map((id) => D.INSCRIPTIONS.find((x) => x.id === id)).filter(Boolean) };
+  }
+
+  applyUpgradePick(u) {
+    if (u) this.run.slotLevels[u.id] = (this.run.slotLevels[u.id] || 1) + 1;
   }
 
   pickPackHero(inst) {
@@ -434,8 +615,8 @@ class SimRun {
     return true;
   }
 
-  // ---- 镜像 v14Main.openHeroEvolutionModal（第 3 / 6 波后进化，只保留数值部分）----
-  // cfg.forceEvo = { 2: 选项, 3: 选项 }，选项可以是进化 id、'none'（跳过）、'exclusive'、'general'。
+  // ---- 镜像 v14Main.openHeroEvolutionModal（第 2 / 5 波后进化，只保留数值部分）----
+  // cfg.forceEvo = { 2: Ⅱ阶选项, 3: Ⅲ阶选项 }，选项可以是进化 id、'none'（跳过）、'exclusive'、'general'。
   // 强制的通用进化 id 即使这次没被抽到也照样生效（扫描用）；没强制时交给 AI 在两个选项里挑。
   heroEvolutionStep(stage, ai) {
     const M = this.G.META;
@@ -458,6 +639,10 @@ class SimRun {
     this.run.heroEvolutions = [...(this.run.heroEvolutions || []), chosen];
     const f = chosen.fx || {};
     if (f.immediateGold) this.run.gold += f.immediateGold;
+    if (f.immediateSlotsUp) {
+      const sl = this.run.slotLevels;
+      for (const [k, n] of Object.entries(f.immediateSlotsUp)) sl[k] = (sl[k] || 1) + n;
+    }
     if (f.immediateAllSlotsUp) {
       const sl = this.run.slotLevels;
       sl.slot1 += f.immediateAllSlotsUp;
@@ -482,13 +667,26 @@ class SimRun {
   }
 
   // ---- 整局 ----
+  // 公共随机数：每场战斗 / 进化 / 商店开始前，按（种子, 章, 前哨或首领, 阶段）重新播种。
+  // A/B 两边哪怕某一场多打了一回合、多抽了几次随机数，下一场也会回到同一条随机序列，
+  // 成对差值的噪声比「整局一条随机流」小很多。cfg.noPhaseSeed 可关掉。
+  phaseSeed(phase) {
+    if (this.cfg._seed === undefined || this.cfg.noPhaseSeed) return;
+    const key = (this.run.wave * 2 + (this.run.stage === 'boss' ? 1 : 0)) * 8 + phase;
+    let h = ((this.cfg._seed >>> 0) ^ 0x9E3779B9) >>> 0;
+    h = Math.imul(h ^ Math.imul(key + 1, 2654435761), 0x85EBCA6B) >>> 0;
+    h = Math.imul(h ^ (h >>> 13), 0xC2B2AE35) >>> 0;
+    this.G.reseed((h ^ (h >>> 16)) >>> 0);
+  }
+
   play(ai) {
     this.waveStats = [];
     this.startNewRun();
     let result = 'lose';
     const MAX_STEPS = 400;
     for (;;) {
-      this.startWaveBattle(this.run.wave);
+      this.phaseSeed(1);
+      this.startWaveBattle(this.run.wave, this.run.stage);
       let st = 'continue';
       let steps = 0;
       while (st === 'continue') {
@@ -500,13 +698,19 @@ class SimRun {
       if (st === 'revive') continue; // 复活：同一波重打，保留构筑
       if (st === 'lose') { result = 'lose'; break; }
       if (st === 'cleared') { result = 'win'; break; }
-      if (this.cfg.stopAfterWave && this.run.totalKills >= this.cfg.stopAfterWave) { result = 'partial'; break; }
-      // 镜像 v14Main：第 3 / 6 波打完（且不是最后一波）先进化，再进商店
+      if (this.cfg.stopAfterWave && this.run.chaptersCleared >= this.cfg.stopAfterWave) { result = 'partial'; break; }
+      // 镜像 v14Main：首领战打完、第 HERO_EVO_AFTER_WAVE 章后先进化，再进商店（前哨后不进化）
+      const afterBoss = this.run.lastClearedStage === 'boss';
       const clearedWave = this.run.wave - 1;
-      const evoStage = clearedWave === 3 ? 2 : clearedWave === 6 ? 3 : 0;
+      const evoAt = this.G.META.HERO_EVO_AFTER_WAVE || { 2: 3, 3: 6 };
+      const evoStage = !afterBoss ? 0 : clearedWave === evoAt[2] ? 2 : clearedWave === evoAt[3] ? 3 : 0;
+      this.phaseSeed(2);
       if (evoStage && !this.cfg.noEvo) this.heroEvolutionStep(evoStage, ai);
+      this.phaseSeed(3);
       this.openShop();
       ai.doShop(this);
+      // 商店里可以选择跳过下一场前哨
+      if (this.run.stage === 'outpost' && ai.wantSkipOutpost && ai.wantSkipOutpost(this)) this.skipOutpost();
     }
     return this.summary(result);
   }
@@ -516,7 +720,11 @@ class SimRun {
     return {
       won: result === 'win',
       partial: result === 'partial',
-      wavesCleared: run.totalKills,
+      wavesCleared: run.chaptersCleared || 0,
+      fightsWon: run.totalKills,
+      skips: (this.skipLog || []).length,
+      contracts: (run.contracts || []).slice(),
+      seq: run.encounterSeq ? { boss: run.encounterSeq.boss, bossAffix: run.encounterSeq.bossAffix } : null,
       deathWave: result === 'lose' ? run.wave : null,
       revivesUsed: this.revivesUsed || 0,
       peakHit: run.peakHit,

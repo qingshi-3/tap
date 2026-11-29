@@ -2480,6 +2480,15 @@
           if (hooks.onBossDamage) hooks.onBossDamage(ev.dmg, false);
           else if (hooks.onSyncHud) hooks.onSyncHud();
           await this.waitSec(0.22);
+        } else if (ev.type === 'boss_heal') {
+          this.spawnPopup(BOSS_X, BRIDGE_Y - 150, `+${ev.amount} ${ev.label || '回复'}`, '#7ef28a', 22);
+          this.spawnParticles(BOSS_X, BRIDGE_Y - 70, '#7ef28a', 10, 1);
+          if (hooks.onSyncHud) hooks.onSyncHud();
+          await this.waitSec(0.18);
+        } else if (ev.type === 'boss_dodge') {
+          this.spawnPopup(BOSS_X, BRIDGE_Y - 150, '闪避', '#9cf4ff', 22);
+          if (this.boss) this.boss.squashX = 0.9;
+          await this.waitSec(0.12);
         } else if (ev.type === 'toast' && hooks.onToast) {
           hooks.onToast(ev.text);
         }
@@ -3628,6 +3637,19 @@
             } else if (k === 'thorns') {
               parts.push({ icon: 'thorns', text: '反伤', color: '#a8ff78' });
               parts.push({ icon: 'atk', text: `攻 ${this.bossIntent.dmg}`, color: '#ff667d' });
+            } else if (k === 'pierce' || k === 'cleanse' || k === 'drain' || k === 'burn' || k === 'seal' || k === 'disarm' || k === 'curse') {
+              const NEW_INTENT_CHIP = {
+                pierce:  { icon: 'vuln',   text: '破甲' },
+                cleanse: { icon: 'poison', text: '净化' },
+                drain:   { icon: 'skull',  text: '吸血' },
+                burn:    { icon: 'flame',  text: '焚手' },
+                seal:    { icon: 'stun',   text: '禁换' },
+                disarm:  { icon: 'stun',   text: '缴械' },
+                curse:   { icon: 'skull',  text: '诅咒' }
+              };
+              const chip = NEW_INTENT_CHIP[k];
+              parts.push({ icon: chip.icon, text: chip.text, color: this.bossIntent.color || '#ffd966' });
+              parts.push({ icon: 'atk', text: `攻 ${this.bossIntent.dmg}`, color: '#ff667d' });
             } else {
               parts.push({ icon: 'atk', text: `将重击 ${this.bossIntent.dmg}`, color: '#ff667d' });
             }
@@ -3658,6 +3680,15 @@
             bobY = Math.sin(t * 2.6) * 2.4;
             glowRgb = '123, 232, 255';
             glowAlpha = 0.18 + (Math.sin(t * 2.6) * 0.5 + 0.5) * 0.14;
+          } else if (kind === 'pierce' || kind === 'drain' || kind === 'burn' || kind === 'curse') {
+            const pulse = Math.sin(t * 4.0) * 0.5 + 0.5;
+            scale = 1 + pulse * 0.04;
+            glowRgb = kind === 'curse' ? '176, 124, 255' : kind === 'burn' ? '255, 154, 46' : '255, 90, 110';
+            glowAlpha = 0.2 + pulse * 0.2;
+          } else if (kind === 'cleanse' || kind === 'seal' || kind === 'disarm') {
+            scale = 1 + Math.sin(t * 2.8) * 0.02;
+            glowRgb = kind === 'cleanse' ? '232, 255, 240' : kind === 'seal' ? '201, 160, 255' : '201, 211, 230';
+            glowAlpha = 0.18 + (Math.sin(t * 2.8) * 0.5 + 0.5) * 0.14;
           } else if (kind === 'thorns') {
             scale = 1 + Math.sin(t * 3.4) * 0.025;
             glowRgb = '168, 255, 120';

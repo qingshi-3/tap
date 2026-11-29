@@ -23,13 +23,33 @@ const DEFAULT_PARAMS = {
   maxRerolls: 2,
   goldReserveFromWave: 3,  // 从第几波开始为利息留钱
   goldReserve: 10,         // 留多少金币吃利息（每 5G 1 利息）
+  // 契约（首领后的店才有，一局每种只能买一次）
+  contractValue: { c_extra_shelf: 9, c_relic_cabinet: 9, c_compound_ledger: 7, c_thick_pack: 5, c_regular_discount: 4 },
+  bigPackBonus: 1.35,      // 大包 / 精选包相对普通包的价值倍率
+  skipOutposts: false,     // 是否会跳过前哨战换标签（默认不跳，保守）
   // 主将进化：value = 按 EVO_VALUE 表挑点数高的；exclusive / general = 永远选专属 / 通用；random = 随机
   evoPolicy: 'value'
 };
 
 // 进化选项的实测点数（1 点 = 全队伤害 +10%），来自 `node sim/cli.js scan evos`。
 // 只用来让 AI 在两个选项里挑；没测过的选项按 1 点算。
-const EVO_VALUE = {};
+// 2026-11-29 · 16 战 8 章版 · 600 局 · 种子 7（sim/reports/2026-11-29-scan-evos-partial.md）。
+// Ⅱ阶用点数，Ⅲ阶用「到达后点数」。没测过的（通用进化、09 Ⅲ、10/04/06）按 1 点算，待补。
+const EVO_VALUE = {
+  evo_h01_w3: { 2: 1.2 },
+  evo_h01_w6: { 3: 1.4 },
+  evo_h02_w3: { 2: 0.8 },
+  evo_h02_w6: { 3: 0.5 },
+  evo_h03_w3: { 2: 0.4 },
+  evo_h03_w6: { 3: 0.7 },
+  evo_h05_w3: { 2: 1.7 },
+  evo_h05_w6: { 3: 0.8 },
+  evo_h07_w3: { 2: 1.2 },
+  evo_h07_w6: { 3: -0.3 },
+  evo_h08_w3: { 2: 0.9 },
+  evo_h08_w6: { 3: 1.1 },
+  evo_h09_w3: { 2: 1.1 }
+};
 
 function deepClone(obj, memo = new Map()) {
   if (obj === null || typeof obj !== 'object') return obj;
@@ -166,7 +186,8 @@ class HeuristicAI {
   bestPlay(sim, b, useFull = true) {
     const maxSlot = b.slot3Locked ? 2 : 3;
     const partial = b.hand.some((h) => h.ui && (h.ui.emptyScale || h.ui.devour)) || (b.heroPassive && b.heroPassive.emptySlotExtraMult) || b.relics.some((r) => sim.G.FX.effectsOf(r).some((e) => /empty/.test(e.cond + e.value)));
-    const cands = arrangements(b.hand, maxSlot, partial);
+    const playable = b.disarmedUid ? b.hand.filter((h) => h.uid !== b.disarmedUid) : b.hand; // 缴械的牌不能上场
+    const cands = arrangements(playable, maxSlot, partial);
     const scored = [];
     for (const slots of cands) {
       const used = new Set(slots.filter(Boolean));
@@ -215,7 +236,8 @@ class HeuristicAI {
   // 新手档：只看本手伤害最高，不换牌（下限参考）
   chooseGreedy(sim) {
     const b = sim.battle;
-    const cands = arrangements(b.hand, b.slot3Locked ? 2 : 3, true);
+    const playable = b.disarmedUid ? b.hand.filter((h) => h.uid !== b.disarmedUid) : b.hand;
+    const cands = arrangements(playable, b.slot3Locked ? 2 : 3, true);
     let best = null;
     for (const slots of cands) {
       const used = new Set(slots.filter(Boolean));
@@ -232,7 +254,7 @@ class HeuristicAI {
     const best = this.bestPlay(sim, b, true);
     const quickNow = this._lastQuickBest;
     // 现在这手已经预计「不掉血打完本波」就不换牌
-    if (b.discardsLeft > 0 && !best.kill && quickNow < b.squadHp - 2) {
+    if (b.discardsLeft > 0 && !b.discardSealed && !best.kill && quickNow < b.squadHp - 2) {
       const usedSet = new Set(best.slots.filter(Boolean));
       const spare = b.hand.filter((h) => !usedSet.has(h)).sort((x, y) => this.cardWorth(x) - this.cardWorth(y));
       const options = [];
@@ -337,6 +359,32 @@ class HeuristicAI {
     return options.slice().sort((x, y) => val(y) - val(x))[0];
   }
 
+  packValue(sim, packId) {
+    const p = this.p;
+    const pk = sim.D.PACKS.find((x) => x.id === packId);
+    if (!pk) return 0;
+    let v;
+    if (pk.kind === 'hero') {
+      v = p.heroPackValue * Math.pow(0.93, Math.max(0, sim.run.roster.length - 8));
+      if (sim.cfg.focusCard) v *= 1.3;
+    } else if (pk.kind === 'upgrade') {
+      v = Math.max(...sim.D.SLOT_UPGRADES.map((u) => this.slotUpValue(sim, u.id)));
+    } else v = p.inscPackValue;
+    if (pk.size === 'big') v *= p.bigPackBonus;
+    return v;
+  }
+
+  contractValueOf(sim, c) {
+    let v = (this.p.contractValue[c.id] || 4);
+    if (c.id === 'c_compound_ledger') v *= Math.max(0.3, (9 - sim.run.wave) / 7);
+    if (c.id === 'c_relic_cabinet' && sim.run.relics.length < sim.run.maxRelicSlots - 1) v *= 0.6;
+    return v;
+  }
+
+  wantSkipOutpost(sim) {
+    return Boolean(this.p.skipOutposts) && sim.run.squadHp >= sim.run.squadMaxHp * 0.8;
+  }
+
   doShop(sim) {
     const p = this.p;
     sim.pickLog = sim.pickLog || [];
@@ -346,24 +394,25 @@ class HeuristicAI {
       const gold = sim.run.gold;
       const spendable = gold - this.reserveFor(sim);
       const acts = [];
-      sim.shop.relicOffers.forEach((o, i) => {
+      (sim.shop.goodsOffers || []).forEach((o, i) => {
         if (o.sold) return;
-        const v = this.relicValue(sim, o.tpl);
-        acts.push({ kind: 'relic', i, cost: sim.relicCost(o.tpl), v, id: o.tpl.id });
+        const cost = sim.getGoodsOfferCost(o);
+        if (o.kind === 'slot') acts.push({ kind: 'slot', i, cost, v: this.slotUpValue(sim, o.slotId), id: o.slotId });
+        else acts.push({ kind: 'relic', i, cost, v: this.relicValue(sim, o.tpl), id: o.tpl.id });
       });
-      for (const u of sim.D.SLOT_UPGRADES) acts.push({ kind: 'slot', id: u.id, cost: u.cost, v: this.slotUpValue(sim, u.id) });
-      for (const pk of sim.D.PACKS) {
-        if (sim.shop.packSold[pk.id]) continue;
-        const cost = sim.getPackCost(pk);
-        let v = pk.id === 'pack_hero' ? p.heroPackValue * Math.pow(0.93, Math.max(0, sim.run.roster.length - 8)) : p.inscPackValue;
-        if (pk.id === 'pack_hero' && sim.cfg.focusCard) v *= 1.3;
-        acts.push({ kind: 'pack', id: pk.id, cost, v });
-      }
-      const afford = acts.filter((a) => a.cost <= spendable && a.v / a.cost >= p.minValuePerGold);
+      (sim.shop.packOffers || []).forEach((po, i) => {
+        if (po.sold) return;
+        const pk = sim.D.PACKS.find((x) => x.id === po.packId);
+        acts.push({ kind: 'pack', i, cost: po.free ? 0 : sim.getPackCost(pk), v: this.packValue(sim, po.packId), id: po.packId });
+      });
+      const co = sim.shop.contractOffer;
+      if (co && !co.sold) acts.push({ kind: 'contract', cost: co.tpl.cost, v: this.contractValueOf(sim, co.tpl), id: co.tpl.id });
+      const ratio = (a) => (a.cost <= 0 ? 99 : a.v / a.cost);
+      const afford = acts.filter((a) => a.cost <= spendable && ratio(a) >= p.minValuePerGold);
       // 秘宝栏满：如果新秘宝明显更好，就卖掉最差的
       const full = sim.run.relics.length >= sim.run.maxRelicSlots;
       let pick = null;
-      for (const a of afford.sort((x, y) => y.v / y.cost - x.v / x.cost)) {
+      for (const a of afford.sort((x, y) => ratio(y) - ratio(x))) {
         if (a.kind === 'relic' && full) {
           const worst = sim.run.relics.slice().sort((x, y) => this.relicValue(sim, x) - this.relicValue(sim, y))[0];
           if (worst && a.v > this.relicValue(sim, worst) * 1.5) { sim.sellRelic(worst.uid); pick = a; break; }
@@ -372,25 +421,30 @@ class HeuristicAI {
         pick = a; break;
       }
       if (!pick) {
-        const bestRelic = acts.filter((a) => a.kind === 'relic').sort((x, y) => y.v / y.cost - x.v / x.cost)[0];
+        const bestGoods = acts.filter((a) => a.kind === 'relic' || a.kind === 'slot').sort((x, y) => ratio(y) - ratio(x))[0];
         const rerollCost = sim.shop.freeRerollLeft > 0 ? 0 : sim.shop.rerollCost;
         const canReroll = rerolls < p.maxRerolls && spendable >= rerollCost + 5 && !full;
-        if (canReroll && (!bestRelic || bestRelic.v / bestRelic.cost < p.rerollIfBestBelow)) {
+        if (canReroll && (!bestGoods || ratio(bestGoods) < p.rerollIfBestBelow)) {
           sim.rerollShop(); rerolls++; continue;
         }
         break;
       }
-      if (pick.kind === 'relic') {
-        if (sim.buyRelicOffer(pick.i)) sim.pickLog.push({ wave: sim.run.wave, type: 'relic', id: pick.id });
-      } else if (pick.kind === 'slot') {
-        sim.upgradeSlot(pick.id);
+      if (pick.kind === 'relic' || pick.kind === 'slot') {
+        if (sim.buyGoodsOffer(pick.i)) sim.pickLog.push({ wave: sim.run.wave, type: pick.kind, id: pick.id });
+        else break;
+      } else if (pick.kind === 'contract') {
+        if (sim.buyContract()) sim.pickLog.push({ wave: sim.run.wave, type: 'contract', id: pick.id });
+        else break;
       } else if (pick.kind === 'pack') {
-        const content = sim.openPack(pick.id);
+        const content = sim.openPack(pick.i);
         if (!content) break;
         if (content.type === 'hero') {
           const ranked = content.instances.slice().sort((x, y) => this.heroValue(sim, y) - this.heroValue(sim, x));
           sim.pickPackHero(ranked[0]);
           sim.pickLog.push({ wave: sim.run.wave, type: 'hero', id: ranked[0].tplId, offered: content.instances.map((h) => h.tplId) });
+        } else if (content.type === 'upgrade') {
+          const best = content.picks.slice().sort((x, y) => this.slotUpValue(sim, y.id) - this.slotUpValue(sim, x.id))[0];
+          sim.applyUpgradePick(best);
         } else {
           const mv = this.bestInscriptionMove(sim, content.picks);
           if (mv) {

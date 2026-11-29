@@ -31,7 +31,7 @@ function baseCfg(args) {
   const aiParams = args.ai ? JSON.parse(fs.readFileSync(path.resolve(args.ai), 'utf8')) : {};
   if (args.level) aiParams.level = args.level;
   if (args['evo-policy']) aiParams.evoPolicy = args['evo-policy'];
-  // --evo 2:evo_h07_w3,3:none   强制第 3 波后 / 第 6 波后的进化选择
+  // --evo 2:evo_h07_w3,3:none   强制Ⅱ阶 / Ⅲ阶的进化选择
   const forceEvo = {};
   for (const kv of list(args.evo)) { const [st, id] = kv.split(':'); forceEvo[st] = id; }
   return {
@@ -183,7 +183,7 @@ async function cmdScan(args) {
   const t0 = Date.now();
   const baseCache = new Map();
   const baseline = async (cfg) => {
-    const key = JSON.stringify([cfg.themes, cfg.heroId, cfg.ascension, cfg.stopAfterWave || 0, cfg.overrides || null, cfg.forceEvo || null, cfg.noEvo || false]);
+    const key = JSON.stringify([cfg.themes, cfg.heroId, cfg.ascension, cfg.stopAfterWave || 0, cfg.overrides || null, cfg.forceEvo || null, cfg.noEvo || false, cfg.forceBoss || null, cfg.noAffix || false]);
     if (!baseCache.has(key)) baseCache.set(key, await pool.run(cfg, runs, seed));
     return baseCache.get(key);
   };
@@ -197,7 +197,7 @@ async function cmdScan(args) {
   if (what === 'cards') items = G.D.SHOP_HEROES.map((h) => ({ id: h.id, name: h.name, tier: h.tier, theme: h.theme }));
   else if (what === 'relics') items = G.D.RELICS.map((r) => ({ id: r.id, name: r.name, tier: r.tier, theme: r.theme }));
   else if (what === 'heroes') items = G.HEROES.map((h) => ({ id: h.id, name: h.name, tier: '-', theme: 'core' }));
-  else if (what === 'bosses') items = G.D.BOSS_POOL.map((b, i) => ({ id: b.id, name: b.name, tier: '-', theme: 'core', idx: i }));
+  else if (what === 'bosses') items = G.D.BOSS_POOL.map((b, i) => ({ id: b.id, name: b.name, tier: '-', theme: 'core', idx: i, band: b.band }));
   else throw new Error('scan 只支持 cards / relics / heroes / bosses');
   if (only.length) items = items.filter((x) => only.includes(x.id));
   if (args.theme) items = items.filter((x) => x.theme === args.theme);
@@ -217,13 +217,15 @@ async function cmdScan(args) {
       B = await baseline({ ...cfg0, heroId: 'hero_01' });
       A = await pool.run({ ...cfg0, heroId: it.id }, runs, seed);
     } else {
-      const ov = mergeOverrides(cfg0.overrides, { data: { WAVE_CONFIG: { [bossWave]: { bossIdx: it.idx } } } });
-      A = await pool.run({ ...cfg0, overrides: ov, stopAfterWave: bossWave }, runs, seed);
+      // 每个 Boss 放在它所在段的代表章节打：前段第 2 章、中段第 5 章、终段第 7 章（--wave 可强制指定）
+      const bw = args.wave ? bossWave : ({ 1: 2, 2: 5, 3: 7 })[it.band] || bossWave;
+      it.wave = bw;
+      A = await pool.run({ ...cfg0, forceBoss: { [bw]: it.id }, noAffix: !args.affix, stopAfterWave: bw }, runs, seed);
       B = null;
     }
     const SA = S.summarize(A);
     if (what === 'bosses') {
-      const w = SA.perWave[bossWave - 1];
+      const w = SA.perWave[(it.wave || bossWave) - 1];
       rows.push({ ...it, pass: w.passRate, rounds: w.avgRounds, hpLost: w.avgHpLost, berserk: w.berserkRate, ult: w.ultRate, cap: w.capRate });
       continue;
     }
@@ -275,17 +277,22 @@ async function cmdScan(args) {
 }
 
 // ---- 进化扫描：每个进化选项单独生效、另一阶跳过，和两阶都跳过比 ----
-// 点数 = 多打波数 ÷ 「全队伤害 +10%（全程）」多打的波数（同批种子现场校准）。
-// Ⅲ阶只影响打到第 7 波的局，另给「到达后」点数 = 点数 ÷ 到达率，方便和Ⅱ阶比单次手感。
+// 指标用「进度分」= 赢下（含跳过）的战斗数 + 死掉那一场打掉的血量比例，比「打过几章」细。
+// 点数 = 进度分提升 ÷ 「全队伤害 +20%（全程）」的提升 × 2（用 +20% 校准，信噪比比 +10% 高一倍）。
+// --unit 0.xx 直接给 1 点对应的进度分，跳过校准。默认用快速 AI（topK 3、换牌抽样 1），--ai 可覆盖。
+// Ⅲ阶只影响打到那一章的局，另给「到达后」点数 = 点数 ÷ 到达率。
 async function cmdScanEvos(args) {
   const cfg0 = baseCfg(args);
+  if (!args.ai) cfg0.aiParams = { topK: 3, discardSamples: 1, ...cfg0.aiParams };
+  const onlyIds = list(args.only);
   const runs = Number(args.runs || 400);
   const seed = Number(args.seed || 1);
   const pool = makePool(args);
   const G = loadGame({ overrides: cfg0.overrides });
   const M = G.META;
   const t0 = Date.now();
-  const heroes = (list(args.heroes).length ? list(args.heroes) : G.HEROES.map((h) => h.id));
+  // --heroes none 只测通用进化（不跑任何专属，也不多跑基线）
+  const heroes = (list(args.heroes).length ? list(args.heroes) : G.HEROES.map((h) => h.id)).filter((h) => M.HERO_EVOLUTIONS[h]);
   const stages = list(args.stages).length ? list(args.stages).map(Number) : [2, 3];
   const genHero = args['gen-hero'] || 'hero_01';
   const skipGen = Boolean(args['no-gen']);
@@ -295,7 +302,7 @@ async function cmdScanEvos(args) {
   const baseOf = {};
   const need = new Set([...heroes, ...(skipGen ? [] : [genHero])]);
   for (const h of need) baseOf[h] = { label: `${h} 不进化`, cfg: { ...cfg0, heroId: h, forceEvo: none } };
-  const cal = { label: '校准：全队伤害 +10%', cfg: { ...cfg0, heroId: genHero, forceEvo: none, overrides: mergeOverrides(cfg0.overrides, { bossHpMult: 1 / 1.1 }) } };
+  const cal = { label: '校准：全队伤害 +20%', cfg: { ...cfg0, heroId: genHero, forceEvo: none, overrides: mergeOverrides(cfg0.overrides, { bossHpMult: 1 / 1.2 }) } };
   const items = [];
   for (const h of heroes) {
     const e = M.HERO_EVOLUTIONS[h];
@@ -310,59 +317,75 @@ async function cmdScanEvos(args) {
       items.push({ hero: genHero, stage: st, kind: '通用', id: g.id, name: g.name, cfg: { ...cfg0, heroId: genHero, forceEvo: { ...none, [st]: g.id } } });
     }
   }
+  if (onlyIds.length) for (let i = items.length - 1; i >= 0; i--) if (!onlyIds.includes(items[i].id)) items.splice(i, 1);
+  const prog = (r) => (typeof r.progress === 'number' ? r.progress : r.wavesCleared);
+  const pairedProg = (A, B) => {
+    const d = [];
+    for (let i = 0; i < Math.min(A.length, B.length); i++) if (!A[i].error && !B[i].error) d.push(prog(A[i]) - prog(B[i]));
+    const m = S.avg(d);
+    return { m, se: Math.sqrt(S.avg(d.map((x) => (x - m) ** 2)) / Math.max(1, d.length)) };
+  };
   const res = {};
-  const total = Object.keys(baseOf).length + 1 + items.length;
+  const fixedUnit = args.unit ? Number(args.unit) : 0;
+  const total = Object.keys(baseOf).length + (fixedUnit ? 0 : 1) + items.length;
   let k = 0;
   const go = async (label, cfg) => { k++; process.stderr.write(`\r扫描进化 ${k}/${total} ${label}            `); return pool.run(cfg, runs, seed); };
   for (const [h, b] of Object.entries(baseOf)) res['base:' + h] = await go(b.label, b.cfg);
-  const calRes = await go(cal.label, cal.cfg);
-  const unit = pairedDelta(calRes, res['base:' + genHero]).dWaves;
+  let unit = fixedUnit;
+  let unitSe = 0;
+  if (!fixedUnit) {
+    const calRes = await go(cal.label, cal.cfg);
+    const c = pairedProg(calRes, res['base:' + genHero]);
+    unit = c.m / 2;
+    unitSe = c.se / 2;
+  }
   const rows = [];
   for (const it of items) {
     const A = await go(it.id, it.cfg);
     const B = res['base:' + it.hero];
     const pd = pairedDelta(A, B);
+    const pp = pairedProg(A, B);
     // 进化发生前各局完全一样，到达率用基线算
-    const reach = S.avg(B.filter((r) => !r.error).map((r) => r.wavesCleared >= (it.stage === 2 ? 3 : 6) ? 1 : 0));
-    const sdw = Math.sqrt(S.avg(A.map((r, i) => (r.wavesCleared - B[i].wavesCleared - pd.dWaves) ** 2)) / Math.max(1, A.length));
-    rows.push({ hero: it.hero, stage: it.stage, kind: it.kind, id: it.id, name: it.name, dWaves: pd.dWaves, seWaves: sdw, pts: pd.dWaves / unit, ptsSe: sdw / unit, ptsReached: reach > 0 ? pd.dWaves / unit / reach : 0, dClear: pd.delta, seClear: pd.se, reach, clearA: S.summarize(A).clearRate });
+    const reach = S.avg(B.filter((r) => !r.error).map((r) => r.wavesCleared >= (M.HERO_EVO_AFTER_WAVE || { 2: 3, 3: 6 })[it.stage] ? 1 : 0));
+    rows.push({ hero: it.hero, stage: it.stage, kind: it.kind, id: it.id, name: it.name, dWaves: pd.dWaves, dProg: pp.m, seProg: pp.se, pts: pp.m / unit, ptsSe: pp.se / unit, ptsReached: reach > 0 ? pp.m / unit / reach : 0, dClear: pd.delta, seClear: pd.se, reach, clearA: S.summarize(A).clearRate });
   }
   process.stderr.write('\n');
   pool.close();
 
   const heroName = (id) => (G.HEROES.find((h) => h.id === id) || {}).name || id;
   const fmt = (x, d = 2) => (x >= 0 ? '+' : '') + x.toFixed(d);
-  const head = ['阶', '类', '主将', '进化', 'id', '多打波数', '点数', '±', '到达后点数', '通关率变化'];
-  const toBody = (rs) => rs.map((r) => [r.stage === 2 ? 'Ⅱ' : 'Ⅲ', r.kind, heroName(r.hero), r.name, r.id, fmt(r.dWaves), fmt(r.pts, 1), (1.96 * r.ptsSe).toFixed(1), fmt(r.ptsReached, 1), (r.dClear >= 0 ? '+' : '') + S.pct(r.dClear)]);
+  const head = ['阶', '类', '主将', '进化', 'id', '进度分', '点数', '±', '到达后点数', '通关率变化'];
+  const toBody = (rs) => rs.map((r) => [r.stage === 2 ? 'Ⅱ' : 'Ⅲ', r.kind, heroName(r.hero), r.name, r.id, fmt(r.dProg), fmt(r.pts, 1), (1.96 * r.ptsSe).toFixed(1), fmt(r.ptsReached, 1), (r.dClear >= 0 ? '+' : '') + S.pct(r.dClear)]);
   const bases = Object.keys(baseOf).map((h) => { const s0 = S.summarize(res['base:' + h]); return [heroName(h), S.pct(s0.clearRate), s0.avgWavesCleared.toFixed(2)]; });
   const sorted = (st, kind) => rows.filter((r) => r.stage === st && r.kind === kind).sort((a, b) => b.pts - a.pts);
   const sections = [];
   for (const st of stages) for (const kind of ['专属', '通用']) {
     const rs = sorted(st, kind);
     if (!rs.length) continue;
-    sections.push(`## ${st === 2 ? 'Ⅱ阶（第 3 波后）' : 'Ⅲ阶（第 6 波后）'} · ${kind}`, '', S.mdTable(head, toBody(rs)), '');
+    sections.push(`## ${st === 2 ? `Ⅱ阶（第 ${(M.HERO_EVO_AFTER_WAVE || {})[2]} 波后）` : `Ⅲ阶（第 ${(M.HERO_EVO_AFTER_WAVE || {})[3]} 波后）`} · ${kind}`, '', S.mdTable(head, toBody(rs)), '');
     console.log(`\n${st === 2 ? 'Ⅱ阶' : 'Ⅲ阶'} · ${kind}`);
     console.log(S.table(head, toBody(rs), [2, 4, 14, 10, 14, 8, 6, 5, 10, 10]));
   }
-  console.log(`\n1 点 = 多打 ${unit.toFixed(3)} 波（${genHero}，全队伤害 +10%）`);
+  console.log(`\n1 点 = 进度分 +${unit.toFixed(3)}${unitSe ? ` ± ${(1.96 * unitSe).toFixed(3)}` : '（--unit 指定）'}（${genHero}，全程全队伤害 +10%）`);
   const md = [
     '# 主将进化扫描（A/B）',
     '',
     `${cfgLabel({ ...cfg0, forceEvo: undefined })} · 每项 ${runs} 局 · 种子 ${seed} · 同一批种子`,
     '',
     `- 每个选项单独生效，另一阶跳过；和同一主将「两阶都不进化」比。通用进化统一挂在 ${heroName(genHero)} 身上测，强制生效（不管这次有没有被抽到、是否被该主将排除）。`,
-    `- **1 点 = 多打 ${unit.toFixed(3)} 波**（${heroName(genHero)}、全程全队伤害 +10%，本次现场校准）。`,
+    `- 指标是**进度分**：赢下（含跳过）的战斗数 + 死掉那一场打掉的血量比例。`,
+    `- **1 点 = 进度分 +${unit.toFixed(3)}**${unitSe ? `（±${(1.96 * unitSe).toFixed(3)}，${heroName(genHero)}、全程全队伤害 +20% 的一半，本次现场校准）` : '（--unit 指定）'}。`,
     '- 「到达后点数」= 点数 ÷ 到达这一阶的比例，表示进化真正拿到手的那些局里值多少。',
     '- ± 是点数的 95% 区间半宽。',
     '',
     '## 不进化基线',
     '',
-    S.mdTable(['主将', '通关率', '平均打过波数'], bases),
+    S.mdTable(['主将', '通关率', '平均打过章数'], bases),
     '',
     ...sections
   ].join('\n');
   console.log(`耗时 ${((Date.now() - t0) / 1000).toFixed(1)}s`);
-  saveReport('scan-evos', md, { cfg: { ...cfg0, overrides: cfg0.overrides || null }, runs, seed, unit, rows });
+  saveReport('scan-evos', md, { cfg: { ...cfg0, overrides: cfg0.overrides || null }, runs, seed, unit, unitSe, rows });
 }
 
 // ---- 调参：二分搜索一个旋钮，让指标达到目标 ----
@@ -635,7 +658,7 @@ function cmdList(args) {
   if (what === 'relics') for (const r of G.D.RELICS) console.log(`${r.id.padEnd(18)} ${r.theme.padEnd(8)} ${r.tier.padEnd(4)} ${r.cost}G ${r.name}`);
   if (what === 'heroes') for (const h of G.HEROES) console.log(`${h.id.padEnd(10)} ${h.name}  ${h.desc}`);
   if (what === 'bosses') G.D.BOSS_POOL.forEach((b, i) => console.log(`${i} ${b.id.padEnd(14)} ${b.name} ${b.pattern.join(',')}`));
-  if (what === 'waves') for (const c of G.D.WAVE_CONFIG) console.log(`W${c.wave} hp ${c.hp} 重击 ${c.heavyDmg} 大招 ${c.ultDmg} 赏金 ${c.baseReward} Boss ${G.D.BOSS_POOL[c.bossIdx].name}`);
+  if (what === 'waves') for (const c of G.D.WAVE_CONFIG) console.log(`W${c.wave} hp ${c.hp} 重击 ${c.heavyDmg} 大招 ${c.ultDmg} 赏金 ${c.baseReward} 随机 Boss（段 ${G.D.bandOfChapter(c.wave)}）`);
 }
 
 const HELP = `
@@ -646,7 +669,7 @@ const HELP = `
                         [--force-card id,...] [--force-relic id,...] [--ban-card id,...] [--ads]
                         [--override 文件.json] [--level expert|novice] [--ai ai参数.json] [--seed 1] [--workers N] [--name 报告名]
   node sim/cli.js scan  cards|relics|heroes|bosses [--runs 300] [--only id,...] [--theme shield] [--wave 4]
-  node sim/cli.js scan  evos [--runs 400] [--heroes hero_01,...] [--stages 2,3] [--gen-hero hero_01] [--no-gen]
+  node sim/cli.js scan  evos [--runs 400] [--heroes hero_01,...] [--stages 2,3] [--gen-hero hero_01] [--no-gen] [--only id,...] [--unit 0.3]
   node sim/cli.js tune  --target 0.30 [--knob wave.hp] [--metric clear|reach4|waves] [--range lo,hi]
   node sim/cli.js tune  --knob card.c_lone_wolf.atk --force-card c_lone_wolf --target-delta 0.03
   node sim/cli.js tune-curve --target 0.98,0.95,0.9,0.8,0.7,0.6,0.5,0.35

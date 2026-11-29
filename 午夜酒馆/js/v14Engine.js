@@ -30,6 +30,23 @@
 
   function pushEv(bv, e) { if (!bv.isDryRun) bv.events.push(e); }
 
+  // ---- 敌人特性（docs/设计-敌人与Boss池.md）----
+  function bossHasTrait(state, id) {
+    const t = state && state.bossCfg && state.bossCfg.traits;
+    return Boolean(t && t.includes(id));
+  }
+  function freezeAt(state) {
+    const N = window.MT.V14_DATA.TRAIT_NUM || {};
+    return bossHasTrait(state, 'icy') ? (N.icyFreezeAt || 15) : (N.baseFreezeAt || 10);
+  }
+  function healBoss(state, amount, label, events, isDryRun) {
+    const n = Math.max(0, Math.min(Math.round(amount), state.bossMaxHp - state.bossHp));
+    if (n <= 0 || state.bossHp <= 0) return 0;
+    state.bossHp += n;
+    if (!isDryRun) events.push({ type: 'boss_heal', amount: n, label });
+    return n;
+  }
+
   function dealDamageToBoss(state, dmg, opts, events, isDryRun) {
     const amount = Math.max(0, Math.round(dmg));
     if (amount <= 0) return 0;
@@ -38,6 +55,18 @@
       const absorbed = Math.min(state.bossShield, remaining);
       state.bossShield -= absorbed;
       remaining -= absorbed;
+    }
+    // 壁垒：每回合最多承受 bulwarkPct × 最大血量
+    const capPct = state.bossCfg && state.bossCfg.bulwarkPct;
+    if (capPct > 0 && remaining > 0) {
+      const cap = Math.round(state.bossMaxHp * capPct);
+      const left = Math.max(0, cap - (state.roundDmgTaken || 0));
+      if (remaining > left) {
+        remaining = left;
+        if (!state.roundBulwarkHit && !isDryRun) events.push({ type: 'toast', text: `🛡 壁垒：本回合伤害已达上限 ${cap}` });
+        state.roundBulwarkHit = true;
+      }
+      state.roundDmgTaken = (state.roundDmgTaken || 0) + remaining;
     }
     state.bossHp = Math.max(0, state.bossHp - remaining);
     if (state.bossCharging && !state.bossStunned && !opts.isEndPoison) {
@@ -77,7 +106,7 @@
         st.bossFrost = (st.bossFrost || 0) + n;
         FX().fire(bv, '叠冰', { stacks: n });
         pushEv(bv, { type: 'toast', text: `❄ Boss 冰霜 +${n}（共 ${st.bossFrost} 层）` });
-        if (st.bossFrost >= 10 && !st.bossFrozen) {
+        if (st.bossFrost >= freezeAt(st) && !st.bossFrozen) {
           st.bossFrozen = true;
           pushEv(bv, { type: 'ach_trigger', id: 'ach_freeze_boss' });
           FX().fire(bv, '冻结', {});
@@ -141,9 +170,39 @@
   function onRoundStart(state) {
     const events = [];
     state.bossVuln = false;
+    // 通用进化【破甲先声】：每波前 N 回合 Boss 易伤（必须在重置之后设置，否则会被上一行清掉）
+    const vulnFx = state.heroPassive && state.heroPassive.evoFx;
+    if (vulnFx && vulnFx.startBossVuln && (state.round || 1) <= (vulnFx.bossVulnRounds || 1)) state.bossVuln = true;
     state.roundDiscardsCount = 0;
     state.roundUsedDiscard = false;
     state.roundTeamAtkBonus = 0;
+    state.roundStrikesTaken = 0;
+    state.roundDmgTaken = 0;
+    state.roundBulwarkHit = false;
+    state.disarmedUid = null;
+    const D = window.MT.V14_DATA;
+    const intent = state.intent;
+    // 焚手：烧掉随机手牌（进弃牌堆，不触发弃牌技）
+    if (intent && intent.kind === 'burn' && Array.isArray(state.hand) && state.hand.length > 0) {
+      const n = Math.min(state.hand.length, (D.INTENT_NUM && D.INTENT_NUM.burnCards) || 2);
+      const burned = [];
+      for (let i = 0; i < n; i++) {
+        const k = Math.floor(Math.random() * state.hand.length);
+        burned.push(state.hand.splice(k, 1)[0]);
+      }
+      if (Array.isArray(state.discardPile)) state.discardPile.push(...burned);
+      events.push({ type: 'hand_burn', uids: burned.map((h) => h.uid) });
+      events.push({ type: 'toast', text: `🔥 焚手：烧掉了 ${burned.map((h) => `【${h.shortName || h.name}】`).join('')}` });
+    }
+    // 缴械：手牌里攻击最高的一张本回合不能上场
+    if (intent && intent.kind === 'disarm' && Array.isArray(state.hand) && state.hand.length > 0) {
+      let best = null;
+      for (const h of state.hand) if (!h.isCurse && (!best || (h.atk || 0) > (best.atk || 0))) best = h;
+      if (best) {
+        state.disarmedUid = best.uid;
+        events.push({ type: 'toast', text: `⛓ 缴械：【${best.shortName || best.name}】本回合不能上场` });
+      }
+    }
     state.pendingKnives = [];
     state.pendingScavengers = [];
     state.pendingHandEnd = [];
@@ -288,8 +347,17 @@
     if (state.bossStunned) { sk.mult *= 1.5; statusMultLabel = '眩晕×1.5'; }
     else if (state.bossVuln) { sk.mult *= 1.4; statusMultLabel = '易伤×1.4'; }
 
-    const finalDmg = Math.max(1, Math.round(sk.dmg * sk.mult));
-    const dealt = dealDamageToBoss(state, finalDmg, { ignoreShield: false }, bv.events, isDryRun);
+    let finalDmg = Math.max(1, Math.round(sk.dmg * sk.mult));
+    // 灵巧：每回合第一段攻击落空；铁皮：每段减伤
+    state.roundStrikesTaken = (state.roundStrikesTaken || 0) + 1;
+    const dodged = bossHasTrait(state, 'dodge') && state.roundStrikesTaken <= (((window.MT.V14_DATA.TRAIT_NUM || {}).dodgeHits) || 1);
+    const armor = (state.bossCfg && state.bossCfg.armor) || 0;
+    if (dodged) { finalDmg = 0; statusMultLabel = '闪避'; }
+    else if (armor > 0) {
+      finalDmg = Math.max(1, finalDmg - armor);
+      statusMultLabel = statusMultLabel ? `${statusMultLabel} 铁皮-${armor}` : `铁皮-${armor}`;
+    }
+    const dealt = dodged ? 0 : dealDamageToBoss(state, finalDmg, { ignoreShield: false }, bv.events, isDryRun);
     bv.totalDealt += dealt;
 
     pushEv(bv, {
@@ -309,8 +377,14 @@
       statusMultLabel,
       vfx: hero.vfx,
       relicSteps: sk.steps,
-      hitIndex: sk.hitIndex
+      hitIndex: sk.hitIndex,
+      dodged
     });
+    if (dodged) {
+      pushEv(bv, { type: 'boss_dodge' });
+      bv.strike = prevStrike;
+      return 0;
+    }
 
     // Boss 荆棘（系统规则）
     if (state.bossThorns && !isKnife) {
@@ -473,6 +547,8 @@
     // --- 左到右主循环 ---
     let knivesFired = false;
     let hero06Fired = false;
+    let soloDoubledThisHand = false;
+    let detonatedThisHand = false;
     for (let i = 0; i < 3; i++) {
       const hero = workSlots[i];
       if (!hero) continue;
@@ -522,23 +598,27 @@
           const hEvoFx = workState.heroPassive.evoFx || {};
           fireRetrig();
           runSlotStrike(1, { isRetrigger: true, isEchoSlot2: true });
-          if (hEvoFx.firstHandSlot3TriggersSlot1 && workState.round === 1 && workSlots[0]) {
+          if (hEvoFx.firstHandSlot3TriggersSlot1 && (hEvoFx.slot1EchoEveryHand || workState.round === 1) && workSlots[0]) {
             fireRetrig();
             runSlotStrike(0, { isRetrigger: true });
             if (!isDryRun) bv.evoProcs.add('三重奏鸣·Ⅲ');
           }
         }
         // 主将 05 进化：单人首击连斩
-        if (emptySlots === 2 && workState.heroPassive && workState.heroPassive.evoFx && workState.heroPassive.evoFx.soloFirstStrikeDouble && !workState.waveSoloDoubleUsed && workState.bossHp > 0) {
+        if (emptySlots === 2 && workState.heroPassive && workState.heroPassive.evoFx && workState.heroPassive.evoFx.soloFirstStrikeDouble && !soloDoubledThisHand && (workState.heroPassive.evoFx.soloDoubleEveryHand || !workState.waveSoloDoubleUsed) && workState.bossHp > 0) {
+          soloDoubledThisHand = true;
           workState.waveSoloDoubleUsed = true;
           fireRetrig();
           runSlotStrike(i, { isRetrigger: true });
           if (!isDryRun) bv.evoProcs.add('独行连斩·Ⅲ');
         }
         // 主将 07 进化：本波首击引燃剧毒
-        if (workState.heroPassive && workState.heroPassive.evoFx && workState.heroPassive.evoFx.firstHitDetonatePoisonMult && !workState.wavePoisonDetonateUsed && (workState.bossPoison || 0) > 0 && workState.bossHp > 0) {
+        const detFx = workState.heroPassive && workState.heroPassive.evoFx;
+        if (detFx && detFx.firstHitDetonatePoisonMult && !detonatedThisHand && (detFx.detonateEveryHand || !workState.wavePoisonDetonateUsed) && (workState.bossPoison || 0) > 0 && workState.bossHp > 0) {
+          detonatedThisHand = true;
           workState.wavePoisonDetonateUsed = true;
-          const detDmg = Math.min(workState.heroPassive.evoFx.firstHitDetonateCap || 240, workState.bossPoison * workState.heroPassive.evoFx.firstHitDetonatePoisonMult);
+          const detCap = detFx.firstHitDetonateCapPct ? Math.round((workState.bossMaxHp || 0) * detFx.firstHitDetonateCapPct) : (detFx.firstHitDetonateCap || 240);
+          const detDmg = Math.min(detCap, workState.bossPoison * detFx.firstHitDetonatePoisonMult);
           if (detDmg > 0) {
             bv.api.damage(detDmg, { ignoreShield: true, silent: true });
             if (!isDryRun) bv.evoProcs.add(`毒爆引燃 +${detDmg}`);
@@ -624,7 +704,9 @@
   function calcEndPoison(bv) {
     const st = bv.state;
     if (!(st.bossPoison > 0)) return 0;
-    return Math.round(st.bossPoison * poisonPerStackBV(bv) * FX().queryMod(bv, '毒伤倍率'));
+    const evoPct = (st.heroPassive && st.heroPassive.evoFx && st.heroPassive.evoFx.poisonDmgPct) || 0;
+    const purity = bossHasTrait(st, 'purity') ? (((window.MT.V14_DATA.TRAIT_NUM || {}).purityMult) || 0.5) : 1;
+    return Math.round(st.bossPoison * poisonPerStackBV(bv) * FX().queryMod(bv, '毒伤倍率') * (1 + evoPct) * purity);
   }
 
   // ---------------------------------------------------------------------------
@@ -644,10 +726,26 @@
         state.bossShield += intent.shieldGain;
         events.push({ type: 'boss_shield', amount: intent.shieldGain });
       }
+      const D = window.MT.V14_DATA;
+      const IN = D.INTENT_NUM || {};
+      if (intent.kind === 'cleanse' && ((state.bossPoison || 0) > 0 || (state.bossFrost || 0) > 0)) {
+        events.push({ type: 'toast', text: `✨ 净化：清除了 ${state.bossPoison || 0} 层毒、${state.bossFrost || 0} 层冰` });
+        state.bossPoison = 0;
+        state.bossFrost = 0;
+        state.bossFrozen = false;
+      }
+      if (intent.kind === 'curse' && Array.isArray(state.drawPile) && D.CURSE_TPL) {
+        const n = IN.curseCards || 2;
+        for (let i = 0; i < n; i++) {
+          const c = D.makeHeroInstance(D.CURSE_TPL);
+          state.drawPile.splice(Math.floor(Math.random() * (state.drawPile.length + 1)), 0, c);
+        }
+        events.push({ type: 'toast', text: `☠ 诅咒：${n} 张诅咒牌混进了抽牌堆` });
+      }
       if (incoming > 0) {
         const rawIncoming = incoming;
         let blocked = 0;
-        if (state.squadShield > 0) {
+        if (state.squadShield > 0 && !intent.pierce) {
           blocked = Math.min(state.squadShield, incoming);
           state.squadShield -= blocked;
           incoming -= blocked;
@@ -660,8 +758,18 @@
             FX().fire(bv, '致命', {});
           }
         }
-        events.push({ type: 'boss_attack', rawDmg: rawIncoming, blocked, hpLost: incoming });
+        events.push({ type: 'boss_attack', rawDmg: rawIncoming, blocked, hpLost: incoming, pierce: Boolean(intent.pierce) });
         FX().fire(bv, '受击', { dmg: rawIncoming, blocked, lost: incoming });
+        // 吸血：按未被护盾挡住的比例回血
+        if (intent.kind === 'drain' && incoming > 0) {
+          healBoss(state, state.bossMaxHp * (IN.drainHealPct || 0.1) * (incoming / rawIncoming), '吸血', events, false);
+        }
+        // 偷金
+        if (bossHasTrait(state, 'thief') && (state.gold || 0) > 0) {
+          const steal = Math.min(state.gold, Math.max(1, Math.floor(state.gold * (((D.TRAIT_NUM || {}).thiefPct) || 0.1))));
+          state.gold -= steal;
+          events.push({ type: 'toast', text: `💰 偷金：被偷走 ${steal}G` });
+        }
       }
     }
 
@@ -689,7 +797,12 @@
     if ((state.bossFrost || 0) > 0) {
       const keep = FX().queryMod(bv, '冰保留');
       state.bossFrost = keep > 0 ? Math.floor(state.bossFrost * Math.min(1, keep)) : 0;
-      state.bossFrozen = state.bossFrost >= 10;
+      state.bossFrozen = state.bossFrost >= freezeAt(state);
+    }
+
+    // 再生
+    if (state.bossHp > 0 && state.squadHp > 0 && bossHasTrait(state, 'regen')) {
+      healBoss(state, state.bossMaxHp * (((window.MT.V14_DATA.TRAIT_NUM || {}).regenPct) || 0.06), '再生', events, false);
     }
 
     return events;
@@ -757,6 +870,8 @@
   }
 
   window.MT.V14_ENGINE = {
+    bossHasTrait,
+    freezeAt,
     getPoisonPerStack,
     relicMod,
     onRoundStart,

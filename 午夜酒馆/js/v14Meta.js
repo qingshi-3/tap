@@ -484,91 +484,95 @@
     }
   }
 
-  // ─── v20.3 Hero Evolution System (W3 -> Tier II, W6 -> Tier III) ───
+  // ─── Hero Evolution System: after wave 2 -> Tier II, after wave 5 -> Tier III ───
+  // (Retimed 2026-11-29: W4/W5 are the difficulty wall, so both picks land before it.
+  //  Internal keys w3/w6 and ids evo_hXX_w3/_w6 are kept for save compatibility.)
+  // Budget (sim/ scan evos, 1 point = +10% team damage all run): Tier II ≈ 1.5, Tier III ≈ 2.
+  const HERO_EVO_AFTER_WAVE = { 2: 2, 3: 5 };
   // Strictly theme-neutral; every hero's exclusive evolutions deepen its own passive
   // (with hard caps on scaling effects), paired with a conflict-filtered general pool.
   const HERO_EVOLUTIONS = {
     hero_01: {
       quoteW3: '「节奏稳了，接下来每一手都要更利落。」',
       quoteW6: '「终局就在眼前，手里的牌就是全部底气。」',
-      excludeGen: ['gen_extra_discard', 'gen_hand_plus1'],
-      w3: { id: 'evo_h01_w3', kind: 'exclusive', tier: 2, name: '顺手调度', shortTag: '顺手·Ⅱ', desc: '每波首次换牌不消耗换牌次数，且每次出牌后额外多抽 1 张手牌。', fx: { freeFirstDiscard: true, extraDrawPerPlay: 1 } },
-      w6: { id: 'evo_h01_w6', kind: 'exclusive', tier: 3, name: '全能王牌', shortTag: '全能·Ⅲ', desc: '手牌上限 +1；出牌时若手中仍留有 ≥3 张未出队员，本手全队伤害 ×1.28。', fx: { handLimitBonus: 1, reserve3Mult: 1.28 } }
+      excludeGen: [],
+      w3: { id: 'evo_h01_w3', kind: 'exclusive', tier: 2, name: '连环整备', shortTag: '整备·Ⅱ', desc: '【整备一击】每波可用次数 1 → 2。', fx: { burstExtraCharges: 1 } },
+      w6: { id: 'evo_h01_w6', kind: 'exclusive', tier: 3, name: '全力一击', shortTag: '全力·Ⅲ', desc: '【整备一击】倍率 ×1.4 → ×1.8。', fx: { burstMultOverride: 1.8 } }
     },
     hero_02: {
       quoteW3: '「阵线已经筑牢，盾面所向即是锋芒。」',
       quoteW6: '「无人能破此壁垒，反击之时已至。」',
       excludeGen: ['gen_start_shield', 'gen_max_hp_heal'],
-      w3: { id: 'evo_h02_w3', kind: 'exclusive', tier: 2, name: '重甲启阵', shortTag: '重甲·Ⅱ', desc: '每波开局护盾 15 → 35，且每波首手全队攻击额外 +18。', fx: { extraStartShield: 20, firstHandFlatAtk: 18 } },
-      w6: { id: 'evo_h02_w6', kind: 'exclusive', tier: 3, name: '壁垒反震', shortTag: '壁垒·Ⅲ', desc: '小队持有护盾时，每有 10 点护盾使全队终伤 +6%（上限 +36%）。', fx: { shieldDmgPctPer10: 0.06, shieldDmgPctCap: 0.36 } }
+      w3: { id: 'evo_h02_w3', kind: 'exclusive', tier: 2, name: '重甲启阵', shortTag: '重甲·Ⅱ', desc: '每波开局护盾 15 → 45，且每波首手全队攻击额外 +30。', fx: { extraStartShield: 30, firstHandFlatAtk: 30 } },
+      w6: { id: 'evo_h02_w6', kind: 'exclusive', tier: 3, name: '壁垒反震', shortTag: '壁垒·Ⅲ', desc: '小队持有护盾时，每有 10 点护盾使全队终伤 +8%（上限 +48%）。', fx: { shieldDmgPctPer10: 0.08, shieldDmgPctCap: 0.48 } }
     },
     hero_03: {
       quoteW3: '「好牌不是等来的，是亲手洗出来的。」',
       quoteW6: '「每一次换牌，都在为致命一击蓄力。」',
       excludeGen: ['gen_extra_discard', 'gen_wave_bounty'],
-      w3: { id: 'evo_h03_w3', kind: 'exclusive', tier: 2, name: '无损洗牌', shortTag: '洗牌·Ⅱ', desc: '过波赏金 +1G；每波首次换牌回复 6 点生命。', fx: { rewardDeltaBonus: 1, firstDiscardHeal: 6 } },
-      w6: { id: 'evo_h03_w6', kind: 'exclusive', tier: 3, name: '换牌蓄势', shortTag: '蓄势·Ⅲ', desc: '每波换牌次数再 +1；本波每换过 1 次牌，全队本波伤害 +12%（上限 +36%）。', fx: { extraDiscards: 1, discardDmgPct: 0.12, discardDmgCap: 0.36 } }
+      w3: { id: 'evo_h03_w3', kind: 'exclusive', tier: 2, name: '无损洗牌', shortTag: '洗牌·Ⅱ', desc: '每波换牌次数再 +1；每波首次换牌回复 6 点生命。', fx: { extraDiscards: 1, firstDiscardHeal: 6 } },
+      w6: { id: 'evo_h03_w6', kind: 'exclusive', tier: 3, name: '换牌蓄势', shortTag: '蓄势·Ⅲ', desc: '本波每换过 1 次牌，全队本波伤害 +15%（上限 +60%）。', fx: { discardDmgPct: 0.15, discardDmgCap: 0.60 } }
     },
     hero_05: {
       quoteW3: '「人多反倒碍事，空出的位置就是我的杀域。」',
       quoteW6: '「一人成军，一剑双影。」',
       excludeGen: ['gen_full_squad_mult', 'gen_all_slots_lv1'],
-      w3: { id: 'evo_h05_w3', kind: 'exclusive', tier: 2, name: '孤锋绝影', shortTag: '孤狼·Ⅱ', desc: '场上每空 1 个出战位的伤害倍率由 ×1.3 强化至 ×1.42（单人 ×2.02）。', fx: { emptySlotMultOverride: 1.42 } },
-      w6: { id: 'evo_h05_w6', kind: 'exclusive', tier: 3, name: '独行连斩', shortTag: '独行·Ⅲ', desc: '场上仅上阵 1 名队员时，该队员每波首次出手额外再追打 1 次。', fx: { soloFirstStrikeDouble: true } }
+      w3: { id: 'evo_h05_w3', kind: 'exclusive', tier: 2, name: '孤锋绝影', shortTag: '孤狼·Ⅱ', desc: '场上每空 1 个出战位的伤害倍率由 ×1.3 强化至 ×1.5（单人 ×2.25）。', fx: { emptySlotMultOverride: 1.5 } },
+      w6: { id: 'evo_h05_w6', kind: 'exclusive', tier: 3, name: '独行连斩', shortTag: '独行·Ⅲ', desc: '场上仅上阵 1 名队员时，该队员每次出手后额外再追打 1 次。', fx: { soloFirstStrikeDouble: true, soloDoubleEveryHand: true } }
     },
     hero_07: {
       quoteW3: '「毒雾已渗入骨髓，它再也甩不掉了。」',
       quoteW6: '「听见了吗？那是毒素同时引爆的声音。」',
       excludeGen: ['gen_boss_vuln_open'],
-      w3: { id: 'evo_h07_w3', kind: 'exclusive', tier: 2, name: '浓毒蚀骨', shortTag: '浓毒·Ⅱ', desc: '每波开局给 Boss 挂毒 12 → 20 层，且每回合末剧毒最少保留 5 层不衰减。', fx: { extraStartPoison: 8, poisonFloor: 5 } },
-      w6: { id: 'evo_h07_w6', kind: 'exclusive', tier: 3, name: '毒爆引燃', shortTag: '毒爆·Ⅲ', desc: '每波首次出手命中带毒 Boss 时，额外立即引爆当前毒层 ×6 的直伤（不耗层，上限 240）。', fx: { firstHitDetonatePoisonMult: 6, firstHitDetonateCap: 240 } }
+      w3: { id: 'evo_h07_w3', kind: 'exclusive', tier: 2, name: '浓毒蚀骨', shortTag: '浓毒·Ⅱ', desc: '每波开局给 Boss 挂毒 12 → 20 层；剧毒每回合结算伤害 +50%。', fx: { extraStartPoison: 8, poisonDmgPct: 0.5 } },
+      w6: { id: 'evo_h07_w6', kind: 'exclusive', tier: 3, name: '毒爆引燃', shortTag: '毒爆·Ⅲ', desc: '每手首次出手命中带毒 Boss 时，额外引爆当前毒层 ×5 的直伤（不耗层，单次上限为 Boss 最大生命的 4%）。', fx: { firstHitDetonatePoisonMult: 5, firstHitDetonateCapPct: 0.04, detonateEveryHand: true } }
     },
     hero_08: {
       quoteW3: '「普通武器已经不够用了，把符文刻深一点。」',
       quoteW6: '「铭文彼此呼应之时，战局便已注定。」',
       excludeGen: [],
-      w3: { id: 'evo_h08_w3', kind: 'exclusive', tier: 2, name: '大师铭刻', shortTag: '铭刻·Ⅱ', desc: '招募包自带随机铭文概率 40% → 75%，且铭文匣价格再 -1G（最低 1G）。', fx: { bonusInscripRateOverride: 0.75, extraInscripDiscount: 1 } },
-      w6: { id: 'evo_h08_w6', kind: 'exclusive', tier: 3, name: '符文共鸣', shortTag: '共鸣·Ⅲ', desc: '队员身上每有 1 条铭文，该队员出手伤害额外 +18%（单人上限 +54%）。', fx: { dmgPctPerInscrip: 0.18, dmgPctPerInscripCap: 0.54 } }
+      w3: { id: 'evo_h08_w3', kind: 'exclusive', tier: 2, name: '大师铭刻', shortTag: '铭刻·Ⅱ', desc: '招募包必定自带随机铭文（40% → 100%），且铭文匣价格再 -1G（最低 1G）。', fx: { bonusInscripRateOverride: 1, extraInscripDiscount: 1 } },
+      w6: { id: 'evo_h08_w6', kind: 'exclusive', tier: 3, name: '符文共鸣', shortTag: '共鸣·Ⅲ', desc: '队员身上每有 1 条铭文，该队员出手伤害额外 +25%（单人上限 +75%）。', fx: { dmgPctPerInscrip: 0.25, dmgPctPerInscripCap: 0.75 } }
     },
     hero_09: {
       quoteW3: '「秘宝越多，整支小队的星辉就越炽盛。」',
       quoteW6: '「第七格秘匣已启，尽情收纳星界之力吧。」',
       excludeGen: [],
-      w3: { id: 'evo_h09_w3', kind: 'exclusive', tier: 2, name: '宝库加护', shortTag: '宝库·Ⅱ', desc: '每装备 1 件秘宝，全队所有队员攻击 +6（上限 +36）。', fx: { atkPerRelic: 6, atkPerRelicCap: 36 } },
-      w6: { id: 'evo_h09_w6', kind: 'exclusive', tier: 3, name: '七星秘匣', shortTag: '七星·Ⅲ', desc: '秘宝槽上限再 +1（共 7 槽），且每装备 1 件秘宝全队终伤 +5%（上限 +35%）。', fx: { extraRelicSlots: 1, dmgPctPerRelic: 0.05, dmgPctPerRelicCap: 0.35 } }
+      w3: { id: 'evo_h09_w3', kind: 'exclusive', tier: 2, name: '宝库加护', shortTag: '宝库·Ⅱ', desc: '每装备 1 件秘宝，全队所有队员攻击 +5（上限 +30）。', fx: { atkPerRelic: 5, atkPerRelicCap: 30 } },
+      w6: { id: 'evo_h09_w6', kind: 'exclusive', tier: 3, name: '七星秘匣', shortTag: '七星·Ⅲ', desc: '秘宝槽上限再 +1（共 7 槽），且每装备 1 件秘宝全队终伤 +7%（上限 +49%）。', fx: { extraRelicSlots: 1, dmgPctPerRelic: 0.07, dmgPctPerRelicCap: 0.49 } }
     },
     hero_10: {
       quoteW3: '「深渊的代价已偿清，现在只剩纯粹的威压。」',
       quoteW6: '「再来一件王冠级秘宝，把对面彻底碾碎。」',
       excludeGen: ['gen_max_hp_heal'],
-      w3: { id: 'evo_h10_w3', kind: 'exclusive', tier: 2, name: '深渊回春', shortTag: '深渊·Ⅱ', desc: '小队血量上限 +20（并立刻回复 20 血）；持有 S/SSS 秘宝时全队终伤 +18%。', fx: { maxHpBonus: 20, immediateHeal: 20, highRelicDmgPct: 0.18 } },
+      w3: { id: 'evo_h10_w3', kind: 'exclusive', tier: 2, name: '深渊回春', shortTag: '深渊·Ⅱ', desc: '小队血量上限 +20（并立刻回复 20 血）；持有 S/SSS 秘宝时全队终伤 +25%。', fx: { maxHpBonus: 20, immediateHeal: 20, highRelicDmgPct: 0.25 } },
       w6: { id: 'evo_h10_w6', kind: 'exclusive', tier: 3, name: '王冠再临', shortTag: '王冠·Ⅲ', desc: '立刻获赠 1 件随机 S/SSS 秘宝（若满槽则改为 +14G 且全队永久 +12 攻）。', fx: { grantHighRelic: true } }
     },
     hero_04: {
       quoteW3: '「会花钱，更要会让钱自己生钱。」',
       quoteW6: '「金币堆到这个份上，本身就是最锋利的武器。」',
       excludeGen: ['gen_wave_bounty'],
-      w3: { id: 'evo_h04_w3', kind: 'exclusive', tier: 2, name: '金库生息', shortTag: '金库·Ⅱ', desc: '每波利息上限 8G → 11G，且每波营地商店首次刷新免费。', fx: { extraMaxInterest: 3, freeFirstReroll: true } },
-      w6: { id: 'evo_h04_w6', kind: 'exclusive', tier: 3, name: '黄金威压', shortTag: '黄金·Ⅲ', desc: '当前每持有 10G，全队终伤 +10%（上限 +30%，保留商店消费空间）。', fx: { dmgPctPer10Gold: 0.10, dmgPctPer10GoldCap: 0.30 } }
+      w3: { id: 'evo_h04_w3', kind: 'exclusive', tier: 2, name: '金库生息', shortTag: '金库·Ⅱ', desc: '立刻获得 +6G；每波利息上限 8G → 12G，且每波营地商店首次刷新免费。', fx: { immediateGold: 6, extraMaxInterest: 4, freeFirstReroll: true } },
+      w6: { id: 'evo_h04_w6', kind: 'exclusive', tier: 3, name: '黄金威压', shortTag: '黄金·Ⅲ', desc: '当前每持有 10G，全队终伤 +10%（上限 +40%）。', fx: { dmgPctPer10Gold: 0.10, dmgPctPer10GoldCap: 0.40 } }
     },
     hero_06: {
       quoteW3: '「听好节拍——第二声回响会比第一声更响。」',
       quoteW6: '「尾音落下，全阵共鸣，三重奏鸣！」',
       excludeGen: ['gen_full_squad_mult'],
-      w3: { id: 'evo_h06_w3', kind: 'exclusive', tier: 2, name: '回响增幅', shortTag: '回响·Ⅱ', desc: '3 号位触发 2 号位复读时，该次复读伤害额外 ×1.38。', fx: { echoSlot2Mult: 1.38 } },
-      w6: { id: 'evo_h06_w6', kind: 'exclusive', tier: 3, name: '三重奏鸣', shortTag: '奏鸣·Ⅲ', desc: '每波首手 3 号位首次出手后，1 号位与 2 号位各额外出手 1 次。', fx: { firstHandSlot3TriggersSlot1: true } }
+      w3: { id: 'evo_h06_w3', kind: 'exclusive', tier: 2, name: '回响增幅', shortTag: '回响·Ⅱ', desc: '3 号位触发 2 号位复读时，该次复读伤害额外 ×1.8。', fx: { echoSlot2Mult: 1.8 } },
+      w6: { id: 'evo_h06_w6', kind: 'exclusive', tier: 3, name: '三重奏鸣', shortTag: '奏鸣·Ⅲ', desc: '每手 3 号位首次出手后，除 2 号位复读外，1 号位也额外再出手 1 次。', fx: { firstHandSlot3TriggersSlot1: true, slot1EchoEveryHand: true } }
     }
   };
 
   const GENERAL_EVOLUTIONS = [
     { id: 'gen_full_squad_mult', kind: 'general', name: '三军齐发', shortTag: '齐发', desc: '单手派满 3 名队员出战时，全队本次伤害 ×1.26。', fx: { fullSquadMult: 1.26 } },
-    { id: 'gen_all_slots_lv1',   kind: 'general', name: '全阵升阶', shortTag: '全阵', desc: '1/2/3 号战位与手牌区立刻全部免费 +1 级。', fx: { immediateAllSlotsUp: 1 } },
-    { id: 'gen_start_shield',    kind: 'general', name: '铁壁先手', shortTag: '铁壁', desc: '每波开局额外获得 28 点护盾。', fx: { extraStartShield: 28 } },
+    { id: 'gen_all_slots_lv1',   kind: 'general', name: '全阵升阶', shortTag: '全阵', desc: '2 号与 3 号战位立刻免费 +1 级。', fx: { immediateSlotsUp: { slot2: 1, slot3: 1 } } },
+    { id: 'gen_start_shield',    kind: 'general', name: '铁壁先手', shortTag: '铁壁', desc: '每波开局额外获得 60 点护盾。', fx: { extraStartShield: 60 } },
     { id: 'gen_extra_discard',   kind: 'general', name: '神速整备', shortTag: '整备', desc: '每波换牌次数 +1，且每次出牌后额外多抽 1 张手牌。', fx: { extraDiscards: 1, extraDrawPerPlay: 1 } },
-    { id: 'gen_hand_plus1',      kind: 'general', name: '广袖蓄锋', shortTag: '蓄锋', desc: '手牌上限 +1，且每波首手全队攻击 +18。', fx: { handLimitBonus: 1, firstHandFlatAtk: 18 } },
-    { id: 'gen_wave_bounty',     kind: 'general', name: '战利倍增', shortTag: '赏金', desc: '立刻获得 +8G，且此后每波过关赏金 +3G。', fx: { immediateGold: 8, rewardDeltaBonus: 3 } },
-    { id: 'gen_max_hp_heal',     kind: 'general', name: '坚韧生机', shortTag: '生机', desc: '小队血量上限 +25 并立刻回复 25 血，过波休整额外多回 10%。', fx: { maxHpBonus: 25, immediateHeal: 25, extraRestHealPct: 0.10 } },
-    { id: 'gen_boss_vuln_open',  kind: 'general', name: '破甲先声', shortTag: '破甲', desc: '每波开局第 1 回合使 Boss 陷入【易伤】（受到伤害 ×1.4）。', fx: { startBossVuln: true } }
+    { id: 'gen_hand_plus1',      kind: 'general', name: '广袖蓄锋', shortTag: '蓄锋', desc: '手牌上限 +1，且每波首手全队攻击 +30。', fx: { handLimitBonus: 1, firstHandFlatAtk: 30 } },
+    { id: 'gen_wave_bounty',     kind: 'general', name: '战利倍增', shortTag: '赏金', desc: '立刻获得 +5G，且此后每波过关赏金 +1G。', fx: { immediateGold: 5, rewardDeltaBonus: 1 } },
+    { id: 'gen_max_hp_heal',     kind: 'general', name: '坚韧生机', shortTag: '生机', desc: '小队血量上限 +30 并立刻回满血，过波休整额外多回 15%。', fx: { maxHpBonus: 30, immediateHeal: 999, extraRestHealPct: 0.15 } },
+    { id: 'gen_boss_vuln_open',  kind: 'general', name: '破甲先声', shortTag: '破甲', desc: '每波第 1、2 回合使 Boss 陷入【易伤】（受到伤害 ×1.4）。', fx: { startBossVuln: true, bossVulnRounds: 2 } }
   ];
 
   function pickHeroEvolutionOptions(heroId, stage, pickedIds = []) {
@@ -576,14 +580,15 @@
     const exclusive = stage === 2 ? cfg.w3 : cfg.w6;
     const picked = new Set(pickedIds || []);
     const excluded = new Set(cfg.excludeGen || []);
-    const candidates = GENERAL_EVOLUTIONS.filter((g) => !picked.has(g.id) && !excluded.has(g.id));
-    const general = candidates.length > 0
-      ? candidates[Math.floor(Math.random() * candidates.length)]
-      : GENERAL_EVOLUTIONS.find((g) => !picked.has(g.id)) || GENERAL_EVOLUTIONS[0];
+    let candidates = GENERAL_EVOLUTIONS.filter((g) => !picked.has(g.id) && !excluded.has(g.id));
+    if (candidates.length < 2) candidates = GENERAL_EVOLUTIONS.filter((g) => !picked.has(g.id));
+    const pool = candidates.slice();
+    const generals = [];
+    while (generals.length < 2 && pool.length > 0) generals.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
     return {
       stage,
       quote: stage === 2 ? cfg.quoteW3 : cfg.quoteW6,
-      options: [exclusive, general]
+      options: [exclusive, ...generals]
     };
   }
 
@@ -624,7 +629,14 @@
       if (f.firstHandSlot3TriggersSlot1) fx.firstHandSlot3TriggersSlot1 = true;
       if (f.fullSquadMult) fx.fullSquadMult = Math.max(fx.fullSquadMult || 1, f.fullSquadMult);
       if (f.extraRestHealPct) fx.extraRestHealPct = (fx.extraRestHealPct || 0) + f.extraRestHealPct;
-      if (f.startBossVuln) fx.startBossVuln = true;
+      if (f.startBossVuln) { fx.startBossVuln = true; fx.bossVulnRounds = Math.max(fx.bossVulnRounds || 1, f.bossVulnRounds || 1); }
+      if (f.burstExtraCharges) h.burstPerWave = (h.burstPerWave || 1) + f.burstExtraCharges;
+      if (f.burstMultOverride) h.handBurstMult = Math.max(h.handBurstMult || 1, f.burstMultOverride);
+      if (f.soloDoubleEveryHand) fx.soloDoubleEveryHand = true;
+      if (f.poisonDmgPct) fx.poisonDmgPct = (fx.poisonDmgPct || 0) + f.poisonDmgPct;
+      if (f.firstHitDetonateCapPct) fx.firstHitDetonateCapPct = f.firstHitDetonateCapPct;
+      if (f.detonateEveryHand) fx.detonateEveryHand = true;
+      if (f.slot1EchoEveryHand) fx.slot1EchoEveryHand = true;
     }
     h.evoFx = fx;
     h.evoList = evos;
@@ -641,6 +653,7 @@
     ASCENSIONS,
     HERO_EVOLUTIONS,
     GENERAL_EVOLUTIONS,
+    HERO_EVO_AFTER_WAVE,
     pickHeroEvolutionOptions,
     buildEffectiveHero,
     manager: new MetaManager(),

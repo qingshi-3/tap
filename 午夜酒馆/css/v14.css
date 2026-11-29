@@ -11768,7 +11768,7 @@ button, input, select, textarea, optgroup, option {
 }
 .v20-evo-cards {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
 .v20-evo-card {
@@ -12234,3 +12234,10 @@ button, input, select, textarea, optgroup, option {
   line-height: 1.1 !important;
   text-shadow: -1.5px -1.5px 0 #06040f, 1.5px -1.5px 0 #06040f, -1.5px 1.5px 0 #06040f, 1.5px 1.5px 0 #06040f, 0 2px 5px rgba(0, 0, 0, 0.95) !important;
 }
+
+/* 敌人特性标签、缴械、诅咒牌（docs/设计-敌人与Boss池.md） */
+#bt-boss-name .bt-boss-trait { font-style: normal; font-size: 0.72em; margin-left: 6px; padding: 0 4px; color: var(--tc, #fff); box-shadow: inset 0 0 0 1px var(--tc, #fff); background: rgba(0, 0, 0, 0.45); vertical-align: middle; }
+#bt-boss-name .bt-boss-trait.is-on { background: rgba(255, 102, 125, 0.35); }
+.v14-card.is-disarmed > :not(.v14-disarm-tag) { filter: grayscale(0.9) brightness(0.6); }
+.v14-card .v14-disarm-tag { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) rotate(-12deg); padding: 1px 6px; white-space: nowrap; filter: none; font-size: 13px; color: #fff; background: rgba(120, 20, 40, 0.9); box-shadow: 0 0 0 1px #ff9aa8; pointer-events: none; z-index: 5; }
+.v14-card.is-curse { filter: hue-rotate(220deg) saturate(0.6); }

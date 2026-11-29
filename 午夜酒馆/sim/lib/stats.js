@@ -26,7 +26,8 @@ function summarize(results, maxWaves = 8) {
   const perWave = [];
   for (let w = 1; w <= maxWaves; w++) {
     const fights = [];
-    for (const r of rs) for (const x of r.waves) if (x.wave === w) fights.push(x);
+    const outposts = [];
+    for (const r of rs) for (const x of r.waves) if (x.wave === w) (x.stage === 'outpost' ? outposts : fights).push(x);
     const reached = rs.filter((r) => r.wavesCleared >= w - 1 && (r.waves.some((x) => x.wave === w))).length;
     const cleared = rs.filter((r) => r.wavesCleared >= w).length;
     const won = fights.filter((x) => x.won);
@@ -43,7 +44,10 @@ function summarize(results, maxWaves = 8) {
       capRate: fights.length ? fights.filter((x) => x.capHit).length / fights.length : 0,
       ultRate: fights.length ? fights.filter((x) => x.ultTaken > 0).length / fights.length : 0,
       avgPeakHit: avg(fights.map((x) => x.peakHit)),
-      avgShieldBlocked: avg(fights.map((x) => x.shieldBlocked))
+      avgShieldBlocked: avg(fights.map((x) => x.shieldBlocked)),
+      // 前哨战：打过的比例（失败含复活前那次）和平均掉血
+      outpostPass: outposts.length ? outposts.filter((x) => x.won).length / outposts.length : 0,
+      outpostHpLost: avg(outposts.map((x) => x.hpLost))
     });
   }
   // 卡 / 秘宝出场统计（相关性，不等于因果；因果看 scan 的 A/B）
@@ -92,16 +96,17 @@ function mdTable(headers, rows) {
 function waveRows(S) {
   return S.perWave.map((w) => [
     'W' + w.wave, pct(w.clearRate), pct(w.passRate), w.avgRounds.toFixed(1), w.avgHpStart.toFixed(0),
-    w.avgHpLost.toFixed(1), pct(w.berserkRate, 0), pct(w.ultRate, 0), pct(w.capRate, 0), Math.round(w.avgPeakHit)
+    w.avgHpLost.toFixed(1), pct(w.berserkRate, 0), pct(w.ultRate, 0), pct(w.capRate, 0), Math.round(w.avgPeakHit),
+    pct(w.outpostPass, 0), w.outpostHpLost.toFixed(1)
   ]);
 }
-const WAVE_HEAD = ['波次', '累计通过', '本波通过', '平均回合', '开局血', '掉血', '狂暴率', '吃大招', '触顶', '峰值伤害'];
+const WAVE_HEAD = ['章', '累计通过', '本章通过', '首领回合', '首领前血', '首领掉血', '狂暴率', '吃大招', '触顶', '峰值伤害', '前哨胜', '前哨掉血'];
 
 function formatSummary(S, title = '') {
   const out = [];
   if (title) out.push('== ' + title + ' ==');
   out.push(`局数 ${S.runs}${S.errors ? `（另有 ${S.errors} 局报错）` : ''} · 通关率 ${pct(S.clearRate)}（95% 区间 ${pct(S.ci[0])}~${pct(S.ci[1])}）· 平均打过 ${S.avgWavesCleared.toFixed(2)} 波 · 峰值伤害中位数 ${S.medianPeakHit}`);
-  out.push(table(WAVE_HEAD, waveRows(S), [4, 8, 8, 8, 6, 6, 6, 6, 5, 8]));
+  out.push(table(WAVE_HEAD, waveRows(S), [4, 8, 8, 8, 8, 8, 6, 6, 5, 8, 6, 8]));
   return out.join('\n');
 }
 

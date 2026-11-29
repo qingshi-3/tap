@@ -6,12 +6,17 @@ const { Worker, isMainThread, parentPort } = require('worker_threads');
 
 function compact(r) {
   // 只回传统计需要的字段，减少线程间拷贝
+  // 连续进度分：赢下的战斗数 + 死掉那一场打掉的 Boss 血量比例（比「打过几章」细，A/B 噪声更小）
+  const last = r.waves[r.waves.length - 1];
+  const frac = last && !last.won && last.bossHp > 0 ? Math.min(1, (last.dmgDealt || 0) / last.bossHp) : 0;
+  const progress = (r.fightsWon || 0) + (r.skips || 0) + frac; // 跳过的前哨也算通过
   return {
-    won: r.won, partial: r.partial, wavesCleared: r.wavesCleared, deathWave: r.deathWave, revivesUsed: r.revivesUsed,
+    progress,
+    won: r.won, partial: r.partial, wavesCleared: r.wavesCleared, fightsWon: r.fightsWon, skips: r.skips, contracts: r.contracts, seq: r.seq, deathWave: r.deathWave, revivesUsed: r.revivesUsed,
     peakHit: r.peakHit, gold: r.gold, hero: r.hero, themes: r.themes, roster: r.roster, relics: r.relics,
     slotLevels: r.slotLevels, picks: r.picks, evos: r.evos,
     waves: r.waves.map((w) => ({
-      wave: w.wave, won: w.won, rounds: w.rounds, hpStart: w.hpStart, hpEnd: w.hpEnd, hpLost: w.hpLost,
+      wave: w.wave, stage: w.stage || 'boss', boss: w.boss, traits: w.traits || [], won: w.won, rounds: w.rounds, hpStart: w.hpStart, hpEnd: w.hpEnd, hpLost: w.hpLost,
       shieldBlocked: w.shieldBlocked, berserkRounds: w.berserkRounds, ultTaken: w.ultTaken, breaks: w.breaks,
       discards: w.discards, peakHit: w.peakHit, capHit: Boolean(w.capHit), goldEarned: w.goldEarned || 0
     }))
@@ -22,7 +27,7 @@ function runOne(G, cfg, seed) {
   const { SimRun } = require('./flow');
   const { HeuristicAI } = require('./ai');
   G.reseed(seed);
-  const runCfg = { ...cfg };
+  const runCfg = { ...cfg, _seed: seed };
   if (cfg.themes === 'random') {
     const all = Object.keys(G.D.THEMES).filter((t) => t !== 'core');
     runCfg.themes = G.shuffle(all).slice(0, 3);

@@ -1,20 +1,22 @@
 {
   "note": "手动确认同步",
-  "updatedAt": "2026-11-29T08:42:05.057Z",
+  "updatedAt": "2026-11-29T11:50:55.460Z",
   "methods": {
-    "startNewRun": "5731c15f5c4b",
-    "startWaveBattle": "8da093fc42cb",
+    "startNewRun": "c7e08f0d22ec",
+    "startWaveBattle": "06bd1ba4ca9d",
     "beginRound": "d7acc4fe43e9",
-    "handleDiscardButton": "860f06b61765",
+    "handleDiscardButton": "36664cf77017",
     "handleStrikeButton": "9c7b782cd562",
-    "finishBattle": "5f8d60ec4809",
-    "openShop": "080782272217",
-    "rerollShop": "2d1c84cc5bc3",
-    "buyRelicOffer": "89b36aa5e951",
-    "upgradeSlot": "4d284abd1fe8",
-    "openPack": "3478c79a2622",
-    "selectInscriptionTarget": "4be1198f15af",
+    "finishBattle": "2a2c66e5a09d",
+    "openShop": "90ee9482a0c5",
+    "rerollShop": "569c52acb510",
+    "buyGoodsOffer": "3495b07818bb",
+    "buyContract": "1f9396820031",
+    "skipOutpost": "3e829f8dcc0e",
+    "_rollPackContents": "5ac9bc788ffc",
+    "openPack": "f1ed151398c0",
+    "selectInscriptionTarget": "4c5562cd0cbe",
     "spendGold": "33d74976983e",
-    "handleShopAdReroll": "5d24664587b5"
+    "handleShopAdReroll": "229ae1107802"
   }
 }

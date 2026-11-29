@@ -11,12 +11,12 @@ const GAME_ROOT = path.resolve(__dirname, '..', '..');
 const JS_DIR = path.join(GAME_ROOT, 'js');
 
 // 直接从 v14Main.js 摘出来执行的方法（不含任何 DOM）
-const EXTRACT_METHODS = ['prepareBossIntent', 'drawToHandSize', 'getRemainingHand', 'rollShopOffers', 'getPackCost'];
+const EXTRACT_METHODS = ['prepareBossIntent', 'drawToHandSize', 'getRemainingHand', 'rollShopOffers', '_rollSingleGoodsOffer', 'getPackCost'];
 // 混有 UI 的流程方法：模拟器在 flow.js 里镜像了它们的规则，这里只做「逻辑指纹」校验
 const MIRRORED_METHODS = [
   'startNewRun', 'startWaveBattle', 'beginRound', 'handleDiscardButton', 'handleStrikeButton',
-  'finishBattle', 'openShop', 'rerollShop', 'buyRelicOffer', 'upgradeSlot', 'openPack',
-  'selectInscriptionTarget', 'spendGold', 'handleShopAdReroll'
+  'finishBattle', 'openShop', 'rerollShop', 'buyGoodsOffer', 'buyContract', 'skipOutpost',
+  '_rollPackContents', 'openPack', 'selectInscriptionTarget', 'spendGold', 'handleShopAdReroll'
 ];
 
 function mulberry32(seed) {
@@ -57,7 +57,7 @@ function extractTopFunction(src, name) {
 }
 
 // 只保留「会影响数值」的行，滤掉 DOM / 动画 / 音效 / 提示，避免改 UI 也报警
-const UI_LINE = /\$\(|classList|innerHTML|textContent|\.style|audio|battleStage|tavernShopStage|packCeremonyFX|altarBg|heroMusterStage|themeSanctumStage|toast\(|tryUnlockAch|triggerHeroCutIn|sync\w*UI|syncBattleHudOnly|render\w*\(|setTimeout|await |_battleToken|token\)|document\.|getBoundingClientRect|querySelector|playEvents|snapshotBattleHud|Snap\b|schedulePo|closeShopInspector|_closePayoutModal|_stop\w+\(|_start\w+\(|onclick|onpointer|playRewardedAd|meta\.save|saveActiveRun|^\s*\/\//;
+const UI_LINE = /\$\(|classList|innerHTML|textContent|\.style|audio|battleStage|tavernShopStage|packCeremonyFX|altarBg|heroMusterStage|themeSanctumStage|toast\(|tryUnlockAch|triggerHeroCutIn|sync\w*UI|syncBattleHudOnly|render\w*\(|setTimeout|await |_battleToken|token\)|document\.|getBoundingClientRect|querySelector|playEvents|snapshotBattleHud|Snap\b|schedulePo|closeShopInspector|_closePayoutModal|_stop\w+\(|_start\w+\(|onclick|onpointer|playRewardedAd|meta\.save|saveActiveRun|\bL\.(on|init|final)\w*\(|^\s*\/\//;
 function logicFingerprint(methodSrc) {
   if (!methodSrc) return 'MISSING';
   const kept = methodSrc
@@ -158,8 +158,15 @@ function applyOverrides(G, ov) {
       if (a) Object.assign(a, p);
     }
   }
-  if (ov.bossHpMult) for (const c of D.WAVE_CONFIG) c.hp = Math.round(c.hp * ov.bossHpMult);
-  if (ov.bossDmgMult) for (const c of D.WAVE_CONFIG) { c.heavyDmg = Math.round(c.heavyDmg * ov.bossDmgMult); c.ultDmg = Math.round(c.ultDmg * ov.bossDmgMult); }
+  // 前哨（outpost）也要一起缩放，否则「全队伤害 ×N」只作用于一半战斗
+  if (ov.bossHpMult) for (const c of D.WAVE_CONFIG) {
+    c.hp = Math.round(c.hp * ov.bossHpMult);
+    if (c.outpost) c.outpost.hp = Math.round(c.outpost.hp * ov.bossHpMult);
+  }
+  if (ov.bossDmgMult) for (const c of D.WAVE_CONFIG) {
+    c.heavyDmg = Math.round(c.heavyDmg * ov.bossDmgMult); c.ultDmg = Math.round(c.ultDmg * ov.bossDmgMult);
+    if (c.outpost) c.outpost.heavyDmg = Math.round(c.outpost.heavyDmg * ov.bossDmgMult);
+  }
 }
 
 function loadOverridesFile(file) {

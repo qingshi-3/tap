@@ -2363,12 +2363,15 @@
         adShopRerollLeft: 1,
         adShopRerollTier: 1,
         adPackRerollLeft: 1,
-        adFilterLeft: 1
+        adFilterLeft: 1,
+        adBossRerollLeft: 1,
+        encounterSeq: D.rollEncounterSeq ? D.rollEncounterSeq(8) : null
       };
       if (this._pendingTutorial) {
         // Tutorial level: standard difficulty, never saved, ends at the first 出战.
         this._pendingTutorial = false;
         this.run.isTutorial = true;
+        this.run.encounterSeq = null; // 教程关固定打第 1 章旧 Boss
         this.run.stage = 'boss';
         this.run.ascension = 0;
         this.run.relics = [];
@@ -2698,7 +2701,7 @@
       });
     }
 
-    // v20.3 W3 / W6 Full-Screen Hero Evolution Ceremony Modal
+    // Full-screen hero evolution ceremony (after W2 -> II, after W5 -> III; see M.HERO_EVO_AFTER_WAVE)
     openHeroEvolutionModal(stage, onComplete) {
       const modal = $('hero-evo-modal');
       if (!modal || !this.run || !M.pickHeroEvolutionOptions) {
@@ -2734,7 +2737,8 @@
       if ($('v20-evo-hero-name')) $('v20-evo-hero-name').textContent = baseHero.name || '';
       if ($('v20-evo-quote')) $('v20-evo-quote').textContent = pack.quote || '';
       if ($('v20-evo-stage-badge')) {
-        $('v20-evo-stage-badge').textContent = stage === 2 ? '第 3 章突破 · Ⅰ → Ⅱ 阶' : '第 6 章突破 · Ⅱ → Ⅲ 阶';
+        const evoAt = M.HERO_EVO_AFTER_WAVE || { 2: 3, 3: 6 };
+        $('v20-evo-stage-badge').textContent = `第 ${evoAt[stage]} 章突破 · ${stage === 2 ? 'Ⅰ → Ⅱ' : 'Ⅱ → Ⅲ'} 阶`;
       }
 
       const curWrap = $('v20-evo-current-traits');
@@ -2776,6 +2780,11 @@
             // Apply immediate one-off evolution grants
             const f = chosen.fx || {};
             if (f.immediateGold) this.run.gold += f.immediateGold;
+            if (f.immediateSlotsUp) {
+              const sl = this.run.slotLevels || { slot1: 1, slot2: 1, slot3: 1, hand: 1 };
+              for (const [k, n] of Object.entries(f.immediateSlotsUp)) sl[k] = (sl[k] || 1) + n;
+              this.run.slotLevels = sl;
+            }
             if (f.immediateAllSlotsUp) {
               const sl = this.run.slotLevels || { slot1: 1, slot2: 1, slot3: 1, hand: 1 };
               sl.slot1 += f.immediateAllSlotsUp;
@@ -2838,7 +2847,8 @@
       if ($('v20-evo-hero-name')) $('v20-evo-hero-name').textContent = baseHero.name || '';
       if ($('v20-evo-quote')) $('v20-evo-quote').textContent = pack.quote || '';
       if ($('v20-evo-stage-badge')) {
-        $('v20-evo-stage-badge').textContent = stage === 2 ? '预览 · 第 3 波突破 (Ⅰ → Ⅱ 阶)' : '预览 · 第 6 波突破 (Ⅱ → Ⅲ 阶)';
+        const evoAt = M.HERO_EVO_AFTER_WAVE || { 2: 3, 3: 6 };
+        $('v20-evo-stage-badge').textContent = `预览 · 第 ${evoAt[stage]} 章突破 (${stage === 2 ? 'Ⅰ → Ⅱ' : 'Ⅱ → Ⅲ'} 阶)`;
       }
       const curWrap = $('v20-evo-current-traits');
       if (curWrap) {
@@ -2968,6 +2978,19 @@
       if (!Array.isArray(this.run.contracts)) this.run.contracts = [];
       if (!Array.isArray(this.run.pendingSkipTags)) this.run.pendingSkipTags = [];
       if (typeof this.run.adShopRerollTier !== 'number') this.run.adShopRerollTier = this.run.chapter >= 5 ? 2 : 1;
+      // 敌人池更新前的存档：已打过和当前这一章保持旧顺序，之后的章节随机
+      if (!this.run.encounterSeq && !this.run.isTutorial && D.rollEncounterSeq) {
+        const seq = D.rollEncounterSeq(this.run.maxWaves || 8);
+        const legacyB = ['b_antiswarm', 'b_decepticle', 'b_solfist', 'b_vampire', 'b_boreal', 'b_cindera', 'b_chaosknight', 'b_skyfall'];
+        const legacyO = ['o_spellblade', 'o_sparrow', 'o_allomancer', 'o_reaper', 'o_rancour', 'o_seraphim', 'o_solus', 'o_crusader'];
+        const cur = Math.max(1, this.run.chapter || 1);
+        for (let i = 0; i < Math.min(cur, legacyB.length); i++) {
+          seq.boss[i] = legacyB[i]; seq.outpost[i] = legacyO[i];
+          seq.bossAffix[i] = []; seq.outpostAffix[i] = [];
+        }
+        this.run.encounterSeq = seq;
+      }
+      if (typeof this.run.adBossRerollLeft !== 'number') this.run.adBossRerollLeft = 1;
 
       this.selectedRelicUid = null;
       if (this.heroMusterStage) this.heroMusterStage.stop();
@@ -3013,10 +3036,11 @@
       this.run.savedPack = null;
       this.meta.saveActiveRun(this.run);
 
-      const rawBoss = D.getStageEncounter ? D.getStageEncounter(chapter, stg) : D.getWaveBoss(chapter);
+      const rawBoss = D.getStageEncounter ? D.getStageEncounter(chapter, stg, this.run.encounterSeq) : D.getWaveBoss(chapter);
       const asc = this.meta.getAscension(this.run.ascension || 0);
       const bossCfg = {
         ...rawBoss,
+        armor: Math.round((rawBoss.armor || 0) * asc.hpMult),
         maxHp: Math.round(rawBoss.maxHp * asc.hpMult),
         breakThreshold: Math.round(rawBoss.breakThreshold * asc.hpMult),
         shieldGain: Math.round(rawBoss.shieldGain * asc.hpMult),
@@ -3153,41 +3177,77 @@
       b.bossCharging = false;
       b.bossThorns = false;
       b.slot3Locked = false;
+      b.discardSealed = false;
+      const cfg = b.bossCfg;
+      const TN = D.TRAIT_NUM || {};
+      const IN = D.INTENT_NUM || {};
+      // 激怒：血量低于一半后伤害 ×1.4
+      const enraged = Boolean(cfg.traits && cfg.traits.includes('enrage') && b.bossHp < b.bossMaxHp * (TN.enrageBelow || 0.5));
+      b.bossEnraged = enraged;
+      const em = enraged ? (TN.enrageMult || 1.4) : 1;
+      const H = Math.round(cfg.heavyDmg * em);
+      const tagE = enraged ? '😡' : '';
 
       if (b.pendingUltNextTurn) {
         b.pendingUltNextTurn = false;
-        b.intent = { kind: 'ult', dmg: b.bossCfg.ultDmg, skillName: '灭世大招', compact: `💀 ${b.bossCfg.ultDmg}`, label: `💀 灭世大招 · ${b.bossCfg.ultDmg} 巨伤`, color: '#ff477e' };
+        const u = Math.round(cfg.ultDmg * em);
+        b.intent = { kind: 'ult', dmg: u, skillName: '灭世大招', compact: `${tagE}💀 ${u}`, label: `💀 灭世大招 · ${u} 巨伤`, color: '#ff477e' };
         return;
       }
 
       b.bossBerserk = b.round > b.maxRounds;
       if (b.bossBerserk) {
-        const d = Math.round(b.bossCfg.heavyDmg * D.BERSERK_MULT);
+        const d = Math.round(H * D.BERSERK_MULT);
         b.intent = { kind: 'heavy', berserk: true, dmg: d, skillName: '日蚀狂暴', compact: `🔥狂暴 ⚔ ${d}`, label: `🔥 日蚀狂暴 · 重击 ×${D.BERSERK_MULT} · ${d} 伤`, color: '#ff3b5c' };
         return;
       }
 
-      const pat = b.bossCfg.pattern || ['heavy', 'charge', 'heavy', 'heavy'];
+      const pat = cfg.pattern || ['heavy', 'charge', 'heavy', 'heavy'];
       let kind = pat[(b.round - 1) % pat.length];
       if (kind === 'charge' && b.round >= 3) kind = 'heavy';
+      const dm = (k, def) => Math.round(H * (IN[k] || def));
 
       if (kind === 'charge') {
         b.bossCharging = true;
-        b.intent = { kind: 'charge', dmg: 0, breakNeed: b.bossCfg.breakThreshold, skillName: '灭世蓄力', label: `破招 ${b.bossCfg.breakThreshold}`, color: '#ff9a2e' };
+        b.intent = { kind: 'charge', dmg: 0, breakNeed: cfg.breakThreshold, skillName: '灭世蓄力', label: `破招 ${cfg.breakThreshold}`, color: '#ff9a2e' };
       } else if (kind === 'shield') {
-        const d = Math.round(b.bossCfg.heavyDmg * 0.65);
-        b.intent = { kind: 'shield', dmg: d, shieldGain: b.bossCfg.shieldGain, skillName: '魔盾壁垒', compact: `🛡+${b.bossCfg.shieldGain}  ⚔ ${d}`, label: `🛡 魔盾 +${b.bossCfg.shieldGain} · 击 ${d} 伤`, color: '#6be5ff' };
+        const d = dm('shield', 0.65);
+        b.intent = { kind: 'shield', dmg: d, shieldGain: cfg.shieldGain, skillName: '魔盾壁垒', compact: `🛡+${cfg.shieldGain}  ⚔ ${d}`, label: `🛡 魔盾 +${cfg.shieldGain} · 击 ${d} 伤`, color: '#6be5ff' };
       } else if (kind === 'lock3') {
-        const d = Math.round(b.bossCfg.heavyDmg * 0.72);
+        const d = dm('lock3', 0.72);
         b.slot3Locked = true;
         b.intent = { kind: 'lock3', dmg: d, skillName: '极寒封阵', compact: `❄封3  ⚔ ${d}`, label: `❄ 封锁3号位 · 击 ${d} 伤`, color: '#8ef0ff' };
       } else if (kind === 'thorns') {
-        const d = Math.round(b.bossCfg.heavyDmg * 0.7);
+        const d = dm('thorns', 0.7);
         b.bossThorns = true;
         b.intent = { kind: 'thorns', dmg: d, skillName: '荆棘反甲', compact: `🌵反4  ⚔ ${d}`, label: `🌵 反伤荆棘(每段4伤) · 击 ${d} 伤`, color: '#a8ff78' };
+      } else if (kind === 'pierce') {
+        const d = dm('pierce', 0.85);
+        b.intent = { kind: 'pierce', pierce: true, dmg: d, skillName: '破甲击', compact: `🗡破甲 ⚔ ${d}`, label: `🗡 破甲击 · 无视护盾 · ${d} 伤`, color: '#ff8a6b' };
+      } else if (kind === 'cleanse') {
+        const d = dm('cleanse', 0.5);
+        b.intent = { kind: 'cleanse', dmg: d, skillName: '净化', compact: `✨净化 ⚔ ${d}`, label: `✨ 净化 · 回合末前清空毒和冰 · ${d} 伤`, color: '#e8fff0' };
+      } else if (kind === 'drain') {
+        const d = dm('drain', 0.9);
+        const heal = Math.round(b.bossMaxHp * (IN.drainHealPct || 0.1));
+        b.intent = { kind: 'drain', dmg: d, healMax: heal, skillName: '吸血', compact: `🩸吸血 ⚔ ${d}`, label: `🩸 吸血 · ${d} 伤 · 没被挡住时最多回 ${heal}`, color: '#ff4d6d' };
+      } else if (kind === 'burn') {
+        const d = dm('burn', 0.6);
+        b.intent = { kind: 'burn', dmg: d, skillName: '焚手', compact: `🔥焚手 ⚔ ${d}`, label: `🔥 焚手 · 烧掉 ${IN.burnCards || 2} 张手牌 · ${d} 伤`, color: '#ff9a2e' };
+      } else if (kind === 'seal') {
+        const d = dm('seal', 0.8);
+        b.discardSealed = true;
+        b.intent = { kind: 'seal', dmg: d, skillName: '禁换', compact: `🚫禁换 ⚔ ${d}`, label: `🚫 禁换 · 本回合不能换牌 · ${d} 伤`, color: '#c9a0ff' };
+      } else if (kind === 'disarm') {
+        const d = dm('disarm', 0.75);
+        b.intent = { kind: 'disarm', dmg: d, skillName: '缴械', compact: `⛓缴械 ⚔ ${d}`, label: `⛓ 缴械 · 最高攻手牌不能上场 · ${d} 伤`, color: '#c9d3e6' };
+      } else if (kind === 'curse') {
+        const d = dm('curse', 0.6);
+        b.intent = { kind: 'curse', dmg: d, skillName: '诅咒', compact: `☠诅咒 ⚔ ${d}`, label: `☠ 诅咒 · 塞 ${IN.curseCards || 2} 张废牌进抽牌堆 · ${d} 伤`, color: '#b07cff' };
       } else {
-        b.intent = { kind: 'heavy', dmg: b.bossCfg.heavyDmg, skillName: '裂空重击', compact: `⚔ ${b.bossCfg.heavyDmg}`, label: `⚔ 裂空重击 · ${b.bossCfg.heavyDmg} 伤`, color: '#ff667d' };
+        b.intent = { kind: 'heavy', dmg: H, skillName: '裂空重击', compact: `${tagE}⚔ ${H}`, label: `⚔ 裂空重击 · ${H} 伤`, color: '#ff667d' };
       }
+      if (enraged && b.intent) b.intent.label = `😡 激怒 · ${b.intent.label}`;
     }
 
     drawToHandSize() {
@@ -3245,6 +3305,18 @@
       if (k === 'shield') T.show('boss_shield', 'Boss 要开<b>魔盾</b>：护盾会先吸收伤害，这回合多打点伤害把盾打穿。');
       if (k === 'thorns') T.show('boss_thorns', 'Boss 开了<b>荆棘反甲</b>：每段攻击都会反伤小队，少用多段攻击的队员。');
       if (k === 'lock3') T.show('boss_lock3', 'Boss <b>封锁了 3 号位</b>：这回合最多派 2 人上场。');
+      if (k === 'pierce') T.show('boss_pierce', 'Boss 要用<b>破甲击</b>：这一击无视护盾，堆盾挡不住，留好血量。');
+      if (k === 'cleanse') T.show('boss_cleanse', 'Boss 要<b>净化</b>：回合末前会清空它身上的毒和冰，这回合别急着叠层数。');
+      if (k === 'drain') T.show('boss_drain', 'Boss 要<b>吸血</b>：没被护盾挡住的伤害会让它回血，这回合多叠点盾。');
+      if (k === 'burn') T.show('boss_burn', 'Boss 用了<b>焚手</b>：烧掉了 2 张手牌，这回合可选的牌变少了。');
+      if (k === 'seal') T.show('boss_seal', 'Boss 用了<b>禁换</b>：这回合不能换牌，用手上的牌打。');
+      if (k === 'disarm') T.show('boss_disarm', 'Boss 用了<b>缴械</b>：手牌里攻击最高的那张这回合不能上场。');
+      if (k === 'curse') T.show('boss_curse', 'Boss 要下<b>诅咒</b>：会往抽牌堆塞 2 张 0 攻的废牌，本场有效。');
+      const tr = (b.bossCfg && b.bossCfg.traits) || [];
+      if (tr.includes('armor')) T.show('trait_armor', `敌人有<b>铁皮</b>：每段攻击伤害 −${b.bossCfg.armor}，多段小伤害吃亏，单发大伤害更划算。`);
+      if (tr.includes('dodge')) T.show('trait_dodge', '敌人<b>灵巧</b>：每回合第一段攻击会落空，先用便宜的攻击骗掉闪避。');
+      if (tr.includes('bulwark')) T.show('trait_bulwark', '敌人有<b>壁垒</b>：每回合受到的伤害有上限，一次爆发打不死，要稳定输出。');
+      if (tr.includes('regen')) T.show('trait_regen', '敌人会<b>再生</b>：每回合结束回血，拖得越久越难打。');
       if (b.round === b.maxRounds) T.show('last_round', `这是第 ${b.maxRounds} 回合：从下回合起 Boss <b>狂暴</b>，伤害 ×${D.BERSERK_MULT}，尽量在这回合内解决。`);
       if (b.squadHp > 0 && b.squadHp / b.squadMaxHp < 0.3) T.show('low_hp', '小队<b>血量很低</b>了：优先上盾卫这类能给护盾的队员。');
     }
@@ -3259,6 +3331,10 @@
       const b = this.battle;
       const hero = b.hand.find((h) => h.uid === heroUid);
       if (!hero) return;
+      if (b.disarmedUid && hero.uid === b.disarmedUid) {
+        this.toast(`【${hero.shortName || hero.name}】被缴械，本回合不能上场`);
+        return;
+      }
       const curIdx = b.slots.findIndex((s) => s && s.uid === heroUid);
       const maxSlot = b.slot3Locked ? 2 : 3;
       if (this.tutorial && this.tutorial.blocksDrag()) return;
@@ -3372,6 +3448,10 @@
     async handleDiscardButton() {
       if (this.busy) return;
       const b = this.battle;
+      if (b.discardSealed) {
+        this.toast('🚫 Boss 施放了禁换：本回合不能换牌');
+        return;
+      }
 
       // Ad #7: Emergency Pure Filter (when discardsLeft === 0 and adFilterLeft > 0)
       if (b.discardsLeft <= 0 && !this.pureFilterMode) {
@@ -4005,7 +4085,8 @@
           };
         }
 
-        const evoStageAfterWave = (!isOutpost && !isFinalClear && b.wave === 3) ? 2 : (!isOutpost && !isFinalClear && b.wave === 6) ? 3 : 0;
+        const evoAt = M.HERO_EVO_AFTER_WAVE || { 2: 3, 3: 6 };
+        const evoStageAfterWave = (isOutpost || isFinalClear) ? 0 : b.wave === evoAt[2] ? 2 : b.wave === evoAt[3] ? 3 : 0;
 
         // Commit post-battle transition & save immediately so refreshing on the victory modal never loses rewards or replays the fight!
         if (!isFinalClear) {
@@ -4343,7 +4424,13 @@
       if (sqLag) sqLag.style.width = `${sqPct}%`;
       $('bt-squad-shield-fill').style.width = `${Math.max(0, Math.min(100, (b.squadShield / b.squadMaxHp) * 100))}%`;
 
-      $('bt-boss-name').textContent = `${b.bossCfg.name}`;
+      const bossTraitTags = (b.bossCfg.traits || []).map((t) => {
+        const tt = (D.ENEMY_TRAITS || {})[t];
+        if (!tt) return '';
+        const on = t === 'enrage' ? (b.bossEnraged ? ' is-on' : '') : '';
+        return `<em class="bt-boss-trait${on}" style="--tc:${tt.color}" title="${esc(D.traitText(t, b.bossCfg))}">${esc(tt.name)}</em>`;
+      }).join('');
+      $('bt-boss-name').innerHTML = `${esc(b.bossCfg.name)}${bossTraitTags}`;
       $('bt-boss-hp-text').textContent = `${b.bossHp} / ${b.bossMaxHp}${b.bossShield > 0 ? ` (+${b.bossShield}盾)` : ''}`;
       const pct = Math.max(0, Math.min(100, (b.bossHp / b.bossMaxHp) * 100));
       const barEl = $('bt-boss-hp-bar');
@@ -4603,8 +4690,9 @@
         const dealDx = Math.round(64 - estCardX);
         const dealDy = Math.round(526 - 600);
         return `
-          <div class="v14-card v14-card-tier-${h.tier} ${inSlot ? 'in-slot' : ''} ${isPick ? 'discard-pick' : ''} ${isCappedOut ? 'pick-capped' : ''} ${isSelected ? 'selected-card' : ''} ${isNewlyDrawn ? 'card-draw-in' : ''}" data-uid="${h.uid}" style="--fan-rot:${fanRot}deg;--fan-y:${fanY}px;--card-glow:${theme.bg};--draw-delay:${drawDelay};--deal-dx:${dealDx}px;--deal-dy:${dealDy}px;z-index:${10 + idx}">
+          <div class="v14-card v14-card-tier-${h.tier} ${inSlot ? 'in-slot' : ''} ${isPick ? 'discard-pick' : ''} ${isCappedOut ? 'pick-capped' : ''} ${isSelected ? 'selected-card' : ''} ${isNewlyDrawn ? 'card-draw-in' : ''} ${b.disarmedUid === h.uid ? 'is-disarmed' : ''} ${h.isCurse ? 'is-curse' : ''}" data-uid="${h.uid}" style="--fan-rot:${fanRot}deg;--fan-y:${fanY}px;--card-glow:${theme.bg};--draw-delay:${drawDelay};--deal-dx:${dealDx}px;--deal-dy:${dealDy}px;z-index:${10 + idx}">
             ${this._unitCardInner(h, leftmostBadge)}
+            ${b.disarmedUid === h.uid ? '<span class="v14-disarm-tag">缴械</span>' : ''}
           </div>
         `;
       }).join('');
@@ -4802,7 +4890,14 @@
       let discSub = '';
       let discSubCls = 'v15-disc-quota';
       let discBadge = `${b.discardsLeft}次`;
-      if (this.pureFilterMode) {
+      if (b.discardSealed) {
+        discBtn.classList.add('no-discards');
+        discBtn.classList.remove('ready-discard');
+        discTitle = '禁换';
+        discSub = '本回合不能换牌';
+        discSubCls = 'v15-disc-quota empty';
+        discBadge = '🚫';
+      } else if (this.pureFilterMode) {
         discTitle = hasPicks ? '确认调度' : '纯调度';
         discSub = isFullPick ? `已满 ${pickCount}/${discardLimit} 张` : (hasPicks ? `已选 ${pickCount}/${discardLimit} 张` : `可选 0/${discardLimit} 张`);
         discSubCls = isFullPick ? 'v15-disc-quota full' : (hasPicks ? 'v15-disc-quota active' : 'v15-disc-quota');
@@ -6595,7 +6690,7 @@
       }
 
       // 2. Left: next encounter (Outpost or Boss) + optional Skip Outpost button
-      const nextBoss = D.getStageEncounter ? D.getStageEncounter(run.wave, nextStage) : D.getWaveBoss(run.wave);
+      const nextBoss = D.getStageEncounter ? D.getStageEncounter(run.wave, nextStage, run.encounterSeq) : D.getWaveBoss(run.wave);
       const isNextOutpost = Boolean(nextBoss.isOutpost);
       const asc = this.meta.getAscension(run.ascension || 0);
       const nextBossHp = Math.round(nextBoss.maxHp * asc.hpMult);
@@ -6610,15 +6705,32 @@
 
       const bossEl = $('boss-bounty-panel');
       bossEl.className = `camp-boss tier-${bossTier} ${isNextOutpost ? 'is-outpost' : 'is-boss'}`;
+      const traitLines = (nextBoss.traits || []).map((t) => {
+        const tt = (D.ENEMY_TRAITS || {})[t];
+        const isAffix = (nextBoss.affixes || []).includes(t) && !(nextBoss.baseTraits || []).includes(t);
+        return tt ? `<div class="camp-boss-trait${isAffix ? ' is-affix' : ''}" style="--tc:${tt.color}"><b>${esc(tt.name)}</b>${isAffix ? '<em>词缀</em>' : ''}<span>${esc(D.traitText(t, nextBoss))}</span></div>` : '';
+      }).join('');
+      const chapterBoss = isNextOutpost && D.getStageEncounter && !run.isTutorial ? D.getStageEncounter(run.wave, 'boss', run.encounterSeq) : null;
+      const canRerollBoss = !run.isTutorial && run.encounterSeq && (run.adBossRerollLeft || 0) > 0;
       bossEl.innerHTML = `
         <div class="camp-boss-eyebrow"><span>下一战 · 第 ${run.wave} 章 · ${isNextOutpost ? '前哨战' : '首领战'}${asc.lv > 0 ? ` · 进阶 ${asc.lv}` : ''}</span></div>
         <div class="camp-boss-name"><b>${esc(nextBoss.name)}</b><span>${esc(nextBoss.title || '强敌')}</span></div>
         <div class="camp-boss-hp"><i></i><b>${nextBossHp.toLocaleString()}</b><small>HP</small></div>
         <div class="camp-boss-pills">
-          <span class="camp-boss-pill trait"><small>${isNextOutpost ? '说明' : '特性'}</small><b>${richText(isNextOutpost ? '2-3回合 · 不回血' : (nextBoss.trait || '高伤重击'))}</b></span>
+          <span class="camp-boss-pill trait"><small>${isNextOutpost ? '前哨' : '特性'}</small><b>${richText(isNextOutpost ? `3回合 · 不回血${nextBoss.trait ? ' · ' + nextBoss.trait : ''}` : (nextBoss.trait || '高伤重击'))}</b></span>
           <span class="camp-boss-pill gold"><small>赏金</small><b>+${bountyGold}G</b></span>
         </div>
+        ${traitLines ? `<div class="camp-boss-traits">${traitLines}</div>` : ''}
+        ${chapterBoss ? `<div class="camp-boss-next"><small>本章首领</small><b>${esc(chapterBoss.name)}</b><span>${esc(chapterBoss.trait || '')}</span></div>` : ''}
+        ${canRerollBoss ? `<button class="camp-boss-reroll" id="btn-boss-reroll" type="button">▶ 看广告 · 换掉本章首领</button>` : ''}
       `;
+      const rerollBtn = $('btn-boss-reroll');
+      if (rerollBtn) {
+        rerollBtn.onclick = (ev) => {
+          ev.stopPropagation();
+          this.rerollChapterBoss();
+        };
+      }
       bossEl.onclick = () => {
         if (this.tavernShopStage) this.tavernShopStage.triggerBossRoar();
         if (this.audio && this.audio.playSlash) this.audio.playSlash();
@@ -7061,6 +7173,22 @@
         return;
       }
       this.startWaveBattle(this.run.wave, this.run.stage || 'boss');
+    }
+
+    // 广告位：每局一次，同段重抽本章首领（换考题，不加快解锁）
+    rerollChapterBoss() {
+      const run = this.run;
+      if (!run || run.isTutorial || !run.encounterSeq || (run.adBossRerollLeft || 0) <= 0) return;
+      const before = D.getStageEncounter(run.wave, 'boss', run.encounterSeq);
+      this.playRewardedAd(`换掉本章首领【${before.name}】`, () => {
+        const pick = D.rerollSeqBoss(run.encounterSeq, run.wave);
+        if (!pick) { this.toast('这一段已经没有别的首领可换了'); return; }
+        run.adBossRerollLeft -= 1;
+        if (L) L.onAdReward(run, 'ad_boss_reroll', { phase: 'shop', wave: run.wave, round: null, detail: { from: before.id, to: pick.id } });
+        this.meta.saveActiveRun(run);
+        this.toast(`本章首领换成了【${pick.name}】`);
+        this.renderShop();
+      });
     }
 
     skipOutpost() {
