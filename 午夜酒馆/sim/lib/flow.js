@@ -29,11 +29,23 @@ class SimRun {
     return this.G.HEROES.find((h) => h.id === id) || this.G.HEROES[0];
   }
 
+  // ---- 镜像 v14Main.refreshEffectiveHero（主将 + 已选进化）----
+  refreshEffectiveHero() {
+    const M = this.G.META;
+    const baseHero = this.getHero(this.run.hero.id);
+    const evos = Array.isArray(this.run.heroEvolutions) ? this.run.heroEvolutions : [];
+    const eff = M.buildEffectiveHero(baseHero, evos);
+    this.run.hero = eff;
+    this.run.maxRelicSlots = 5 + (eff.extraRelicSlots || 0);
+    this.run.squadMaxHp = Math.max(40, this.D.SQUAD_MAX_HP + (eff.maxHpBonus || 0));
+    return eff;
+  }
+
   // ---- 镜像 v14Main.startNewRun ----
   startNewRun() {
     const { D } = this;
     const cfg = this.cfg;
-    const hero = this.getHero(cfg.heroId || 'hero_01');
+    const hero = this.G.META.buildEffectiveHero(this.getHero(cfg.heroId || 'hero_01'), []);
     const themes = cfg.themes;
     const activeRelicPool = D.getActiveRelics(themes);
     const startRelics = [];
@@ -45,6 +57,7 @@ class SimRun {
     const asc = this.getAscension(cfg.ascension || 0);
     this.run = {
       hero,
+      heroEvolutions: [],
       ascension: asc.lv,
       activeThemes: themes,
       wave: 1,
@@ -88,14 +101,15 @@ class SimRun {
       heavyDmg: Math.round(rawBoss.heavyDmg * asc.dmgMult),
       ultDmg: Math.round(rawBoss.ultDmg * asc.dmgMult)
     };
-    const hero = this.run.hero;
+    const hero = this.refreshEffectiveHero();
+    const evoFx = hero.evoFx || {};
     const extraDiscards = Math.round(this.E.relicMod(this.run.relics, '换牌次数')) + (hero.extraDiscards || 0) + (asc.discardDelta || 0);
     const drawPile = this.G.shuffle(this.run.roster);
     const maxHp = Math.max(40, D.SQUAD_MAX_HP + (hero.maxHpBonus || 0));
     if (typeof this.run.squadHp !== 'number' || this.run.squadHp <= 0) this.run.squadHp = maxHp;
     this.run.squadHp = Math.min(maxHp, this.run.squadHp);
     this.run.squadMaxHp = maxHp;
-    const baseHandLimit = Math.max(4, D.HAND_SIZE + (asc.handDelta || 0));
+    const baseHandLimit = Math.max(4, D.HAND_SIZE + (asc.handDelta || 0) + (evoFx.handLimitBonus || 0));
     this.battle = {
       wave,
       round: 1,
@@ -121,7 +135,11 @@ class SimRun {
       waveImmortalBuff: false,
       waveGambleWins: 0,
       waveJackpotActive: false,
-      bossVuln: false,
+      waveFreeDiscardUsed: false,
+      waveFirstDiscardHealUsed: false,
+      waveSoloDoubleUsed: false,
+      wavePoisonDetonateUsed: false,
+      bossVuln: Boolean(evoFx.startBossVuln),
       bossStunned: false,
       bossCharging: false,
       bossThorns: false,
@@ -163,6 +181,13 @@ class SimRun {
     b.slots = [null, null, null];
     this.prepareBossIntent();
     this.drawToHandSize();
+    const extraDraw = (b.round >= 2 && b.heroPassive && b.heroPassive.evoFx && b.heroPassive.evoFx.extraDrawPerPlay) || 0;
+    if (extraDraw > 0) {
+      const origLimit = b.handLimit;
+      b.handLimit = origLimit + extraDraw;
+      this.drawToHandSize();
+      b.handLimit = origLimit;
+    }
     this.E.onRoundStart(b);
   }
 
@@ -176,7 +201,14 @@ class SimRun {
     b.hand = b.hand.filter((h) => !picked.has(h.uid));
     b.slots = b.slots.map((s) => (s && picked.has(s.uid) ? null : s));
     const remainingHand = b.hand.slice();
-    b.discardsLeft -= 1;
+    const evoFx = (b.heroPassive && b.heroPassive.evoFx) || {};
+    if (evoFx.freeFirstDiscard && !b.waveFreeDiscardUsed) b.waveFreeDiscardUsed = true;
+    else b.discardsLeft -= 1;
+    if (evoFx.firstDiscardHeal && !b.waveFirstDiscardHealUsed) {
+      b.waveFirstDiscardHealUsed = true;
+      b.squadHp = Math.min(b.squadMaxHp, b.squadHp + evoFx.firstDiscardHeal);
+      this.run.squadHp = b.squadHp;
+    }
     const hpBefore = b.bossHp;
     this.E.onDiscard(b, discarded, remainingHand);
     b.discardPile.push(...discarded);
@@ -270,7 +302,8 @@ class SimRun {
       const roundBonus = Math.max(0, b.maxRounds - b.round);
       const totalEarn = baseReward + interest + roundBonus + fxWaveGold;
       this.run.gold += totalEarn;
-      const restHeal = Math.round(b.squadMaxHp * D.WAVE_CLEAR_HEAL_PCT);
+      const restPct = D.WAVE_CLEAR_HEAL_PCT + ((this.run.hero.evoFx && this.run.hero.evoFx.extraRestHealPct) || 0);
+      const restHeal = Math.round(b.squadMaxHp * restPct);
       this.run.squadHp = Math.min(b.squadMaxHp, Math.max(1, b.squadHp) + restHeal);
       this.run.squadMaxHp = b.squadMaxHp;
       ws.goldEarned = totalEarn;
@@ -291,7 +324,9 @@ class SimRun {
   openShop() {
     this.run.phase = 'shop';
     const asc = this.getAscension(this.run.ascension || 0);
-    this.shop = { rerollCost: asc.rerollCost || 3, relicOffers: [], packSold: {} };
+    const effHero = this.refreshEffectiveHero();
+    const freeFirst = Boolean(effHero.evoFx && effHero.evoFx.freeFirstReroll);
+    this.shop = { rerollCost: asc.rerollCost || 3, freeRerollLeft: freeFirst ? 1 : 0, relicOffers: [], packSold: {} };
     this.rollShopOffers(false);
   }
 
@@ -301,8 +336,10 @@ class SimRun {
   }
 
   rerollShop() {
-    if (this.run.gold < this.shop.rerollCost) return false;
-    this.spendGold(this.shop.rerollCost);
+    const isFree = this.shop.freeRerollLeft > 0;
+    if (!isFree && this.run.gold < this.shop.rerollCost) return false;
+    if (isFree) this.shop.freeRerollLeft -= 1;
+    else this.spendGold(this.shop.rerollCost);
     this.rollShopOffers(false);
     return true;
   }
@@ -314,14 +351,22 @@ class SimRun {
     return true;
   }
 
+  relicCost(tpl) {
+    const disc = (this.run.hero && this.run.hero.firstRelicDiscount) || 0;
+    if (!disc || (this.shop && this.shop.firstRelicBought)) return tpl.cost || 0;
+    return Math.max(1, (tpl.cost || 0) - disc);
+  }
+
   buyRelicOffer(idx) {
     const offer = this.shop.relicOffers[idx];
     if (!offer || offer.sold) return false;
     if (this.run.relics.length >= this.run.maxRelicSlots) return false;
-    if (this.run.gold < offer.tpl.cost) return false;
-    this.spendGold(offer.tpl.cost);
+    const price = this.relicCost(offer.tpl);
+    if (this.run.gold < price) return false;
+    this.spendGold(price);
     this.run.relics.push(this.D.makeRelicInstance(offer.tpl));
     offer.sold = true;
+    this.shop.firstRelicBought = true;
     return true;
   }
 
@@ -389,6 +434,53 @@ class SimRun {
     return true;
   }
 
+  // ---- 镜像 v14Main.openHeroEvolutionModal（第 3 / 6 波后进化，只保留数值部分）----
+  // cfg.forceEvo = { 2: 选项, 3: 选项 }，选项可以是进化 id、'none'（跳过）、'exclusive'、'general'。
+  // 强制的通用进化 id 即使这次没被抽到也照样生效（扫描用）；没强制时交给 AI 在两个选项里挑。
+  heroEvolutionStep(stage, ai) {
+    const M = this.G.META;
+    const pickedIds = (this.run.heroEvolutions || []).map((e) => e.id);
+    const pack = M.pickHeroEvolutionOptions(this.run.hero.id, stage, pickedIds);
+    const forced = this.cfg.forceEvo && this.cfg.forceEvo[stage];
+    let chosen;
+    if (forced === 'none') chosen = null;
+    else if (forced === 'exclusive') chosen = pack.options.find((o) => o.kind === 'exclusive');
+    else if (forced === 'general') chosen = pack.options.find((o) => o.kind === 'general');
+    else if (forced) {
+      chosen = pack.options.find((o) => o.id === forced) || M.GENERAL_EVOLUTIONS.find((g) => g.id === forced);
+      if (!chosen) {
+        for (const h of Object.values(M.HERO_EVOLUTIONS)) if (h.w3.id === forced) chosen = h.w3; else if (h.w6.id === forced) chosen = h.w6;
+      }
+      if (!chosen) throw new Error('未知进化 ' + forced);
+    } else chosen = ai.chooseEvolution ? ai.chooseEvolution(this, pack.options, stage) : pack.options[0];
+    (this.evoLog = this.evoLog || []).push({ stage, offered: pack.options.map((o) => o.id), chosen: chosen ? chosen.id : null });
+    if (!chosen) return;
+    this.run.heroEvolutions = [...(this.run.heroEvolutions || []), chosen];
+    const f = chosen.fx || {};
+    if (f.immediateGold) this.run.gold += f.immediateGold;
+    if (f.immediateAllSlotsUp) {
+      const sl = this.run.slotLevels;
+      sl.slot1 += f.immediateAllSlotsUp;
+      sl.slot2 += f.immediateAllSlotsUp;
+      sl.slot3 += f.immediateAllSlotsUp;
+      sl.hand += f.immediateAllSlotsUp;
+    }
+    this.refreshEffectiveHero();
+    if (f.immediateHeal) {
+      this.run.squadHp = Math.min(this.run.squadMaxHp, (this.run.squadHp || this.run.squadMaxHp) + f.immediateHeal);
+    }
+    if (f.grantHighRelic) {
+      const pool = this.D.getActiveRelics(this.run.activeThemes || []).filter((r) => (r.tier === 'S' || r.tier === 'SSS') && !this.run.relics.some((o) => o.id === r.id));
+      if (this.run.relics.length < (this.run.maxRelicSlots || 5) && pool.length > 0) {
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        this.run.relics.push(this.D.makeRelicInstance(pick));
+      } else {
+        this.run.gold += 14;
+        (this.run.roster || []).forEach((h) => { h.atk += 12; });
+      }
+    }
+  }
+
   // ---- 整局 ----
   play(ai) {
     this.waveStats = [];
@@ -409,6 +501,10 @@ class SimRun {
       if (st === 'lose') { result = 'lose'; break; }
       if (st === 'cleared') { result = 'win'; break; }
       if (this.cfg.stopAfterWave && this.run.totalKills >= this.cfg.stopAfterWave) { result = 'partial'; break; }
+      // 镜像 v14Main：第 3 / 6 波打完（且不是最后一波）先进化，再进商店
+      const clearedWave = this.run.wave - 1;
+      const evoStage = clearedWave === 3 ? 2 : clearedWave === 6 ? 3 : 0;
+      if (evoStage && !this.cfg.noEvo) this.heroEvolutionStep(evoStage, ai);
       this.openShop();
       ai.doShop(this);
     }
@@ -431,7 +527,8 @@ class SimRun {
       relics: run.relics.map((r) => r.id),
       slotLevels: { ...run.slotLevels },
       waves: this.waveStats,
-      picks: this.pickLog || []
+      picks: this.pickLog || [],
+      evos: this.evoLog || []
     };
   }
 }

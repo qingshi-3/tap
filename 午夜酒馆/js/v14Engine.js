@@ -60,12 +60,14 @@
     return {
       addShield(n, label) {
         if (!(n > 0)) return;
+        if (bv.burst > 1) n = Math.round(n * bv.burst);
         st.squadShield = (st.squadShield || 0) + n;
         pushEv(bv, { type: 'shield_gain', amount: n, total: st.squadShield, label: label || '' });
         FX().fire(bv, '获得护盾', { stacks: n });
       },
       addPoison(n) {
         if (!(n > 0)) return;
+        if (bv.burst > 1) n = Math.round(n * bv.burst);
         st.bossPoison = (st.bossPoison || 0) + n;
         FX().fire(bv, '施毒', { stacks: n });
         pushEv(bv, { type: 'poison_apply', stacks: n, total: st.bossPoison });
@@ -192,6 +194,7 @@
       pushEv(bv, { type: 'gold_gain', amount: 2, heroUid: hero.uid });
     }
     if (hero.glassBlade) heroMult *= 2.0;
+    if (bv.burst > 1) heroMult *= bv.burst; // 主将01「整备一击」：本手所有出手效果 ×N
 
     // --- 主将被动与进化（主将系统仍是代码规则）---
     const hp = state.heroPassive;
@@ -378,6 +381,7 @@
     const bv = makeBV(workState, workSlots, workHand, isDryRun ? null : roster, events, isDryRun);
     bv.evoProcs = new Set();
     bv.hitIndex = 0;
+    bv.burst = handBurstMult(workState);
     let safetyCap = 0;
 
     const fireRetrig = () => FX().fire(bv, '再动', {});
@@ -438,6 +442,9 @@
       if (ui.retrigLeft && i > 0 && workSlots[i - 1]) links.push(`${i + 1}号复读 → ${i}号再出手`);
       if (ui.follow && i > 0 && workSlots[i - 1]) links.push(`${i}号出手 → ${i + 1}号跟打`);
       if (ui.emptyScale && emptySlots > 0) links.push(`${i + 1}号孤狼：空 ${emptySlots} 位`);
+    }
+    if (workState.heroPassive && workState.heroPassive.emptySlotHandStrikes && emptySlots > 0 && workHand.length > 0) {
+      links.push(`主将孤狼：空 ${emptySlots} 位 → 手牌追打 ×${Math.min(emptySlots, workHand.length)}`);
     }
     const totalPendingKnives = (workState.pendingKnives || []).reduce((s, pk) => s + pk.shots, 0);
     if (totalPendingKnives > 0) links.push(`🗡 蓄势飞刀 ×${totalPendingKnives} → 随首击齐射`);
@@ -540,6 +547,19 @@
       }
     }
 
+    // --- 主将05 孤狼：每个空出战位，由手牌中攻击最高的队员从场下追打 1 次 ---
+    const hpWolf = workState.heroPassive;
+    if (hpWolf && hpWolf.emptySlotHandStrikes && emptySlots > 0 && workHand.length > 0) {
+      const emptyIdx = [0, 1, 2].filter((k) => !workSlots[k]);
+      const pool = workHand.filter((h) => !FX().unitHasMod(h, '不攻击'))
+        .sort((x, y) => (y.atk || 0) - (x.atk || 0))
+        .slice(0, Math.min(emptySlots, hpWolf.emptySlotHandStrikes * emptySlots));
+      pool.forEach((h, k) => {
+        if (workState.bossHp <= 0 && !isDryRun) return;
+        bv.api.ghostStrike(h, emptyIdx[k] != null ? emptyIdx[k] : 2);
+      });
+    }
+
     // --- 主循环后 ---
     bv.strike = afterCtx(bv, 2, null);
     FX().fire(bv, '主循环后', {});
@@ -563,6 +583,12 @@
     }
     FX().fire(bv, '手末', {});
 
+    // 整备一击：真正出手后消耗本波次数
+    if (!isDryRun && bv.burst > 1) {
+      workState.burstArmed = false;
+      workState.waveBurstUsed = (workState.waveBurstUsed || 0) + 1;
+    }
+
     const willDirectKill = workState.bossHp <= 0;
     const poisonEndDmg = willDirectKill ? 0 : calcEndPoison(bv);
     const willPoisonKill = !willDirectKill && poisonEndDmg >= workState.bossHp;
@@ -580,8 +606,19 @@
       devouredUids,
       savedBySubUids,
       evoProcs: Array.from(bv.evoProcs),
+      burstMult: bv.burst,
       events
     };
+  }
+
+  // 主将01「整备一击」：已蓄势且本波还有次数时，返回本手倍率，否则 1
+  function burstChargesLeft(state) {
+    const hp = state && state.heroPassive;
+    if (!hp || !(hp.handBurstMult > 1)) return 0;
+    return Math.max(0, (hp.burstPerWave || 1) - (state.waveBurstUsed || 0));
+  }
+  function handBurstMult(state) {
+    return state && state.burstArmed && burstChargesLeft(state) > 0 ? state.heroPassive.handBurstMult : 1;
   }
 
   function calcEndPoison(bv) {
@@ -730,6 +767,7 @@
     triggerExhaustHooks,
     onShopSpend,
     onWaveClear,
-    countThemeSources
+    countThemeSources,
+    burstChargesLeft
   };
 })();

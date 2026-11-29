@@ -889,6 +889,7 @@
 
       $('btn-bt-discard').onclick = () => this.handleDiscardButton();
       $('btn-bt-strike').onclick = () => this.handleStrikeButton();
+      if ($('btn-hero-burst')) $('btn-hero-burst').onclick = () => this.toggleHeroBurst();
 
       if ($('btn-shop-preview')) $('btn-shop-preview').onclick = () => this.previewStudio && this.previewStudio.open('scene');
       $('btn-hands-open').onclick = () => this.openCodexModal('codex');
@@ -3452,6 +3453,37 @@
       this.syncBattleUI();
     }
 
+    // 主将01「整备一击」：蓄势 / 取消，真正出手时由引擎消耗次数
+    toggleHeroBurst() {
+      const b = this.battle;
+      if (this.busy || !b || !E.burstChargesLeft || E.burstChargesLeft(b) <= 0) return;
+      b.burstArmed = !b.burstArmed;
+      if (b.burstArmed) { this.pulseHeroMedallion(); if (this.audio && this.audio.playPickup) this.audio.playPickup(); }
+      this.syncBattleUI();
+    }
+
+    renderHeroBurstButton(b) {
+      const btn = $('btn-hero-burst');
+      if (!btn) return;
+      const hp = b && b.heroPassive;
+      const hasSkill = Boolean(hp && hp.handBurstMult > 1) && !(this.run && this.run.isTutorial && b.wave === 1);
+      btn.classList.toggle('hidden', !hasSkill);
+      if (!hasSkill) return;
+      const left = E.burstChargesLeft(b);
+      const armed = Boolean(b.burstArmed) && left > 0;
+      const mult = `×${hp.handBurstMult}`;
+      btn.disabled = left <= 0;
+      btn.classList.toggle('is-armed', armed);
+      btn.classList.toggle('is-spent', left <= 0);
+      btn.setAttribute('aria-pressed', armed ? 'true' : 'false');
+      btn.title = '整备一击：下一手所有出手效果（伤害、护盾、剧毒）' + mult + '，每波 1 次';
+      btn.innerHTML = left <= 0
+        ? `<b>整备一击</b><small>本波已用</small>`
+        : armed
+          ? `<b>已整备 ${mult}</b><small>点击取消</small>`
+          : `<b>整备一击 ${mult}</b><small>本波 ${left} 次</small>`;
+    }
+
     async handleStrikeButton() {
       if (this.busy) return;
       const b = this.battle;
@@ -3475,9 +3507,10 @@
 
       const prevPeakHit = this.run.peakHit || 0;
       const strikeRes = E.executeStrike(b, slotted, remainingHand, this.run.roster);
-      if (strikeRes.evoProcs && strikeRes.evoProcs.length > 0) {
-        this.flashHeroEvoProc(strikeRes.evoProcs);
-      }
+      const procTags = (strikeRes.evoProcs || []).slice();
+      if (strikeRes.burstMult > 1) procTags.unshift(`整备一击 ×${strikeRes.burstMult}`);
+      if (procTags.length > 0) this.flashHeroEvoProc(procTags);
+      this.renderHeroBurstButton(b);
       const isLethalKill = strikeRes.directDmg >= preStrikeSnap.bossHp + preStrikeSnap.bossShield;
       const isNewPeakBurst = strikeRes.directDmg >= 650 && strikeRes.directDmg > prevPeakHit;
       if (!isLethalKill) {
@@ -4374,6 +4407,7 @@
 
       const remainingHand = this.getRemainingHand();
       const fc = E.forecast(b, b.slots, remainingHand);
+      this.renderHeroBurstButton(b);
       if (this.battleStage.syncSynergyLinks) this.battleStage.syncSynergyLinks(fc.links);
       const fcCore = $('fc-core-content');
       const hasAnyActive = b.slots.some(Boolean);
@@ -4396,6 +4430,7 @@
             ${fc.shieldTotal > 0 ? `<span class="v14-fc-pill shield">${pxIcon('shield')} ${fc.shieldTotal}</span>` : ''}
             <span class="v14-fc-pill hits ${hitBumpCls}"><span class="fc-bolt-ico">${pxIcon('hit')}</span> ${fc.hits}段</span>
             ${fc.willBreak ? `<span class="v14-fc-pill break">可破招</span>` : ''}
+            ${fc.burstMult > 1 ? `<span class="v14-fc-pill burst">整备 ×${fc.burstMult}</span>` : ''}
           </div>
         `;
         // Smooth elastic number roll when forecast damage changes
@@ -5053,6 +5088,13 @@
       if (notes.length > 0) this.toast(`✦ ${notes.join(' · ')}`);
     }
 
+    // 主将09：每家店第一件秘宝折扣（最低 1G）
+    relicCost(tpl) {
+      const disc = (this.run && this.run.hero && this.run.hero.firstRelicDiscount) || 0;
+      if (!disc || (this.shop && this.shop.firstRelicBought)) return tpl.cost || 0;
+      return Math.max(1, (tpl.cost || 0) - disc);
+    }
+
     buyRelicOffer(idx) {
       const offer = this.shop.relicOffers[idx];
       if (!offer || offer.sold) return;
@@ -5060,14 +5102,16 @@
         this.toast(`秘宝栏已满 (${this.run.maxRelicSlots}件)，可先点击顶部秘宝出售`);
         return;
       }
-      if (this.run.gold < offer.tpl.cost) {
-        this.toast(`金币不足（需 ${offer.tpl.cost}G）`);
+      const price = this.relicCost(offer.tpl);
+      if (this.run.gold < price) {
+        this.toast(`金币不足（需 ${price}G）`);
         return;
       }
       this.closeShopInspector();
-      this.spendGold(offer.tpl.cost);
+      this.spendGold(price);
       this.run.relics.push(D.makeRelicInstance(offer.tpl));
       offer.sold = true;
+      this.shop.firstRelicBought = true;
       this.audio.playPickup();
       if (this.tavernShopStage) this.tavernShopStage.triggerCelebrate('#ffd966');
       this.renderShop();
@@ -5992,7 +6036,7 @@
       rRow.innerHTML = this.shop.relicOffers.map((o, idx) => {
         const thKey = o.tpl.theme || 'core';
         const th = D.THEMES[thKey] || D.THEMES.core;
-        const canAfford = run.gold >= o.tpl.cost;
+        const canAfford = run.gold >= this.relicCost(o.tpl);
         let src = '';
         if (o.tpl.requiresSource) {
           const cnt = E.countThemeSources(run.roster, run.hero, o.tpl.requiresSource);
@@ -6014,7 +6058,7 @@
               <span class="relic-name">${esc(this._plainName(o.tpl.name))}</span>
               <span class="relic-perk"><span class="v14-perk-flow">${richText(String(o.tpl.desc || o.tpl.short || ''))}</span></span>
               <span class="relic-foot">
-                <span class="camp-slot-cta ${o.sold ? 'sold' : canAfford ? '' : 'short'}">${o.sold ? '已购' : `${pxIcon('gold')}<b>${o.tpl.cost}</b>`}</span>
+                <span class="camp-slot-cta ${o.sold ? 'sold' : canAfford ? '' : 'short'}">${o.sold ? '已购' : `${pxIcon('gold')}<b>${this.relicCost(o.tpl)}</b>`}</span>
               </span>
             </span>
           </button>
@@ -6030,7 +6074,7 @@
           if (!offer || offer.sold) return;
           const th = D.THEMES[offer.tpl.theme] || D.THEMES.core;
           const rackFull = run.relics.length >= run.maxRelicSlots;
-          const afford = run.gold >= offer.tpl.cost;
+          const afford = run.gold >= this.relicCost(offer.tpl);
           let extraHtml = '';
           if (offer.tpl.requiresSource) {
             const cnt = E.countThemeSources(run.roster, run.hero, offer.tpl.requiresSource);
@@ -6044,12 +6088,12 @@
             iconHtml: this.renderSafeIconImg(offer.tpl.icon, offer.tpl.theme || 'core', 'sdp-icon-img'),
             badgesHtml: `<span class="v14-tier tier-${offer.tpl.tier}">${offer.tpl.tier}</span><span class="v152-theme-chip" style="color:${th.color};border-color:${th.color}66;background:${th.bg}">${th.short}</span>`,
             title: this._plainName(offer.tpl.name),
-            cost: offer.tpl.cost,
+            cost: this.relicCost(offer.tpl),
             desc: offer.tpl.desc,
             extraHtml,
             canConfirm: !rackFull && afford,
             confirmLabel: '确认购入',
-            disabledReason: rackFull ? `秘宝栏已满 (${run.relics.length}/${run.maxRelicSlots})` : `金币不足 · 需 ${offer.tpl.cost}G`,
+            disabledReason: rackFull ? `秘宝栏已满 (${run.relics.length}/${run.maxRelicSlots})` : `金币不足 · 需 ${this.relicCost(offer.tpl)}G`,
             onConfirm: () => this.buyRelicOffer(idx)
           });
         };

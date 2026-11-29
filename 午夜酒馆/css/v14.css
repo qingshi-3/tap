@@ -12038,3 +12038,55 @@ button, input, select, textarea, optgroup, option {
 }
 .v20-dnf-cutin.playing.style-eclipse .v20-dnf-char-wrap  { animation: v20-dnf-char-eclipse 1.12s cubic-bezier(0.12, 0.92, 0.2, 1) forwards; }
 .v20-dnf-cutin.playing.style-eclipse .v20-dnf-ghost-wrap { animation: v20-dnf-ghost-eclipse 1.12s cubic-bezier(0.12, 0.92, 0.2, 1) forwards; }
+
+/* ── 主将01「整备一击」：预估栏右侧，与左侧抽牌/弃牌对称 ── */
+#bt-forecast-bar .hero-burst-btn {
+  position: absolute;
+  right: 34px;
+  top: 400px;
+  z-index: 32;
+  pointer-events: auto;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 112px;
+  padding: 4px 10px 5px;
+  border-radius: 4px;
+  border: 1.5px solid rgba(255, 217, 102, 0.75);
+  background: linear-gradient(180deg, rgba(120, 30, 48, 0.92), rgba(58, 12, 26, 0.94));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 240, 190, 0.25);
+  color: #ffe9a8;
+  cursor: pointer;
+  font-family: inherit;
+  text-shadow: -1px -1px 0 #12060c, 1px -1px 0 #12060c, -1px 1px 0 #12060c, 1px 1px 0 #12060c;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+}
+#bt-forecast-bar .hero-burst-btn.hidden { display: none; }
+#bt-forecast-bar .hero-burst-btn b { font-size: 14px; font-weight: 900; letter-spacing: 0.5px; line-height: 1.1; }
+#bt-forecast-bar .hero-burst-btn small { font-size: 11px; font-weight: 800; color: #f2c9d2; line-height: 1.1; }
+#bt-forecast-bar .hero-burst-btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.12); }
+#bt-forecast-bar .hero-burst-btn.is-armed {
+  border-color: #fff4b8;
+  background: linear-gradient(180deg, #e0a52a, #9c4a12);
+  color: #fffbe8;
+  box-shadow: 0 0 0 2px rgba(255, 217, 102, 0.35), 0 0 16px rgba(255, 196, 70, 0.75);
+  animation: hero-burst-armed 1.1s ease-in-out infinite;
+}
+#bt-forecast-bar .hero-burst-btn.is-armed small { color: #fff1c4; }
+#bt-forecast-bar .hero-burst-btn.is-spent {
+  cursor: default;
+  border-color: rgba(180, 180, 200, 0.35);
+  background: rgba(30, 28, 40, 0.85);
+  color: #9b98a8;
+  box-shadow: none;
+}
+#bt-forecast-bar .hero-burst-btn.is-spent small { color: #7d7a8a; }
+@keyframes hero-burst-armed {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(255, 217, 102, 0.35), 0 0 12px rgba(255, 196, 70, 0.55); }
+  50% { box-shadow: 0 0 0 2px rgba(255, 217, 102, 0.55), 0 0 22px rgba(255, 196, 70, 0.95); }
+}
+#bt-forecast-bar .v14-fc-pill.burst { color: #ffc24a !important; }
+@media (prefers-reduced-motion: reduce) {
+  #bt-forecast-bar .hero-burst-btn.is-armed { animation: none; }
+}

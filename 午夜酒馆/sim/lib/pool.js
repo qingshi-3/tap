@@ -9,7 +9,7 @@ function compact(r) {
   return {
     won: r.won, partial: r.partial, wavesCleared: r.wavesCleared, deathWave: r.deathWave, revivesUsed: r.revivesUsed,
     peakHit: r.peakHit, gold: r.gold, hero: r.hero, themes: r.themes, roster: r.roster, relics: r.relics,
-    slotLevels: r.slotLevels, picks: r.picks,
+    slotLevels: r.slotLevels, picks: r.picks, evos: r.evos,
     waves: r.waves.map((w) => ({
       wave: w.wave, won: w.won, rounds: w.rounds, hpStart: w.hpStart, hpEnd: w.hpEnd, hpLost: w.hpLost,
       shieldBlocked: w.shieldBlocked, berserkRounds: w.berserkRounds, ultTaken: w.ultTaken, breaks: w.breaks,

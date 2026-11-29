@@ -30,6 +30,10 @@ function baseCfg(args) {
   let overrides = loadOverridesFile(args.override);
   const aiParams = args.ai ? JSON.parse(fs.readFileSync(path.resolve(args.ai), 'utf8')) : {};
   if (args.level) aiParams.level = args.level;
+  if (args['evo-policy']) aiParams.evoPolicy = args['evo-policy'];
+  // --evo 2:evo_h07_w3,3:none   强制第 3 波后 / 第 6 波后的进化选择
+  const forceEvo = {};
+  for (const kv of list(args.evo)) { const [st, id] = kv.split(':'); forceEvo[st] = id; }
   return {
     heroId: args.hero || 'hero_01',
     ascension: Number(args.asc || 0),
@@ -38,6 +42,8 @@ function baseCfg(args) {
     forceCards: list(args['force-card']),
     forceRelics: list(args['force-relic']),
     banCards: list(args['ban-card']),
+    forceEvo: Object.keys(forceEvo).length ? forceEvo : undefined,
+    noEvo: Boolean(args['no-evo']),
     overrides,
     aiParams
   };
@@ -102,6 +108,9 @@ function cfgLabel(cfg) {
   const bits = [(cfg.aiParams && cfg.aiParams.level === 'novice') ? '新手AI' : '老手AI', `英雄 ${cfg.heroId}`, `进阶 ${cfg.ascension}`, `流派 ${t}`, cfg.ads ? '含广告复活' : '零广告'];
   if (cfg.forceCards.length) bits.push('强制带卡 ' + cfg.forceCards.join(','));
   if (cfg.forceRelics.length) bits.push('强制秘宝 ' + cfg.forceRelics.join(','));
+  if (cfg.noEvo) bits.push('不进化');
+  else if (cfg.forceEvo) bits.push('进化 ' + Object.entries(cfg.forceEvo).map(([k, v]) => `${k}阶:${v}`).join(','));
+  else bits.push('进化 AI:' + ((cfg.aiParams && cfg.aiParams.evoPolicy) || 'value'));
   return bits.join(' · ');
 }
 
@@ -164,6 +173,7 @@ async function cmdRun(args) {
 
 async function cmdScan(args) {
   const what = args._[1] || 'cards';
+  if (what === 'evos') return cmdScanEvos(args);
   const cfg0 = baseCfg(args);
   const runs = Number(args.runs || 300);
   const seed = Number(args.seed || 1);
@@ -173,7 +183,7 @@ async function cmdScan(args) {
   const t0 = Date.now();
   const baseCache = new Map();
   const baseline = async (cfg) => {
-    const key = JSON.stringify([cfg.themes, cfg.heroId, cfg.ascension, cfg.stopAfterWave || 0, cfg.overrides || null]);
+    const key = JSON.stringify([cfg.themes, cfg.heroId, cfg.ascension, cfg.stopAfterWave || 0, cfg.overrides || null, cfg.forceEvo || null, cfg.noEvo || false]);
     if (!baseCache.has(key)) baseCache.set(key, await pool.run(cfg, runs, seed));
     return baseCache.get(key);
   };
@@ -262,6 +272,97 @@ async function cmdScan(args) {
   }
   console.log(`耗时 ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   saveReport('scan-' + what, md, { cfg: { ...cfg0, overrides: cfg0.overrides || null }, runs, rows });
+}
+
+// ---- 进化扫描：每个进化选项单独生效、另一阶跳过，和两阶都跳过比 ----
+// 点数 = 多打波数 ÷ 「全队伤害 +10%（全程）」多打的波数（同批种子现场校准）。
+// Ⅲ阶只影响打到第 7 波的局，另给「到达后」点数 = 点数 ÷ 到达率，方便和Ⅱ阶比单次手感。
+async function cmdScanEvos(args) {
+  const cfg0 = baseCfg(args);
+  const runs = Number(args.runs || 400);
+  const seed = Number(args.seed || 1);
+  const pool = makePool(args);
+  const G = loadGame({ overrides: cfg0.overrides });
+  const M = G.META;
+  const t0 = Date.now();
+  const heroes = (list(args.heroes).length ? list(args.heroes) : G.HEROES.map((h) => h.id));
+  const stages = list(args.stages).length ? list(args.stages).map(Number) : [2, 3];
+  const genHero = args['gen-hero'] || 'hero_01';
+  const skipGen = Boolean(args['no-gen']);
+  const none = { 2: 'none', 3: 'none' };
+
+  const jobs = [];
+  const baseOf = {};
+  const need = new Set([...heroes, ...(skipGen ? [] : [genHero])]);
+  for (const h of need) baseOf[h] = { label: `${h} 不进化`, cfg: { ...cfg0, heroId: h, forceEvo: none } };
+  const cal = { label: '校准：全队伤害 +10%', cfg: { ...cfg0, heroId: genHero, forceEvo: none, overrides: mergeOverrides(cfg0.overrides, { bossHpMult: 1 / 1.1 }) } };
+  const items = [];
+  for (const h of heroes) {
+    const e = M.HERO_EVOLUTIONS[h];
+    if (!e) continue;
+    for (const st of stages) {
+      const evo = st === 2 ? e.w3 : e.w6;
+      items.push({ hero: h, stage: st, kind: '专属', id: evo.id, name: evo.name, cfg: { ...cfg0, heroId: h, forceEvo: { ...none, [st]: evo.id } } });
+    }
+  }
+  if (!skipGen) {
+    for (const g of M.GENERAL_EVOLUTIONS) for (const st of stages) {
+      items.push({ hero: genHero, stage: st, kind: '通用', id: g.id, name: g.name, cfg: { ...cfg0, heroId: genHero, forceEvo: { ...none, [st]: g.id } } });
+    }
+  }
+  const res = {};
+  const total = Object.keys(baseOf).length + 1 + items.length;
+  let k = 0;
+  const go = async (label, cfg) => { k++; process.stderr.write(`\r扫描进化 ${k}/${total} ${label}            `); return pool.run(cfg, runs, seed); };
+  for (const [h, b] of Object.entries(baseOf)) res['base:' + h] = await go(b.label, b.cfg);
+  const calRes = await go(cal.label, cal.cfg);
+  const unit = pairedDelta(calRes, res['base:' + genHero]).dWaves;
+  const rows = [];
+  for (const it of items) {
+    const A = await go(it.id, it.cfg);
+    const B = res['base:' + it.hero];
+    const pd = pairedDelta(A, B);
+    // 进化发生前各局完全一样，到达率用基线算
+    const reach = S.avg(B.filter((r) => !r.error).map((r) => r.wavesCleared >= (it.stage === 2 ? 3 : 6) ? 1 : 0));
+    const sdw = Math.sqrt(S.avg(A.map((r, i) => (r.wavesCleared - B[i].wavesCleared - pd.dWaves) ** 2)) / Math.max(1, A.length));
+    rows.push({ hero: it.hero, stage: it.stage, kind: it.kind, id: it.id, name: it.name, dWaves: pd.dWaves, seWaves: sdw, pts: pd.dWaves / unit, ptsSe: sdw / unit, ptsReached: reach > 0 ? pd.dWaves / unit / reach : 0, dClear: pd.delta, seClear: pd.se, reach, clearA: S.summarize(A).clearRate });
+  }
+  process.stderr.write('\n');
+  pool.close();
+
+  const heroName = (id) => (G.HEROES.find((h) => h.id === id) || {}).name || id;
+  const fmt = (x, d = 2) => (x >= 0 ? '+' : '') + x.toFixed(d);
+  const head = ['阶', '类', '主将', '进化', 'id', '多打波数', '点数', '±', '到达后点数', '通关率变化'];
+  const toBody = (rs) => rs.map((r) => [r.stage === 2 ? 'Ⅱ' : 'Ⅲ', r.kind, heroName(r.hero), r.name, r.id, fmt(r.dWaves), fmt(r.pts, 1), (1.96 * r.ptsSe).toFixed(1), fmt(r.ptsReached, 1), (r.dClear >= 0 ? '+' : '') + S.pct(r.dClear)]);
+  const bases = Object.keys(baseOf).map((h) => { const s0 = S.summarize(res['base:' + h]); return [heroName(h), S.pct(s0.clearRate), s0.avgWavesCleared.toFixed(2)]; });
+  const sorted = (st, kind) => rows.filter((r) => r.stage === st && r.kind === kind).sort((a, b) => b.pts - a.pts);
+  const sections = [];
+  for (const st of stages) for (const kind of ['专属', '通用']) {
+    const rs = sorted(st, kind);
+    if (!rs.length) continue;
+    sections.push(`## ${st === 2 ? 'Ⅱ阶（第 3 波后）' : 'Ⅲ阶（第 6 波后）'} · ${kind}`, '', S.mdTable(head, toBody(rs)), '');
+    console.log(`\n${st === 2 ? 'Ⅱ阶' : 'Ⅲ阶'} · ${kind}`);
+    console.log(S.table(head, toBody(rs), [2, 4, 14, 10, 14, 8, 6, 5, 10, 10]));
+  }
+  console.log(`\n1 点 = 多打 ${unit.toFixed(3)} 波（${genHero}，全队伤害 +10%）`);
+  const md = [
+    '# 主将进化扫描（A/B）',
+    '',
+    `${cfgLabel({ ...cfg0, forceEvo: undefined })} · 每项 ${runs} 局 · 种子 ${seed} · 同一批种子`,
+    '',
+    `- 每个选项单独生效，另一阶跳过；和同一主将「两阶都不进化」比。通用进化统一挂在 ${heroName(genHero)} 身上测，强制生效（不管这次有没有被抽到、是否被该主将排除）。`,
+    `- **1 点 = 多打 ${unit.toFixed(3)} 波**（${heroName(genHero)}、全程全队伤害 +10%，本次现场校准）。`,
+    '- 「到达后点数」= 点数 ÷ 到达这一阶的比例，表示进化真正拿到手的那些局里值多少。',
+    '- ± 是点数的 95% 区间半宽。',
+    '',
+    '## 不进化基线',
+    '',
+    S.mdTable(['主将', '通关率', '平均打过波数'], bases),
+    '',
+    ...sections
+  ].join('\n');
+  console.log(`耗时 ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  saveReport('scan-evos', md, { cfg: { ...cfg0, overrides: cfg0.overrides || null }, runs, seed, unit, rows });
 }
 
 // ---- 调参：二分搜索一个旋钮，让指标达到目标 ----
@@ -545,6 +646,7 @@ const HELP = `
                         [--force-card id,...] [--force-relic id,...] [--ban-card id,...] [--ads]
                         [--override 文件.json] [--level expert|novice] [--ai ai参数.json] [--seed 1] [--workers N] [--name 报告名]
   node sim/cli.js scan  cards|relics|heroes|bosses [--runs 300] [--only id,...] [--theme shield] [--wave 4]
+  node sim/cli.js scan  evos [--runs 400] [--heroes hero_01,...] [--stages 2,3] [--gen-hero hero_01] [--no-gen]
   node sim/cli.js tune  --target 0.30 [--knob wave.hp] [--metric clear|reach4|waves] [--range lo,hi]
   node sim/cli.js tune  --knob card.c_lone_wolf.atk --force-card c_lone_wolf --target-delta 0.03
   node sim/cli.js tune-curve --target 0.98,0.95,0.9,0.8,0.7,0.6,0.5,0.35

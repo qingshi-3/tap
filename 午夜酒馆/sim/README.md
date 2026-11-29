@@ -42,6 +42,9 @@ node sim/cli.js check                     # 游戏代码改动后跑一下，看
 | `--themes discard,shield,frost` / `--themes random` | 本局 3 个流派；默认三个免费流派；random 每局随机 3 个 |
 | `--force-card id,id` / `--force-relic id` | 开局强制塞进牌组 / 秘宝栏 |
 | `--ban-card id` | 招募包里不出这张 |
+| `--evo 2:evo_h07_w3,3:none` | 强制主将进化：2 = 第 3 波后（Ⅱ阶），3 = 第 6 波后（Ⅲ阶）；值可以是进化 id、`none`、`exclusive`、`general` |
+| `--no-evo` | 整局不进化 |
+| `--evo-policy value` | 没强制时 AI 怎么挑进化：`value`（按 `sim/lib/ai.js` 的 `EVO_VALUE` 点数表，默认）/ `exclusive` / `general` / `random` |
 | `--ads` | 允许 1 次广告复活 + 1 次保底刷新（默认零广告） |
 | `--level novice` | 新手 AI：只挑本手伤害最高、从不换牌。默认 `expert` |
 | `--override 改动.json` | 不改游戏代码，临时试改数值或加新卡（格式见下） |
@@ -60,7 +63,11 @@ node sim/cli.js scan cards  --only t_shd_colossus,c_lone_wolf
 node sim/cli.js scan relics --theme shield             # 只扫盾反流秘宝
 node sim/cli.js scan heroes                            # 10 个英雄，对比英雄01
 node sim/cli.js scan bosses --wave 4                   # 8 个 Boss 轮流放到第 4 波，比通过率
+node sim/cli.js scan evos --runs 400                   # 20 个专属进化 + 8 个通用进化，换算成标尺点数
 ```
+
+进化：每个选项单独生效（另一阶跳过），和同一主将「两阶都不进化」比；通用进化统一挂在英雄01 上强制生效。
+同一批种子现场校准「全程全队伤害 +10%」= 1 点，输出多打波数、点数和「到达后点数」（÷ 到达这一阶的比例）。
 
 卡/秘宝：「开局强制带它」减「不带」的通关率差，流派卡会自动打开它所属流派。
 「判断」列和同档位（B/A/S/SSS）的中位提升比，明显高出标「偏强」，明显低于标「偏弱」。

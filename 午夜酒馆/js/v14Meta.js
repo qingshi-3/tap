@@ -7,13 +7,13 @@
   const LEGACY_KEY = 'mt_v14_1_meta_v1';
 
   const HEROES_META = [
-    { id: 'hero_01', code: '01', codename: 'CRIMSON BLADE', group: '基础主力', accent: '#ffd966', accent2: '#ff5c8a', uiAccent: '#b8323f', portrait: './assets/heroes/hero_01.webp?v=252', cutout: './assets/heroes/cutout/hero_01.webp?v=278', slicePos: '50% 20%', avatarPos: '50% 22%', name: '英雄01 · 标准',     cost: 0,  unitId: 'f1_spellbladeadept', desc: '8 张初始牌组、手牌上限 6、每波 2 次换牌，无特殊效果。' },
+    { id: 'hero_01', code: '01', codename: 'CRIMSON BLADE', group: '基础主力', accent: '#ffd966', accent2: '#ff5c8a', uiAccent: '#b8323f', portrait: './assets/heroes/hero_01.webp?v=252', cutout: './assets/heroes/cutout/hero_01.webp?v=278', slicePos: '50% 20%', avatarPos: '50% 22%', name: '英雄01 · 整备',     cost: 0,  unitId: 'f1_spellbladeadept', desc: '【整备一击】每波 1 次：点预估栏右侧按钮蓄势，下一手所有出手效果（伤害、护盾、剧毒）×1.4。8 张初始牌组、手牌上限 6、每波 2 次换牌。', handBurstMult: 1.4, burstPerWave: 1 },
     { id: 'hero_02', code: '02', codename: 'AEGIS MAIDEN',  group: '基础主力', accent: '#6be5ff', accent2: '#3a88ff', uiAccent: '#5fb6d6', portrait: './assets/heroes/hero_02.webp?v=252', cutout: './assets/heroes/cutout/hero_02.webp?v=278', slicePos: '48% 20%', avatarPos: '48% 22%', name: '英雄02 · 护盾',     cost: 12, unitId: 'f1_3rdgeneral',      desc: '每波开局 +15 护盾，小队血量上限 +15。', startShield: 15, maxHpBonus: 15 },
-    { id: 'hero_03', code: '03', codename: 'PHANTOM DEAL',  group: '基础主力', accent: '#4ef0c4', accent2: '#38a6e8', uiAccent: '#2f8a64', portrait: './assets/heroes/hero_03.webp?v=252', cutout: './assets/heroes/cutout/hero_03.webp?v=278', slicePos: '50% 22%', avatarPos: '50% 28%', name: '英雄03 · 换牌+1',   cost: 20, unitId: 'f2_altgeneral',      desc: '每波换牌次数 +1，过波赏金 -1G。', extraDiscards: 1, rewardDelta: -1 },
-    { id: 'hero_05', code: '04', codename: 'LONE ECLIPSE',  group: '基础主力', accent: '#ff7a52', accent2: '#ffd24c', uiAccent: '#d0782a', portrait: './assets/heroes/hero_05.webp?v=252', cutout: './assets/heroes/cutout/hero_05.webp?v=278', slicePos: '52% 20%', avatarPos: '55% 26%', name: '英雄05 · 孤狼',     cost: 28, unitId: 'f5_rancour',         desc: '场上每空 1 个出战位，全队伤害 ×1.25。', emptySlotExtraMult: 1.25 },
-    { id: 'hero_07', code: '05', codename: 'VENOM ROSE',    group: '基础主力', accent: '#7ef28a', accent2: '#a855f0', uiAccent: '#7a4fc2', portrait: './assets/heroes/hero_07.jpg?v=260',  cutout: './assets/heroes/cutout/hero_07.webp?v=278', slicePos: '50% 18%', avatarPos: '52% 24%', name: '英雄07 · 挂毒',     cost: 36, unitId: 'f4_blacksolus',      desc: '每波开局给 Boss 挂 6 层【剧毒】。', startBossPoison: 6 },
-    { id: 'hero_08', code: '06', codename: 'RUNE WEAVER',   group: '基础主力', accent: '#c97dff', accent2: '#ff7aa8', uiAccent: '#9b7fd4', portrait: './assets/heroes/hero_08.webp?v=252', cutout: './assets/heroes/cutout/hero_08.webp?v=278', slicePos: '52% 20%', avatarPos: '56% 26%', name: '英雄08 · 铭文',     cost: 48, unitId: 'f3_grandmasternoshrak',desc: '铭文匣便宜 2G，招募包 40% 概率自带随机铭文。', inscriptionDiscount: 2, bonusHeroInscripRate: 0.40 },
-    { id: 'hero_09', code: '07', codename: 'VAULT KEEPER',  group: '基础主力', accent: '#ffe066', accent2: '#6be5ff', uiAccent: '#2f7fb8', portrait: './assets/heroes/hero_09.webp?v=252', cutout: './assets/heroes/cutout/hero_09.webp?v=278', slicePos: '50% 20%', avatarPos: '48% 26%', name: '英雄09 · 6秘宝槽',  cost: 60, unitId: 'f1_altgeneral',      desc: '秘宝槽上限 +1（共 6 槽）。', extraRelicSlots: 1 },
+    { id: 'hero_03', code: '03', codename: 'PHANTOM DEAL',  group: '基础主力', accent: '#4ef0c4', accent2: '#38a6e8', uiAccent: '#2f8a64', portrait: './assets/heroes/hero_03.webp?v=252', cutout: './assets/heroes/cutout/hero_03.webp?v=278', slicePos: '50% 22%', avatarPos: '50% 28%', name: '英雄03 · 换牌+1',   cost: 20, unitId: 'f2_altgeneral',      desc: '每波换牌次数 +1。', extraDiscards: 1 },
+    { id: 'hero_05', code: '04', codename: 'LONE ECLIPSE',  group: '基础主力', accent: '#ff7a52', accent2: '#ffd24c', uiAccent: '#d0782a', portrait: './assets/heroes/hero_05.webp?v=252', cutout: './assets/heroes/cutout/hero_05.webp?v=278', slicePos: '52% 20%', avatarPos: '55% 26%', name: '英雄05 · 孤狼',     cost: 28, unitId: 'f5_rancour',         desc: '场上每空 1 个出战位：全队伤害 ×1.3，并由手牌中攻击最高的队员从场下追打 1 次。', emptySlotExtraMult: 1.3, emptySlotHandStrikes: 1 },
+    { id: 'hero_07', code: '05', codename: 'VENOM ROSE',    group: '基础主力', accent: '#7ef28a', accent2: '#a855f0', uiAccent: '#7a4fc2', portrait: './assets/heroes/hero_07.jpg?v=260',  cutout: './assets/heroes/cutout/hero_07.webp?v=278', slicePos: '50% 18%', avatarPos: '52% 24%', name: '英雄07 · 挂毒',     cost: 36, unitId: 'f4_blacksolus',      desc: '每波开局给 Boss 挂 12 层【剧毒】。', startBossPoison: 12 },
+    { id: 'hero_08', code: '06', codename: 'RUNE WEAVER',   group: '基础主力', accent: '#c97dff', accent2: '#ff7aa8', uiAccent: '#9b7fd4', portrait: './assets/heroes/hero_08.webp?v=252', cutout: './assets/heroes/cutout/hero_08.webp?v=278', slicePos: '52% 20%', avatarPos: '56% 26%', name: '英雄08 · 铭文',     cost: 48, unitId: 'f3_grandmasternoshrak',desc: '铭文匣便宜 1G，招募包 40% 概率自带随机铭文。', inscriptionDiscount: 1, bonusHeroInscripRate: 0.40 },
+    { id: 'hero_09', code: '07', codename: 'VAULT KEEPER',  group: '基础主力', accent: '#ffe066', accent2: '#6be5ff', uiAccent: '#2f7fb8', portrait: './assets/heroes/hero_09.webp?v=252', cutout: './assets/heroes/cutout/hero_09.webp?v=278', slicePos: '50% 20%', avatarPos: '48% 26%', name: '英雄09 · 6秘宝槽',  cost: 60, unitId: 'f1_altgeneral',      desc: '秘宝槽上限 +1（共 6 槽）；每家店购买的第一件秘宝便宜 1G。', extraRelicSlots: 1, firstRelicDiscount: 1 },
     { id: 'hero_10', code: '08', codename: 'ABYSS CROWN',   group: '基础主力', accent: '#ff5286', accent2: '#c97dff', uiAccent: '#8e2f5a', portrait: './assets/heroes/hero_10.webp?v=252', cutout: './assets/heroes/cutout/hero_10.webp?v=278', slicePos: '50% 20%', avatarPos: '52% 24%', name: '英雄10 · 开局S秘宝',cost: 72, unitId: 'f4_reaperninemoons', desc: '开局自带 1 件随机 S/SSS 秘宝，小队血量上限降至 80。', startHighRelic: true, maxHpBonus: -20 },
     { id: 'hero_04', code: '09', codename: 'GILDED QUEEN',  group: '基础主力', accent: '#f5b841', accent2: '#fff2a6', uiAccent: '#b07a3a', portrait: './assets/heroes/hero_04.webp?v=252', cutout: './assets/heroes/cutout/hero_04.webp?v=278', slicePos: '50% 20%', avatarPos: '52% 24%', name: '英雄04 · 经济',     cost: 85, unitId: 'f3_allomancer',      desc: '开局 12G（原 6G），每波利息上限提至 8G。', startGold: 12, maxInterest: 8 },
     { id: 'hero_06', code: '10', codename: 'ECHO DANCER',   group: '基础主力', accent: '#ff8c42', accent2: '#ff5286', uiAccent: '#c9577f', portrait: './assets/heroes/hero_06.jpg?v=260',  cutout: './assets/heroes/cutout/hero_06.webp?v=278', slicePos: '50% 18%', avatarPos: '36% 28%', name: '英雄06 · 3号复读',  cost: 100, unitId: 'f2_grandmasterzendo',desc: '每手 3 号位首次出手后，2 号位额外再出手 1 次。', slot3TriggersSlot2: true }
@@ -506,21 +506,21 @@
       quoteW3: '「好牌不是等来的，是亲手洗出来的。」',
       quoteW6: '「每一次换牌，都在为致命一击蓄力。」',
       excludeGen: ['gen_extra_discard', 'gen_wave_bounty'],
-      w3: { id: 'evo_h03_w3', kind: 'exclusive', tier: 2, name: '无损洗牌', shortTag: '洗牌·Ⅱ', desc: '移除“过波赏金 -1G”惩罚并额外 +1G 赏金；每波首次换牌回复 6 点生命。', fx: { rewardDeltaBonus: 2, firstDiscardHeal: 6 } },
+      w3: { id: 'evo_h03_w3', kind: 'exclusive', tier: 2, name: '无损洗牌', shortTag: '洗牌·Ⅱ', desc: '过波赏金 +1G；每波首次换牌回复 6 点生命。', fx: { rewardDeltaBonus: 1, firstDiscardHeal: 6 } },
       w6: { id: 'evo_h03_w6', kind: 'exclusive', tier: 3, name: '换牌蓄势', shortTag: '蓄势·Ⅲ', desc: '每波换牌次数再 +1；本波每换过 1 次牌，全队本波伤害 +12%（上限 +36%）。', fx: { extraDiscards: 1, discardDmgPct: 0.12, discardDmgCap: 0.36 } }
     },
     hero_05: {
       quoteW3: '「人多反倒碍事，空出的位置就是我的杀域。」',
       quoteW6: '「一人成军，一剑双影。」',
       excludeGen: ['gen_full_squad_mult', 'gen_all_slots_lv1'],
-      w3: { id: 'evo_h05_w3', kind: 'exclusive', tier: 2, name: '孤锋绝影', shortTag: '孤狼·Ⅱ', desc: '场上每空 1 个出战位的伤害倍率由 ×1.25 强化至 ×1.42（单人 ×2.02）。', fx: { emptySlotMultOverride: 1.42 } },
+      w3: { id: 'evo_h05_w3', kind: 'exclusive', tier: 2, name: '孤锋绝影', shortTag: '孤狼·Ⅱ', desc: '场上每空 1 个出战位的伤害倍率由 ×1.3 强化至 ×1.42（单人 ×2.02）。', fx: { emptySlotMultOverride: 1.42 } },
       w6: { id: 'evo_h05_w6', kind: 'exclusive', tier: 3, name: '独行连斩', shortTag: '独行·Ⅲ', desc: '场上仅上阵 1 名队员时，该队员每波首次出手额外再追打 1 次。', fx: { soloFirstStrikeDouble: true } }
     },
     hero_07: {
       quoteW3: '「毒雾已渗入骨髓，它再也甩不掉了。」',
       quoteW6: '「听见了吗？那是毒素同时引爆的声音。」',
       excludeGen: ['gen_boss_vuln_open'],
-      w3: { id: 'evo_h07_w3', kind: 'exclusive', tier: 2, name: '浓毒蚀骨', shortTag: '浓毒·Ⅱ', desc: '每波开局给 Boss 挂毒 6 → 14 层，且每回合末剧毒最少保留 5 层不衰减。', fx: { extraStartPoison: 8, poisonFloor: 5 } },
+      w3: { id: 'evo_h07_w3', kind: 'exclusive', tier: 2, name: '浓毒蚀骨', shortTag: '浓毒·Ⅱ', desc: '每波开局给 Boss 挂毒 12 → 20 层，且每回合末剧毒最少保留 5 层不衰减。', fx: { extraStartPoison: 8, poisonFloor: 5 } },
       w6: { id: 'evo_h07_w6', kind: 'exclusive', tier: 3, name: '毒爆引燃', shortTag: '毒爆·Ⅲ', desc: '每波首次出手命中带毒 Boss 时，额外立即引爆当前毒层 ×6 的直伤（不耗层，上限 240）。', fx: { firstHitDetonatePoisonMult: 6, firstHitDetonateCap: 240 } }
     },
     hero_08: {

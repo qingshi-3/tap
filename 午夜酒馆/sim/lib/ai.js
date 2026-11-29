@@ -22,8 +22,14 @@ const DEFAULT_PARAMS = {
   rerollIfBestBelow: 1.1,  // 货架最好的东西性价比低于此值才考虑刷新
   maxRerolls: 2,
   goldReserveFromWave: 3,  // 从第几波开始为利息留钱
-  goldReserve: 10          // 留多少金币吃利息（每 5G 1 利息）
+  goldReserve: 10,         // 留多少金币吃利息（每 5G 1 利息）
+  // 主将进化：value = 按 EVO_VALUE 表挑点数高的；exclusive / general = 永远选专属 / 通用；random = 随机
+  evoPolicy: 'value'
 };
+
+// 进化选项的实测点数（1 点 = 全队伤害 +10%），来自 `node sim/cli.js scan evos`。
+// 只用来让 AI 在两个选项里挑；没测过的选项按 1 点算。
+const EVO_VALUE = {};
 
 function deepClone(obj, memo = new Map()) {
   if (obj === null || typeof obj !== 'object') return obj;
@@ -246,10 +252,22 @@ class HeuristicAI {
         return { type: 'discard', uids: bestOpt.opt.map((h) => h.uid) };
       }
     }
-    // 更新经验值：本局「每回合能打多少」「平均能叠多少盾」
+    // 主将01「整备一击」：能换来斩杀就用；否则第 3 回合起挑一手不低于平均的用；进狂暴前一定用掉
+    let play = best;
+    b.burstArmed = false;
+    if (sim.E.burstChargesLeft && sim.E.burstChargesLeft(b) > 0) {
+      b.burstArmed = true;
+      const armed = this.bestPlay(sim, b, true);
+      const memo = this.dmgMemo || best.dmg;
+      const use = (armed.kill && !best.kill)
+        || b.round >= b.maxRounds
+        || (b.round >= b.maxRounds - 1 && best.dmg >= memo);
+      if (use) play = armed; else b.burstArmed = false;
+    }
+    // 更新经验值：本局「每回合能打多少」「平均能叠多少盾」（用未增幅的数，避免高估常态）
     this.dmgMemo = this.dmgMemo ? this.dmgMemo * 0.6 + best.dmg * 0.4 : best.dmg;
     this.shieldMemo = this.shieldMemo ? this.shieldMemo * 0.7 + (best.shield || 0) * 0.3 : (best.shield || 0);
-    return { type: 'strike', slots: best.slots };
+    return { type: 'strike', slots: play.slots };
   }
 
   // ===== 商店 =====
@@ -305,6 +323,20 @@ class HeuristicAI {
     return moves[0] || null;
   }
 
+  chooseEvolution(sim, options, stage) {
+    const pol = this.p.evoPolicy;
+    if (pol === 'exclusive') return options.find((o) => o.kind === 'exclusive') || options[0];
+    if (pol === 'general') return options.find((o) => o.kind === 'general') || options[0];
+    if (pol === 'random') return options[Math.floor(Math.random() * options.length)];
+    const val = (o) => {
+      const v = EVO_VALUE[o.id];
+      if (typeof v === 'number') return v;
+      if (v && typeof v === 'object') return v[stage] ?? 1;
+      return 1;
+    };
+    return options.slice().sort((x, y) => val(y) - val(x))[0];
+  }
+
   doShop(sim) {
     const p = this.p;
     sim.pickLog = sim.pickLog || [];
@@ -317,7 +349,7 @@ class HeuristicAI {
       sim.shop.relicOffers.forEach((o, i) => {
         if (o.sold) return;
         const v = this.relicValue(sim, o.tpl);
-        acts.push({ kind: 'relic', i, cost: o.tpl.cost, v, id: o.tpl.id });
+        acts.push({ kind: 'relic', i, cost: sim.relicCost(o.tpl), v, id: o.tpl.id });
       });
       for (const u of sim.D.SLOT_UPGRADES) acts.push({ kind: 'slot', id: u.id, cost: u.cost, v: this.slotUpValue(sim, u.id) });
       for (const pk of sim.D.PACKS) {
@@ -341,7 +373,8 @@ class HeuristicAI {
       }
       if (!pick) {
         const bestRelic = acts.filter((a) => a.kind === 'relic').sort((x, y) => y.v / y.cost - x.v / x.cost)[0];
-        const canReroll = rerolls < p.maxRerolls && spendable >= sim.shop.rerollCost + 5 && !full;
+        const rerollCost = sim.shop.freeRerollLeft > 0 ? 0 : sim.shop.rerollCost;
+        const canReroll = rerolls < p.maxRerolls && spendable >= rerollCost + 5 && !full;
         if (canReroll && (!bestRelic || bestRelic.v / bestRelic.cost < p.rerollIfBestBelow)) {
           sim.rerollShop(); rerolls++; continue;
         }
@@ -370,4 +403,4 @@ class HeuristicAI {
   }
 }
 
-module.exports = { HeuristicAI, DEFAULT_PARAMS, deepClone, arrangements, cardSig };
+module.exports = { HeuristicAI, DEFAULT_PARAMS, EVO_VALUE, deepClone, arrangements, cardSig };
