@@ -30,7 +30,7 @@
     { id: 'bk_06', code: 'B6', codename: 'WOLF BOW',         group: '典藏预告', previewOnly: true, locked: true, accent: '#8ee8ff', accent2: '#5e9cff', uiAccent: '#4b86b8', portrait: './assets/heroes/backup_06.jpg?v=260', slicePos: '50% 18%', title: '雪原银狼', name: '雪见',     cost: 0, desc: '雪原银狼相伴的弓手，敬请期待。' },
 
     // 主题一：午夜暗街 (5)
-    { id: 'exp_01', code: 'E01', codename: 'SCARLET DICE',     group: '午夜暗街', previewOnly: true, locked: true, accent: '#ff5e7e', accent2: '#ffd166', uiAccent: '#b8324c', portrait: './assets/heroes/exp_01_scarlet_dice_card.jpg?v=260',     slicePos: '50% 18%', title: '血骰千金',   name: '洛蒂',   cost: 0, desc: '掷出命运骨骰决定抽牌与暴击倍率。' },
+    { id: 'exp_01', code: 'E01', codename: 'SCARLET DICE',     group: '午夜暗街', previewOnly: true, locked: true, accent: '#ff5e7e', accent2: '#ffd166', uiAccent: '#b8324c', portrait: './assets/heroes/exp_01_scarlet_dice_card.jpg?v=260',     slicePos: '50% 18%', title: '星骰千金',   name: '洛蒂',   cost: 0, desc: '掷出命运星骰决定抽牌与暴击倍率。' },
     { id: 'exp_02', code: 'E02', codename: 'IVORY MARIONETTE', group: '午夜暗街', previewOnly: true, locked: true, accent: '#e8dff5', accent2: '#9f82d8', uiAccent: '#7b63a8', portrait: './assets/heroes/exp_02_ivory_marionette_card.jpg?v=260', slicePos: '50% 18%', title: '苍白偶师',   name: '艾玛',   cost: 0, desc: '编织骨瓷人偶复制上张牌并触发双倍亡语。' },
     { id: 'exp_03', code: 'E03', codename: 'OBSIDIAN SHEARS',  group: '午夜暗街', previewOnly: true, locked: true, accent: '#c9a6ff', accent2: '#ff6b9e', uiAccent: '#6f4c9e', portrait: './assets/heroes/exp_03_obsidian_shears_card.jpg?v=260',  slicePos: '50% 18%', title: '黑天鹅裁缝', name: '薇薇安', cost: 0, desc: '裁剪命运丝线，永久强化核心牌伤害。' },
     { id: 'exp_04', code: 'E04', codename: 'MIRROR THIEF',     group: '午夜暗街', previewOnly: true, locked: true, accent: '#8be0ff', accent2: '#b388ff', uiAccent: '#4f7ea8', portrait: './assets/heroes/exp_04_mirror_thief_card.jpg?v=260',     slicePos: '50% 18%', title: '镜中盗影',   name: '米拉',   cost: 0, desc: '碎镜折射幻影，偶数出牌生成 0 费镜像。' },
@@ -69,7 +69,7 @@
     { id: 'hand',    name: '主题包 · 留手', cost: 30, live: true,  desc: '可解锁 · 留手增伤、场下追打与满手爆发' },
     { id: 'summon',  name: '主题包 · 献祭', cost: 42, live: true,  desc: '可解锁 · 吞噬继承、空位招剑灵与退场爆发' },
     { id: 'blood',   name: '主题包 · 燃血', cost: 55, live: true,  desc: '可解锁 · 扣血换伤、残血再动与锁血反杀' },
-    { id: 'dice',    name: '主题包 · 赌博', cost: 70, live: true,  desc: '可解锁 · 抛币掷骰、灌铅改命与押金再动' }
+    { id: 'dice',    name: '主题包 · 奇运', cost: 70, live: true,  desc: '可解锁 · 抛币掷骰、幸运改命与赏金再动' }
   ];
 
   const ASCENSIONS = [

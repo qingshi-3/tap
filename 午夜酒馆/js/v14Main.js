@@ -18,7 +18,7 @@
   const KEYWORD_DEFS = [
     { key: '易伤', cls: 'kw-vuln',   note: '本回合 Boss 后续受伤 ×1.4' },
     { key: '剧毒', cls: 'kw-poison', note: '回合末每层扣 10 血（无视护盾）' },
-    { key: '冰霜', cls: 'kw-frost',  note: '每层降 Boss 攻 5%，满 10 层冻结减伤 50%' },
+    { key: '冰霜', cls: 'kw-frost',  note: '每层降敌攻 5%（回合末保留 50%），满 10 层冻结脆化（攻降 50% 且受伤 ×1.3）' },
     { key: '眩晕', cls: 'kw-stun',   note: 'Boss 跳过本回合行动，本回合受伤 ×1.5' }
   ];
 

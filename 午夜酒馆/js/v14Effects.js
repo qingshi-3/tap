@@ -145,7 +145,7 @@
   const TRIGGERS = {
     '自身出手':   { id: 'self_strike',  scope: 'self', calc: true, desc: '拥有者自己出手、算伤害前。可用 加攻/倍率 改本次伤害，也可加盾、扣血等。飞刀不触发自身效果。' },
     '自身命中':   { id: 'self_hit',     scope: 'self', desc: '拥有者自己出手、伤害结算后。挂毒、叠冰、易伤、成长等。变量 dealt=本次伤害。' },
-    '自身行动后': { id: 'self_after',   scope: 'self', desc: '拥有者在出战位完成一次「行动」后（含其跟打链）。再动左侧、召灵、押注等。' },
+    '自身行动后': { id: 'self_after',   scope: 'self', desc: '拥有者在出战位完成一次「行动」后（含其跟打链）。再动左侧、召灵、耗金等。' },
     '上阵':       { id: 'deploy',       scope: 'self', desc: '本手开始结算前，对每个出战单位触发一次。吞噬在这里。' },
     '出手次数':   { id: 'acts',         scope: 'self+relic', desc: '决定出战位本手行动几次。单位只对自己生效；秘宝用 act_slot 判断位置。动作：额外出手。' },
     '被弃':       { id: 'discarded',    scope: 'self', desc: '拥有者被换牌弃掉时（每张、每次触发）。' },
@@ -169,7 +169,7 @@
     '冻结':       { id: 'freeze',       scope: 'all', desc: 'Boss 冰霜叠满 10 层被冻结的瞬间。' },
     '退场':       { id: 'exhaust',      scope: 'all', desc: '任意队员被吞噬或玻璃刃退场时。' },
     '掉血':       { id: 'hp_loss',      scope: 'all', desc: '小队掉血（含自扣与挨打）。变量 lost=掉血量。' },
-    '赌博':       { id: 'gamble',       scope: 'all', desc: '每次赌博判定后。变量 win=1/0。' },
+    '奇运':       { id: 'gamble',       scope: 'all', desc: '每次抛币/掷骰判定后。变量 win=1/0。' },
     '再动':       { id: 'retrigger',    scope: 'all', desc: '每次发生再动/跟打/追打/召灵。' },
     '过波':       { id: 'wave_clear',   scope: 'deck', desc: '打赢一波后结算奖励时。动作 金币 计入过波收入。' },
     '商店花费':   { id: 'shop_spend',   scope: 'deck', desc: '商店每次花钱。变量 spend=金额。' },
@@ -193,10 +193,10 @@
     shield: '小队护盾', hp: '小队血量', max_hp: '小队最大血量', hp_pct: '小队血量比例 0~1', lost_pct: '小队已损失血量百分比 0~100',
     gold: '当前金币', round: '第几回合', wave: '第几波', relics: '秘宝数量', deck: '牌组人数',
     wave_discards: '本波已弃牌数', round_discards: '本回合已弃牌数', used_discard: '本回合换过牌=1',
-    wave_exhaust: '本波退场人数', summons: '本波召灵次数', gamble_wins: '本波赌博正面次数',
+    wave_exhaust: '本波退场人数', summons: '本波召灵次数', gamble_wins: '本波幸运正面次数',
     dmg: '[受击] Boss 原始伤害', blocked: '[受击] 护盾挡下的伤害', lost: '[受击/掉血] 实际掉血',
     dealt: '[命中] 本次造成的伤害', spend: '[商店花费] 金额', stacks: '[获得护盾/施毒/叠冰] 数量', tick: '[毒结算] 实际扣血',
-    cards: '[换牌] 本次弃牌数', win: '[抛币/赌博之后] 是否正面 1/0', roll: '[掷骰之后] 点数 1~6',
+    cards: '[换牌] 本次弃牌数', win: '[抛币/掷骰之后] 是否正面 1/0', roll: '[掷骰之后] 点数 1~6',
     last: '同一拥有者本次触发里，上一个动作的返回值（耗盾量、吞毒量、连抛正面数……）'
   };
 
@@ -204,10 +204,10 @@
   const MODS = {
     '护盾保留': { mode: 'max', def: 0, desc: '回合结束保留护盾的比例（0~1）' },
     '毒保留':   { mode: 'max', def: 0.6, desc: '回合末剧毒结算后保留的比例（默认 0.6）' },
-    '冰保留':   { mode: 'max', def: 0, desc: '回合结束保留冰霜的比例' },
+    '冰保留':   { mode: 'max', def: 0.5, desc: '回合结束保留冰霜的比例（默认 0.5）' },
     '单层毒伤': { mode: 'add', def: 0, desc: '每层剧毒额外伤害（基础 10）' },
     '毒伤倍率': { mode: 'mult', def: 1, desc: '回合末毒伤与毒爆的倍率' },
-    '赌博概率': { mode: 'add', def: 0, desc: '抛币正面概率加成（基础 0.5，上限 0.9）；掷骰 ≥0.25 时取两次较高' },
+    '幸运概率': { mode: 'add', def: 0, desc: '抛币正面概率加成（基础 0.5，上限 0.9）；掷骰 ≥0.25 时取两次较高' },
     '换牌触发': { mode: 'add', def: 0, desc: '弃牌触发的效果额外再触发几次' },
     '换牌次数': { mode: 'add', def: 0, desc: '每波换牌次数上限加成（开波时读取）' },
     '不攻击':   { mode: 'flag', def: 0, desc: '拥有者出手时不造成伤害（只放效果）' },
@@ -406,7 +406,7 @@
   function pushEv(bv, e) { if (!bv.isDryRun && bv.events) bv.events.push(e); }
 
   function gambleRate(bv) {
-    return Math.min(0.9, 0.5 + queryMod(bv, '赌博概率'));
+    return Math.min(0.9, 0.5 + queryMod(bv, '幸运概率'));
   }
 
   const ACTIONS = {
@@ -527,15 +527,15 @@
       const n = Math.round(v); if (!n || o.kind !== 'unit' || !bv.api.queueKnives) return 0;
       bv.api.queueKnives(o.ref, n); return n;
     } },
-    '吞噬': { desc: '（上阵）吞掉左侧队友使其本波退场，永久继承其 数值 比例攻击，返回继承量', run(bv, o, v) {
+    '吞噬': { desc: '（上阵）吞掉左侧队友使其本波退场，永久继承其 数值 比例攻击（参数为单次上限），返回继承量', run(bv, o, v, p) {
       if (!bv.api.devourLeft || o.kind !== 'unit') return 0;
-      return bv.api.devourLeft(o, v);
+      return bv.api.devourLeft(o, v, Number(p) || 0);
     } },
     '召灵': { desc: '召唤剑灵补砍 1 刀（攻击 = 拥有者攻击×数值，吃秘宝加成）', run(bv, o, v) {
       if (!bv.api.summon || o.kind !== 'unit') return 0;
       bv.api.summon(o, v); return 1;
     } },
-    '抛币': { desc: '赌博判定（正面概率 0.5 + 修正 赌博概率）。之后的行用 win 判断。模拟预估时按反面算', run(bv, o, v, p, ev, chain) {
+    '抛币': { desc: '奇运判定（正面概率 0.5 + 修正 幸运概率）。之后的行用 win 判断。模拟预估时按反面算', run(bv, o, v, p, ev, chain) {
       const win = !bv.isDryRun && Math.random() < gambleRate(bv);
       chain.win = win ? 1 : 0; bv.api.gamble(win);
       if (bv.isDryRun && bv.forecastFlags) bv.forecastFlags.gamble = true;
@@ -551,14 +551,14 @@
       if (bv.isDryRun && bv.forecastFlags) bv.forecastFlags.gamble = true;
       return wins;
     } },
-    '掷骰': { desc: '掷 1~6 点（赌博概率修正 ≥0.25 时掷两次取高），5~6 点算赌博正面。之后的行用 roll 判断', run(bv, o, v, p, ev, chain) {
+    '掷骰': { desc: '掷 1~6 点（幸运概率修正 ≥0.25 时掷两次取高），5~6 点算幸运正面。之后的行用 roll 判断', run(bv, o, v, p, ev, chain) {
       let roll = bv.isDryRun ? 1 : 1 + Math.floor(Math.random() * 6);
-      if (!bv.isDryRun && queryMod(bv, '赌博概率') >= 0.25) roll = Math.max(roll, 1 + Math.floor(Math.random() * 6));
+      if (!bv.isDryRun && queryMod(bv, '幸运概率') >= 0.25) roll = Math.max(roll, 1 + Math.floor(Math.random() * 6));
       chain.roll = roll; chain.win = roll >= 5 ? 1 : 0; bv.api.gamble(roll >= 5);
       if (bv.isDryRun && bv.forecastFlags) bv.forecastFlags.gamble = true;
       return roll;
     } },
-    '押注': { desc: '花 数值 金币；钱不够则本拥有者本次后续动作全部跳过', run(bv, o, v) {
+    '耗金': { desc: '花 数值 金币；钱不够则本拥有者本次后续动作全部跳过', run(bv, o, v) {
       const n = Math.round(v); if ((bv.state.gold || 0) < n) return HALT;
       bv.state.gold -= n; return n;
     } },
@@ -612,7 +612,7 @@
   function fire(bv, trigLabel, ev, opts = {}) {
     const trig = TRIGGERS[trigLabel];
     if (!trig) return ev;
-    if (_firing.has(trigLabel) && trigLabel.match(/^(获得护盾|施毒|叠冰|掉血|赌博|再动|退场|任意出手后|任意行动后)$/)) return ev;
+    if (_firing.has(trigLabel) && trigLabel.match(/^(获得护盾|施毒|叠冰|掉血|奇运|再动|退场|任意出手后|任意行动后)$/)) return ev;
     _firing.add(trigLabel);
     try {
       let owners = listOwners(bv, trig.scope === 'deck' ? 'deck' : 'all');

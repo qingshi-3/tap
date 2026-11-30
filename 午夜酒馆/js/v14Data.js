@@ -9,11 +9,11 @@
     discard: { id: 'discard', name: '换牌', short: '换牌', color: '#6be5ff', bg: '#153447', desc: '通过换牌弃牌触发飞刀、加攻与追打' },
     shield:  { id: 'shield',  name: '盾反', short: '盾反', color: '#78b7ff', bg: '#1a2d4c', desc: '叠护盾抗伤害，并用护盾与受击反击' },
     poison:  { id: 'poison',  name: '剧毒', short: '剧毒', color: '#7ef28a', bg: '#163b22', desc: '叠毒翻倍与回合末无视护盾扣血，还能产金加攻' },
-    frost:   { id: 'frost',   name: '极寒', short: '极寒', color: '#9cf4ff', bg: '#11344a', desc: '叠冰降 Boss 攻击，满 10 层冻结并碎冰爆发' },
+    frost:   { id: 'frost',   name: '极寒', short: '极寒', color: '#9cf4ff', bg: '#11344a', desc: '叠冰降敌攻（回合末保留 50%），满 10 层冻结脆化（受伤 ×1.3）并碎冰爆发' },
     hand:    { id: 'hand',    name: '留手', short: '留手', color: '#f0b85b', bg: '#3d2c12', desc: '留在手牌里即可全队增伤、成长与场下追打' },
-    summon:  { id: 'summon',  name: '献祭', short: '献祭', color: '#e288ff', bg: '#361547', desc: '吞噬队友永久继承战力、空位招剑灵与退场爆发' },
+    summon:  { id: 'summon',  name: '献祭', short: '献祭', color: '#e288ff', bg: '#361547', desc: '吞噬队友继承战力、空位招剑灵与退场爆发' },
     blood:   { id: 'blood',   name: '燃血', short: '燃血', color: '#ff5c72', bg: '#4a1220', desc: '扣血换高倍率伤害、残血再动与锁血反杀' },
-    dice:    { id: 'dice',    name: '赌博', short: '赌博', color: '#ffe066', bg: '#453512', desc: '抛硬币掷骰子赌高倍暴击、加盾与赢金币' }
+    dice:    { id: 'dice',    name: '奇运', short: '奇运', color: '#ffe066', bg: '#453512', desc: '抛硬币掷骰子触发幸运暴击、加盾与赢金币' }
   };
 
   const TIERS = {

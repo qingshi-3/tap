@@ -123,7 +123,7 @@
       },
       gamble(win) {
         if (win) st.waveGambleWins = (st.waveGambleWins || 0) + 1;
-        FX().fire(bv, '赌博', { win: win ? 1 : 0 });
+        FX().fire(bv, '奇运', { win: win ? 1 : 0 });
       },
       poisonPerStack() { return poisonPerStackBV(bv); },
       // 换牌阶段也能排队（飞刀 / 首击后追打 / 手末追打），出手阶段会覆盖为直接执行版本
@@ -352,6 +352,7 @@
     let statusMultLabel = null;
     if (state.bossStunned) { sk.mult *= 1.5; statusMultLabel = '眩晕×1.5'; }
     else if (state.bossVuln) { sk.mult *= 1.4; statusMultLabel = '易伤×1.4'; }
+    if (state.bossFrozen) { sk.mult *= 1.3; statusMultLabel = statusMultLabel ? `${statusMultLabel} 冻结×1.3` : '冻结×1.3'; }
 
     let finalDmg = Math.max(1, Math.round(sk.dmg * sk.mult));
     // 灵巧：每回合第一段攻击落空；铁皮：每段减伤
@@ -482,11 +483,12 @@
       const spirit = { ...h, uid: h.uid + '_spirit', shortName: '剑灵', atk: Math.round((h.atk || 0) * ratio), fx: { ...(h.fx || {}) } };
       executeSingleStrike(bv, spirit, { slotIdx: owner.slotIdx >= 0 ? owner.slotIdx : 2, isRetrigger: true });
     };
-    bv.api.devourLeft = (owner, ratio) => {
+    bv.api.devourLeft = (owner, ratio, cap = 0) => {
       const i = owner.slotIdx;
       const victim = i > 0 ? workSlots[i - 1] : null;
       if (!victim) return 0;
-      const gain = Math.round((victim.atk || 0) * ratio);
+      const rawGain = Math.round((victim.atk || 0) * ratio);
+      const gain = cap > 0 ? Math.min(cap, rawGain) : rawGain;
       owner.ref.atk += gain;
       workSlots[i - 1] = null;
       const saved = triggerExhaustInBV(bv, victim);
