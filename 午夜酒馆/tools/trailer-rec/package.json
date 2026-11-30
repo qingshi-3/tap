@@ -1,0 +1,13 @@
+{
+  "name": "ace-squad-trailer-rec",
+  "private": true,
+  "description": "宣传片片段逐帧录制（Playwright + 虚拟时间 + ffmpeg）",
+  "type": "module",
+  "scripts": {
+    "rec": "node record.mjs"
+  },
+  "devDependencies": {
+    "ffmpeg-static": "^5.3.0",
+    "playwright": "^1.65.1"
+  }
+}

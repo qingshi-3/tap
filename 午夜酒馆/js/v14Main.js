@@ -288,6 +288,8 @@
       const demo = new URLSearchParams(window.location.search).get('demo');
       if (demo === 'tiers') {
         this.launchTierShowcase();
+      } else if (window.MT.recMode && window.MT.recMode.active) {
+        window.MT.recMode.run(this);
       } else {
         this.showTitleScreen();
       }
