@@ -485,8 +485,10 @@ class SimRun {
   }
 
   relicCost(tpl) {
-    const disc = (this.run.hero && this.run.hero.firstRelicDiscount) || 0;
-    if (!disc || (this.shop && this.shop.firstRelicBought)) return tpl.cost || 0;
+    const hero = this.run.hero;
+    const disc = (hero && hero.firstRelicDiscount) || 0;
+    const bossOnly = Boolean(hero && hero.firstRelicBossShopOnly);
+    if (!disc || (this.shop && this.shop.firstRelicBought) || (bossOnly && !(this.shop && this.shop.isBossShop))) return tpl.cost || 0;
     return Math.max(1, (tpl.cost || 0) - disc);
   }
 

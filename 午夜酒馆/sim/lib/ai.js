@@ -47,7 +47,7 @@ const EVO_VALUE = {
   evo_h05_w6: { 3: 2.3 },
   evo_h07_w3: { 2: 1.2 },
   evo_h07_w6: { 3: 1.4 },
-  evo_h08_w3: { 2: 2.8 },
+  evo_h08_w3: { 2: 1.4 },
   evo_h08_w6: { 3: 1.5 },
   evo_h09_w3: { 2: 1.1 },
   evo_h09_w6: { 3: 1.3 },
@@ -59,7 +59,7 @@ const EVO_VALUE = {
   evo_h06_w6: { 3: 1.6 },
   // 通用进化（8 个 × 2 阶 = 16 项）
   gen_full_squad_mult: { 2: 1.4, 3: 0.3 },
-  gen_all_slots_lv1:   { 2: 2.6, 3: 0.6 },
+  gen_all_slots_lv1:   { 2: 2.1, 3: 0.2 },
   gen_start_shield:    { 2: 1.5, 3: -0.1 },
   gen_extra_discard:   { 2: 1.8, 3: 1.2 },
   gen_hand_plus1:      { 2: 1.4, 3: 0.4 },

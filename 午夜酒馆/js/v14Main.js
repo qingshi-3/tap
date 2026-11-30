@@ -5660,10 +5660,12 @@
       if (notes.length > 0) this.toast(`✦ ${notes.join(' · ')}`);
     }
 
-    // 主将09：每家店第一件秘宝折扣（最低 1G）
+    // 主将09：首件秘宝折扣（最低 1G；firstRelicBossShopOnly 时仅首领战后商店生效）
     relicCost(tpl) {
-      const disc = (this.run && this.run.hero && this.run.hero.firstRelicDiscount) || 0;
-      if (!disc || (this.shop && this.shop.firstRelicBought)) return tpl.cost || 0;
+      const hero = this.run && this.run.hero;
+      const disc = (hero && hero.firstRelicDiscount) || 0;
+      const bossOnly = Boolean(hero && hero.firstRelicBossShopOnly);
+      if (!disc || (this.shop && this.shop.firstRelicBought) || (bossOnly && !(this.shop && this.shop.isBossShop))) return tpl.cost || 0;
       return Math.max(1, (tpl.cost || 0) - disc);
     }
 
