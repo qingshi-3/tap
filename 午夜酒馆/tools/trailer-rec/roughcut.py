@@ -8,6 +8,7 @@
   - 依赖：Pillow、numpy；ffmpeg 用 tools/trailer-rec/node_modules/ffmpeg-static。
 片段的入点（秒）写在 SHOTS 里；重录片段后如果演出时间变了，改这里。
 """
+import itertools
 import math
 import os
 import subprocess
@@ -78,11 +79,16 @@ def clip_frames(name, start, dur):
 
 
 def clip(name, start, dur):
-    frames = list(clip_frames(name, start, dur))
+    """逐帧产出（不整段读进内存）；片段不够长时补最后一帧，保证时间线不错位。"""
     n = round(dur * FPS)
-    while len(frames) < n:  # 片段不够长时补最后一帧，保证时间线不错位
-        frames.append(frames[-1] if frames else Image.new('RGB', (W, H)))
-    return frames
+    last = Image.new('RGB', (W, H))
+    k = 0
+    for f in clip_frames(name, start, dur):
+        last = f
+        k += 1
+        yield f
+    for _ in range(n - k):
+        yield last
 
 
 def zoom(img, k, cx, cy):
@@ -287,31 +293,30 @@ def shots():
     cap = with_caption
 
     def s1():  # 冷开场：计分板倍率连跳
-        return [zoom(f, 1.35, 960, 330) for f in clip('climax', 12.0, 1.0)]
+        return (zoom(f, 1.35, 960, 330) for f in clip('climax', 12.0, 1.0))
 
     def s2():  # 结算近 2 万
         fr = clip('climax', 16.1, 1.5)
-        return [cap(f, '派 3 个人，一手近 2 万', i / FPS) for i, f in enumerate(fr)]
+        return (cap(f, '派 3 个人，一手近 2 万', i / FPS) for i, f in enumerate(fr))
 
     def s3():  # 露西娅终结斩杀切入（游戏自带）
         return clip('climax', 14.35, 1.5)
 
     def s4():  # 规则：选 3 人
         fr = clip('rules', 1.4, 2.7)
-        return [cap(f, '6 张手牌，选 3 人出战', i / FPS) for i, f in enumerate(fr)]
+        return (cap(f, '6 张手牌，选 3 人出战', i / FPS) for i, f in enumerate(fr))
 
     def s5():  # 规则：依次出手 + 秘宝叠倍率
         fr = clip('rules', 5.4, 3.2)
-        return [cap(f, '秘宝层层叠倍率', i / FPS) for i, f in enumerate(fr)]
+        return (cap(f, '秘宝层层叠倍率', i / FPS) for i, f in enumerate(fr))
 
     def s7():  # 商店买秘宝
         fr = clip('shop', 1.2, 1.5)
-        return [cap(f, '一件秘宝……', i / FPS, y=0.42) for i, f in enumerate(fr)]
+        return (cap(f, '一件秘宝……', i / FPS, y=0.42) for i, f in enumerate(fr))
 
     def s8():  # 前后对比：主画面「之后」，右上小窗「之前」
         main = clip('after', 4.3, 3.0)
         pip = clip('before', 4.3, 3.0)
-        out = []
         pw, ph = 576, 324
         for i, (m, p) in enumerate(zip(main, pip)):
             m = m.copy()
@@ -321,17 +326,14 @@ def shots():
             m.paste(small, (x, y))
             label(m, '买之前', (x + 14, y + ph - 58), 40)
             label(m, '买之后', (40, 150), 48, GOLD)
-            out.append(cap(m, '……整套打法都变了', i / FPS))
-        return out
+            yield cap(m, '……整套打法都变了', i / FPS)
 
     def s9():  # 流派快切
-        out = []
-        for name, t in FLAVOR_PEAKS:
-            out += clip(name, t, 0.65)
-        return [cap(f, '8 大流派 · 52 件秘宝', i / FPS) for i, f in enumerate(out)]
+        out = itertools.chain(*(clip(name, t, 0.65) for name, t in FLAVOR_PEAKS))
+        return (cap(f, '8 大流派 · 52 件秘宝', i / FPS) for i, f in enumerate(out))
 
     def s10():  # 高潮完整版
-        return clip('climax', 10.2, 0.7) + clip('climax', 15.6, 2.3)
+        return itertools.chain(clip('climax', 10.2, 0.7), clip('climax', 15.6, 2.3))
 
     def s11():
         out = []
@@ -344,7 +346,7 @@ def shots():
         return lineup_frames(2.0)
 
     def s13():
-        back = clip('climax', 16.6, 1 / FPS)[0]
+        back = next(clip('climax', 16.6, 1 / FPS))
         return logo_frames(4.0, back)
 
     return [('1 冷开场', s1), ('2 近 2 万', s2), ('3 露西娅', s3), ('4 选人', s4), ('5-6 叠倍率', s5),
@@ -353,7 +355,7 @@ def shots():
 
 
 # 流派快切的入点：每个片段里最好看的 0.65 秒（重录后请重新挑）
-FLAVOR_PEAKS = [('frost', 7.6), ('poison', 7.0), ('blood', 6.6), ('dice', 6.8)]
+FLAVOR_PEAKS = [('frost', 7.4), ('poison', 7.7), ('blood', 8.1), ('dice', 7.4)]
 
 
 def main():
@@ -364,14 +366,14 @@ def main():
                             '-movflags', '+faststart', OUT], stdin=subprocess.PIPE)
     total = 0
     for name, fn in shots():
-        frames = fn()
-        for k, f in enumerate(frames):
+        k = -1
+        for k, f in enumerate(fn()):
             if total + k < round(0.25 * FPS):  # 开头 0.25 秒从黑淡入
                 a = (total + k) / (0.25 * FPS)
                 f = Image.fromarray((np.asarray(f, np.float32) * a).astype(np.uint8))
             enc.stdin.write(np.asarray(f.convert('RGB'), np.uint8).tobytes())
-        total += len(frames)
-        print(f'  {name:<10} {len(frames) / FPS:5.2f}s  累计 {total / FPS:5.2f}s', flush=True)
+        total += k + 1
+        print(f'  {name:<10} {(k + 1) / FPS:5.2f}s  累计 {total / FPS:5.2f}s', flush=True)
     enc.stdin.close()
     enc.wait()
     print(f'完成：{os.path.relpath(OUT, GAME)}，{total / FPS:.2f} 秒')

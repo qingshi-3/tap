@@ -2,7 +2,7 @@
 // 宣传片录制场景核算：用游戏本体的结算代码算出每个场景这一手打多少伤害。
 //   node sim/trailer.js            核算全部场景
 //   node sim/trailer.js climax     只看一个
-//   node sim/trailer.js --runs 50  有随机（赌博）的场景多跑几次看分布
+//   node sim/trailer.js --runs 50  有随机（奇运）的场景多跑几次看分布
 // 场景定义在 js/v17RecScenes.js，浏览器里用 index.html?rec=<场景名> 演出同一局面。
 const fs = require('fs');
 const path = require('path');
