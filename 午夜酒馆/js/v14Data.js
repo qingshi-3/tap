@@ -480,12 +480,16 @@
   // 通关率 42.7% → 28.2%（新种子复测），第 4–8 章本章通过 74 / 79 / 82 / 74 / 80%。
   // 同日加强第 4–8 章前哨（原来几乎不掉血，等于白给一家店）：前哨胜率 89–94%、每场掉 9–13 血，
   // 老手通关 31.5%（种子 7001）。第 1–3 章前哨保持原值，新手 AI 打过第 3 章仍约 60%。
+  // 2026-12-01 削平第 4 章断崖（第 2 档首领从这一章开始，原来血量是第 3 章的 3 倍）：
+  // 第 3 章伤害小加，第 4 章首领和前哨同降，第 5 章首领和前哨小降。种子 7、各 300 局、零广告：
+  // 新手 AI 本章通过 W3/W4/W5 72/18/66% → 66/43/48%，平均过章 2.82 → 3.03；
+  // 老手 AI 通关 25.0% → 25.3%，W4 本章通过 80% → 93%。给第 2、3 章加血会让新手第 3 章跌到 40% 左右，所以没加。
   const WAVE_CONFIG = [
     { wave: 1, hp: 480,   heavyDmg: 22, ultDmg: 32, baseReward: 5,  outpost: { hp: 240,   heavyDmg: 12, baseReward: 3, maxRounds: 3 } },
     { wave: 2, hp: 740,   heavyDmg: 26, ultDmg: 38, baseReward: 5,  outpost: { hp: 400,   heavyDmg: 14, baseReward: 3, maxRounds: 3 } },
-    { wave: 3, hp: 1300,  heavyDmg: 28, ultDmg: 40, baseReward: 6,  outpost: { hp: 720,   heavyDmg: 16, baseReward: 4, maxRounds: 3 } },
-    { wave: 4, hp: 3900,  heavyDmg: 38, ultDmg: 52, baseReward: 6,  outpost: { hp: 2300,  heavyDmg: 30, baseReward: 4, maxRounds: 3 } },
-    { wave: 5, hp: 8000,  heavyDmg: 46, ultDmg: 60, baseReward: 7,  outpost: { hp: 5000,  heavyDmg: 38, baseReward: 4, maxRounds: 3 } },
+    { wave: 3, hp: 1300,  heavyDmg: 30, ultDmg: 43, baseReward: 6,  outpost: { hp: 720,   heavyDmg: 16, baseReward: 4, maxRounds: 3 } },
+    { wave: 4, hp: 3000,  heavyDmg: 34, ultDmg: 48, baseReward: 6,  outpost: { hp: 1600,  heavyDmg: 24, baseReward: 4, maxRounds: 3 } },
+    { wave: 5, hp: 7200,  heavyDmg: 46, ultDmg: 60, baseReward: 7,  outpost: { hp: 4000,  heavyDmg: 32, baseReward: 4, maxRounds: 3 } },
     { wave: 6, hp: 19000, heavyDmg: 50, ultDmg: 63, baseReward: 7,  outpost: { hp: 13000, heavyDmg: 46, baseReward: 5, maxRounds: 3 } },
     { wave: 7, hp: 33000, heavyDmg: 54, ultDmg: 66, baseReward: 8,  outpost: { hp: 24000, heavyDmg: 52, baseReward: 5, maxRounds: 3 } },
     { wave: 8, hp: 54000, heavyDmg: 62, ultDmg: 74, baseReward: 10, outpost: { hp: 40000, heavyDmg: 58, baseReward: 6, maxRounds: 3 } }
