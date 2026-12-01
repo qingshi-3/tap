@@ -30,6 +30,8 @@
     constructor() {
       this.ctx = null;
       this.muted = false;
+      this.externalMuted = false; // Muted while native rewarded video ad plays
+      this._unlocked = false;
 
       // Bus graph
       this.masterGain = null;
@@ -62,32 +64,63 @@
       if (typeof window === 'undefined' || this._lifecycleBound) return;
       this._lifecycleBound = true;
 
-      // Unlock WebAudio cleanly on first user gesture and fade in pending ambience
+      // Unlock WebAudio cleanly on first user gesture (including iOS WKWebView touchend/click)
       const unlock = () => {
-        if (this.muted) return;
+        if (this.muted || this.externalMuted) return;
         const ctx = this.ensure();
-        if (ctx && this.ambienceMode && this.ambienceMode !== 'silent') {
+        if (!ctx) return;
+        if (!this._unlocked) {
+          try {
+            const buf = ctx.createBuffer(1, 1, 22050);
+            const src = ctx.createBufferSource();
+            src.buffer = buf;
+            src.connect(ctx.destination);
+            src.start(0);
+          } catch (_) {}
+        }
+        if (ctx.state === 'running') {
+          this._unlocked = true;
+          window.removeEventListener('pointerdown', unlock);
+          window.removeEventListener('touchend', unlock);
+          window.removeEventListener('click', unlock);
+          window.removeEventListener('keydown', unlock);
+        }
+        if (this.ambienceMode && this.ambienceMode !== 'silent') {
           this._applyAmbiencePreset(0.45);
         }
       };
       window.addEventListener('pointerdown', unlock, { passive: true });
+      window.addEventListener('touchend', unlock, { passive: true });
+      window.addEventListener('click', unlock, { passive: true });
       window.addEventListener('keydown', unlock, { passive: true });
 
-      // Pause cleanly when mobile tab backgrounds to save battery & avoid audio glitches
+      const suspendAudio = () => {
+        if (!this.ctx) return;
+        if (this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
+        if (this._ambNodes && this._ambNodes.rainEl) this._ambNodes.rainEl.pause();
+      };
+      const resumeAudio = () => {
+        if (!this.ctx || this.muted || this.externalMuted) return;
+        if (typeof document !== 'undefined' && document.hidden) return;
+        if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
+          this.ctx.resume().catch(() => {});
+        }
+        if (this._ambNodes && this._ambNodes.rainEl && this.ambienceMode !== 'silent') {
+          this._ambNodes.rainEl.play().catch(() => {});
+        }
+      };
+
+      // Pause cleanly when mobile tab/host backgrounds or locks, and recover from iOS 'interrupted'
       if (typeof document !== 'undefined') {
         document.addEventListener('visibilitychange', () => {
-          if (!this.ctx) return;
-          if (document.hidden) {
-            if (this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
-            if (this._ambNodes && this._ambNodes.rainEl) this._ambNodes.rainEl.pause();
-          } else if (!this.muted) {
-            if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
-            if (this._ambNodes && this._ambNodes.rainEl && this.ambienceMode !== 'silent') {
-              this._ambNodes.rainEl.play().catch(() => {});
-            }
-          }
+          if (document.hidden) suspendAudio();
+          else resumeAudio();
         });
       }
+      window.addEventListener('pagehide', suspendAudio);
+      window.addEventListener('blur', suspendAudio);
+      window.addEventListener('pageshow', resumeAudio);
+      window.addEventListener('focus', resumeAudio);
     }
 
     _initGraph(ctx) {
@@ -174,17 +207,33 @@
     }
 
     ensure() {
-      if (this.muted) return null;
+      if (this.muted || this.externalMuted) return null;
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return null;
         this.ctx = new AudioCtx();
         this._initGraph(this.ctx);
       }
-      if (this.ctx.state === 'suspended') {
+      if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
         this.ctx.resume().catch(() => {});
       }
       return this.ctx;
+    }
+
+    setExternalMute(flag) {
+      this.externalMuted = Boolean(flag);
+      if (!this.ctx) return;
+      if (this.externalMuted) {
+        if (this.masterGain) this.masterGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+        if (this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
+      } else if (!this.muted) {
+        if (this.masterGain) this.masterGain.gain.setValueAtTime(0.92, this.ctx.currentTime);
+        if (typeof document === 'undefined' || !document.hidden) {
+          if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+      }
     }
 
     toggleMute() {
@@ -816,6 +865,36 @@
     playDrop() {
       this.tone(175, 0.10, 'sine', 0.14, 0, 82, { jitter: 0.04 });
       this.noise(0.055, 0.065, 580, 0, { kind: 'pink', jitter: 0.06 });
+    }
+
+    playCardToss(index = 0) {
+      const step = Math.min(4, Math.max(0, index));
+      const mul = Math.pow(1.06, step);
+      this.noise(0.11, 0.095, 2200 * mul, 0, {
+        kind: 'white',
+        filterType: 'bandpass',
+        endFreq: 640 * mul,
+        Q: 1.35,
+        bypassThrottle: true
+      });
+      this.tone(320 * mul, 0.085, 'triangle', 0.075, 0, 135 * mul, { bypassLimit: true });
+    }
+
+    playCardFlipDeal(tier = 'C', index = 0) {
+      const base = this._pentaFreq(392, index % 5);
+      this.noise(0.065, 0.08, 2600, 0, {
+        kind: 'white',
+        filterType: 'bandpass',
+        endFreq: 1150,
+        Q: 1.5,
+        bypassThrottle: true
+      });
+      this.tone(base * 0.75, 0.07, 'triangle', 0.07, 0, base, { bypassLimit: true });
+      if (tier === 'S' || tier === 'SSS') {
+        this.tone(base * 1.5, 0.14, 'sine', 0.075, 0.03, base * 1.54, { bypassLimit: true });
+      } else if (tier === 'A') {
+        this.tone(base * 1.25, 0.10, 'sine', 0.055, 0.025, base * 1.28, { bypassLimit: true });
+      }
     }
 
     playSlotSnap() {

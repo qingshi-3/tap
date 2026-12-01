@@ -58,21 +58,87 @@
     FXR.register(RELICS);
   }
 
-  // === 6 Tavern Inscriptions (Alchemy / Enhancements) ===
+  // === v25.0 铭文系统：8 兵纹（进攻词缀）+ 8 魂印（机制灵魂）+ 8 秘卷（牌组手术） ===
+  const INSCRIPTION_SLOTS = {
+    weapon: { id: 'weapon', name: '兵纹', short: '兵纹', color: '#79d2ff', bg: '#142a3e', hint: '刻入【兵纹槽】（每名队员限 1 枚，新刻覆盖旧兵纹）' },
+    soul:   { id: 'soul',   name: '魂印', short: '魂印', color: '#ff7b8b', bg: '#381622', hint: '刻入【魂印槽】（每名队员限 1 枚，新刻覆盖旧魂印）' },
+    scroll: { id: 'scroll', name: '秘卷', short: '秘卷', color: '#ffd966', bg: '#362812', hint: '即刻生效的牌组秘术，不占队员铭文槽' }
+  };
+
+  const INSCRIPTION_TIER_WEIGHTS = { B: 36, A: 40, S: 18, SSS: 6 };
+  const INSCRIPTION_BIG_FIRST_WEIGHTS = { S: 75, SSS: 25 };
+
   const INSCRIPTIONS = [
-    { id: 'm_red_seal', name: '铭文 S · 双连印', icon: 'icon-c4f8e5f2138f76ed2cd8b08a', color: '#ff5c72', needsHero: true,
-      desc: '赋予 1 名队员【双连印】：每次出战自动出手 2 次。' },
-    { id: 'm_glass',    name: '铭文 S · 玻璃刃', icon: 'icon-c859b77ca06b34684765a733', color: '#7be8ff', needsHero: true,
-      desc: '赋予 1 名队员【玻璃刃】：伤害 ×2.0，出手后本波退场。' },
-    { id: 'm_greed',    name: '铭文 A · 贪财徽', icon: 'icon-d7fb4a7519b997571b4ff455', color: '#ffd966', needsHero: true,
-      desc: '赋予 1 名队员【贪财徽】：每次出手额外 +2G。' },
-    { id: 'm_iron',     name: '铭文 A · 铁壁甲', icon: 'icon-01cd7f904e07647a3ea00e54', color: '#78b7ff', needsHero: true,
-      desc: '赋予 1 名队员【铁壁甲】：每次出手额外 +18 护盾。' },
-    { id: 'm_clone',    name: '铭文 SSS · 镜像克隆', icon: 'icon-f4767c4065ec5a27484f02e6', color: '#e288ff', needsHero: true,
-      desc: '完整复制 1 名队员（保留铭文与全部成长）加入牌组。' },
-    { id: 'm_banish',   name: '铭文 B · 驱逐', icon: 'icon-f2c70661b51894b44fd1664b', color: '#ffb84d', needsHero: true, minRoster: 4,
-      desc: '永久移除 1 名队员（牌组至少保留 4 人）。' }
+    // ── 一、兵纹槽（8 种：改变出手数值与附加属性）──
+    { id: 'w_hone',   slot: 'weapon', tier: 'B',   short: '磨锋纹', chip: '磨锋+25攻', name: '兵纹 B · 磨锋纹',   color: '#ffd966', shade: '#b87d14', needsHero: true,
+      desc: '刻入兵纹槽：携带期间基础攻击 +25（被新兵纹覆盖时移除该加成）。' },
+    { id: 'w_iron',   slot: 'weapon', tier: 'A',   short: '铁壁纹', chip: '铁壁+24盾', name: '兵纹 A · 铁壁纹',   color: '#78b7ff', shade: '#2c68b8', needsHero: true,
+      desc: '刻入兵纹槽：每次出手额外获得 +24 护盾。' },
+    { id: 'w_vuln',   slot: 'weapon', tier: 'A',   short: '破绽纹', chip: '破绽易伤',  name: '兵纹 A · 破绽纹',   color: '#ff85c0', shade: '#ad2b6b', needsHero: true,
+      desc: '刻入兵纹槽：命中时若敌未【易伤】则挂【易伤】；若敌已【易伤】则本刀伤害 ×1.35。' },
+    { id: 'w_lucky',  slot: 'weapon', tier: 'A',   short: '幸运纹', chip: '幸运暴击',  name: '兵纹 A · 幸运纹',   color: '#ffe066', shade: '#c48a12', needsHero: true,
+      desc: '刻入兵纹槽：每次出手独立固定判定 35% 概率本刀 ×1.8、20% 概率 +3G（计入奇运触发次数）。' },
+    { id: 'w_poison', slot: 'weapon', tier: 'A',   short: '淬毒纹', chip: '淬毒+4毒',  name: '兵纹 A · 淬毒纹',   color: '#7ef28a', shade: '#1f8f3c', needsHero: true,
+      desc: '刻入兵纹槽：每次出手给敌人挂 +4 层【剧毒】。' },
+    { id: 'w_frost',  slot: 'weapon', tier: 'A',   short: '凝霜纹', chip: '凝霜+2冰',  name: '兵纹 A · 凝霜纹',   color: '#9cf4ff', shade: '#2998b8', needsHero: true,
+      desc: '刻入兵纹槽：每次出手给敌人叠 +2 层【冰霜】。' },
+    { id: 'w_glass',  slot: 'weapon', tier: 'S',   short: '玻璃刃', chip: '玻璃刃×2',  name: '兵纹 S · 玻璃刃',   color: '#7be8ff', shade: '#2c92c9', needsHero: true,
+      desc: '刻入兵纹槽：伤害 ×2.0，本手结算完毕后本场战斗退场。' },
+    { id: 'w_volley', slot: 'weapon', tier: 'S',   short: '援护纹', chip: '留手援护',  name: '兵纹 S · 援护纹',   color: '#ffb84d', shade: '#b85c14', needsHero: true,
+      desc: '刻入兵纹槽：回合末若留在手牌区，自动从场下对敌造成 80% 攻击力的直伤。' },
+
+    // ── 二、魂印槽（8 种：改变行动机制、经济与跨回合成长）──
+    { id: 's_vanguard', slot: 'soul', tier: 'B',   short: '先锋印', chip: '先锋号令',  name: '魂印 B · 先锋印',   color: '#79d2ff', shade: '#256ba8', needsHero: true,
+      desc: '刻入魂印槽：在 1 号位首次出手时，给 2 号位、3 号位本回合临时 +16 攻击。' },
+    { id: 's_bounty',   slot: 'soul', tier: 'A',   short: '赏金印', chip: '赏金+2G',   name: '魂印 A · 赏金印',   color: '#ffd966', shade: '#b87a14', needsHero: true,
+      desc: '刻入魂印槽：每次出手额外获得 +2G。' },
+    { id: 's_tactic',   slot: 'soul', tier: 'A',   short: '弃策印', chip: '弃置策应',  name: '魂印 A · 弃策印',   color: '#6be5ff', shade: '#1f7ba6', needsHero: true,
+      desc: '刻入魂印槽：战斗中被换牌弃置时，立即 +2G 且本回合全队临时 +15 攻击。' },
+    { id: 's_temper',   slot: 'soul', tier: 'A',   short: '蓄锐印', chip: '留手+8攻',  name: '魂印 A · 蓄锐印',   color: '#7ef28a', shade: '#23853b', needsHero: true,
+      desc: '刻入魂印槽：回合末若留在手牌区，自身永久 +8 攻击。' },
+    { id: 's_frenzy',   slot: 'soul', tier: 'S',   short: '战狂印', chip: '命中+5攻',  name: '魂印 S · 战狂印',   color: '#ff785a', shade: '#ad2b18', needsHero: true,
+      desc: '刻入魂印槽：每次出手命中后，自身永久 +5 攻击（多段/再动独立叠加）。' },
+    { id: 's_double',   slot: 'soul', tier: 'S',   short: '双连印', chip: '双连印',    name: '魂印 S · 双连印',   color: '#ff5c72', shade: '#a81c35', needsHero: true,
+      desc: '刻入魂印槽：每次上阵额外多出手 1 次。' },
+    { id: 's_solar',    slot: 'soul', tier: 'SSS', short: '曜金印', chip: '曜金×1.8',  name: '魂印 SSS · 曜金印', color: '#ffe066', shade: '#c97a10', needsHero: true,
+      desc: '刻入魂印槽：伤害 ×1.8；每次用该卡亲手击杀敌人，额外获得 +4G。' },
+    { id: 's_phantom',  slot: 'soul', tier: 'SSS', short: '残影印', chip: '首战残影',  name: '魂印 SSS · 残影印', color: '#d58cff', shade: '#6f28ab', needsHero: true,
+      desc: '刻入魂印槽：每场战斗首次上阵后，下回合生成 1 张临时【残影】卡（复制攻击与兵纹，无魂印）入手。' },
+
+    // ── 三、秘卷（8 种：一次性即时牌组手术，不占槽位）──
+    { id: 'sc_banish',  slot: 'scroll', tier: 'B',   short: '驱逐卷', chip: '驱逐1人',   name: '秘卷 B · 驱逐卷',   color: '#ffb84d', shade: '#9e5414', needsHero: true, minRoster: 4,
+      desc: '一次性秘卷：永久移除 1 名队员（牌组至少保留 4 人）。' },
+    { id: 'sc_drill',   slot: 'scroll', tier: 'B',   short: '操练卷', chip: '操练+15攻', name: '秘卷 B · 操练卷',   color: '#79d2ff', shade: '#24669e', needsHero: true,
+      desc: '一次性秘卷：任选 1~2 名不同队员，使其各自永久 +15 攻击。' },
+    { id: 'sc_convert', slot: 'scroll', tier: 'A',   short: '转职卷', chip: '定向转职',  name: '秘卷 A · 转职卷',   color: '#c98bff', shade: '#692ca3', needsHero: true,
+      desc: '一次性秘卷：指定本局 1 个激活流派，将 1 名其他流派队员转职为该流派同品阶随机队员（C 阶转为 B 阶，保留永久攻击成长与双槽铭文）。' },
+    { id: 'sc_rubbing', slot: 'scroll', tier: 'A',   short: '拓印卷', chip: '拓印词条',  name: '秘卷 A · 拓印卷',   color: '#6be5ff', shade: '#1e789c', needsHero: true,
+      desc: '一次性秘卷：将 1 名队员已有的兵纹/魂印拓印到另 1 名队员对应的空槽中。' },
+    { id: 'sc_dismiss', slot: 'scroll', tier: 'S',   short: '遣散卷', chip: '遣散换金',  name: '秘卷 S · 遣散卷',   color: '#ffd966', shade: '#a86b12', needsHero: true, minRoster: 4,
+      desc: '一次性秘卷：移除最多 2 名队员（至少保留 4 人），每移除 1 人立即获得 +4G。' },
+    { id: 'sc_inherit', slot: 'scroll', tier: 'S',   short: '传功卷', chip: '传功继承',  name: '秘卷 S · 传功卷',   color: '#7ef28a', shade: '#1f7d35', needsHero: true, minRoster: 4,
+      desc: '一次性秘卷：销毁 1 名队员，将其当前攻击力的 60%（向上取整）永久加给另 1 名队员。' },
+    { id: 'sc_mirror',  slot: 'scroll', tier: 'SSS', short: '镜像卷', chip: '镜像克隆',  name: '秘卷 SSS · 镜像卷', color: '#ff7ce6', shade: '#a3248a', needsHero: true,
+      desc: '一次性秘卷：完整克隆 1 名队员（保留全部成长、流派、兵纹与魂印）加入牌组。' },
+    { id: 'sc_promote', slot: 'scroll', tier: 'SSS', short: '晋升卷', chip: '同派晋升',  name: '秘卷 SSS · 晋升卷', color: '#ff6b8b', shade: '#a81e42', needsHero: true,
+      desc: '一次性秘卷：将 1 名 C / B / A 阶队员随机晋升为同流派高一阶队员（保留永久攻击成长与双槽铭文）。' }
   ];
+
+  const INSCRIPTION_MAP = {};
+  INSCRIPTIONS.forEach((ins) => { INSCRIPTION_MAP[ins.id] = ins; });
+  // Legacy ID aliases so old logs or tests never crash if referenced
+  const LEGACY_INSCRIPTION_ALIAS = {
+    m_red_seal: 's_double',
+    m_glass: 'w_glass',
+    m_greed: 's_bounty',
+    m_iron: 'w_iron',
+    m_clone: 'sc_mirror',
+    m_banish: 'sc_banish'
+  };
+  function getInscription(id) {
+    if (!id) return null;
+    return INSCRIPTION_MAP[id] || INSCRIPTION_MAP[LEGACY_INSCRIPTION_ALIAS[id]] || null;
+  }
 
   // === 4 Slot Upgrades (Replaces Poker Hand Level-Ups; now single-purchase shop goods) ===
   const SLOT_UPGRADES = [
@@ -97,7 +163,7 @@
     {
       id: 'pack_hero', kind: 'hero', size: 'normal', name: '普通招募包', subtitle: '4选1 招募队员', cost: 4, count: 4,
       icon: 'icon-c73309688fafee8ff6bcb5cd', accent: '#6be5ff', glow: '#369cff', burstVfx: 'fx_f6_winterswake',
-      desc: '4 选 1 招募队员加入牌组（概率自带随机铭文）。'
+      desc: '4 选 1 招募队员加入牌组（概率自带随机兵纹或魂印）。'
     },
     {
       id: 'pack_hero_deluxe', kind: 'hero', size: 'big', name: '精选招募包', subtitle: '6选1 招募队员', cost: 6, count: 6,
@@ -105,14 +171,14 @@
       desc: '6 选 1 招募队员加入牌组（更多选项，更易凑齐核心）。'
     },
     {
-      id: 'pack_inscription', kind: 'inscription', size: 'normal', name: '普通铭文匣', subtitle: '3选1 强化铭文', cost: 4, count: 3,
+      id: 'pack_inscription', kind: 'inscription', size: 'normal', name: '普通铭文匣', subtitle: '2选1 强化铭文', cost: 4, count: 2,
       icon: 'icon-0d75e9fcb8c79b6b313ec227', accent: '#df7dff', glow: '#a93dff', burstVfx: 'fx_f4_shadownova',
-      desc: '3 选 1 铭文强化队员：双连印、玻璃刃、贪财徽、铁壁甲、克隆或驱逐。'
+      desc: '2 选 1 铭文强化小队：为队员刻录【兵纹】、【魂印】或施展【秘卷】。'
     },
     {
-      id: 'pack_inscription_big', kind: 'inscription', size: 'big', name: '大铭文匣', subtitle: '5选1 强化铭文', cost: 6, count: 5,
+      id: 'pack_inscription_big', kind: 'inscription', size: 'big', name: '大铭文匣', subtitle: '4选1 保底高阶', cost: 6, count: 4,
       icon: 'icon-0d75e9fcb8c79b6b313ec227', accent: '#ff9ee8', glow: '#c84dff', burstVfx: 'fx_f4_shadownova',
-      desc: '5 选 1 铭文强化队员，几乎覆盖全铭文池，后期精修利器。'
+      desc: '4 选 1 铭文强化小队（首格保底 S / SSS 阶）：涵盖全系兵纹、魂印与秘卷。'
     },
     {
       id: 'pack_upgrade', kind: 'upgrade', size: 'normal', name: '强化包', subtitle: '2选1 站位强化', cost: 4, count: 2,
@@ -254,13 +320,13 @@
   const OUTPOST_POOL = [
     // —— 第 1–3 章 ——
     { id: 'o_spellblade', band: 1, unitId: 'f1_ranged',                     name: '巡逻弓手', title: '前哨斥候', traits: ['fragile'] },
-    { id: 'o_sparrow',    band: 1, unitId: 'f2_caster',                     name: '绯衣术士', title: '前哨斥候', traits: ['dodge'] },
+    { id: 'o_sparrow',    band: 1, unitId: 'f2_sparrowhawk',                name: '绯衣术士', title: '前哨斥候', traits: ['dodge'] },
     { id: 'o_allomancer', band: 1, unitId: 'neutral_mercarchonspellbinder', name: '金翼缚法者', title: '前哨卫兵', traits: ['purity'] },
     { id: 'o_lanternfox', band: 1, unitId: 'f2_lanternfox',                 name: '灯尾狐',   title: '前哨伏兵', traits: ['dodge'] },
-    { id: 'o_towershield',band: 1, unitId: 'f1_tank',          stand: 'f1_ranged',   name: '塔盾卫',   title: '前哨卫兵', traits: ['armor'] },
+    { id: 'o_towershield',band: 1, unitId: 'f1_tank',          stand: 'f1_peacekeeper2', name: '塔盾卫',   title: '前哨卫兵', traits: ['armor'] },
     { id: 'o_snowfiend',  band: 1, unitId: 'f6_snowman',       stand: 'f6_frostdrake', name: '雪魇',   title: '前哨伏兵', traits: ['icy'] },
-    { id: 'o_hornflame',  band: 1, unitId: 'neutral_xho',      stand: 'f2_caster',   name: '角焰兽',   title: '前哨斥候', traits: ['fragile'] },
-    { id: 'o_seamgolem',  band: 1, unitId: 'neutral_golemstormmetal', stand: 'neutral_mercarchonspellbinder', name: '熔缝石像', title: '前哨卫兵', traits: ['thick'] },
+    { id: 'o_hornflame',  band: 1, unitId: 'neutral_xho',      stand: 'f2_demononi',   name: '角焰兽',   title: '前哨斥候', traits: ['fragile'] },
+    { id: 'o_seamgolem',  band: 1, unitId: 'neutral_golemstormmetal', stand: 'f5_grandmasterkraigon', name: '熔缝石像', title: '前哨卫兵', traits: ['thick'] },
     { id: 'o_pyromancer', band: 1, unitId: 'f3_pyromancer',                 name: '焰术士',   title: '前哨斥候', traits: ['enrage'] },
     { id: 'o_siren',      band: 1, unitId: 'f4_siren',                      name: '碎石魅妖', title: '前哨伏兵', traits: ['thief'] },
     // —— 第 4–6 章 ——
@@ -293,20 +359,20 @@
     { id: 'b_antiswarm',  band: 1, unitId: 'boss_antiswarm',       name: '噬群巨魔',   title: '先锋',     vfx: 'pfx_acid_splash',     pattern: ['heavy', 'charge', 'heavy', 'heavy'] },
     { id: 'b_decepticle', band: 1, unitId: 'boss_decepticleprime', name: '幻影构装',   title: '机械卫兵', vfx: 'pfx_zap_hit',         pattern: ['shield', 'charge', 'heavy', 'shield'] },
     { id: 'b_solfist',    band: 1, unitId: 'boss_solfist',         name: '烈阳铁拳',   title: '熔火守门', vfx: 'pfx_flame_pillar',    pattern: ['heavy', 'charge', 'thorns', 'heavy'] },
-    { id: 'b_wolfpunch',  band: 1, unitId: 'boss_wolfpunch',  stand: 'boss_solfist',   name: '碎甲拳手', title: '破阵者', vfx: 'pfx_heavy_cleave', dmgMult: 0.6, pattern: ['pierce', 'charge', 'heavy', 'pierce'] },
-    { id: 'b_protector',  band: 1, unitId: 'boss_protector',  stand: 'boss_decepticle', name: '铜壁守卫', title: '铁律机兵', vfx: 'pfx_zap_hit', traits: ['armor'], hpMult: 0.9, pattern: ['heavy', 'shield', 'heavy', 'charge'] },
-    { id: 'b_skurge',     band: 1, unitId: 'boss_skurge',     stand: 'boss_antiswarm', name: '朱刃游侠', title: '影步刺客', vfx: 'pfx_blood_claws', traits: ['dodge'], pattern: ['heavy', 'charge', 'heavy', 'heavy'] },
-    { id: 'b_umbra',      band: 1, unitId: 'boss_umbra',      stand: 'boss_antiswarm', name: '双首蝎兽', title: '沙穴毒王', vfx: 'pfx_acid_splash', traits: ['purity'], pattern: ['heavy', 'cleanse', 'heavy', 'charge'] },
-    { id: 'b_kane',       band: 1, unitId: 'boss_kane',       stand: 'boss_decepticle', name: '霜枪骑士', title: '寒霜先锋', vfx: 'pfx_ice_spikes', traits: ['icy'], pattern: ['lock3', 'charge', 'heavy', 'heavy'] },
+    { id: 'b_wolfpunch',  band: 1, unitId: 'boss_wolfpunch',  stand: 'f1_3rdgeneral', name: '碎甲拳手', title: '破阵者', vfx: 'pfx_heavy_cleave', dmgMult: 0.6, pattern: ['pierce', 'charge', 'heavy', 'pierce'] },
+    { id: 'b_protector',  band: 1, unitId: 'boss_protector',  stand: 'f3_nimbus',     name: '铜壁守卫', title: '铁律机兵', vfx: 'pfx_zap_hit', traits: ['armor'], hpMult: 0.9, pattern: ['heavy', 'shield', 'heavy', 'charge'] },
+    { id: 'b_skurge',     band: 1, unitId: 'boss_skurge',     stand: 'f2_grandmasterzendo', name: '朱刃游侠', title: '影步刺客', vfx: 'pfx_blood_claws', traits: ['dodge'], pattern: ['heavy', 'charge', 'heavy', 'heavy'] },
+    { id: 'b_umbra',      band: 1, unitId: 'boss_umbra',      stand: 'f3_grandmasternoshrak', name: '双首蝎兽', title: '沙穴毒王', vfx: 'pfx_acid_splash', traits: ['purity'], pattern: ['heavy', 'cleanse', 'heavy', 'charge'] },
+    { id: 'b_kane',       band: 1, unitId: 'boss_kane',       stand: 'f6_grandmasterembla', name: '霜枪骑士', title: '寒霜先锋', vfx: 'pfx_ice_spikes', traits: ['icy'], pattern: ['lock3', 'charge', 'heavy', 'heavy'] },
     // —— 第 4–6 章 ——
     { id: 'b_vampire',    band: 2, unitId: 'boss_vampire',         name: '猩红伯爵',   title: '血月领主', vfx: 'pfx_blood_claws',     pattern: ['charge', 'drain', 'lock3', 'heavy'] },
     { id: 'b_boreal',     band: 2, unitId: 'boss_borealjuggernaut',name: '极北冰巨兽', title: '永冬霸主', vfx: 'pfx_ice_spikes',      pattern: ['lock3', 'charge', 'shield', 'heavy'] },
     { id: 'b_cindera',    band: 2, unitId: 'boss_cindera',         name: '灰烬女皇',   title: '焚城妖姬', vfx: 'pfx_heavy_cleave',    hpMult: 1.1, pattern: ['thorns', 'charge', 'heavy', 'heavy'] },
-    { id: 'b_malyk',      band: 2, unitId: 'boss_malyk',      stand: 'boss_cindera',   name: '裂角咒术师', title: '黑焰巫首', vfx: 'pfx_shadow_tendrils', hpMult: 0.85, pattern: ['curse', 'charge', 'heavy', 'lock3'] },
-    { id: 'b_sandpanther',band: 2, unitId: 'boss_sandpanther', stand: 'boss_borealjuggernaut', name: '砂金猎豹', title: '荒丘猎首', vfx: 'pfx_flame_pillar', traits: ['enrage'], hpMult: 0.9, pattern: ['burn', 'heavy', 'charge', 'burn'] },
-    { id: 'b_taskmaster', band: 2, unitId: 'boss_taskmaster', stand: 'boss_vampire',   name: '鞭笞监工', title: '苦役之主', vfx: 'pfx_blood_claws', pattern: ['seal', 'heavy', 'charge', 'seal'] },
-    { id: 'b_wraith',     band: 2, unitId: 'boss_wraith',     stand: 'boss_vampire',   name: '牵颚怨灵', title: '噬魂者', vfx: 'pfx_shadow_tendrils', traits: ['regen'], hpMult: 0.82, pattern: ['drain', 'charge', 'heavy', 'drain'] },
-    { id: 'b_emp',        band: 2, unitId: 'boss_emp',        stand: 'boss_decepticleprime', name: '电弧拳魔', title: '雷甲斗士', vfx: 'pfx_zap_hit', traits: ['armor'], hpMult: 0.8, pattern: ['disarm', 'heavy', 'charge', 'pierce'] },
+    { id: 'b_malyk',      band: 2, unitId: 'boss_malyk',      stand: 'f4_3rdgeneral', name: '裂角咒术师', title: '黑焰巫首', vfx: 'pfx_shadow_tendrils', hpMult: 0.85, pattern: ['curse', 'charge', 'heavy', 'lock3'] },
+    { id: 'b_sandpanther',band: 2, unitId: 'boss_sandpanther', stand: 'f3_sister',     name: '砂金猎豹', title: '荒丘猎首', vfx: 'pfx_flame_pillar', traits: ['enrage'], hpMult: 0.9, pattern: ['burn', 'heavy', 'charge', 'burn'] },
+    { id: 'b_taskmaster', band: 2, unitId: 'boss_taskmaster', stand: 'f5_rancour',    name: '鞭笞监工', title: '苦役之主', vfx: 'pfx_blood_claws', pattern: ['seal', 'heavy', 'charge', 'seal'] },
+    { id: 'b_wraith',     band: 2, unitId: 'boss_wraith',     stand: 'f5_sister',     name: '牵颚怨灵', title: '噬魂者', vfx: 'pfx_shadow_tendrils', traits: ['regen'], hpMult: 0.82, pattern: ['drain', 'charge', 'heavy', 'drain'] },
+    { id: 'b_emp',        band: 2, unitId: 'boss_emp',        stand: 'f3_allomancer', name: '电弧拳魔', title: '雷甲斗士', vfx: 'pfx_zap_hit', traits: ['armor'], hpMult: 0.8, pattern: ['disarm', 'heavy', 'charge', 'pierce'] },
     // —— 第 7–8 章 ——
     { id: 'b_chaosknight',band: 3, unitId: 'boss_chaosknight',     name: '混沌黑骑',   title: '裂隙统帅', vfx: 'pfx_shadow_tendrils', pattern: ['shield', 'charge', 'lock3', 'heavy'] },
     { id: 'b_skyfall',    band: 3, unitId: 'boss_skyfalltyrant',   name: '天陨暴君',   title: '终末之影', vfx: 'pfx_dark_explosion',  pattern: ['charge', 'thorns', 'lock3', 'heavy'] },
@@ -314,8 +380,8 @@
     { id: 'b_shinkage',   band: 3, unitId: 'boss_shinkagezendo',   name: '影流剑圣',   title: '无明之刃', vfx: 'pfx_heavy_cleave', traits: ['dodge'], dmgMult: 0.8, pattern: ['pierce', 'disarm', 'charge', 'heavy'] },
     { id: 'b_wujin',      band: 3, unitId: 'boss_wujin',           name: '赤甲武尊',   title: '不动明王', vfx: 'pfx_flame_pillar', traits: ['enrage', 'armor'], hpMult: 0.8, dmgMult: 0.9, pattern: ['heavy', 'charge', 'seal', 'heavy'] },
     { id: 'b_manaman',    band: 3, unitId: 'boss_manaman',         name: '金角秘法师', title: '万法归一', vfx: 'pfx_zap_hit',  traits: ['purity'], hpMult: 0.9, pattern: ['cleanse', 'shield', 'charge', 'curse'] },
-    { id: 'b_gol',        band: 3, unitId: 'boss_gol',        stand: 'boss_manaman',     name: '蓝焰判官', title: '冥火审判', vfx: 'pfx_ice_spikes', traits: ['icy'], hpMult: 0.9, pattern: ['curse', 'lock3', 'charge', 'drain'] },
-    { id: 'b_unhallowed', band: 3, unitId: 'boss_unhallowed', stand: 'boss_shinkagezendo', name: '白首亡主', title: '不洁之冠', vfx: 'pfx_dark_explosion', traits: ['regen'], hpMult: 0.9, pattern: ['burn', 'drain', 'charge', 'heavy'] }
+    { id: 'b_gol',        band: 3, unitId: 'boss_gol',        stand: 'f6_3rdgeneral', name: '蓝焰判官', title: '冥火审判', vfx: 'pfx_ice_spikes', traits: ['icy'], hpMult: 0.9, pattern: ['curse', 'lock3', 'charge', 'drain'] },
+    { id: 'b_unhallowed', band: 3, unitId: 'boss_unhallowed', stand: 'f6_ghostseraphim', name: '白首亡主', title: '不洁之冠', vfx: 'pfx_dark_explosion', traits: ['regen'], hpMult: 0.9, pattern: ['burn', 'drain', 'charge', 'heavy'] }
   ];
 
   // 旧版固定顺序（教程关和没有 encounterSeq 的旧存档用）
@@ -383,14 +449,18 @@
     return { v: 1, boss, outpost, bossAffix, outpostAffix, bossRerolls: 0 };
   }
 
-  // 广告换 Boss：同段重抽一个本局还没出现过的，词缀一并重抽
+  // 广告换 Boss：同段重抽一个本局还没出现过且形象不同的，词缀一并重抽
   function rerollSeqBoss(seq, chapter, rnd = Math.random) {
     if (!seq || !seq.boss) return null;
     const i = chapter - 1;
     const band = bandOfChapter(Math.min(chapter, 8));
+    const curId = seq.boss[i];
+    const curArt = curId && BOSS_MAP[curId] ? resolveUnit(BOSS_MAP[curId]) : null;
     const used = new Set(seq.boss);
-    const cands = BOSS_POOL.filter((b) => b.band === band && !used.has(b.id));
+    let cands = BOSS_POOL.filter((b) => b.band === band && !used.has(b.id));
     if (!cands.length) return null;
+    const diffArt = curArt ? cands.filter((b) => resolveUnit(b) !== curArt) : [];
+    if (diffArt.length) cands = diffArt;
     const pick = cands[Math.floor(rnd() * cands.length)];
     seq.boss[i] = pick.id;
     const nB = (seq.bossAffix[i] || []).length;
@@ -496,34 +566,124 @@
   }
 
   let _uidSeq = 1;
-  // 单位实例：模板字段 + uid + 当前攻击 + 计数器 fx + 铭文。效果本身不拷贝，始终按 tplId 查模板（存档更小、改表即生效）
+
+  function syncHeroInscriptionFlags(h) {
+    if (!h) return h;
+    h.redSeal = h.soulSeal === 's_double';
+    h.glassBlade = h.weaponRune === 'w_glass';
+    h.greedBadge = h.soulSeal === 's_bounty';
+    h.ironPlated = h.weaponRune === 'w_iron';
+    return h;
+  }
+
+  function normalizeHeroInscriptions(h) {
+    if (!h) return h;
+    if (h.soulSeal === undefined) {
+      h.soulSeal = h.redSeal ? 's_double' : h.greedBadge ? 's_bounty' : null;
+    }
+    if (h.weaponRune === undefined) {
+      h.weaponRune = h.glassBlade ? 'w_glass' : h.ironPlated ? 'w_iron' : null;
+    }
+    if (h.customTheme && THEMES[h.customTheme]) {
+      h.theme = h.customTheme;
+    }
+    return syncHeroInscriptionFlags(h);
+  }
+
+  function equipWeaponRune(h, runeId) {
+    if (!h) return null;
+    normalizeHeroInscriptions(h);
+    const prev = h.weaponRune || null;
+    if (prev === 'w_hone' && runeId !== 'w_hone') {
+      h.atk = Math.max(0, (h.atk || 0) - 25);
+    }
+    if (prev !== 'w_hone' && runeId === 'w_hone') {
+      h.atk = (h.atk || 0) + 25;
+    }
+    h.weaponRune = runeId || null;
+    syncHeroInscriptionFlags(h);
+    return prev;
+  }
+
+  function equipSoulSeal(h, sealId) {
+    if (!h) return null;
+    normalizeHeroInscriptions(h);
+    const prev = h.soulSeal || null;
+    h.soulSeal = sealId || null;
+    syncHeroInscriptionFlags(h);
+    return prev;
+  }
+
+  function equipInscriptionOnHero(h, insOrId) {
+    const ins = typeof insOrId === 'string' ? getInscription(insOrId) : insOrId;
+    if (!h || !ins) return null;
+    if (ins.slot === 'weapon') return equipWeaponRune(h, ins.id);
+    if (ins.slot === 'soul') return equipSoulSeal(h, ins.id);
+    return null;
+  }
+
+  function getHeroInscriptions(h) {
+    if (!h) return [];
+    normalizeHeroInscriptions(h);
+    const out = [];
+    if (h.weaponRune && INSCRIPTION_MAP[h.weaponRune]) out.push(INSCRIPTION_MAP[h.weaponRune]);
+    if (h.soulSeal && INSCRIPTION_MAP[h.soulSeal]) out.push(INSCRIPTION_MAP[h.soulSeal]);
+    return out;
+  }
+
+  // 单位实例：模板字段 + uid + 当前攻击 + 计数器 fx + 双槽铭文。效果本身不拷贝，始终按 tplId 查模板（存档更小、改表即生效）
   function makeHeroInstance(tplIdOrObj, overrides = {}) {
     const tpl = typeof tplIdOrObj === 'string' ? ALL_HERO_MAP[tplIdOrObj] : tplIdOrObj;
     const baseAtk = tpl.atk || 0;
     const { effects, note, ...rest } = tpl;
-    return {
+    const weaponRune = overrides.weaponRune !== undefined
+      ? overrides.weaponRune
+      : overrides.glassBlade ? 'w_glass' : overrides.ironPlated ? 'w_iron' : null;
+    const soulSeal = overrides.soulSeal !== undefined
+      ? overrides.soulSeal
+      : overrides.redSeal ? 's_double' : overrides.greedBadge ? 's_bounty' : null;
+    const customTheme = overrides.customTheme || null;
+    const inst = {
       ...rest,
       uid: 'u14_' + (_uidSeq++) + '_' + Math.random().toString(36).slice(2, 6),
       tplId: tpl.id,
       baseAtk,
       atk: baseAtk + (overrides.bonusAtk || 0),
       fx: overrides.fx ? JSON.parse(JSON.stringify(overrides.fx)) : {},
-      redSeal: Boolean(overrides.redSeal),
-      glassBlade: Boolean(overrides.glassBlade),
-      greedBadge: Boolean(overrides.greedBadge),
-      ironPlated: Boolean(overrides.ironPlated)
+      weaponRune,
+      soulSeal,
+      customTheme
     };
+    if (customTheme && THEMES[customTheme]) inst.theme = customTheme;
+    return syncHeroInscriptionFlags(inst);
   }
 
   function cloneHeroInstance(src) {
+    normalizeHeroInscriptions(src);
     return makeHeroInstance(src.tplId, {
-      bonusAtk: src.atk - src.baseAtk,
+      bonusAtk: (src.atk || 0) - (src.baseAtk || 0),
       fx: src.fx,
-      redSeal: src.redSeal,
-      glassBlade: src.glassBlade,
-      greedBadge: src.greedBadge,
-      ironPlated: src.ironPlated
+      weaponRune: src.weaponRune || null,
+      soulSeal: src.soulSeal || null,
+      customTheme: src.customTheme || null
     });
+  }
+
+  function makePhantomInstance(src) {
+    normalizeHeroInscriptions(src);
+    const inst = makeHeroInstance(src.tplId || src.id, {
+      bonusAtk: (src.atk || 0) - (src.baseAtk || 0),
+      fx: {},
+      weaponRune: src.weaponRune || null,
+      soulSeal: null,
+      customTheme: src.customTheme || null
+    });
+    inst.isTemporary = true;
+    inst.isPhantom = true;
+    const baseShort = String(src.shortName || src.name || '').replace(/·残影$/, '');
+    inst.shortName = `${baseShort}·残影`;
+    inst.name = `${String(src.name || baseShort).replace(/·残影$/, '')}·残影`;
+    return inst;
   }
 
   // 单位是否已成长（攻击变高或有永久计数），给界面打「已成长」标
@@ -533,14 +693,325 @@
     return Object.keys(h.fx || {}).some((k) => !k.startsWith('@') && !k.includes('#') && Number(h.fx[k]) > 0);
   }
 
-  // 刷新存档里的模板字段（改表后旧存档也能看到新文案/新派生信息）
+  // 刷新存档里的模板字段（改表后旧存档也能看到新文案/新派生信息，同时保留转职流派与双槽铭文）
   function refreshHeroFromTpl(h) {
     const tpl = ALL_HERO_MAP[h.tplId || h.id];
     if (!tpl) return false;
+    const savedCustomTheme = h.customTheme || null;
     const { effects, note, atk, ...rest } = tpl;
     Object.assign(h, rest, { tplId: tpl.id, baseAtk: atk || 0 });
+    if (savedCustomTheme && THEMES[savedCustomTheme]) {
+      h.customTheme = savedCustomTheme;
+      h.theme = savedCustomTheme;
+    }
     if (!h.fx) h.fx = {};
+    normalizeHeroInscriptions(h);
     return true;
+  }
+
+  const PROMOTE_NEXT_TIER = { C: 'B', B: 'A', A: 'S' };
+  function getPromoteCandidates(h) {
+    if (!h) return [];
+    const nextTier = PROMOTE_NEXT_TIER[h.tier];
+    if (!nextTier) return [];
+    const th = h.customTheme || h.theme || 'core';
+    const sameTheme = SHOP_HEROES.filter((t) => t.tier === nextTier && t.theme === th && t.id !== h.tplId);
+    return sameTheme.length > 0 ? sameTheme : SHOP_HEROES.filter((t) => t.tier === nextTier && t.id !== h.tplId);
+  }
+
+  function canPromoteHero(h) {
+    return getPromoteCandidates(h).length > 0;
+  }
+
+  function promoteHeroInstance(h) {
+    const cands = getPromoteCandidates(h);
+    if (!cands.length) return null;
+    normalizeHeroInscriptions(h);
+    const chosen = cands[Math.floor(Math.random() * cands.length)];
+    const savedWeapon = h.weaponRune || null;
+    const savedSoul = h.soulSeal || null;
+    const savedCustomTheme = h.customTheme || null;
+    const honeBonus = savedWeapon === 'w_hone' ? 25 : 0;
+    const grown = Math.max(0, (h.atk || 0) - (h.baseAtk || 0) - honeBonus);
+    const { effects, note, atk, ...rest } = chosen;
+    Object.assign(h, rest, {
+      tplId: chosen.id,
+      baseAtk: atk || 0,
+      atk: (atk || 0) + grown + honeBonus,
+      fx: {},
+      weaponRune: savedWeapon,
+      soulSeal: savedSoul,
+      customTheme: savedCustomTheme
+    });
+    if (savedCustomTheme && THEMES[savedCustomTheme]) h.theme = savedCustomTheme;
+    syncHeroInscriptionFlags(h);
+    return chosen;
+  }
+
+  function getConvertCandidates(h, targetTheme) {
+    if (!h || !targetTheme || !THEMES[targetTheme] || h.theme === targetTheme) return [];
+    const destTier = h.tier === 'C' ? 'B' : h.tier;
+    return SHOP_HEROES.filter((t) => t.theme === targetTheme && t.tier === destTier && t.id !== h.tplId);
+  }
+
+  function canConvertHeroToTheme(h, targetTheme) {
+    return getConvertCandidates(h, targetTheme).length > 0;
+  }
+
+  function convertHeroInstance(h, targetTheme) {
+    const cands = getConvertCandidates(h, targetTheme);
+    if (!cands.length) return null;
+    normalizeHeroInscriptions(h);
+    const chosen = cands[Math.floor(Math.random() * cands.length)];
+    const savedWeapon = h.weaponRune || null;
+    const savedSoul = h.soulSeal || null;
+    const honeBonus = savedWeapon === 'w_hone' ? 25 : 0;
+    const grown = Math.max(0, (h.atk || 0) - (h.baseAtk || 0) - honeBonus);
+    const { effects, note, atk, ...rest } = chosen;
+    Object.assign(h, rest, {
+      tplId: chosen.id,
+      baseAtk: atk || 0,
+      atk: (atk || 0) + grown + honeBonus,
+      fx: {},
+      weaponRune: savedWeapon,
+      soulSeal: savedSoul,
+      customTheme: null
+    });
+    syncHeroInscriptionFlags(h);
+    return chosen;
+  }
+
+  function canRubFromTo(src, dst) {
+    if (!src || !dst || src === dst || src.uid === dst.uid) return false;
+    normalizeHeroInscriptions(src);
+    normalizeHeroInscriptions(dst);
+    return (Boolean(src.weaponRune) && !dst.weaponRune) || (Boolean(src.soulSeal) && !dst.soulSeal);
+  }
+
+  function getRubbingTargets(roster, srcHero) {
+    return (roster || []).filter((dst) => canRubFromTo(srcHero, dst));
+  }
+
+  function getRubbingSources(roster) {
+    return (roster || []).filter((src) => getRubbingTargets(roster, src).length > 0);
+  }
+
+  function isInscriptionUsable(insOrId, roster = [], activeThemes = []) {
+    const ins = typeof insOrId === 'string' ? getInscription(insOrId) : insOrId;
+    if (!ins || !Array.isArray(roster) || roster.length === 0) return false;
+    if (ins.slot === 'weapon' || ins.slot === 'soul') return true;
+    if (ins.id === 'sc_banish' || ins.id === 'sc_dismiss' || ins.id === 'sc_inherit') {
+      return roster.length >= 5;
+    }
+    if (ins.id === 'sc_convert') {
+      const ths = Array.isArray(activeThemes) && activeThemes.length > 0 ? activeThemes : ['discard', 'shield', 'poison'];
+      return roster.some((h) => ths.some((th) => canConvertHeroToTheme(h, th)));
+    }
+    if (ins.id === 'sc_rubbing') {
+      return getRubbingSources(roster).length > 0;
+    }
+    if (ins.id === 'sc_promote') {
+      return roster.some((h) => canPromoteHero(h));
+    }
+    return true;
+  }
+
+  function rollInscriptionPackIds(roster = [], activeThemes = [], count = 2, isBig = false, excludeIds = []) {
+    const used = new Set(excludeIds || []);
+    const legal = INSCRIPTIONS.filter((ins) => !used.has(ins.id) && isInscriptionUsable(ins, roster, activeThemes));
+    const picked = [];
+    const pickWeighted = (pool, weightMap) => {
+      const avail = pool.filter((x) => !used.has(x.id));
+      if (!avail.length) return null;
+      const total = avail.reduce((s, x) => s + (weightMap[x.tier] || 10), 0);
+      let r = Math.random() * total;
+      for (const item of avail) {
+        r -= (weightMap[item.tier] || 10);
+        if (r <= 0) return item;
+      }
+      return avail[0];
+    };
+    if (isBig && count > 0) {
+      const highPool = legal.filter((x) => x.tier === 'S' || x.tier === 'SSS');
+      const first = pickWeighted(highPool.length ? highPool : legal, INSCRIPTION_BIG_FIRST_WEIGHTS);
+      if (first) {
+        used.add(first.id);
+        picked.push(first.id);
+      }
+    }
+    while (picked.length < count) {
+      const next = pickWeighted(legal, INSCRIPTION_TIER_WEIGHTS);
+      if (!next) break;
+      used.add(next.id);
+      picked.push(next.id);
+    }
+    return picked;
+  }
+
+  function rollRandomEquipInscription(allowFragile = false) {
+    const pool = INSCRIPTIONS.filter((x) => (x.slot === 'weapon' || x.slot === 'soul') && (allowFragile || x.id !== 'w_glass'));
+    const weights = { B: 40, A: 42, S: 15, SSS: 3 };
+    const total = pool.reduce((s, x) => s + (weights[x.tier] || 10), 0);
+    let r = Math.random() * total;
+    for (const item of pool) {
+      r -= (weights[item.tier] || 10);
+      if (r <= 0) return item;
+    }
+    return pool[0];
+  }
+
+  function grantRandomInscriptions(roster, count = 1) {
+    const list = (roster || []).slice();
+    list.forEach(normalizeHeroInscriptions);
+    list.sort((a, b) => ((a.weaponRune ? 1 : 0) + (a.soulSeal ? 1 : 0)) - ((b.weaponRune ? 1 : 0) + (b.soulSeal ? 1 : 0)));
+    let applied = 0;
+    for (const h of list) {
+      if (applied >= count) break;
+      const openSlots = [];
+      if (!h.weaponRune) openSlots.push('weapon');
+      if (!h.soulSeal) openSlots.push('soul');
+      if (!openSlots.length) continue;
+      const targetSlot = openSlots[Math.floor(Math.random() * openSlots.length)];
+      const pool = INSCRIPTIONS.filter((x) => x.slot === targetSlot && x.id !== 'w_glass' && x.tier !== 'SSS');
+      if (!pool.length) continue;
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      equipInscriptionOnHero(h, pick);
+      applied += 1;
+    }
+    return applied;
+  }
+
+  // === 24 枚正交像素铭文专属图标（三套器型剪影：兵纹盾板 / 魂印八角印 / 秘卷竹简，与秘宝 0 重合）===
+  const INS_FRAMES = {
+    weapon: [
+      '..############..',
+      '.#ffffffffffff#.',
+      '#fbbbbbbbbbbbbd#',
+      '#fbbbbbbbbbbbbd#',
+      '#fbbbbbbbbbbbbd#',
+      '#fbbbbbbbbbbbbd#',
+      '#fbbbbbbbbbbbbd#',
+      '#fbbbbbbbbbbbbd#',
+      '#fbbbbbbbbbbbbd#',
+      '#fbbbbbbbbbbbbd#',
+      '#fbbbbbbbbbbbbd#',
+      '.#dbbbbbbbbbbd#.',
+      '..#dbbbbbbbbd#..',
+      '...##dddddd##...',
+      '.....######.....',
+      '................'
+    ],
+    soul: [
+      '....########....',
+      '..##ffffffff##..',
+      '.#ffbbbbbbbbff#.',
+      '.#fbbbbbbbbbbf#.',
+      '#ffbbbbbbbbbbff#',
+      '#ffbbbbbbbbbbff#',
+      '#ffbbbbbbbbbbff#',
+      '#ffbbbbbbbbbbff#',
+      '#ffbbbbbbbbbbff#',
+      '#ffbbbbbbbbbbff#',
+      '#ffbbbbbbbbbbff#',
+      '#ffbbbbbbbbbbff#',
+      '.#fbbbbbbbbbbf#.',
+      '.#ddbbbbbbbbdd#.',
+      '..##dddddddd##..',
+      '....########....'
+    ],
+    scroll: [
+      '................',
+      '################',
+      '#hhrrrrrrrrrrhh#',
+      '################',
+      '..#fbbbbbbbbf#..',
+      '..#fbbbbbbbbf#..',
+      '..#fbbbbbbbbf#..',
+      '..#fbbbbbbbbf#..',
+      '..#fbbbbbbbbf#..',
+      '..#fbbbbbbbbf#..',
+      '..#fbbbbbbbbf#..',
+      '..#fbbbbbbbbf#..',
+      '################',
+      '#hhrrrrrrrrrrhh#',
+      '################',
+      '................'
+    ]
+  };
+
+  const INS_GLYPHS_8 = {
+    // 兵纹 8 枚
+    w_hone:   ['......22', '.....212', '....211.', '...211..', '..311...', '.331....', '33..1111', '3...3333'],
+    w_iron:   ['.221111.', '21122113', '21222213', '11122113', '11122113', '.112213.', '..1113..', '...13...'],
+    w_vuln:   ['1..22..1', '.1.22.1.', '..1..1..', '22.22.22', '22.22.22', '..1..1..', '.1.33.1.', '1..33..1'],
+    w_lucky:  ['.222221.', '21111113', '21221213', '21111113', '21122113', '21211213', '11111113', '.333333.'],
+    w_poison: ['...21...', '...21...', '..2113..', '.212113.', '21211113', '21111113', '.111113.', '..3113..'],
+    w_frost:  ['...22...', '1..22..1', '.121121.', '22122122', '22122122', '.121121.', '1..33..1', '...33...'],
+    w_glass:  ['......22', '.....221', '....221.', '...211..', '..211.2.', '.321..1.', '33....3.', '3.......'],
+    w_volley: ['..22..22', '.211..11', '211.211.', '..3.11..', '...31...', '..3..3..', '.3....3.', '........'],
+    // 魂印 8 枚
+    s_vanguard: ['...22...', '..2112..', '.212212.', '211..113', '..2112..', '.212213.', '211..113', '3......3'],
+    s_bounty:   ['..2211..', '.211113.', '211..113', '21....13', '21....13', '111..113', '.111113.', '..3333..'],
+    s_tactic:   ['.2222...', '21112.2.', '21113212', '21113111', '.3333.2.', '..22221.', '..31113.', '........'],
+    s_temper:   ['...22...', '..2112..', '..2113..', '.212213.', '.112213.', '22111122', '11111113', '.333333.'],
+    s_frenzy:   ['.2....2.', '212..212', '21122113', '11211213', '11122113', '.111113.', '..1331..', '..3..3..'],
+    s_double:   ['..22....', '.2112...', '2122122.', '.2112112', '.3112212', '..332113', '.....33.', '........'],
+    s_solar:    ['.2.22.2.', '2.2112.2', '.212213.', '21222213', '21222213', '.312213.', '3.3113.3', '.3.33.3.'],
+    s_phantom:  ['.222....', '2111222.', '21212113', '21111213', '.1111113', '.2.21113', '....1.1.', '........'],
+    // 秘卷 8 枚
+    sc_banish:  ['2......1', '.2....1.', '..2..1..', '...21...', '...12...', '..1..3..', '.1....3.', '1......3'],
+    sc_drill:   ['2......2', '12....21', '.12..21.', '..1221..', '..2112..', '.31..13.', '33....33', '........'],
+    sc_convert: ['..2211..', '.21..13.', '21....13', '21.22.13', '13.22.12', '13....12', '.31..12.', '..3322..'],
+    sc_rubbing: ['222.....', '212.111.', '222.121.', '....111.', '.222....', '.212.333', '.222.313', '.....333'],
+    sc_dismiss: ['..2222..', '.211113.', '21122113', '11122113', '.311113.', '...22...', '..2112..', '...22...'],
+    sc_inherit: ['...22...', '..2112..', '..2222..', '...11...', '..1221..', '.112213.', '.111113.', '..3333..'],
+    sc_mirror:  ['221..122', '211..113', '212..213', '211..113', '211..113', '212..213', '111..113', '331..133'],
+    sc_promote: ['...22...', '..2112..', '.212212.', '211..113', '...22...', '..2112..', '.211113.', '111..113']
+  };
+
+  const _insSvgBodyCache = {};
+  function renderInscriptionSvg(insOrId, cls = '') {
+    const ins = typeof insOrId === 'string' ? getInscription(insOrId) : insOrId;
+    if (!ins) return '';
+    if (!_insSvgBodyCache[ins.id]) {
+      const slot = ins.slot || 'soul';
+      const frame = INS_FRAMES[slot] || INS_FRAMES.soul;
+      const glyph = INS_GLYPHS_8[ins.id] || INS_GLYPHS_8.s_double;
+      const pal = slot === 'weapon'
+        ? { '#': '#090b12', f: '#556892', b: '#1b2234', d: '#101522', '1': ins.color, '2': '#fffdf5', '3': ins.shade || '#2c5480' }
+        : slot === 'scroll'
+        ? { '#': '#0a0705', h: '#ffe89e', r: '#c98a2e', f: ins.color, b: '#221a2e', '1': ins.color, '2': '#fffdf5', '3': ins.shade || '#6e3a8c' }
+        : { '#': '#0b0610', f: ins.color, b: '#221124', d: ins.shade || '#6b1d3a', '1': ins.color, '2': '#fffdf5', '3': ins.shade || '#6b1d3a' };
+      const rects = [];
+      for (let y = 0; y < 16; y++) {
+        const fRow = frame[y] || '................';
+        let x = 0;
+        while (x < 16) {
+          let ch = fRow[x] || '.';
+          if (y >= 4 && y < 12 && x >= 4 && x < 12) {
+            const gch = (glyph[y - 4] && glyph[y - 4][x - 4]) || '.';
+            if (gch !== '.') ch = gch;
+          }
+          const fill = pal[ch];
+          if (!fill) { x += 1; continue; }
+          let w = 1;
+          while (x + w < 16) {
+            let nch = fRow[x + w] || '.';
+            if (y >= 4 && y < 12 && (x + w) >= 4 && (x + w) < 12) {
+              const ng = (glyph[y - 4] && glyph[y - 4][x + w - 4]) || '.';
+              if (ng !== '.') nch = ng;
+            }
+            if (pal[nch] !== fill) break;
+            w += 1;
+          }
+          rects.push(`<rect x="${x}" y="${y}" width="${w}" height="1" fill="${fill}"/>`);
+          x += w;
+        }
+      }
+      _insSvgBodyCache[ins.id] = rects.join('');
+    }
+    const c = `v14-ins-px-svg ins-slot-${ins.slot || 'soul'} ${cls}`.trim();
+    return `<svg class="${c}" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">${_insSvgBodyCache[ins.id]}</svg>`;
   }
 
   function makeRelicInstance(tpl) {
@@ -600,7 +1071,11 @@
     SHOP_HEROES,
     ALL_HERO_MAP,
     RELICS,
+    INSCRIPTION_SLOTS,
+    INSCRIPTION_TIER_WEIGHTS,
+    INSCRIPTION_BIG_FIRST_WEIGHTS,
     INSCRIPTIONS,
+    INSCRIPTION_MAP,
     SLOT_UPGRADES,
     PACKS,
     CONTRACTS,
@@ -625,6 +1100,28 @@
     BASE_DISCARDS: 2,
     HAND_SIZE: 6,
     BASE_POISON_PER_STACK: 10,
+    getInscription,
+    syncHeroInscriptionFlags,
+    normalizeHeroInscriptions,
+    equipWeaponRune,
+    equipSoulSeal,
+    equipInscriptionOnHero,
+    getHeroInscriptions,
+    makePhantomInstance,
+    getPromoteCandidates,
+    canPromoteHero,
+    promoteHeroInstance,
+    getConvertCandidates,
+    canConvertHeroToTheme,
+    convertHeroInstance,
+    canRubFromTo,
+    getRubbingTargets,
+    getRubbingSources,
+    isInscriptionUsable,
+    rollInscriptionPackIds,
+    rollRandomEquipInscription,
+    grantRandomInscriptions,
+    renderInscriptionSvg,
     getSlotUpgradeCost,
     getPackWeightsForChapter,
     rollShopPackIds,

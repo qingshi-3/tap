@@ -1,0 +1,1189 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+ * v18.2 Shogun Selective UI + Multi-Screen / Dynamic Island Safe-Area
+ * 战斗页：仅保留圈选认可的 3 处改造（顶中骷髅波次轨 + Boss头顶血条与意图气泡牌 + 右下整备一击印章），
+ *        其余战斗元素 100% 保持原版质感。
+ * 商店页：待试玩对比圈选。
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+#safe-area-probe {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  pointer-events: none;
+  visibility: hidden;
+  z-index: -1;
+}
+
+/* ── 1. 多屏纯黑外衬（消除 OLED 灵动岛接缝）与挖孔屏边缘安全区内缩 ─────── */
+html.shogun-ui,
+html.shogun-ui body,
+html.shogun-ui #viewport {
+  background: #08070a !important;
+}
+html.shogun-ui #viewport {
+  padding: 0 !important;
+}
+html.shogun-ui #stage {
+  --stage-safe-l: 0px;
+  --stage-safe-r: 0px;
+  --stage-safe-t: 0px;
+  --stage-safe-b: 0px;
+}
+
+/* 仅当 16:9 / 18:9 挖孔屏左右自然黑边不足 46px 时，自动将贴边控件内推避开挖孔（标准屏 --stage-safe-* 为 0px，与原版位置完全一致） */
+html.shogun-ui #title-screen-view .title-top-utils {
+  right: calc(18px + var(--stage-safe-r, 0px)) !important;
+  top: calc(14px + var(--stage-safe-t, 0px)) !important;
+}
+html.shogun-ui #deck-select-modal .contracts-top-rail {
+  padding-left: calc(18px + var(--stage-safe-l, 0px)) !important;
+  padding-right: calc(18px + var(--stage-safe-r, 0px)) !important;
+}
+html.shogun-ui #battle-view #battle-top-bar {
+  padding-left: calc(16px + var(--stage-safe-l, 0px)) !important;
+  padding-right: calc(16px + var(--stage-safe-r, 0px)) !important;
+}
+html.shogun-ui #battle-view #bt-relic-chain.v14-relic-bar {
+  left: calc(34px + var(--stage-safe-l, 0px)) !important;
+}
+html.shogun-ui #battle-view .bt-hero-tip {
+  left: calc(34px + var(--stage-safe-l, 0px)) !important;
+}
+/* 原版紧凑「抽 / 弃」左移并与左下「换牌 / 确认换牌」菱形按钮严格水平居中对齐（x = 91px） */
+html.shogun-ui #battle-view #bt-forecast-bar .fc-piles {
+  left: calc(77px + var(--stage-safe-l, 0px)) !important;
+  top: 422px !important;
+  transform: translateX(-50%) !important;
+  gap: 6px !important;
+  white-space: nowrap !important;
+}
+html.shogun-ui #battle-view #bt-hand-dock {
+  padding-left: calc(14px + var(--stage-safe-l, 0px)) !important;
+  padding-right: calc(14px + var(--stage-safe-r, 0px)) !important;
+  padding-bottom: calc(8px + var(--stage-safe-b, 0px)) !important;
+}
+
+/* ── 战斗保留项 ①：顶中像素节点波次轨（[💀] ·· 💀 ·· 👹 + 章/回合） ───── */
+html.shogun-ui #battle-view #bt-wave-banner {
+  position: absolute !important;
+  left: 50% !important;
+  top: calc(8px + var(--stage-safe-t, 0px)) !important;
+  transform: translateX(-50%) !important;
+  padding: 4px 24px 5px !important;
+  gap: 3px !important;
+  background: linear-gradient(90deg, rgba(8, 7, 14, 0) 0%, rgba(8, 7, 14, 0.72) 18%, rgba(8, 7, 14, 0.72) 82%, rgba(8, 7, 14, 0) 100%) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+}
+html.shogun-ui #bt-wave-banner .bwb-pips {
+  order: -1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  height: 20px !important;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.92));
+}
+html.shogun-ui .shg-wave-node {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+}
+html.shogun-ui .shg-wave-node .shg-wave-ico {
+  width: 11px;
+  height: 11px;
+  display: block;
+}
+html.shogun-ui .shg-wave-node.is-boss .shg-wave-ico {
+  width: 13px;
+  height: 13px;
+}
+html.shogun-ui .shg-wave-node.cur {
+  width: 20px;
+  height: 18px;
+  border-left: 2px solid #f4f2ec;
+  border-right: 2px solid #f4f2ec;
+  background: rgba(255, 255, 255, 0.08);
+}
+html.shogun-ui .shg-wave-dots {
+  font-style: normal;
+  font-size: 11px;
+  letter-spacing: -1px;
+  color: #6a6678;
+  line-height: 1;
+}
+html.shogun-ui #bt-wave-banner .bwb-main {
+  gap: 7px !important;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.95) !important;
+}
+html.shogun-ui #bt-wave-banner .bwb-wave {
+  font-size: 14px !important;
+  color: #f2ecde !important;
+  letter-spacing: 0.8px !important;
+}
+html.shogun-ui #bt-wave-banner .bwb-round {
+  font-size: 13px !important;
+  color: #b8c0d2 !important;
+}
+html.shogun-ui #bt-wave-banner .bwb-round.final-round {
+  color: #ff7a8a !important;
+}
+
+/* ── 战斗保留项 ②：Boss 头顶紧凑像素血条（配合 Canvas 赤红意图气泡牌，支持点击查看详情） ── */
+html.shogun-ui #battle-view #bt-boss-box.bt-boss-box {
+  left: 965px !important;
+  top: 82px !important;
+  width: 232px !important;
+  min-width: 232px !important;
+  pointer-events: auto !important;
+  cursor: pointer !important;
+}
+html.shogun-ui #battle-view #bt-boss-box .bt-boss-head {
+  padding: 0 0 4px !important;
+  font-size: 13px !important;
+}
+html.shogun-ui #battle-view #bt-boss-box #bt-boss-name {
+  font-size: 14px !important;
+  color: #f4ece0 !important;
+}
+html.shogun-ui #battle-view #bt-boss-box #bt-boss-hp-text {
+  font-size: 12.5px !important;
+  color: #e8b8be !important;
+}
+html.shogun-ui #battle-view #bt-boss-box #bt-boss-hp-bar {
+  height: 12px !important;
+  padding: 0 !important;
+  background: #14161c !important;
+  border: 2px solid #9c3b3b !important;
+  border-radius: 0 !important;
+  box-shadow: 0 0 0 2px #08070a, 0 3px 0 rgba(0, 0, 0, 0.72) !important;
+}
+html.shogun-ui #battle-view #bt-boss-box .boss-hp-fill {
+  border-radius: 0 !important;
+  background: #c43c44 !important;
+  box-shadow: inset 0 2px 0 #eb6e75, inset 0 -2px 0 #7d1f26 !important;
+}
+
+/* ── 战斗保留项 ④：顶部中央伤害预估硬边像素牌匾（[🗡156 🛡80 ⚡4段]） ─────── */
+html.shogun-ui #battle-view #bt-forecast-bar.v14-forecast {
+  top: 66px !important;
+}
+html.shogun-ui #battle-view #bt-forecast-bar .v14-fc-metrics {
+  background: #16181f !important;
+  border: 2px solid #484e5e !important;
+  border-radius: 0 !important;
+  outline: 2px solid #08070a !important;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.72) !important;
+  padding: 3px 12px !important;
+}
+html.shogun-ui #battle-view #bt-forecast-bar .v14-fc-metrics.is-lethal {
+  border-color: #e06055 !important;
+}
+html.shogun-ui #battle-view #bt-forecast-bar .v14-fc-pill {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+/* ── 战斗保留项 ③：右下「整备一击」硬边像素印章牌 ──────────────────────── */
+html.shogun-ui #battle-view #bt-forecast-bar .hero-burst-btn {
+  right: calc(20px + var(--stage-safe-r, 0px)) !important;
+  top: 408px !important;
+  width: 104px !important;
+  min-width: 104px !important;
+  padding: 5px 8px 6px !important;
+  border-radius: 0 !important;
+  background: #471d26 !important;
+  border: 2px solid #c98658 !important;
+  outline: 2px solid #08070a !important;
+  box-shadow: 0 3px 0 #08070a !important;
+}
+html.shogun-ui #battle-view #bt-forecast-bar .hero-burst-btn b {
+  font-size: 13px !important;
+  white-space: nowrap !important;
+}
+html.shogun-ui #battle-view #bt-forecast-bar .hero-burst-btn small {
+  font-size: 11px !important;
+}
+html.shogun-ui #battle-view #bt-forecast-bar .hero-burst-btn.is-armed {
+  background: #8c3d19 !important;
+  border-color: #f4f4f6 !important;
+  box-shadow: 0 3px 0 #08070a !important;
+  animation: none !important;
+}
+
+/* ── 战斗保留项 ⑤：换牌选牌提示条移至顶部中央开阔天际（避开手牌气泡框） ── */
+html.shogun-ui #battle-view #bt-discard-counter.bt-discard-counter {
+  top: calc(68px + var(--stage-safe-t, 0px)) !important;
+  bottom: auto !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  padding: 4px 14px !important;
+  background: #141923 !important;
+  border: 2px solid #56b8db !important;
+  border-radius: 0 !important;
+  outline: 2px solid #08070a !important;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.72) !important;
+  z-index: 38 !important;
+}
+html.shogun-ui #battle-view #bt-discard-counter.bt-discard-counter.below-forecast {
+  top: calc(108px + var(--stage-safe-t, 0px)) !important;
+}
+html.shogun-ui #battle-view #bt-discard-counter.bt-discard-counter.is-full {
+  border-color: #e5b84b !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * 像素风卡牌质感重塑 + 多选换牌高亮修复（无白边，所有被选牌全程保持选中光效）
+ * ═══════════════════════════════════════════════════════════════════════════ */
+html.shogun-ui .v14-card {
+  border-radius: 0 !important;
+  outline: 2px solid #07060a !important;
+}
+html.shogun-ui .v14-card .v15-card-window,
+html.shogun-ui .v14-card .v15-card-fx-canvas {
+  border-radius: 0 !important;
+}
+/* 关闭柔和矢量径向高光与彩虹柔化滤镜，完整保留 4x4 Bayer 抖动像素画布锐度 */
+html.shogun-ui .v14-card .v15-b-specular,
+html.shogun-ui .v14-card .v15-b-holo,
+html.shogun-ui .v14-card .v15-b-border {
+  display: none !important;
+}
+/* 取消 45° 旋转矢量菱形铆钉，改用正交 3x3 像素铆钉 */
+html.shogun-ui .v14-card::before,
+html.shogun-ui .v14-card::after {
+  width: 3px !important;
+  height: 3px !important;
+  transform: none !important;
+  border-radius: 0 !important;
+  top: 4px !important;
+}
+html.shogun-ui .v14-card::before { left: 4px !important; }
+html.shogun-ui .v14-card::after  { right: 4px !important; }
+
+/* 五档像素阶梯切边边框（硬边像素底沿阴影，取代羽化大阴影） */
+html.shogun-ui .v14-card.v14-card-tier-C,
+html.shogun-ui #battle-view .v14-card.v14-card-tier-C {
+  border: 2px solid #6e6878 !important;
+  border-bottom: 4px solid #2b2733 !important;
+  box-shadow: inset 0 1px 0 rgba(232, 224, 240, 0.22), 0 5px 0 rgba(5, 4, 10, 0.88) !important;
+}
+html.shogun-ui .v14-card.v14-card-tier-B,
+html.shogun-ui #battle-view .v14-card.v14-card-tier-B {
+  --card-stud: #9ee4ff;
+  border: 2px solid #52b8ec !important;
+  border-bottom: 4px solid #153c5c !important;
+  box-shadow: inset 0 1px 0 rgba(196, 240, 255, 0.42), 0 5px 0 rgba(5, 4, 10, 0.90) !important;
+}
+html.shogun-ui .v14-card.v14-card-tier-A,
+html.shogun-ui #battle-view .v14-card.v14-card-tier-A {
+  --card-stud: #f0d0ff;
+  border: 2px solid #c478f0 !important;
+  border-bottom: 4px solid #481a6e !important;
+  box-shadow: inset 0 1px 0 rgba(244, 212, 255, 0.48), 0 5px 0 rgba(5, 4, 10, 0.90) !important;
+}
+html.shogun-ui .v14-card.v14-card-tier-S,
+html.shogun-ui #battle-view .v14-card.v14-card-tier-S {
+  --card-stud: #fff2b8;
+  border: 2px solid #f0c254 !important;
+  border-bottom: 5px solid #6e460d !important;
+  box-shadow: inset 0 1px 0 rgba(255, 248, 208, 0.65), 0 0 14px rgba(240, 194, 84, 0.28), 0 5px 0 rgba(5, 4, 10, 0.92) !important;
+}
+html.shogun-ui .v14-card.v14-card-tier-SSS,
+html.shogun-ui #battle-view .v14-card.v14-card-tier-SSS {
+  --card-stud: #ffe89c;
+  border: 2px solid #ff547e !important;
+  border-bottom: 5px solid #66102b !important;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 152, 0.68), 0 0 16px rgba(255, 84, 126, 0.36), 0 5px 0 rgba(5, 4, 10, 0.94) !important;
+}
+
+/* 卡面顶部徽章与底部词条铭牌：去圆角与渐变柔边，改为硬边内凹像素牌槽 */
+html.shogun-ui .v14-card .v14-tier {
+  border-radius: 0 !important;
+  box-shadow: 0 2px 0 #07060a !important;
+}
+html.shogun-ui .v14-card .v14-theme-pill {
+  border-radius: 0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.20) !important;
+  box-shadow: 0 2px 0 #07060a !important;
+}
+html.shogun-ui .v14-card .v14-inscrip-pill {
+  border-radius: 0 !important;
+}
+html.shogun-ui .v14-card .v14-card-perk {
+  border-radius: 0 !important;
+  background: rgba(9, 10, 17, 0.90) !important;
+  border: 1px solid #3c3a4a !important;
+  box-shadow: inset 0 2px 0 #05050a !important;
+}
+html.shogun-ui .v14-card.v14-card-tier-B .v14-card-perk {
+  background: rgba(6, 16, 30, 0.90) !important;
+  border-color: #2e6d99 !important;
+}
+html.shogun-ui .v14-card.v14-card-tier-A .v14-card-perk {
+  background: rgba(18, 8, 32, 0.90) !important;
+  border-color: #7c42ab !important;
+}
+html.shogun-ui .v14-card.v14-card-tier-S .v14-card-perk {
+  background: rgba(20, 12, 4, 0.90) !important;
+  border-color: #a87b28 !important;
+}
+html.shogun-ui .v14-card.v14-card-tier-SSS .v14-card-perk {
+  background: rgba(24, 5, 13, 0.90) !important;
+  border-color: #ad2d54 !important;
+}
+
+/* 选中与多选换牌统一状态：保留原版主将金色/主题辉光（不白框），且选 2~4 张时每张均持续保持完整选中表现 */
+html.shogun-ui #battle-view .v14-card:not(.in-slot):not(.dragging-centered):not(.selected-card):not(.discard-pick):hover {
+  z-index: 32 !important;
+  transform: perspective(600px) translateY(calc(var(--fan-y, 0px) - 16px)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.04) !important;
+  border-color: var(--bt-acc, #ffd966) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 248, 220, 0.55),
+    0 0 16px rgba(var(--bt-acc-rgb), 0.45),
+    0 7px 0 #07060a !important;
+}
+html.shogun-ui #battle-view .v14-card.discard-pick:not(.dragging-centered):not(.in-slot),
+html.shogun-ui #battle-view .v14-card.selected-card:not(.dragging-centered):not(.in-slot) {
+  z-index: 34 !important;
+  transform: perspective(600px) translateY(-20px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.05) !important;
+  border-color: var(--bt-acc, #ffd966) !important;
+  border-bottom-color: color-mix(in srgb, var(--bt-acc, #ffd966) 55%, #1a1008) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 248, 220, 0.78),
+    0 0 20px rgba(var(--bt-acc-rgb), 0.68),
+    0 0 34px rgba(var(--bt-acc2-rgb), 0.28),
+    0 8px 0 #07060a !important;
+}
+html.shogun-ui #battle-view .v14-card.selected-card:not(.dragging-centered):not(.in-slot) {
+  z-index: 36 !important;
+}
+html.shogun-ui #battle-view #bt-swap-fx-layer .v14-card {
+  position: absolute !important;
+  left: 0 !important;
+  top: 0 !important;
+  margin: 0 !important;
+  transform: none !important;
+  transform-style: flat !important;
+  animation: none !important;
+  transition: none !important;
+}
+html.shogun-ui .swap-fx-back {
+  border-radius: 0 !important;
+  outline: 2px solid #07060a !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 248, 214, 0.35),
+    inset 0 0 0 5px #0a0910,
+    inset 0 0 0 6px rgba(217, 171, 67, 0.45),
+    0 5px 0 rgba(5, 4, 10, 0.92) !important;
+}
+html.shogun-ui .swap-fx-back-frame {
+  border-radius: 0 !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * 通用连续像素边缘气泡框（战斗卡牌/秘宝悬浮框 + 商店商品详情弹窗共用）
+ * ═══════════════════════════════════════════════════════════════════════════ */
+html.shogun-ui #battle-view #v14-card-tip.shg-pixel-bubble,
+html.shogun-ui #tavern-view #shop-detail-popover.shg-pixel-bubble {
+  position: absolute !important;
+  width: 340px !important;
+  min-width: 280px !important;
+  max-width: 356px !important;
+  padding: 13px 15px 13px !important;
+  background: #161820 !important;
+  border: 2px solid #dfd8c8 !important;
+  border-image: none !important;
+  border-radius: 0 !important;
+  outline: 2px solid #07060a !important;
+  clip-path: none !important;
+  overflow: visible !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 236, 0.12),
+    0 12px 26px rgba(0, 0, 0, 0.82) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: #f2eee6 !important;
+  text-align: center !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+  z-index: 88 !important;
+  pointer-events: auto !important;
+}
+html.shogun-ui #battle-view #v14-card-tip.shg-pixel-bubble {
+  width: 312px !important;
+  min-width: 248px !important;
+  max-width: 336px !important;
+  padding: 11px 14px 11px !important;
+  gap: 6px !important;
+  z-index: 122 !important;
+  pointer-events: none !important;
+}
+html.shogun-ui #battle-view #v14-card-tip.hidden,
+html.shogun-ui #tavern-view #shop-detail-popover.hidden {
+  display: none !important;
+}
+
+/* 像素阶梯尖角：与 2px 象牙白边框 + 2px 纯黑外描边严丝合缝连续贯通 */
+html.shogun-ui .shg-pixel-bubble .shg-bubble-tail {
+  position: absolute !important;
+  left: var(--tip-arrow-x, 50%) !important;
+  width: 20px !important;
+  height: 14px !important;
+  pointer-events: none !important;
+  z-index: 3 !important;
+  display: block !important;
+}
+html.shogun-ui .shg-pixel-bubble.shg-dir-above .shg-bubble-tail {
+  bottom: -12px !important;
+  top: auto !important;
+  transform: translateX(-50%) !important;
+}
+html.shogun-ui .shg-pixel-bubble.shg-dir-below .shg-bubble-tail {
+  top: -12px !important;
+  bottom: auto !important;
+  transform: translateX(-50%) scaleY(-1) !important;
+}
+
+html.shogun-ui .shg-bubble-head {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 5px !important;
+}
+html.shogun-ui .shg-bubble-title-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 10px !important;
+  width: 100% !important;
+}
+html.shogun-ui .shg-bubble-rule {
+  width: 26px !important;
+  height: 1px !important;
+  background: linear-gradient(90deg, transparent, rgba(223, 216, 200, 0.52)) !important;
+  flex-shrink: 0 !important;
+}
+html.shogun-ui .shg-bubble-rule.is-r {
+  background: linear-gradient(270deg, transparent, rgba(223, 216, 200, 0.52)) !important;
+}
+html.shogun-ui .shg-bubble-title {
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  color: #fff6e4 !important;
+  letter-spacing: 1.5px !important;
+  line-height: 1.2 !important;
+  text-shadow: 0 2px 0 #07060a !important;
+}
+html.shogun-ui .shg-bubble-sub {
+  font-size: 12px !important;
+  color: #b8c2d4 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  flex-wrap: wrap !important;
+  line-height: 1.2 !important;
+}
+html.shogun-ui .shg-bubble-desc {
+  font-size: 13.5px !important;
+  line-height: 1.55 !important;
+  color: #ebe5d8 !important;
+  background: #0f1117 !important;
+  border: 1px solid #282c38 !important;
+  padding: 8px 11px !important;
+  text-shadow: none !important;
+  text-wrap: pretty !important;
+}
+html.shogun-ui .shg-bubble-desc b,
+html.shogun-ui .shg-bubble-desc strong {
+  color: #fff5d6 !important;
+}
+html.shogun-ui .shg-bubble-extra {
+  font-size: 12px !important;
+  color: #c2bba8 !important;
+  text-align: left !important;
+}
+html.shogun-ui .shg-bubble-actions {
+  display: grid !important;
+  grid-template-columns: 88px 1fr !important;
+  gap: 8px !important;
+  margin-top: 2px !important;
+}
+html.shogun-ui .shg-bubble-actions button {
+  clip-path: none !important;
+  border-radius: 2px !important;
+  height: 38px !important;
+  padding: 0 12px !important;
+  font-family: inherit !important;
+  font-size: 14px !important;
+}
+html.shogun-ui .shg-bubble-actions .sdp-btn-cancel {
+  background: #232630 !important;
+  border: 1px solid #4c5164 !important;
+  border-bottom: 2px solid #0b0c10 !important;
+  color: #dcd6c8 !important;
+  box-shadow: none !important;
+}
+html.shogun-ui .shg-bubble-actions .sdp-btn-cancel:hover {
+  background: #2d313e !important;
+  border-color: #7d839a !important;
+  color: #ffffff !important;
+}
+html.shogun-ui .shg-bubble-actions .sdp-btn-confirm:not(.disabled) {
+  background: linear-gradient(180deg, #eab84e 0%, #c48620 72%, #9a6010 100%) !important;
+  border: 1.5px solid #ffeba8 !important;
+  border-bottom: 3px solid #573205 !important;
+  color: #241003 !important;
+  font-weight: 900 !important;
+  text-shadow: 0 1px 0 rgba(255, 248, 214, 0.45) !important;
+  box-shadow: 0 3px 0 #08070a !important;
+}
+html.shogun-ui .shg-bubble-actions .sdp-btn-confirm:not(.disabled):hover {
+  filter: brightness(1.07) !important;
+}
+html.shogun-ui .shg-bubble-actions .sdp-btn-confirm.disabled {
+  background: linear-gradient(180deg, #322628, #21181a) !important;
+  border: 1px solid rgba(186, 116, 122, 0.46) !important;
+  border-bottom: 3px solid #120b0d !important;
+  color: #cfa2a6 !important;
+  text-shadow: none !important;
+  box-shadow: none !important;
+}
+
+html.shogun-ui #stage #tavern-view #top-hud.camp-top {
+  padding-left: calc(16px + var(--stage-safe-l, 0px)) !important;
+  padding-right: calc(16px + var(--stage-safe-r, 0px)) !important;
+}
+html.shogun-ui #stage #tavern-view #squad-ledger-strip.camp-squad-head {
+  left: calc(40px + var(--stage-safe-l, 0px)) !important;
+}
+html.shogun-ui #tavern-view .camp-gold {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 4px !important;
+}
+html.shogun-ui #tavern-view .camp-tool {
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  box-shadow: none !important;
+  color: #a49f96 !important;
+  height: 30px !important;
+  padding: 0 8px !important;
+}
+html.shogun-ui #tavern-view .camp-tool:hover {
+  background: #181a22 !important;
+  border-color: #5b5868 !important;
+  color: #f6f2e8 !important;
+}
+
+/* ── 商店保留项 ②：中右首领悬赏暗框 + 矩形「挑战首领」按钮 ───────────────── */
+html.shogun-ui #tavern-view .camp-vs {
+  top: 68px !important;
+  left: 644px !important;
+  width: 286px !important;
+}
+html.shogun-ui #stage #tavern-view #boss-bounty-panel.camp-boss {
+  background: rgba(14, 15, 20, 0.94) !important;
+  border: 2px solid #3c3842 !important;
+  border-image: none !important;
+  outline: 2px solid #08070a !important;
+  padding: 9px 12px 10px !important;
+  gap: 7px !important;
+  box-shadow: 0 5px 0 rgba(5, 4, 8, 0.72) !important;
+}
+.camp-boss-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.camp-boss-stage-tag {
+  font-size: 12px;
+  color: #d8c8a4;
+  letter-spacing: 0.5px;
+}
+.camp-boss-bounty-tag {
+  padding: 1px 7px;
+  font-size: 12px;
+  color: #c8bca4;
+  background: #1d1912;
+  border: 1px solid rgba(232, 192, 96, 0.45);
+}
+.camp-boss-bounty-tag b {
+  color: #ffe284;
+  font-weight: 400;
+  margin-left: 2px;
+}
+html.shogun-ui #tavern-view .camp-boss-name {
+  display: flex !important;
+  align-items: baseline !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+html.shogun-ui #tavern-view .camp-boss-name b {
+  font-size: 24px !important;
+  letter-spacing: 1.5px !important;
+}
+html.shogun-ui #tavern-view .camp-boss-name span {
+  font-size: 12px !important;
+  color: #9aa4b8 !important;
+  white-space: nowrap !important;
+}
+html.shogun-ui #tavern-view .camp-boss-hp {
+  height: 24px !important;
+  justify-content: space-between !important;
+  padding: 0 9px !important;
+  border: 1px solid #07060a !important;
+}
+.camp-boss-hp .cbh-l,
+.camp-boss-hp .cbh-r {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.camp-boss-hp .cbh-r b {
+  color: #ffe8b8;
+}
+html.shogun-ui #tavern-view .camp-boss-traits {
+  gap: 4px !important;
+}
+html.shogun-ui #tavern-view .camp-boss-trait {
+  font-size: 12px !important;
+  color: #c2cadb !important;
+}
+html.shogun-ui #tavern-view .camp-boss-next {
+  padding-top: 6px !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+  font-size: 12px !important;
+  align-items: center !important;
+}
+html.shogun-ui #tavern-view .camp-boss-next span {
+  padding: 0 5px !important;
+  font-size: 11px !important;
+  color: #d8e2f4 !important;
+  background: #1b202c !important;
+  border: 1px solid #3c465c !important;
+}
+html.shogun-ui #tavern-view .camp-boss-reroll {
+  width: 100% !important;
+  margin-top: 2px !important;
+  padding: 4px 8px !important;
+  text-align: center !important;
+  font-size: 12px !important;
+  color: #ffe699 !important;
+  background: #1d1a14 !important;
+  border: 1px solid #a8863c !important;
+}
+html.shogun-ui #tavern-view .camp-boss-reroll:hover {
+  background: #2b2418 !important;
+  border-color: #ffd966 !important;
+}
+html.shogun-ui #stage #tavern-view #btn-shop-next.camp-cta {
+  clip-path: none !important;
+  border-image: none !important;
+  background: #8f2430 !important;
+  border: 2px solid #e68a8a !important;
+  outline: 2px solid #08070a !important;
+  box-shadow: 0 3px 0 #08070a !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  margin-top: 5px !important;
+}
+html.shogun-ui #stage #tavern-view #btn-shop-next.camp-cta::after {
+  display: none !important;
+}
+html.shogun-ui #tavern-view .camp-skip-btn {
+  padding: 4px 8px !important;
+  background: #181a20 !important;
+  border: 2px solid #526856 !important;
+  outline: 1px solid #08070a !important;
+  box-shadow: 0 3px 0 #08070a !important;
+}
+
+/* ── 商店保留项 ③：通透无底板货架、去掉「商店」小 tab、右侧像素刷新按钮 ─── */
+html.shogun-ui #tavern-view .camp-shelf {
+  left: calc(16px + var(--stage-safe-l, 0px)) !important;
+  right: calc(16px + var(--stage-safe-r, 0px)) !important;
+  bottom: calc(6px + var(--stage-safe-b, 0px)) !important;
+}
+html.shogun-ui #tavern-view .camp-shop-title {
+  display: none !important;
+}
+html.shogun-ui #tavern-view .camp-shelf-tools .camp-btn {
+  border-radius: 0 !important;
+  background: #20232c !important;
+  border: 2px solid #484e5e !important;
+  box-shadow: 0 2px 0 #08070a !important;
+}
+html.shogun-ui #tavern-view .camp-shelf-tools .camp-btn.gold {
+  background: #2c435e !important;
+  border: 2px solid #78a8db !important;
+  color: #f4f6fa !important;
+}
+
+/* ── 整排货架比例均分（零中间断层空洞：左秘宝/强化 · 中双卡包 · 右首领契约铺满全宽） ── */
+html.shogun-ui #tavern-view .camp-shelf-row {
+  gap: 16px !important;
+  align-items: stretch !important;
+}
+html.shogun-ui #tavern-view .camp-group.relics {
+  flex: 3.12 1 0 !important;
+  min-width: 0 !important;
+}
+html.shogun-ui #tavern-view .camp-group.relics:has(.cols-4) {
+  flex: 3.68 1 0 !important;
+}
+html.shogun-ui #tavern-view .camp-relics-row {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  width: 100% !important;
+}
+html.shogun-ui #tavern-view .camp-relics-row.cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+}
+html.shogun-ui #tavern-view .camp-relic,
+html.shogun-ui #tavern-view .relic-altar,
+html.shogun-ui #tavern-view .relic-plate {
+  width: 100% !important;
+}
+html.shogun-ui #tavern-view .relic-altar canvas.lv-fx {
+  width: calc(100% - 4px) !important;
+}
+
+html.shogun-ui #tavern-view #shop-packs-row.camp-lower {
+  flex: 3.0 1 0 !important;
+  min-width: 0 !important;
+  height: 100% !important;
+  gap: 16px !important;
+  align-items: flex-end !important;
+  padding-bottom: 14px !important;
+}
+html.shogun-ui #tavern-view .camp-group.packs {
+  flex: 1.78 1 0 !important;
+  min-width: 0 !important;
+  height: auto !important;
+}
+html.shogun-ui #tavern-view .camp-packs {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+  width: 100% !important;
+  height: auto !important;
+  align-items: end !important;
+}
+html.shogun-ui #tavern-view .camp-pack {
+  width: 100% !important;
+  height: 268px !important;
+  justify-content: space-between !important;
+}
+html.shogun-ui #tavern-view .camp-pack-foil {
+  width: 100% !important;
+  height: 230px !important;
+}
+html.shogun-ui #tavern-view .camp-pack-crimp {
+  height: 10px !important;
+}
+html.shogun-ui #tavern-view .camp-pack-face,
+html.shogun-ui #tavern-view .camp-pack-sheen {
+  inset: 10px 0 !important;
+}
+html.shogun-ui #tavern-view .camp-pack-face {
+  padding: 12px 8px 11px !important;
+  justify-content: space-between !important;
+}
+html.shogun-ui #tavern-view .camp-pack-emblem {
+  width: 84px !important;
+  height: 84px !important;
+}
+html.shogun-ui #tavern-view .camp-pack-svg {
+  width: 80px !important;
+  height: 80px !important;
+}
+html.shogun-ui #tavern-view .camp-pack-banner {
+  padding: 5px 5px 4px !important;
+}
+html.shogun-ui #tavern-view .camp-pack-name {
+  font-size: 15px !important;
+  letter-spacing: 1.5px !important;
+  white-space: nowrap !important;
+}
+html.shogun-ui #tavern-view .camp-pack-sub {
+  font-size: 10px !important;
+  letter-spacing: 1.2px !important;
+}
+html.shogun-ui #tavern-view .camp-pack .camp-price {
+  margin-top: 4px !important;
+}
+
+html.shogun-ui #tavern-view .camp-group.contract {
+  flex: 1.22 1 0 !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  height: auto !important;
+  align-items: stretch !important;
+}
+html.shogun-ui #tavern-view .camp-contract {
+  width: 100% !important;
+  flex: 0 0 auto !important;
+  height: 268px !important;
+  border-radius: 0 !important;
+  background: #1c1b24 !important;
+  border: 2px solid #4a4354 !important;
+  box-shadow: 0 5px 0 #070609 !important;
+}
+html.shogun-ui #tavern-view .camp-contract-altar {
+  height: 92px !important;
+}
+html.shogun-ui #tavern-view .camp-contract-plate {
+  padding: 8px 12px 10px !important;
+  background: rgba(12, 12, 18, 0.72) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+html.shogun-ui #tavern-view .camp-contract-desc {
+  display: block !important;
+  font-size: 11.5px !important;
+  line-height: 1.42 !important;
+  color: #a9b2c4 !important;
+}
+html.shogun-ui #tavern-view .camp-contract .camp-slot-cta,
+html.shogun-ui #tavern-view .camp-contract .camp-slot-cta.sold {
+  border-image: none !important;
+  border: 1px solid #484c5c !important;
+  background: #171920 !important;
+  box-shadow: none !important;
+  padding: 3px 10px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  line-height: 1.35 !important;
+  font-size: 12px !important;
+  color: #b4af9f !important;
+}
+html.shogun-ui #tavern-view .camp-contract.is-inspected {
+  border-color: #f4f4f6 !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * 结算界面（#payout-modal）：去冗余、正交像素边框、紧凑清晰收支账单
+ * ═══════════════════════════════════════════════════════════════════════════ */
+.v16-po-rows:empty {
+  display: none !important;
+}
+.v16-pb-stats.is-strip {
+  width: 100%;
+  justify-content: flex-start;
+  font-size: 13px;
+  gap: 10px;
+}
+.v16-pb-stats .po-stat-heal {
+  font-style: normal;
+  color: #7ef28a;
+}
+.v16-po-emblem canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+.v16-po-vault:not(.is-lose) .v16-po-emblem canvas {
+  filter: grayscale(0.32) brightness(0.92);
+}
+
+html.shogun-ui #payout-modal .v16-po-vault {
+  width: min(560px, 92%) !important;
+  padding: 18px 22px 20px !important;
+  gap: 10px !important;
+  border-radius: 0 !important;
+  background: #14161f !important;
+  border: 2px solid #d4ab50 !important;
+  outline: 2px solid #07060a !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 248, 220, 0.16),
+    0 18px 46px rgba(0, 0, 0, 0.90) !important;
+}
+html.shogun-ui #payout-modal .v16-po-vault.is-lose {
+  background: #17131b !important;
+  border-color: #b84862 !important;
+}
+html.shogun-ui #payout-modal .v16-po-top-bar {
+  display: none !important;
+}
+html.shogun-ui #payout-modal .v16-po-emblem {
+  width: 54px !important;
+  height: 54px !important;
+  border-radius: 0 !important;
+  background: #0c0e15 !important;
+  border: 1px solid rgba(223, 216, 200, 0.36) !important;
+  box-shadow: inset 0 2px 0 #06070c !important;
+}
+html.shogun-ui #payout-modal .v16-po-kicker {
+  font-size: 12px !important;
+  letter-spacing: 1px !important;
+  color: #9aa8c2 !important;
+}
+html.shogun-ui #payout-modal .v16-po-title {
+  font-size: 22px !important;
+  letter-spacing: 1.5px !important;
+  color: #fff2c6 !important;
+}
+html.shogun-ui #payout-modal .v16-po-vault.is-lose .v16-po-title {
+  color: #ff9eb2 !important;
+}
+/* 评级印章：取消斜向旋转，保持像素字 100% 锐利正交 */
+html.shogun-ui #payout-modal .v16-po-rank-seal {
+  min-width: 58px !important;
+  height: 50px !important;
+  padding: 4px 10px !important;
+  border-radius: 0 !important;
+  transform: scale(1.6) !important;
+}
+html.shogun-ui #payout-modal .v16-po-rank-seal.is-stamped {
+  transform: scale(1) !important;
+}
+html.shogun-ui #payout-modal .v16-po-rank-seal span {
+  font-size: 10px !important;
+  margin-top: 0 !important;
+  margin-bottom: 2px !important;
+  opacity: 0.85 !important;
+}
+html.shogun-ui #payout-modal .v16-po-rank-seal b {
+  font-size: 22px !important;
+}
+html.shogun-ui #payout-modal .v16-po-boss-banner {
+  padding: 7px 12px !important;
+  background: #0e1017 !important;
+  border: 1px solid #2b3040 !important;
+  border-radius: 0 !important;
+}
+html.shogun-ui #payout-modal .v16-po-row {
+  padding: 8px 13px !important;
+  background: #10131c !important;
+  border: 1px solid #262b3a !important;
+  border-radius: 0 !important;
+}
+html.shogun-ui #payout-modal .v16-po-total-bar {
+  padding: 10px 14px !important;
+  background: #1c1810 !important;
+  border: 1px solid #a88234 !important;
+  box-shadow: inset 0 2px 0 #0b0906 !important;
+  border-radius: 0 !important;
+}
+html.shogun-ui #payout-modal .v16-po-vault.is-lose .v16-po-total-bar {
+  background: #101a26 !important;
+  border-color: #3d7a9e !important;
+}
+html.shogun-ui #payout-modal .v16-po-cta {
+  border-radius: 0 !important;
+  background: #a82438 !important;
+  border: 2px solid #e6c67c !important;
+  border-bottom: 4px solid #4f0e1a !important;
+  box-shadow: 0 3px 0 #07060a !important;
+}
+html.shogun-ui #payout-modal .v16-po-cta.gold {
+  background: #b87e22 !important;
+  border-color: #ffe8a3 !important;
+  border-bottom: 4px solid #5c3a09 !important;
+}
+html.shogun-ui #payout-modal .v16-po-cta.lose {
+  background: #232a3c !important;
+  border-color: #7c8ba8 !important;
+  border-bottom: 4px solid #0e121c !important;
+}
+
+/* ═══ v25.0 铭文双槽角标、像素器型图标与多步选人面板 ═══ */
+.v14-ins-px-svg {
+  display: inline-block;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+  vertical-align: middle;
+}
+.v14-ins-pill-ico {
+  width: 12px;
+  height: 12px;
+}
+.v14-card-badges {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 3px 2px;
+}
+.v14-inscrip-pill {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 4px !important;
+  font-size: 9.5px !important;
+  line-height: 1.15 !important;
+  border-radius: 0 !important;
+  background: rgba(12, 14, 22, 0.92) !important;
+  color: var(--ins-col, #ffd966) !important;
+  border: 1px solid color-mix(in srgb, var(--ins-col, #ffd966) 55%, #000) !important;
+  white-space: nowrap;
+}
+.pr-ins-emblem {
+  width: 58px;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 2px auto 4px;
+}
+.item-card-ins-svg,
+.v152-ins-float-icon {
+  width: 52px;
+  height: 52px;
+  filter: drop-shadow(0 3px 0 #07060b);
+}
+.v16-cc-art.ins-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.v16-cc-ins-svg {
+  width: 40px;
+  height: 40px;
+  filter: drop-shadow(0 2px 0 #07060b);
+}
+.v16-cc-ins-mini {
+  width: 13px;
+  height: 13px;
+  margin-right: 2px;
+  vertical-align: -2px;
+}
+.shg-ins-notes {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px dashed rgba(255, 224, 150, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.shg-ins-note-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: #dce3f2;
+}
+.shg-ins-note-ico {
+  width: 15px;
+  height: 15px;
+  margin-top: 1px;
+}
+.pack-target-head-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.pack-target-head-ico {
+  width: 24px;
+  height: 24px;
+  filter: drop-shadow(0 2px 0 #07060b);
+}
+.pack-convert-bar {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.pack-th-pill {
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12.5px;
+  padding: 4px 12px;
+  background: #141722;
+  color: var(--th-col, #ffd966);
+  border: 2px solid #2e354a;
+  box-shadow: 0 2px 0 #07060b;
+}
+.pack-th-pill.active {
+  background: var(--th-bg, #2d2312);
+  border-color: var(--th-col, #ffd966);
+  color: #ffffff;
+}
+.pack-slot-tag {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  padding: 1px 6px;
+  font-size: 10px;
+  line-height: 1.25;
+  white-space: nowrap;
+  border: 1px solid #2b3248;
+  background: #10131d;
+  color: #cbd5e8;
+  box-shadow: 0 2px 0 #06070c;
+  pointer-events: none;
+}
+.pack-slot-tag.is-open {
+  background: #12281c;
+  border-color: #4dc47d;
+  color: #a8f7c4;
+}
+.pack-slot-tag.is-replace {
+  background: #2e1d0e;
+  border-color: #e89b3c;
+  color: #ffd596;
+}
+.pack-slot-tag.is-selected {
+  background: #36260d;
+  border-color: #ffe27a;
+  color: #fff6cc;
+}
+.pack-slot-tag.is-same {
+  background: #1a1d28;
+  border-color: #434a61;
+  color: #8b94ad;
+}
+.pack-target-card {
+  position: relative;
+  margin-top: 8px;
+}
+.pack-target-card.is-disabled {
+  opacity: 0.42;
+  filter: grayscale(0.5);
+  cursor: not-allowed !important;
+}
+.pack-target-card.is-picked {
+  outline: 2px solid #ffe27a !important;
+  outline-offset: 2px;
+  transform: translateY(-4px);
+}
+.pack-target-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+.pack-target-confirm {
+  padding: 7px 18px !important;
+  font-size: 13.5px !important;
+  background: #b87e22 !important;
+  color: #fffbe8 !important;
+  border: 2px solid #ffe8a3 !important;
+  border-bottom: 3px solid #5c3a09 !important;
+}
+.pack-target-confirm:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

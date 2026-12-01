@@ -4,19 +4,37 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>王牌小队</title>
-  <meta name="description" content="王牌小队：选英雄、组小队、打出最强牌型，连闯八波 Boss。" />
+  <meta name="description" content="王牌小队：选主将、配小队、叠秘宝倍率，连闯八章强敌。" />
   <meta property="og:title" content="王牌小队" />
-  <meta property="og:description" content="王牌小队：选英雄、组小队、打出最强牌型，连闯八波 Boss。" />
+  <meta property="og:description" content="王牌小队：选主将、配小队、叠秘宝倍率，连闯八章强敌。" />
   <link rel="preload" href="./assets/fonts/fusion-pixel-12px-proportional-zh_hans.ttf.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="./css/v13.css?v=187" />
-  <link rel="stylesheet" href="./css/v14.css?v=291" />
-  <link rel="stylesheet" href="./css/muster-tone.css?v=2" />
+  <link rel="stylesheet" href="./css/v13.css?v=188" />
+  <link rel="stylesheet" href="./css/v14.css?v=294" />
+  <link rel="stylesheet" href="./css/muster-tone.css?v=3" />
   <link rel="stylesheet" href="./css/camp.css?v=23" />
   <link rel="stylesheet" href="./css/pack-reveal.css?v=9" />
   <link rel="stylesheet" href="./css/perf.css?v=1" />
-  <link rel="stylesheet" href="./css/tutorial.css?v=6" />
+  <link rel="stylesheet" href="./css/tutorial.css?v=7" />
+  <link rel="stylesheet" href="./css/shogun-ui.css?v=17" />
+  <script>
+    (function () {
+      var classic = new URLSearchParams(window.location.search).get('ui') === 'classic';
+      window.MT = window.MT || {};
+      window.MT.SHOGUN_UI = !classic;
+      if (!classic) document.documentElement.classList.add('shogun-ui');
+    })();
+  </script>
 </head>
 <body>
+  <div id="safe-area-probe" aria-hidden="true"></div>
+  <div id="portrait-guard" class="portrait-guard" role="region" aria-label="横屏游玩提示">
+    <div class="pg-card">
+      <div class="pg-phone-icon" aria-hidden="true">↻</div>
+      <div class="pg-title">请将手机横屏游玩</div>
+      <div class="pg-sub">《王牌小队》专为横屏单局构筑打造 · 旋转屏幕后自动进入</div>
+      <button id="btn-pg-dismiss" type="button" class="pg-dismiss">继续当前方向预览</button>
+    </div>
+  </div>
   <div id="viewport">
     <div id="stage">
 
@@ -48,13 +66,14 @@
             <div id="boot-bar-fill" class="boot-bar-fill" style="width: 4%"></div>
           </div>
           <div class="boot-meta-row">
-            <span id="boot-stage-text" class="boot-stage-text">正在预加载英雄立绘与核心资源...</span>
+            <span id="boot-stage-text" class="boot-stage-text">正在预加载主将立绘与核心资源...</span>
             <span class="boot-nums">
               <span id="boot-count" class="boot-count">0 / 0</span>
               <span class="boot-sep" aria-hidden="true">·</span>
               <b id="boot-pct" class="boot-pct">0%</b>
             </span>
           </div>
+          <div class="cn-health-notice is-boot">抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。</div>
         </div>
       </div>
 
@@ -64,9 +83,11 @@
         <div class="title-vignette" aria-hidden="true"></div>
 
         <div class="title-top-utils">
-          <button id="btn-title-preview" class="title-util-btn">效果预览</button>
+          <button id="btn-title-age" class="title-util-btn age-badge-btn" title="适龄提示：12+">12+</button>
+          <button id="btn-title-preview" class="title-util-btn hidden">效果预览</button>
           <button id="btn-title-hands" class="title-util-btn">卡池图鉴</button>
           <button id="btn-title-tutorial" class="title-util-btn hidden">教程</button>
+          <button id="btn-title-credits" class="title-util-btn">鸣谢</button>
           <button id="btn-title-mute" class="title-util-btn">音效：开</button>
         </div>
 
@@ -115,6 +136,7 @@
             <div id="title-saved-slot" class="title-saved-slot"></div>
           </div>
         </div>
+        <div class="cn-health-notice is-title" aria-hidden="true">抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。</div>
       </section>
 
       <!-- ═══ BEAT 1: OUTDOOR MIRROR-LAKE 4-ROUND ACTIVE-BOSS BATTLE ═══ -->
@@ -157,9 +179,9 @@
           <div class="bt-tools-box">
             <button id="btn-bt-roster" class="steel-btn hud-mini-btn">牌组</button>
             <button id="btn-bt-hands" class="steel-btn hud-mini-btn">图鉴</button>
-            <button id="btn-bt-preview" class="steel-btn hud-mini-btn">预览</button>
+            <button id="btn-bt-preview" class="steel-btn hud-mini-btn hidden">预览</button>
             <button id="bt-speed-btn" class="steel-btn" aria-label="战斗速度 1 倍">1×</button>
-            <button id="btn-bt-home" class="steel-btn hud-mini-btn bt-home-btn" title="返回游戏首页（保留本波进度）">首页</button>
+            <button id="btn-bt-home" class="steel-btn hud-mini-btn bt-home-btn" title="返回游戏首页（保留本场开战前进度）">首页</button>
           </div>
         </div>
 
@@ -192,6 +214,7 @@
           <div id="bt-cards-row"></div>
           <button id="btn-bt-strike" class="steel-btn crimson dock-wing-btn"></button>
         </section>
+        <div id="bt-swap-fx-layer" class="swap-fx-layer" aria-hidden="true"></div>
 
         <div id="bt-hero-tip" class="bt-hero-tip hidden" role="tooltip"></div>
         <div id="bt-hero-cutin" class="bt-hero-cutin hidden" aria-hidden="true">
@@ -233,7 +256,7 @@
               <b id="hud-gold">0G</b>
             </div>
             <div class="camp-tools">
-              <button class="camp-tool" id="btn-shop-preview">预览</button>
+              <button class="camp-tool hidden" id="btn-shop-preview">预览</button>
               <button class="camp-tool" id="btn-hands-open">图鉴</button>
               <button class="camp-tool" id="btn-mute">音效</button>
               <button class="camp-tool" id="btn-restart">重开</button>
@@ -310,7 +333,10 @@
           <div id="pack-target-stage" class="hidden">
             <div id="pack-target-title"></div>
             <div id="pack-target-grid"></div>
-            <button id="btn-pack-target-back" class="steel-btn tavern-btn hud-mini-btn">← 返回重选铭文</button>
+            <div class="pack-target-actions">
+              <button id="btn-pack-target-back" class="steel-btn tavern-btn hud-mini-btn" type="button">← 返回重选铭文</button>
+              <button id="btn-pack-target-confirm" class="steel-btn tavern-btn pack-target-confirm hidden" type="button">确认施加</button>
+            </div>
           </div>
           <div class="pack-footer" style="display:flex;gap:12px;justify-content:center;">
             <button id="btn-pack-ad-reroll" class="v14-ad-btn">重抽本包 (1/1)</button>
@@ -489,29 +515,27 @@
   <!-- Duelyst H5 Kit, MIT pixelfx Procedural VFX Engine & v16.6 Scripts -->
   <script src="./assets/duelyst/duelyst-h5.js?v=197"></script>
   <script src="./assets/duelyst/assets/manifest.js?v=197"></script>
-  <script src="./js/perf.js?v=1"></script>
+  <script src="./js/perf.js?v=2"></script>
   <script src="./js/pxFrame.js?v=1"></script>
   <script src="./js/livingUI.js?v=3"></script>
   <script src="./js/pixelfxBundle.js?v=210"></script>
-  <script src="./js/audio.js?v=210"></script>
+  <script src="./js/audio.js?v=212"></script>
   <script src="./js/vfxPlayer.js?v=240"></script>
-  <script src="./js/sprites.js?v=241"></script>
+  <script src="./js/sprites.js?v=242"></script>
   <script src="./js/v13AltarBg.js?v=145"></script>
-  <script src="./js/v14TapBridge.js?v=249"></script>
-  <script src="./js/v14Meta.js?v=264"></script>
-  <script src="./js/v14Effects.js?v=2"></script>
-  <script src="./js/content.gen.js?v=2"></script>
-  <script src="./js/v14Data.js?v=255"></script>
-  <script src="./js/v14Engine.js?v=256"></script>
-  <script src="./js/v14Battle.js?v=257"></script>
-  <script src="./js/v15HeroMusterStage.js?v=243"></script>
-  <script src="./js/v15TavernShopStage.js?v=208"></script>
+  <script src="./js/v14TapBridge.js?v=250"></script>
+  <script src="./js/v14Meta.js?v=271"></script>
+  <script src="./js/v14Effects.js?v=5"></script>
+  <script src="./js/content.gen.js?v=4"></script>
+  <script src="./js/v14Data.js?v=260"></script>
+  <script src="./js/v14Engine.js?v=260"></script>
+  <script src="./js/v14Battle.js?v=263"></script>
+  <script src="./js/v15HeroMusterStage.js?v=244"></script>
+  <script src="./js/v15TavernShopStage.js?v=209"></script>
   <script src="./js/v15PackCeremonyFX.js?v=210"></script>
-  <script src="./js/tutorial.js?v=7"></script>
+  <script src="./js/tutorial.js?v=8"></script>
   <script src="./js/packReveal.js?v=6"></script>
-  <script src="./js/v16PreviewStudio.js?v=16"></script>
-  <script src="./js/v17RecScenes.js?v=1"></script>
-  <script src="./js/v17RecMode.js?v=1"></script>
-  <script src="./js/v14Main.js?v=296"></script>
+  <script src="./js/v16PreviewStudio.js?v=20"></script>
+  <script src="./js/v14Main.js?v=320"></script>
 </body>
 </html>

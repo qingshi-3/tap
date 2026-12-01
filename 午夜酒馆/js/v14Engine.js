@@ -9,7 +9,13 @@
   // ---------------------------------------------------------------------------
   // 战斗视图
   // ---------------------------------------------------------------------------
+  let _battleUidSeq = 0;
+  function ensureBattleUid(state) {
+    if (state && !state._bUid) state._bUid = ++_battleUidSeq;
+  }
+
   function makeBV(state, slots, hand, roster, events, isDryRun) {
+    ensureBattleUid(state);
     const bv = {
       state,
       slots: slots || [null, null, null],
@@ -151,6 +157,7 @@
   function cloneUnit(h) { return h ? { ...h, fx: JSON.parse(JSON.stringify(h.fx || {})) } : null; }
 
   function cloneStateForDryRun(state) {
+    ensureBattleUid(state);
     const c = { ...state };
     c.slotLevels = { ...(state.slotLevels || {}) };
     c.relics = (state.relics || []).map((r) => ({ ...r, state: JSON.parse(JSON.stringify(r.state || {})) }));
@@ -159,6 +166,9 @@
     c.pendingHandEnd = (state.pendingHandEnd || []).map(cloneUnit);
     c.nextSlotAtk = (state.nextSlotAtk || [0, 0, 0]).slice();
     c.curSlotAtk = (state.curSlotAtk || [0, 0, 0]).slice();
+    c.roundVanguardUids = { ...(state.roundVanguardUids || {}) };
+    c.phantomSpawnedUids = { ...(state.phantomSpawnedUids || {}) };
+    c.pendingPhantoms = (state.pendingPhantoms || []).map(cloneUnit);
     // 预估不应改动牌组 / 手牌引用
     delete c.hand; delete c.slots; delete c.drawPile; delete c.discardPile; delete c.exhaustPile;
     return c;
@@ -184,7 +194,20 @@
     state.roundStrikesTaken = 0;
     state.roundDmgTaken = 0;
     state.roundBulwarkHit = false;
+    state.roundVanguardUids = {};
     state.disarmedUid = null;
+    if (Array.isArray(state.pendingPhantoms) && state.pendingPhantoms.length > 0) {
+      for (const ph of state.pendingPhantoms) {
+        if (Array.isArray(state.hand) && state.hand.length < 9) {
+          state.hand.push(ph);
+          events.push({ type: 'toast', text: `👻 残影显形：【${ph.shortName || ph.name}】加入手牌！` });
+        } else if (Array.isArray(state.drawPile)) {
+          state.drawPile.push(ph);
+          events.push({ type: 'toast', text: `👻 残影显形：【${ph.shortName || ph.name}】置入抽牌堆顶！` });
+        }
+      }
+      state.pendingPhantoms = [];
+    }
     const D = window.MT.V14_DATA;
     const intent = state.intent;
     // 焚手：烧掉随机手牌（进弃牌堆，不触发弃牌技）
@@ -243,21 +266,58 @@
 
     let extraHeroAtk = 0;
     let heroMult = 1;
+    const wRune = hero.weaponRune || (hero.glassBlade ? 'w_glass' : hero.ironPlated ? 'w_iron' : null);
+    const sSeal = hero.soulSeal || (hero.redSeal ? 's_double' : hero.greedBadge ? 's_bounty' : null);
+    const preVuln = Boolean(state.bossVuln);
 
-    // --- 系统规则：铭文 / 出战位升级 / 蓄能 ---
-    if (hero.ironPlated) bv.api.addShield(18, '铁壁甲');
+    // --- 系统规则：兵纹 / 魂印 / 出战位升级 / 蓄能 ---
+    if (wRune === 'w_iron') bv.api.addShield(24, '铁壁纹');
+    if (wRune === 'w_poison') bv.api.addPoison(4);
+    if (wRune === 'w_frost') bv.api.addFrost(2);
+    if (wRune === 'w_vuln' && preVuln) heroMult *= 1.35;
+    if (wRune === 'w_lucky') {
+      if (isDryRun) {
+        if (bv.forecastFlags) bv.forecastFlags.gamble = true;
+        bv.api.gamble(false);
+        bv.api.gamble(false);
+      } else {
+        const critWin = Math.random() < 0.35;
+        bv.api.gamble(critWin);
+        if (critWin) {
+          heroMult *= 1.8;
+          pushEv(bv, { type: 'toast', text: `🎲 幸运纹暴击：【${hero.shortName || hero.name}】本刀 ×1.8！` });
+        }
+        const goldWin = Math.random() < 0.20;
+        bv.api.gamble(goldWin);
+        if (goldWin) {
+          state.gold += 3;
+          pushEv(bv, { type: 'gold_gain', amount: 3, heroUid: hero.uid });
+        }
+      }
+    }
     if (!isKnife) {
       if (ctx.slotIdx === 0 && lv1 > 0) { bv.api.addShield(lv1 * 12, '1号位强化'); extraHeroAtk += lv1 * 15; }
       if (ctx.slotIdx === 1 && lv2 > 0) extraHeroAtk += lv2 * 28;
       if (ctx.slotIdx === 2 && lv3 > 0) heroMult *= +(1 + lv3 * 0.25).toFixed(2);
       const cur = state.curSlotAtk || [0, 0, 0];
       if (ctx.slotIdx >= 0 && cur[ctx.slotIdx] > 0) extraHeroAtk += cur[ctx.slotIdx];
+      if (ctx.slotIdx === 0 && sSeal === 's_vanguard') {
+        state.roundVanguardUids = state.roundVanguardUids || {};
+        if (!state.roundVanguardUids[hero.uid]) {
+          state.roundVanguardUids[hero.uid] = true;
+          state.curSlotAtk = state.curSlotAtk || [0, 0, 0];
+          state.curSlotAtk[1] = (state.curSlotAtk[1] || 0) + 16;
+          state.curSlotAtk[2] = (state.curSlotAtk[2] || 0) + 16;
+          pushEv(bv, { type: 'toast', text: '⚔ 先锋印：2、3 号位本回合 +16 攻击！' });
+        }
+      }
     }
-    if (hero.greedBadge) {
+    if (sSeal === 's_bounty') {
       state.gold += 2;
       pushEv(bv, { type: 'gold_gain', amount: 2, heroUid: hero.uid });
     }
-    if (hero.glassBlade) heroMult *= 2.0;
+    if (wRune === 'w_glass') heroMult *= 2.0;
+    if (sSeal === 's_solar') heroMult *= 1.8;
     if (bv.burst > 1) heroMult *= bv.burst; // 主将01「整备一击」：本手所有出手效果 ×N
 
     // --- 主将被动与进化（主将系统仍是代码规则）---
@@ -286,7 +346,7 @@
         if (pct > 0) { heroMult *= +(1 + pct).toFixed(2); proc(`蓄势 +${Math.round(pct * 100)}%`); }
       }
       if (evoFx.dmgPctPerInscrip) {
-        const cnt = (hero.redSeal ? 1 : 0) + (hero.glassBlade ? 1 : 0) + (hero.greedBadge ? 1 : 0) + (hero.ironPlated ? 1 : 0);
+        const cnt = (wRune ? 1 : 0) + (sSeal ? 1 : 0);
         if (cnt > 0) {
           const pct = Math.min(evoFx.dmgPctPerInscripCap || 0.54, cnt * evoFx.dmgPctPerInscrip);
           heroMult *= +(1 + pct).toFixed(2); proc(`铭文共鸣 +${Math.round(pct * 100)}%`);
@@ -364,6 +424,7 @@
       finalDmg = Math.max(1, finalDmg - armor);
       statusMultLabel = statusMultLabel ? `${statusMultLabel} 铁皮-${armor}` : `铁皮-${armor}`;
     }
+    const bossAliveBefore = state.bossHp > 0;
     const dealt = dodged ? 0 : dealDamageToBoss(state, finalDmg, { ignoreShield: false }, bv.events, isDryRun);
     bv.totalDealt += dealt;
 
@@ -393,6 +454,19 @@
       return 0;
     }
 
+    if (wRune === 'w_vuln' && !preVuln && !state.bossVuln) {
+      state.bossVuln = true;
+      pushEv(bv, { type: 'boss_vuln' });
+    }
+    if (!isKnife && sSeal === 's_frenzy' && !hero.isCurse) {
+      hero.atk = (hero.atk || 0) + 5;
+      if (!isDryRun && !hero.isTemporary && bv.roster) {
+        const rHero = bv.roster.find((x) => x.uid === hero.uid);
+        if (rHero && rHero !== hero) rHero.atk = (rHero.atk || 0) + 5;
+      }
+      pushEv(bv, { type: 'hero_grow', heroUid: hero.uid, text: '战狂+5永久攻' });
+    }
+
     // Boss 荆棘（系统规则）
     if (state.bossThorns && !isKnife) {
       let tDmg = 4;
@@ -408,6 +482,11 @@
     // 5) 命中后效果
     sk.phase = 'hit';
     if (!isKnife) FX().fireOwner(bv, '自身命中', ownerOf(bv, hero), { dealt: finalDmg });
+    if (sSeal === 's_solar' && bossAliveBefore && state.bossHp <= 0) {
+      state.gold = (state.gold || 0) + 4;
+      pushEv(bv, { type: 'gold_gain', amount: 4, heroUid: hero.uid });
+      pushEv(bv, { type: 'toast', text: `☀ 曜金斩杀：【${hero.shortName || hero.name}】击杀赏金 +4G！` });
+    }
     FX().fire(bv, '任意命中', { dealt: finalDmg }, { excludeUid: hero.uid });
 
     bv.strike = prevStrike;
@@ -439,7 +518,12 @@
       state.roundDiscardsCount = (state.roundDiscardsCount || 0) + 1;
       FX().fire(bv, '换牌', { cards }, { excludeUid: hero.uid });
       for (let t = 0; t < triggersPerCard; t++) {
-        if (t > 0) FX().fire(bv, '再动', {});
+        if (hero.soulSeal === 's_tactic') {
+          state.gold = (state.gold || 0) + 2;
+          state.roundTeamAtkBonus = (state.roundTeamAtkBonus || 0) + 15;
+          pushEv(bv, { type: 'gold_gain', amount: 2, heroUid: hero.uid });
+          pushEv(bv, { type: 'toast', text: `📜 弃策印：【${hero.shortName || hero.name}】弃置 +2G，本回合全队 +15 攻！` });
+        }
         FX().fireOwner(bv, '被弃', { kind: 'unit', ref: hero, slotIdx: -1, handIdx: -1 }, { cards });
       }
     }
@@ -451,7 +535,7 @@
   // ---------------------------------------------------------------------------
   function simulateOrExecuteStrike(state, slots, remainingHand, isDryRun, roster = null) {
     const workState = isDryRun ? cloneStateForDryRun(state) : state;
-    const workSlots = isDryRun ? slots.map(cloneUnit) : slots;
+    const workSlots = isDryRun ? slots.map(cloneUnit) : slots.slice();
     const workHand = isDryRun ? remainingHand.map(cloneUnit) : remainingHand;
     const events = [];
     const links = [];
@@ -500,6 +584,7 @@
     };
 
     // --- 上阵 ---
+    const initialSlotted = workSlots.filter(Boolean);
     for (let i = 0; i < 3; i++) {
       if (workSlots[i]) FX().fireOwner(bv, '上阵', { kind: 'unit', ref: workSlots[i], slotIdx: i, handIdx: -1 }, {});
     }
@@ -514,12 +599,13 @@
       };
     }
 
-    // --- 预估连携文字（从效果派生）---
+    // --- 预估连携文字（从效果与铭文派生）---
     for (let i = 0; i < 3; i++) {
       const h = workSlots[i];
       if (!h) continue;
       const ui = h.ui || FX().deriveUi(FX().tplOf(h));
-      if (ui.vuln && i === 0 && (workSlots[1] || workSlots[2])) links.push('1号挂易伤×1.4 → 后续增伤');
+      if ((ui.vuln || h.weaponRune === 'w_vuln') && i === 0 && (workSlots[1] || workSlots[2])) links.push('1号挂易伤×1.4 → 后续增伤');
+      if (h.soulSeal === 's_vanguard' && i === 0 && (workSlots[1] || workSlots[2])) links.push('1号先锋印 → 2/3号+16攻');
       if (ui.ampRight && i < 2 && workSlots[i + 1]) links.push(`${i + 1}号增幅 → ${i + 2}号伤害×${ui.ampRight}`);
       if (ui.retrigLeft && i > 0 && workSlots[i - 1]) links.push(`${i + 1}号复读 → ${i}号再出手`);
       if (ui.follow && i > 0 && workSlots[i - 1]) links.push(`${i}号出手 → ${i + 1}号跟打`);
@@ -564,7 +650,7 @@
       const actEv = { act_slot: i + 1, extraActs: 0 };
       FX().fireOwner(bv, '出手次数', owner, actEv);
       FX().fire(bv, '出手次数', actEv, { relicsOnly: true });
-      const acts = 1 + (hero.redSeal ? 1 : 0) + Math.max(0, actEv.extraActs);
+      const acts = 1 + ((hero.soulSeal === 's_double' || hero.redSeal) ? 1 : 0) + Math.max(0, actEv.extraActs);
       const isAssist = FX().unitHasMod(hero, '不攻击');
 
       for (let a = 0; a < acts; a++) {
@@ -664,7 +750,13 @@
     }
     workState.pendingHandEnd = [];
 
-    // --- 手末：手牌区升级（系统规则）+ 数据效果 ---
+    // --- 手末：手牌区升级（系统规则）+ 铭文（援护纹 / 蓄锐印 / 残影印）+ 数据效果 ---
+    for (const h of workHand) {
+      if (h && h.weaponRune === 'w_volley' && (workState.bossHp > 0 || isDryRun)) {
+        const vDmg = Math.max(1, Math.round((h.atk || 0) * 0.8));
+        bv.api.damage(vDmg, { label: `${h.shortName || h.name}·援护` });
+      }
+    }
     const handLvBonus = (((workState.slotLevels && workState.slotLevels.hand) || 1) - 1) * 6;
     if (handLvBonus > 0) {
       for (const h of workHand) {
@@ -672,7 +764,43 @@
         pushEv(bv, { type: 'hand_grow', heroUid: h.uid, amount: handLvBonus });
       }
     }
+    for (const h of workHand) {
+      if (h && h.soulSeal === 's_temper' && !h.isCurse) {
+        h.atk = (h.atk || 0) + 8;
+        pushEv(bv, { type: 'hand_grow', heroUid: h.uid, amount: 8 });
+      }
+    }
     FX().fire(bv, '手末', {});
+
+    // 玻璃刃退场统一在我方手末结算（早于 Boss 行动与胜负返回，确保击杀时遗言成长/产金不丢，护盾遗言可挡当回合 Boss 攻击）
+    for (let i = 0; i < 3; i++) {
+      const h = workSlots[i];
+      if (!h) continue;
+      if (h.weaponRune === 'w_glass' || h.glassBlade) {
+        workSlots[i] = null;
+        const saved = triggerExhaustInBV(bv, h);
+        if (saved) {
+          savedBySubUids.push(h.uid);
+        } else {
+          devouredUids.push(h.uid);
+          pushEv(bv, { type: 'toast', text: `玻璃刃【${h.shortName || h.name}】本波力竭退场` });
+        }
+      }
+    }
+
+    workState.phantomSpawnedUids = workState.phantomSpawnedUids || {};
+    const D = window.MT.V14_DATA;
+    for (const orig of initialSlotted) {
+      if (orig && orig.soulSeal === 's_phantom' && !workState.phantomSpawnedUids[orig.uid]) {
+        workState.phantomSpawnedUids[orig.uid] = true;
+        if (!isDryRun && workState.bossHp > 0 && D && D.makePhantomInstance) {
+          const ph = D.makePhantomInstance(orig);
+          workState.pendingPhantoms = workState.pendingPhantoms || [];
+          workState.pendingPhantoms.push(ph);
+          pushEv(bv, { type: 'toast', text: `👻 残影印：下回合生成【${ph.shortName}】入手！` });
+        }
+      }
+    }
 
     // 整备一击：真正出手后消耗本波次数
     if (!isDryRun && bv.burst > 1) {
@@ -875,7 +1003,17 @@
     if (sourceKey === 'shield' && heroPassive && heroPassive.startShield > 0) n += 1;
     for (const h of roster || []) {
       const ui = h.ui || FX().deriveUi(FX().tplOf(h));
-      if (ui.sources[sourceKey] || (sourceKey === 'shield' && h.ironPlated)) n += 1;
+      const wRune = h.weaponRune || (h.ironPlated ? 'w_iron' : null);
+      const sSeal = h.soulSeal || null;
+      if (
+        ui.sources[sourceKey] ||
+        (sourceKey === 'shield' && wRune === 'w_iron') ||
+        (sourceKey === 'poison' && wRune === 'w_poison') ||
+        (sourceKey === 'frost' && wRune === 'w_frost') ||
+        (sourceKey === 'dice' && wRune === 'w_lucky') ||
+        (sourceKey === 'discard' && sSeal === 's_tactic') ||
+        (sourceKey === 'hand' && (wRune === 'w_volley' || sSeal === 's_temper'))
+      ) n += 1;
     }
     return n;
   }

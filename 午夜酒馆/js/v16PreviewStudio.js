@@ -46,7 +46,11 @@
 
       this.mapId = 'mirror_lake';
       this.weather = 'arcane_storm';
-      const savedTheme = (typeof localStorage !== 'undefined' && localStorage.getItem('mt_card_theme')) || document.documentElement.dataset.cardTheme || 'eclipse_tarot';
+      let savedTheme = '';
+      try {
+        savedTheme = (typeof localStorage !== 'undefined' && localStorage.getItem('mt_card_theme')) || '';
+      } catch (_) {}
+      savedTheme = savedTheme || document.documentElement.dataset.cardTheme || 'eclipse_tarot';
       this.cardTheme = ['clean_slab', 'clean_band', 'clean_tarot'].includes(savedTheme) ? 'eclipse_tarot' : savedTheme;
       document.documentElement.dataset.cardTheme = this.cardTheme;
       this.seals = { redSeal: false, glassBlade: false, ironPlated: false, greedBadge: false };
@@ -548,6 +552,11 @@
       this.lastTs = performance.now();
       const tick = (now) => {
         if (!this.isOpen) { this.rafId = 0; return; }
+        if (window.MT.perf && !window.MT.perf.gate(this, 'bg')) {
+          this.lastTs = now;
+          this.rafId = requestAnimationFrame(tick);
+          return;
+        }
         const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTs) / 1000));
         this.lastTs = now;
         this.time += dt;
@@ -945,14 +954,16 @@
           ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s);
         });
       } else if (kind === 'SSS') {
-        // SSS · 黑日禁印: Original sleek Black Sun Eclipse Storm + 4 corner gold stars & rotating hexagram seal (inner borders removed)
+        // SSS · 黑日禁印: Original sleek Black Sun Eclipse Storm & rotating hexagram seal (remove corner + in SHOGUN_UI)
         const bg = ctx.createLinearGradient(0, 0, 0, H);
         bg.addColorStop(0, '#12030a'); bg.addColorStop(0.50, '#260614'); bg.addColorStop(1, '#360718');
         ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = '#ffe89c';
-        [[10, 10], [W - 10, 10], [10, H - 10], [W - 10, H - 10]].forEach(([sx, sy]) => {
-          ctx.fillRect(sx - 3, sy, 7, 1); ctx.fillRect(sx, sy - 3, 1, 7);
-        });
+        if (!window.MT.SHOGUN_UI) {
+          ctx.fillStyle = '#ffe89c';
+          [[10, 10], [W - 10, 10], [10, H - 10], [W - 10, H - 10]].forEach(([sx, sy]) => {
+            ctx.fillRect(sx - 3, sy, 7, 1); ctx.fillRect(sx, sy - 3, 1, 7);
+          });
+        }
         // Original sleek Black Sun aura
         const aura = ctx.createRadialGradient(cx, cy, 10, cx, cy, 40);
         aura.addColorStop(0, 'rgba(255, 232, 130, 0.94)');

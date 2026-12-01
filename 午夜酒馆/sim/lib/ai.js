@@ -127,7 +127,7 @@ function arrangements(hand, maxSlot, partial = true) {
 }
 
 function cardSig(h) {
-  const s = [h.tplId, h.atk, JSON.stringify(h.fx || {}), h.redSeal ? 1 : 0, h.glassBlade ? 1 : 0, h.greedBadge ? 1 : 0, h.ironPlated ? 1 : 0].join(',');
+  const s = [h.tplId, h.atk, JSON.stringify(h.fx || {}), h.weaponRune || '', h.soulSeal || '', h.theme || ''].join(',');
   return s;
 }
 
@@ -225,7 +225,9 @@ class HeuristicAI {
   }
 
   cardWorth(h) {
-    return (h.atk || 0) + ((h.ui && h.ui.shield) || 0) * 0.8 + (this.p.tierValue[h.tier] || 1) * 6 + (h.redSeal ? 40 : 0);
+    const sBonus = h.soulSeal === 's_double' || h.soulSeal === 's_solar' || h.soulSeal === 's_phantom' ? 42 : (h.soulSeal ? 18 : 0);
+    const wBonus = h.weaponRune === 'w_glass' || h.weaponRune === 'w_volley' ? 28 : (h.weaponRune ? 16 : 0);
+    return (h.atk || 0) + ((h.ui && h.ui.shield) || 0) * 0.8 + (this.p.tierValue[h.tier] || 1) * 6 + sBonus + wBonus;
   }
 
   // 抽样评估一个换牌方案（在副本上执行游戏的 onDiscard + 抽牌，牌堆顺序重新洗，不偷看）
@@ -327,9 +329,10 @@ class HeuristicAI {
     const p = this.p;
     let v = (p.tierValue[h.tier] || 3) + (h.atk || 0) / 30;
     if (h.theme && h.theme !== 'core') v *= 0.7 + p.themeSynergy * this.themeCount(sim, h.theme);
-    if (h.redSeal) v += 3;
-    if (h.ironPlated) v += 1.2;
-    if (h.greedBadge) v += 0.8;
+    if (h.soulSeal === 's_double' || h.soulSeal === 's_solar' || h.soulSeal === 's_phantom') v += 3.2;
+    else if (h.soulSeal) v += 1.4;
+    if (h.weaponRune === 'w_volley' || h.weaponRune === 'w_iron' || h.weaponRune === 'w_vuln') v += 1.6;
+    else if (h.weaponRune) v += 1.1;
     if (sim.cfg.focusCard === h.tplId) v *= 3;
     return v;
   }
@@ -344,18 +347,97 @@ class HeuristicAI {
   }
 
   bestInscriptionMove(sim, picks) {
+    const { D } = sim;
     const roster = sim.run.roster;
     const byWorth = roster.slice().sort((x, y) => this.cardWorth(y) - this.cardWorth(x));
+    const byWeak = roster.slice().sort((x, y) => this.cardWorth(x) - this.cardWorth(y));
+    const attackers = byWorth.filter((h) => (h.atk || 0) > 0);
     const moves = [];
     for (const ins of picks) {
-      if (ins.id === 'm_red_seal') { const t = byWorth.find((h) => !h.redSeal && !h.glassBlade && h.atk > 0); if (t) moves.push({ ins, t, v: 9 }); }
-      else if (ins.id === 'm_clone') { const t = byWorth[0]; if (t) moves.push({ ins, t, v: 8 + (this.p.tierValue[t.tier] || 0) * 0.3 }); }
-      else if (ins.id === 'm_iron') { const t = byWorth.find((h) => !h.ironPlated); if (t) moves.push({ ins, t, v: 4.5 }); }
-      else if (ins.id === 'm_greed') { const t = byWorth.find((h) => !h.greedBadge); if (t) moves.push({ ins, t, v: sim.run.wave <= 4 ? 4 : 2 }); }
-      else if (ins.id === 'm_glass') { const t = byWorth.find((h) => !h.glassBlade && !h.redSeal && h.atk >= 50); if (t) moves.push({ ins, t, v: 3.5 }); }
-      else if (ins.id === 'm_banish' && roster.length > (ins.minRoster || 4)) {
-        const worst = roster.slice().sort((x, y) => this.cardWorth(x) - this.cardWorth(y))[0];
-        if (worst) moves.push({ ins, t: worst, v: worst.isStarter ? 5 : 2 });
+      if (ins.slot === 'weapon') {
+        const openAtk = attackers.find((h) => !h.weaponRune);
+        if (ins.id === 'w_glass') {
+          const cand = attackers.filter((h) => !h.weaponRune && h.soulSeal !== 's_double' && h.atk >= 50)[1] || attackers.find((h) => !h.weaponRune && h.atk >= 50);
+          if (cand) moves.push({ ins, t: cand, v: 4.2 });
+        } else if (ins.id === 'w_volley') {
+          const cand = openAtk || attackers[0];
+          if (cand) moves.push({ ins, t: cand, v: cand.weaponRune ? 4.8 : 6.5 });
+        } else if (ins.id === 'w_vuln') {
+          const cand = attackers.find((h) => !h.weaponRune && !(h.ui && h.ui.vuln)) || openAtk;
+          if (cand) moves.push({ ins, t: cand, v: 5.4 });
+        } else if (ins.id === 'w_iron') {
+          const cand = byWorth.find((h) => !h.weaponRune) || byWorth[0];
+          if (cand) moves.push({ ins, t: cand, v: cand.weaponRune ? 3.0 : 5.0 });
+        } else if (ins.id === 'w_poison' || ins.id === 'w_frost' || ins.id === 'w_lucky') {
+          const thKey = ins.id === 'w_poison' ? 'poison' : ins.id === 'w_frost' ? 'frost' : 'dice';
+          const syn = sim.run.activeThemes.includes(thKey) ? 1.4 : 0;
+          const cand = openAtk || byWorth.find((h) => !h.weaponRune);
+          if (cand) moves.push({ ins, t: cand, v: 4.5 + syn });
+        } else if (ins.id === 'w_hone') {
+          const cand = openAtk || attackers[0];
+          if (cand) moves.push({ ins, t: cand, v: cand.weaponRune ? 1.5 : 3.8 });
+        }
+      } else if (ins.slot === 'soul') {
+        const openAtk = attackers.find((h) => !h.soulSeal);
+        if (ins.id === 's_double') {
+          const cand = attackers.find((h) => !h.soulSeal && h.weaponRune !== 'w_glass') || attackers[0];
+          if (cand && cand.soulSeal !== 's_double') moves.push({ ins, t: cand, v: cand.soulSeal ? 7.0 : 9.2 });
+        } else if (ins.id === 's_solar') {
+          const cand = openAtk || attackers[0];
+          if (cand && cand.soulSeal !== 's_solar') moves.push({ ins, t: cand, v: cand.soulSeal ? 7.2 : 9.5 });
+        } else if (ins.id === 's_phantom') {
+          const cand = openAtk || byWorth.find((h) => !h.soulSeal) || byWorth[0];
+          if (cand && cand.soulSeal !== 's_phantom') moves.push({ ins, t: cand, v: cand.soulSeal ? 6.8 : 9.0 });
+        } else if (ins.id === 's_frenzy') {
+          const cand = openAtk || attackers[0];
+          if (cand) moves.push({ ins, t: cand, v: cand.soulSeal ? 4.5 : 7.0 });
+        } else if (ins.id === 's_bounty') {
+          const cand = byWorth.find((h) => !h.soulSeal);
+          if (cand) moves.push({ ins, t: cand, v: sim.run.wave <= 4 ? 4.8 : 2.6 });
+        } else if (ins.id === 's_tactic') {
+          const cand = byWeak.find((h) => !h.soulSeal);
+          if (cand) moves.push({ ins, t: cand, v: sim.run.activeThemes.includes('discard') ? 5.2 : 3.8 });
+        } else if (ins.id === 's_temper') {
+          const cand = openAtk || byWorth.find((h) => !h.soulSeal);
+          if (cand) moves.push({ ins, t: cand, v: 4.6 });
+        } else if (ins.id === 's_vanguard') {
+          const cand = byWorth.find((h) => !h.soulSeal && (h.ui && (h.ui.vuln || h.ui.shield))) || openAtk;
+          if (cand) moves.push({ ins, t: cand, v: 3.9 });
+        }
+      } else {
+        if (ins.id === 'sc_mirror') {
+          const t = byWorth[0];
+          if (t) moves.push({ ins, t, v: 8.5 + (this.p.tierValue[t.tier] || 0) * 0.35 });
+        } else if (ins.id === 'sc_promote') {
+          const t = byWorth.find((h) => D.canPromoteHero(h));
+          if (t) moves.push({ ins, t, v: t.tier === 'A' ? 9.4 : t.tier === 'B' ? 7.6 : 6.2 });
+        } else if (ins.id === 'sc_inherit' && roster.length >= 5) {
+          const src = byWeak[0];
+          const dst = attackers.find((h) => h !== src) || byWorth.find((h) => h !== src);
+          if (src && dst) moves.push({ ins, t: src, extra: dst, v: 6.8 + (src.isStarter ? 1.5 : 0) });
+        } else if (ins.id === 'sc_dismiss' && roster.length >= 5) {
+          const maxRem = Math.min(2, roster.length - 4);
+          const picksRem = byWeak.filter((h) => h.isStarter || h.tier === 'C').slice(0, maxRem);
+          const finalRem = picksRem.length ? picksRem : [byWeak[0]];
+          moves.push({ ins, t: finalRem, v: 5.5 + finalRem.length * 1.8 });
+        } else if (ins.id === 'sc_banish' && roster.length >= 5) {
+          const worst = byWeak[0];
+          if (worst) moves.push({ ins, t: worst, v: worst.isStarter ? 5.0 : 2.2 });
+        } else if (ins.id === 'sc_drill') {
+          const top2 = attackers.slice(0, 2);
+          if (top2.length) moves.push({ ins, t: top2, v: 2.2 * top2.length });
+        } else if (ins.id === 'sc_rubbing') {
+          const srcs = D.getRubbingSources(roster).sort((a, b) => this.cardWorth(b) - this.cardWorth(a));
+          const src = srcs[0];
+          if (src) {
+            const dst = D.getRubbingTargets(roster, src).sort((a, b) => this.cardWorth(b) - this.cardWorth(a))[0];
+            if (dst) moves.push({ ins, t: src, extra: dst, v: 6.4 });
+          }
+        } else if (ins.id === 'sc_convert') {
+          const bestTh = (sim.run.activeThemes || []).slice().sort((a, b) => this.themeCount(sim, b) - this.themeCount(sim, a))[0];
+          const cand = byWeak.find((h) => bestTh && D.canConvertHeroToTheme(h, bestTh));
+          if (bestTh && cand) moves.push({ ins, t: cand, extra: bestTh, v: cand.tier === 'C' ? 6.2 : 4.5 });
+        }
       }
     }
     moves.sort((a, b) => b.v - a.v);
@@ -465,8 +547,9 @@ class HeuristicAI {
         } else {
           const mv = this.bestInscriptionMove(sim, content.picks);
           if (mv) {
-            sim.applyInscription(mv.ins, mv.t);
-            sim.pickLog.push({ wave: sim.run.wave, type: 'insc', id: mv.ins.id, target: mv.t.tplId });
+            const firstT = Array.isArray(mv.t) ? mv.t[0] : mv.t;
+            sim.applyInscription(mv.ins, mv.t, mv.extra);
+            sim.pickLog.push({ wave: sim.run.wave, type: 'insc', id: mv.ins.id, target: firstT && firstT.tplId });
           }
         }
       }

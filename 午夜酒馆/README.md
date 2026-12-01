@@ -17,19 +17,22 @@ node server.js
 
 如仅做纯静态预览，也可继续使用 `python -m http.server 8091 --bind 127.0.0.1`（不加载本地对局记录器）。
 
-### 打包上传包体注意事项（必须剥离本地分析文件）
+### 打包上传包体（推荐一键纯净构建）
 
-本地对局记录功能**仅用于本地试玩分析**，`index.html` 本身不引用 `js/runLogger.js`（由 `server.js` 在本地运行时动态注入）。上传 TapTap H5 游戏包体时，**直接排除以下文件/目录即可 100% 干净剥离**：
+运行纯净构建脚本会自动生成 `dist/` 目录（剥离本地记录器、调试/录制脚本、废弃页面与未引用的大体积素材，并按需裁剪预告主将立绘，包体从 ~179MB 瘦身至 ~15MB）：
 
-- `server.js`
-- `js/runLogger.js`
-- `data/run-logs/`
+```bash
+cd 午夜酒馆
+node tools/build-dist.cjs
+# 如需保留部分未实装预告主将，传入 ID 列表：
+# node tools/build-dist.cjs --keep-previews bk_01,bk_04,exp_03,exp_12
+```
 
-剥离后主游戏逻辑（`js/v14Main.js`）中的钩子自动空转，零报错、零多余请求。
+随后直接以 `dist` 目录作为 TapTap H5 构建产物上传即可。
 
 ## TapTap 应用
 
-《午夜酒馆：日蚀战团》已在阿芙工作室创建为普通横屏 H5 游戏草稿，分类为策略。开发者 ID `488823`，应用 ID `1091768`。已读回确认 H5 包体类型和非关卡身份，当前状态为未发布。此次平台操作范围为创建草稿。[开发者后台](https://developer.taptap.cn/v3/488823/app/1091768/store/update)
+《王牌小队》已在阿芙工作室配置为横屏策略 H5 游戏，开发者 ID `488823`，应用 ID `1109595`（小程序 ID `tapmcm1xs97srfhzet`，横屏激励视频广告位 `1054323` 已生效）。[开发者后台](https://developer.taptap.cn/v3/488823/app/1109595/store/update)
 
 ## `classic.html` 佣兵经纪人旧版玩法
 

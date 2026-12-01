@@ -118,8 +118,24 @@
 
       // 2. Duelyst H5 kit units: preload 'idle' during startup bar, warm 'attack' silently right after boot
       const kit = this.initKit();
+      // Collect active Duelyst unitIds so boot preloader prioritizes real in-game units first
+      const activeIds = new Set(['neutral_fog']);
+      try {
+        const M = window.MT && window.MT.V14_META;
+        const D = window.MT && window.MT.V14_DATA;
+        const C = window.MT && window.MT.CONTENT;
+        if (M && Array.isArray(M.HEROES_META)) M.HEROES_META.forEach((h) => h && h.unitId && activeIds.add(h.unitId));
+        if (C && Array.isArray(C.units)) C.units.forEach((u) => u && u.unitId && activeIds.add(u.unitId));
+        if (D) {
+          (D.BOSS_POOL || []).forEach((b) => { if (b) { if (b.unitId) activeIds.add(b.unitId); if (b.stand) activeIds.add(b.stand); } });
+          (D.OUTPOST_POOL || []).forEach((o) => { if (o) { if (o.unitId) activeIds.add(o.unitId); if (o.stand) activeIds.add(o.stand); } });
+        }
+      } catch (_) {}
+
       if (kit && kit.manifest && kit.manifest.units) {
         for (const [unitId, rec] of Object.entries(kit.manifest.units)) {
+          const isUsed = activeIds.size <= 1 || activeIds.has(unitId);
+          if (!isUsed) continue;
           for (const [action, clip] of Object.entries(rec.actions || {})) {
             if (!clip || !clip.path) continue;
             const task = () => kit.image(clip)
@@ -131,6 +147,9 @@
         }
       }
 
+      // Start DOM sprite ticker immediately so Weak-4G partial loads still render progressively
+      this.startDomCanvasTicker();
+
       const total = criticalTasks.length;
       let done = 0;
       if (onProgress) onProgress(0, total);
@@ -141,7 +160,6 @@
       })));
 
       this.ready = true;
-      this.startDomCanvasTicker();
 
       // Silently warm attack strips in small batches in background so battle hits are ready without blocking boot
       if (deferredTasks.length > 0) {

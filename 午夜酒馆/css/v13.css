@@ -43,6 +43,93 @@ html, body {
   transform-origin: center center;
   overflow: hidden;
   background: #0d0919;
+  touch-action: none;
+}
+
+#rm-body { touch-action: pan-y; }
+
+.portrait-guard {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: radial-gradient(circle at 50% 42%, #1a152e 0%, #07050f 78%);
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+}
+.portrait-guard.is-dismissed { display: none !important; }
+@media (orientation: portrait) and (max-width: 900px) {
+  .portrait-guard { display: flex; }
+}
+.pg-card {
+  max-width: 320px;
+  padding: 28px 22px 22px;
+  border: 2px solid rgba(246, 206, 107, 0.55);
+  background: rgba(15, 12, 28, 0.92);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 240, 190, 0.22);
+}
+.pg-phone-icon {
+  font-size: 40px;
+  line-height: 1;
+  color: #f6ce6b;
+  margin-bottom: 14px;
+  display: inline-block;
+  animation: pgSpinHint 2.2s ease-in-out infinite;
+}
+@keyframes pgSpinHint {
+  0%, 100% { transform: rotate(0deg); }
+  45%, 65% { transform: rotate(90deg); }
+}
+.pg-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #fff6d0;
+  margin-bottom: 8px;
+  letter-spacing: 1px;
+}
+.pg-sub {
+  font-size: 13px;
+  line-height: 1.6;
+  color: rgba(226, 224, 245, 0.78);
+  margin-bottom: 18px;
+}
+.pg-dismiss {
+  background: transparent;
+  border: 1px solid rgba(246, 206, 107, 0.35);
+  color: rgba(246, 206, 107, 0.82);
+  font-family: inherit;
+  font-size: 12px;
+  padding: 7px 14px;
+  cursor: pointer;
+}
+
+.cn-health-notice {
+  font-size: 12px;
+  line-height: 1.45;
+  color: rgba(215, 212, 232, 0.52);
+  text-align: center;
+  letter-spacing: 0.4px;
+  pointer-events: none;
+}
+.cn-health-notice.is-boot {
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(246, 206, 107, 0.14);
+}
+.cn-health-notice.is-title {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 10px;
+  z-index: 4;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+.title-util-btn.age-badge-btn {
+  color: #ffe89c;
+  border-color: rgba(246, 206, 107, 0.55);
+  font-weight: 700;
 }
 
 .hidden { display: none !important; }

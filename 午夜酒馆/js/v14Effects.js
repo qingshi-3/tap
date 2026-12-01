@@ -229,9 +229,10 @@
   }
 
   function stampFor(name, st) {
-    if (name.startsWith('手.')) return 'h' + (st.handSeq || 0);
-    if (name.startsWith('回合.')) return 'r' + (st.wave || 0) + '_' + (st.round || 0);
-    if (name.startsWith('波.')) return 'w' + (st.wave || 0);
+    const bTag = st._bUid || ((st.wave || 0) + '_' + (st.stage || (st.isOutpost ? 'o' : 'b')));
+    if (name.startsWith('手.')) return 'h' + bTag + '_' + (st.handSeq || 0);
+    if (name.startsWith('回合.')) return 'r' + bTag + '_' + (st.round || 0);
+    if (name.startsWith('波.')) return 'w' + bTag;
     return null;
   }
 
@@ -294,8 +295,18 @@
       for (const h of bv.roster || []) out.push(ownerFromUnit(h, bv));
       return out;
     }
-    (bv.slots || []).forEach((h, i) => { if (h) out.push({ kind: 'unit', ref: h, slotIdx: i, handIdx: -1 }); });
-    (bv.hand || []).forEach((h, i) => { if (h) out.push({ kind: 'unit', ref: h, slotIdx: -1, handIdx: i }); });
+    const slottedUids = new Set();
+    (bv.slots || []).forEach((h, i) => {
+      if (h) {
+        slottedUids.add(h.uid);
+        out.push({ kind: 'unit', ref: h, slotIdx: i, handIdx: -1 });
+      }
+    });
+    (bv.hand || []).forEach((h, i) => {
+      if (h && !slottedUids.has(h.uid)) {
+        out.push({ kind: 'unit', ref: h, slotIdx: -1, handIdx: i });
+      }
+    });
     return out;
   }
 
@@ -574,6 +585,7 @@
   // 7. 分发
   // ---------------------------------------------------------------------------
   const _firing = new Set(); // 防止「获得护盾 → 加盾 → 获得护盾」这类自激
+  const _firingOwners = new Set(); // 针对「任意出手后」按拥有者防环，保留 1号→2号→3号 向右递进跟打链
 
   function runOwner(bv, owner, trigLabel, ev) {
     const effs = effectsOf(owner.ref);
@@ -612,7 +624,7 @@
   function fire(bv, trigLabel, ev, opts = {}) {
     const trig = TRIGGERS[trigLabel];
     if (!trig) return ev;
-    if (_firing.has(trigLabel) && trigLabel.match(/^(获得护盾|施毒|叠冰|掉血|奇运|再动|退场|任意出手后|任意行动后)$/)) return ev;
+    if (_firing.has(trigLabel) && trigLabel.match(/^(获得护盾|施毒|叠冰|掉血|奇运|再动|退场|任意行动后)$/)) return ev;
     _firing.add(trigLabel);
     try {
       let owners = listOwners(bv, trig.scope === 'deck' ? 'deck' : 'all');
@@ -623,18 +635,25 @@
         if (opts.excludeUid && o.kind === 'unit' && o.ref.uid === opts.excludeUid) continue;
         if (opts.relicsOnly && o.kind !== 'relic') continue;
         if (opts.unitsOnly && o.kind !== 'unit') continue;
-        // 复制右侧：只复制「计算」类时机，用右侧秘宝自己的计数
-        if (o.kind === 'relic' && trig.calc && hasModOnOwner(bv, o, '复制右侧')) {
-          const right = relics[o.rackIdx + 1];
-          if (right && !hasModOnOwner(bv, right, '复制右侧')) {
-            const saved = bv.strike && bv.strike.copyFrom;
-            if (bv.strike) bv.strike.copyFrom = o;
-            runOwner(bv, right, trigLabel, ev);
-            if (bv.strike) bv.strike.copyFrom = saved;
+        const ownerKey = trigLabel === '任意出手后' ? `${trigLabel}:${o.ref.uid || o.rackIdx}` : null;
+        if (ownerKey && _firingOwners.has(ownerKey)) continue;
+        if (ownerKey) _firingOwners.add(ownerKey);
+        try {
+          // 复制右侧：只复制「计算」类时机，用右侧秘宝自己的计数
+          if (o.kind === 'relic' && trig.calc && hasModOnOwner(bv, o, '复制右侧')) {
+            const right = relics[o.rackIdx + 1];
+            if (right && !hasModOnOwner(bv, right, '复制右侧')) {
+              const saved = bv.strike && bv.strike.copyFrom;
+              if (bv.strike) bv.strike.copyFrom = o;
+              runOwner(bv, right, trigLabel, ev);
+              if (bv.strike) bv.strike.copyFrom = saved;
+            }
+            continue;
           }
-          continue;
+          runOwner(bv, o, trigLabel, ev);
+        } finally {
+          if (ownerKey) _firingOwners.delete(ownerKey);
         }
-        runOwner(bv, o, trigLabel, ev);
       }
     } finally {
       _firing.delete(trigLabel);

@@ -41,7 +41,7 @@ class SimRun {
     const evos = Array.isArray(this.run.heroEvolutions) ? this.run.heroEvolutions : [];
     const eff = M.buildEffectiveHero(baseHero, evos);
     this.run.hero = eff;
-    this.run.maxRelicSlots = 5 + (eff.extraRelicSlots || 0);
+    this.run.maxRelicSlots = 5 + (eff.extraRelicSlots || 0) + (this.hasContract('c_relic_cabinet') ? 1 : 0);
     this.run.squadMaxHp = Math.max(40, this.D.SQUAD_MAX_HP + (eff.maxHpBonus || 0));
     return eff;
   }
@@ -224,7 +224,8 @@ class SimRun {
     const discarded = b.hand.filter((h) => picked.has(h.uid));
     b.hand = b.hand.filter((h) => !picked.has(h.uid));
     b.slots = b.slots.map((s) => (s && picked.has(s.uid) ? null : s));
-    const remainingHand = b.hand.slice();
+    const slottedUidSet = new Set(b.slots.filter(Boolean).map((s) => s.uid));
+    const remainingHand = b.hand.filter((h) => !slottedUidSet.has(h.uid));
     const evoFx = (b.heroPassive && b.heroPassive.evoFx) || {};
     if (evoFx.freeFirstDiscard && !b.waveFreeDiscardUsed) b.waveFreeDiscardUsed = true;
     else b.discardsLeft -= 1;
@@ -297,15 +298,8 @@ class SimRun {
     const slottedUids = new Set(slotted.filter(Boolean).map((h) => h.uid));
     for (const h of slotted) {
       if (!h) continue;
-      if (devouredSet.has(h.uid)) {
-        b.exhaustPile.push(h);
-      } else if (h.glassBlade) {
-        const saved = E.triggerExhaustHooks(b, h, this.run.roster, [], false);
-        if (saved) b.discardPile.push(h);
-        else b.exhaustPile.push(h);
-      } else {
-        b.discardPile.push(h);
-      }
+      if (devouredSet.has(h.uid)) b.exhaustPile.push(h);
+      else b.discardPile.push(h);
     }
     b.hand = b.hand.filter((h) => !slottedUids.has(h.uid));
     b.round += 1;
@@ -436,20 +430,18 @@ class SimRun {
     const { D } = this;
     const pack = (D.PACKS || []).find((p) => p.id === packId);
     if (!pack) return null;
-    const pickCount = (pack.count || 3) + extraChoices;
+    const pickCount = (pack.count || 2) + extraChoices;
     if (pack.kind === 'hero') {
       const heroPool = D.getActiveShopHeroes(this.run.activeThemes).filter((h) => !(this.cfg.banCards || []).includes(h.id));
       const picks = D.weightedPick(heroPool, pickCount);
       const inscripRate = this.run.hero.bonusHeroInscripRate || 0.24;
       const instances = picks.map((tpl) => {
-        const ov = {};
-        if (Math.random() < inscripRate) {
-          const roll = Math.random();
-          if (roll < 0.34) ov.redSeal = true;
-          else if (roll < 0.67) ov.greedBadge = true;
-          else ov.ironPlated = true;
+        const inst = D.makeHeroInstance(tpl);
+        if (Math.random() < inscripRate && D.rollRandomEquipInscription) {
+          const eq = D.rollRandomEquipInscription(false);
+          if (eq) D.equipInscriptionOnHero(inst, eq);
         }
-        return D.makeHeroInstance(tpl, ov);
+        return inst;
       });
       return { type: 'hero', instances };
     }
@@ -457,8 +449,11 @@ class SimRun {
       const picks = this.G.shuffle(D.SLOT_UPGRADES).slice(0, Math.min(D.SLOT_UPGRADES.length, pickCount));
       return { type: 'upgrade', pickIds: picks.map((u) => u.id) };
     }
-    const picks = this.G.shuffle(D.INSCRIPTIONS).slice(0, Math.min(D.INSCRIPTIONS.length, pickCount));
-    return { type: 'inscription', pickIds: picks.map((x) => x.id) };
+    const isBig = pack.size === 'big' || packId === 'pack_inscription_big';
+    const pickIds = D.rollInscriptionPackIds
+      ? D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, pickCount, isBig)
+      : this.G.shuffle(D.INSCRIPTIONS).slice(0, Math.min(D.INSCRIPTIONS.length, pickCount)).map((x) => x.id);
+    return { type: 'inscription', pickIds };
   }
 
   spendGold(amount) {
@@ -544,7 +539,7 @@ class SimRun {
     this.run.activeContractId = null;
     offer.sold = true;
     if (c.id === 'c_relic_cabinet') {
-      this.run.maxRelicSlots = (this.run.maxRelicSlots || 5) + 1;
+      this.refreshEffectiveHero();
     } else if (c.id === 'c_regular_discount') {
       this.shop.baseRerollCost = Math.max(1, (this.shop.baseRerollCost || 3) - 1);
       this.shop.rerollCost = Math.max(1, (this.shop.rerollCost || 3) - 1);
@@ -555,10 +550,14 @@ class SimRun {
           const usedIds = new Set(po.contents.instances.map((h) => h.tplId || h.id));
           const extra = D.weightedPick(D.getActiveShopHeroes(this.run.activeThemes), 1, usedIds);
           if (extra[0]) po.contents.instances.push(D.makeHeroInstance(extra[0]));
-        } else if (Array.isArray(po.contents.pickIds)) {
-          const src = po.contents.type === 'upgrade' ? D.SLOT_UPGRADES : D.INSCRIPTIONS;
-          const avail = src.filter((x) => !po.contents.pickIds.includes(x.id));
+        } else if (po.contents.type === 'upgrade' && Array.isArray(po.contents.pickIds)) {
+          const avail = D.SLOT_UPGRADES.filter((x) => !po.contents.pickIds.includes(x.id));
           if (avail.length > 0) po.contents.pickIds.push(avail[Math.floor(Math.random() * avail.length)].id);
+        } else if (po.contents.type === 'inscription' && Array.isArray(po.contents.pickIds)) {
+          const extraIds = D.rollInscriptionPackIds
+            ? D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, 1, false, po.contents.pickIds)
+            : [];
+          if (extraIds[0]) po.contents.pickIds.push(extraIds[0]);
         }
       }
     } else if (c.id === 'c_extra_shelf') {
@@ -598,7 +597,18 @@ class SimRun {
     const rolled = offer.contents || this._rollPackContents(offer.packId, this.hasContract('c_thick_pack') ? 1 : 0);
     if (rolled.type === 'hero') return { type: 'hero', instances: rolled.instances };
     if (rolled.type === 'upgrade') return { type: 'upgrade', picks: rolled.pickIds.map((id) => D.SLOT_UPGRADES.find((u) => u.id === id)).filter(Boolean) };
-    return { type: 'inscription', picks: rolled.pickIds.map((id) => D.INSCRIPTIONS.find((x) => x.id === id)).filter(Boolean) };
+    const rawIds = rolled.pickIds || [];
+    const validIds = [];
+    for (const id of rawIds) {
+      const ins = D.getInscription ? D.getInscription(id) : D.INSCRIPTIONS.find((x) => x.id === id);
+      if (ins && (!D.isInscriptionUsable || D.isInscriptionUsable(ins, this.run.roster, this.run.activeThemes)) && !validIds.includes(ins.id)) {
+        validIds.push(ins.id);
+      }
+    }
+    if (validIds.length < rawIds.length && D.rollInscriptionPackIds) {
+      validIds.push(...D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, rawIds.length - validIds.length, false, validIds));
+    }
+    return { type: 'inscription', picks: validIds.map((id) => (D.getInscription ? D.getInscription(id) : D.INSCRIPTIONS.find((x) => x.id === id))).filter(Boolean) };
   }
 
   applyUpgradePick(u) {
@@ -609,18 +619,73 @@ class SimRun {
     if (inst) this.run.roster.push(inst);
   }
 
-  applyInscription(ins, hero) {
+  applyInscription(ins, target, extra = null) {
+    const { D } = this;
     const roster = this.run.roster;
-    const idx = roster.indexOf(hero);
-    if (idx < 0) return false;
-    if (ins.minRoster && roster.length <= ins.minRoster) return false;
-    if (ins.id === 'm_red_seal') hero.redSeal = true;
-    else if (ins.id === 'm_glass') hero.glassBlade = true;
-    else if (ins.id === 'm_greed') hero.greedBadge = true;
-    else if (ins.id === 'm_iron') hero.ironPlated = true;
-    else if (ins.id === 'm_clone') roster.push(this.D.cloneHeroInstance(hero));
-    else if (ins.id === 'm_banish') roster.splice(idx, 1);
-    return true;
+    if (!ins || !D.isInscriptionUsable(ins, roster, this.run.activeThemes)) return false;
+    if (ins.slot === 'weapon' || ins.slot === 'soul') {
+      if (!target || !roster.includes(target)) return false;
+      D.equipInscriptionOnHero(target, ins);
+      return true;
+    }
+    if (ins.id === 'sc_banish' || ins.id === 'm_banish') {
+      const idx = roster.indexOf(target);
+      if (idx < 0 || roster.length <= 4) return false;
+      roster.splice(idx, 1);
+      return true;
+    }
+    if (ins.id === 'sc_mirror' || ins.id === 'm_clone') {
+      if (!target || !roster.includes(target)) return false;
+      roster.push(D.cloneHeroInstance(target));
+      return true;
+    }
+    if (ins.id === 'sc_promote') {
+      if (!target || !roster.includes(target) || !D.canPromoteHero(target)) return false;
+      return Boolean(D.promoteHeroInstance(target));
+    }
+    if (ins.id === 'sc_drill') {
+      const list = Array.isArray(target) ? target : [target, extra].filter(Boolean);
+      const uniq = Array.from(new Set(list)).filter((h) => roster.includes(h)).slice(0, 2);
+      if (!uniq.length) return false;
+      for (const h of uniq) h.atk = (h.atk || 0) + 15;
+      return true;
+    }
+    if (ins.id === 'sc_dismiss') {
+      const maxRem = Math.max(0, Math.min(2, roster.length - 4));
+      const list = Array.isArray(target) ? target : [target, extra].filter(Boolean);
+      const uniq = Array.from(new Set(list)).filter((h) => roster.includes(h)).slice(0, maxRem);
+      if (!uniq.length) return false;
+      for (const h of uniq) {
+        const idx = roster.indexOf(h);
+        if (idx >= 0) roster.splice(idx, 1);
+      }
+      this.run.gold += uniq.length * 4;
+      return true;
+    }
+    if (ins.id === 'sc_convert') {
+      const th = extra || (this.run.activeThemes && this.run.activeThemes[0]);
+      if (!target || !roster.includes(target) || !th || !D.canConvertHeroToTheme(target, th)) return false;
+      return Boolean(D.convertHeroInstance(target, th));
+    }
+    if (ins.id === 'sc_inherit') {
+      const src = target;
+      const dst = extra;
+      if (!src || !dst || src === dst || roster.length <= 4) return false;
+      const sIdx = roster.indexOf(src);
+      if (sIdx < 0 || !roster.includes(dst)) return false;
+      dst.atk = (dst.atk || 0) + Math.ceil((src.atk || 0) * 0.6);
+      roster.splice(sIdx, 1);
+      return true;
+    }
+    if (ins.id === 'sc_rubbing') {
+      const src = target;
+      const dst = extra;
+      if (!D.canRubFromTo(src, dst)) return false;
+      if (src.weaponRune && !dst.weaponRune) D.equipWeaponRune(dst, src.weaponRune);
+      if (src.soulSeal && !dst.soulSeal) D.equipSoulSeal(dst, src.soulSeal);
+      return true;
+    }
+    return false;
   }
 
   // ---- 镜像 v14Main.openHeroEvolutionModal（第 2 / 5 波后进化，只保留数值部分）----
@@ -663,19 +728,8 @@ class SimRun {
       this.run.squadHp = Math.min(this.run.squadMaxHp, (this.run.squadHp || this.run.squadMaxHp) + f.immediateHeal);
     }
     if (f.immediateInscriptions) {
-      const modKeys = ['redSeal', 'glassBlade', 'greedBadge', 'ironPlated'];
-      const cands = (this.run.roster || []).slice().sort((a, b) => {
-        const ca = modKeys.reduce((s, k) => s + (a[k] ? 1 : 0), 0);
-        const cb = modKeys.reduce((s, k) => s + (b[k] ? 1 : 0), 0);
-        return ca - cb;
-      });
-      let applied = 0;
-      for (const h of cands) {
-        if (applied >= f.immediateInscriptions) break;
-        const avail = modKeys.filter((k) => !h[k]);
-        if (!avail.length) continue;
-        h[avail[Math.floor(Math.random() * avail.length)]] = true;
-        applied++;
+      if (this.D.grantRandomInscriptions) {
+        this.D.grantRandomInscriptions(this.run.roster, f.immediateInscriptions);
       }
     }
     if (f.grantHighRelic) {

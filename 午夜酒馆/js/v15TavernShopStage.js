@@ -781,12 +781,12 @@
     // The battle's own night sky, stone bridge and mirror lake. The squad stands
     // on the left of the bridge, the next boss towers on the right; both reflect
     // in the water. The shop UI floats on top as DOM.
-    setScene({ biome = 'default', bossUnitId = null, bossTier = 1, aura = 'ember', roster = [], mapId = null, weather = 'drizzle' } = {}) {
+    setScene({ biome = 'default', bossUnitId = null, bossTier = 1, isOutpost = false, aura = 'ember', roster = [], mapId = null, weather = 'drizzle' } = {}) {
       if (biome !== this.campBiome || mapId !== this.campMapId) this._campStatic = null;
       this.campBiome = biome;
       this.campMapId = mapId;
       this.campWeather = weather || 'drizzle';
-      this.campBoss = { unitId: bossUnitId, tier: bossTier, aura };
+      this.campBoss = { unitId: bossUnitId, tier: bossTier, isOutpost: Boolean(isOutpost), aura };
       this.campBossScale = null;
       if (mapId && window.MT.getBattleMapImage) {
         window.MT.getBattleMapImage(mapId, () => {
@@ -798,14 +798,15 @@
       if (this.running && this.reducedMotion) this._render(this.time);
     }
 
-    // Two staggered rows on the left half of the bridge; front row first.
+    // Two staggered rows on the left half of the bridge; front row first (integer 2x kitScale for razor-sharp pixels!).
     static squadSpots(n) {
       const front = [88, 198, 308, 418, 528];
       const back = [143, 253, 363, 473, 583];
+      const INT_2X = 2 / 1.18;
       const out = [];
       for (let i = 0; i < Math.min(n, 10); i++) {
         const isFront = i < 5;
-        out.push({ x: isFront ? front[i] : back[i - 5], y: isFront ? 344 : 320, scale: isFront ? 2.0 : 1.7, back: !isFront });
+        out.push({ x: isFront ? front[i] : back[i - 5], y: isFront ? 344 : 320, scale: INT_2X, back: !isFront });
       }
       return out;
     }
@@ -868,12 +869,22 @@
     _campBossScale() {
       if (this.campBossScale) return this.campBossScale;
       const b = this.campBoss || {};
-      const targetH = 262 + (b.tier || 1) * 10;
-      let s = 3.2;
+      // Exact integer pixel scaling (2x or 3x native pixels, zero fractional mush & zero 5x blow-up!)
+      const INT_2X = 2 / 1.18;
+      const INT_3X = 3 / 1.18;
+      let s = b.isOutpost ? INT_2X : INT_3X;
       if (b.unitId && this.sprites && this.sprites.getDuelystClip) {
         const dc = this.sprites.getDuelystClip(b.unitId, 'idle');
-        if (dc && dc.idleClip && dc.idleClip.height > 0) s = Math.max(2.8, Math.min(4.4, targetH / (dc.idleClip.height * 1.18)));
-        else return s; // clip not loaded yet: don't cache
+        if (dc && dc.idleClip && dc.idleClip.height > 0) {
+          const h = dc.idleClip.height;
+          if (b.isOutpost) {
+            s = h <= 46 ? INT_3X : INT_2X;
+          } else {
+            s = h >= 88 ? INT_2X : INT_3X;
+          }
+        } else {
+          return s; // clip not loaded yet: don't cache
+        }
       }
       this.campBossScale = s;
       return s;
@@ -894,16 +905,16 @@
       const [rr, rg, rb] = pal.rim;
       const roar = this.bossRoarTime > 0 ? this.bossRoarTime / 0.78 : 0;
 
-      // boss back-glow: slow, wide, breathing
+      // boss back-glow: subtle atmospheric ground/back aura (never washes out pixel art)
       s.save();
       s.globalCompositeOperation = 'lighter';
       const pulse = 0.88 + Math.sin(t * 1.3) * 0.12 + roar * 0.5;
-      const bg = s.createRadialGradient(CAMP_BOSS_X, 220, 10, CAMP_BOSS_X, 220, 280 * pulse);
-      bg.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, ${(0.30 + boss.tier * 0.05).toFixed(3)})`);
-      bg.addColorStop(0.5, `rgba(${rr}, ${rg}, ${rb}, ${(0.14 + boss.tier * 0.03).toFixed(3)})`);
+      const bg = s.createRadialGradient(CAMP_BOSS_X, 236, 10, CAMP_BOSS_X, 236, 220 * pulse);
+      bg.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, ${(0.14 + boss.tier * 0.03).toFixed(3)})`);
+      bg.addColorStop(0.5, `rgba(${rr}, ${rg}, ${rb}, ${(0.06 + boss.tier * 0.02).toFixed(3)})`);
       bg.addColorStop(1, 'rgba(0, 0, 0, 0)');
       s.fillStyle = bg;
-      s.fillRect(CAMP_BOSS_X - 320, 0, 640, CAMP_LAKE_Y);
+      s.fillRect(CAMP_BOSS_X - 260, 0, 520, CAMP_LAKE_Y);
       s.restore();
 
       // ground shadows
@@ -911,27 +922,29 @@
       for (const u of this.campSquad || []) {
         s.beginPath(); s.ellipse(u.spot.x, u.spot.y + 2, 22 * u.spot.scale / 1.5, 6, 0, 0, Math.PI * 2); s.fill();
       }
-      s.beginPath(); s.ellipse(CAMP_BOSS_X, CAMP_BRIDGE_Y + 2, 70, 12, 0, 0, Math.PI * 2); s.fill();
+      s.beginPath(); s.ellipse(CAMP_BOSS_X, CAMP_BRIDGE_Y + 2, boss.isOutpost ? 46 : 62, 9, 0, 0, Math.PI * 2); s.fill();
 
       if (this.sprites && this.sprites.drawUnit) {
-        // squad: back row first, a touch darker
+        // squad: back row first, crisp outlines only on redSeal
         const squad = (this.campSquad || []).slice().sort((a, b) => a.spot.y - b.spot.y);
         squad.forEach((u, i) => {
           const hop = this.celebrateTime > 0 ? Math.abs(Math.sin(this.celebrateTime * 8 + i * 0.7)) * 8 : 0;
           this.sprites.drawUnit(s, u.unitId, 'idle', t + u.phase, u.spot.x, u.spot.y - hop, {
             scale: u.spot.scale,
             flipX: false,
-            alpha: u.spot.back ? 0.86 : 1,
-            outlineColor: u.redSeal ? 'rgba(255, 92, 114, 0.5)' : 'rgba(255, 206, 140, 0.22)'
+            alpha: u.spot.back ? 0.92 : 1,
+            outlineColor: u.redSeal ? '#ff5c72' : null
           });
         });
         if (boss.unitId) {
-          const jitter = roar > 0 ? Math.sin(t * 60) * 3 * roar : 0;
-          this.sprites.drawUnit(s, boss.unitId, 'idle', t, CAMP_BOSS_X + jitter, CAMP_BRIDGE_Y + 2, {
+          const anim = roar > 0 ? 'attack' : 'idle';
+          const animT = roar > 0 ? (0.78 - this.bossRoarTime) * 1.35 : t;
+          const jitter = roar > 0 ? Math.round(Math.sin(t * 60) * 2 * roar) : 0;
+          this.sprites.drawUnit(s, boss.unitId, anim, animT, CAMP_BOSS_X + jitter, CAMP_BRIDGE_Y + 2, {
             scale: this._campBossScale(),
             flipX: true,
             alpha: 1,
-            outlineColor: `rgba(${cr}, ${cg}, ${cb}, ${boss.tier >= 3 ? 0.7 : 0.45})`
+            outlineColor: null
           });
         }
       }

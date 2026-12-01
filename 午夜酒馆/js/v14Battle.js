@@ -853,8 +853,10 @@
       this.cutIn = null;
       this.dragArrow = null;
       this.inspectedSlotIdx = -1;
+      this.inspectedBoss = false;
       this.relationArrows = [];
       this.onSlotClick = null;
+      this.onBossClick = null;
       this.onEmptyClick = null;
       this._tweens = [];
       this._waiters = [];
@@ -888,6 +890,10 @@
               return;
             }
           }
+        }
+        if (this.onBossClick && this.boss && this.boss.alive && Math.abs(mx - BOSS_X) <= 116 && my >= 120 && my <= BRIDGE_Y + 38) {
+          this.onBossClick();
+          return;
         }
         if (this.onEmptyClick) this.onEmptyClick();
       });
@@ -1038,15 +1044,25 @@
       const chips = [];
       const D = window.MT.V14_DATA;
       const ui = h.ui || ((D.ALL_HERO_MAP[h.tplId || h.id] || {}).ui) || {};
-      const multTag = (h.redSeal ? '×2' : '') + (h.glassBlade ? '×2' : '');
+      const wRune = h.weaponRune || (h.glassBlade ? 'w_glass' : h.ironPlated ? 'w_iron' : null);
+      const sSeal = h.soulSeal || (h.redSeal ? 's_double' : h.greedBadge ? 's_bounty' : null);
+      const multTag =
+        (sSeal === 's_double' ? '×2' : '') +
+        (wRune === 'w_glass' ? '×2' : '') +
+        (sSeal === 's_solar' ? '×1.8' : '');
       if (h.atk > 0) chips.push({ icon: 'atk', text: `${h.atk}${multTag}`, color: '#ffe266' });
-      const shd = (ui.shield || 0) + (h.ironPlated ? 18 : 0);
+      const shd = (ui.shield || 0) + (wRune === 'w_iron' ? 24 : 0);
       if (shd > 0) chips.push({ icon: 'shield', text: `+${shd}`, color: '#7be8ff' });
-      if (ui.poison > 0) chips.push({ icon: 'poison', text: `+${ui.poison}`, color: '#7ef28a' });
-      if (ui.frost > 0) chips.push({ icon: 'frost', text: `+${ui.frost}`, color: '#9ef2ff' });
-      const gold = (ui.gold || 0) + (h.greedBadge ? 2 : 0);
+      const psn = (ui.poison || 0) + (wRune === 'w_poison' ? 4 : 0);
+      if (psn > 0) chips.push({ icon: 'poison', text: `+${psn}`, color: '#7ef28a' });
+      const frs = (ui.frost || 0) + (wRune === 'w_frost' ? 2 : 0);
+      if (frs > 0) chips.push({ icon: 'frost', text: `+${frs}`, color: '#9ef2ff' });
+      const gold = (ui.gold || 0) + (sSeal === 's_bounty' ? 2 : 0);
       if (gold > 0) chips.push({ icon: 'gold', text: `+${gold}`, color: '#ffd966' });
-      if (ui.vuln) chips.push({ icon: 'vuln', text: '易伤', color: '#ff9ce6' });
+      if (ui.vuln || wRune === 'w_vuln') chips.push({ icon: 'vuln', text: '易伤', color: '#ff9ce6' });
+      if (sSeal === 's_vanguard') chips.push({ text: '先锋+16', color: '#79d2ff' });
+      if (sSeal === 's_frenzy') chips.push({ text: '命中+5', color: '#ff785a' });
+      if (wRune === 'w_lucky') chips.push({ text: '奇运', color: '#ffe066' });
       if (ui.retrigLeft) chips.push({ text: '再动←', color: '#ffe89e' });
       if (ui.ampRight) chips.push({ text: `→×${ui.ampRight}`, color: '#ff9666' });
       if (ui.devour) chips.push({ text: '吞噬←', color: '#d896ff' });
@@ -2480,6 +2496,27 @@
           if (hooks.onBossDamage) hooks.onBossDamage(ev.dmg, false);
           else if (hooks.onSyncHud) hooks.onSyncHud();
           await this.waitSec(0.22);
+        } else if (ev.type === 'fx_damage') {
+          const dur = this.spawnProjectile(520, BRIDGE_Y + 10, BOSS_X - 24, BRIDGE_Y - 82, '#ffb84d', { dur: 0.13, arc: 22, kind: 'knife' });
+          await this.waitSec(dur);
+          if (!this.running) break;
+          if (this.boss) {
+            this.boss.knockX = 16;
+            this.boss.flash = 0.14;
+            this.boss.squashX = 0.90;
+            this.boss.squashY = 1.10;
+          }
+          this.triggerHitImpact({ hitstop: 0.04, shakeAmp: 4.5, shakeDur: 0.12, dirX: 1, target: 'boss' });
+          this.spawnParticles(BOSS_X, BRIDGE_Y - 84, '#ffd966', 12, 1);
+          this.spawnPopup(BOSS_X, BRIDGE_Y - 152, `${ev.label || '追击'} -${ev.dmg}!`, '#ffd966', 24);
+          if (audio) {
+            if (audio.playSlash) audio.playSlash();
+            else audio.tone(360, 0.08, 'triangle', 0.08, 0, 520);
+          }
+          this._addScoringDamage(ev.dmg, hooks);
+          if (hooks.onBossDamage) hooks.onBossDamage(ev.dmg, false);
+          else if (hooks.onSyncHud) hooks.onSyncHud();
+          await this.waitSec(0.10);
         } else if (ev.type === 'boss_heal') {
           this.spawnPopup(BOSS_X, BRIDGE_Y - 150, `+${ev.amount} ${ev.label || '回复'}`, '#7ef28a', 22);
           this.spawnParticles(BOSS_X, BRIDGE_Y - 70, '#7ef28a', 10, 1);
@@ -3489,11 +3526,43 @@
         ctx.restore();
       }
 
+      // Helper: Shogun Showdown stepped-pixel speech plaque with crisp downward pointer ▼
+      const shogunMode = Boolean(window.MT && window.MT.SHOGUN_UI);
+      const drawShogunSpeechPlaque = (g, cx, bottomY, w, h, frameCol, fillCol = '#171920', hasPointer = true) => {
+        const x = Math.round(cx - w / 2);
+        const y = Math.round(bottomY - h);
+        // 2px black pixel shell + 3px bottom drop shadow
+        g.fillStyle = '#08070a';
+        g.fillRect(x + 2, y - 2, w - 4, h + 6);
+        g.fillRect(x - 2, y + 2, w + 4, h - 2);
+        // 2px stepped colored frame
+        g.fillStyle = frameCol;
+        g.fillRect(x + 2, y, w - 4, h);
+        g.fillRect(x, y + 2, w, h - 4);
+        // Recessed solid interior + 2px bottom inner bevel
+        g.fillStyle = fillCol;
+        g.fillRect(x + 2, y + 2, w - 4, h - 4);
+        g.fillStyle = '#0e1015';
+        g.fillRect(x + 2, y + h - 4, w - 4, 2);
+        if (hasPointer) {
+          const px = Math.round(cx);
+          g.fillStyle = '#08070a';
+          g.fillRect(px - 6, y + h, 12, 2);
+          g.fillRect(px - 4, y + h + 2, 8, 2);
+          g.fillRect(px - 2, y + h + 4, 4, 3);
+          g.fillStyle = frameCol;
+          g.fillRect(px - 4, y + h - 2, 8, 4);
+          g.fillRect(px - 2, y + h + 2, 4, 2);
+          g.fillStyle = fillCol;
+          g.fillRect(px - 2, y + h - 2, 4, 2);
+        }
+      };
+
       // Unified Pixel-Art Slot Plaques (1号位 / 2号位 / 3号位) + Live Slot Upgrade Level & Bonus
       const SLOT_STYLES = [
-        { key: 'slot1', label: '1号位', fg: '#9ad0ff', hi: '#c9e8ff', bg: '#102238', shade: '#081322', border: '#5c9ee6', glow: 'rgba(120, 183, 255, 0.42)' },
-        { key: 'slot2', label: '2号位', fg: '#ffe484', hi: '#fff4c2', bg: '#2e220b', shade: '#191104', border: '#d9ab43', glow: 'rgba(255, 217, 102, 0.42)' },
-        { key: 'slot3', label: '3号位', fg: '#ff9688', hi: '#ffd0c9', bg: '#361318', shade: '#1d080b', border: '#d95c50', glow: 'rgba(255, 123, 107, 0.42)' }
+        { key: 'slot1', label: '1号位', shortLbl: 'Ⅰ', fg: '#9ad0ff', hi: '#c9e8ff', bg: '#102238', slab: '#4674a6', shade: '#081322', border: '#5c9ee6', glow: 'rgba(120, 183, 255, 0.42)' },
+        { key: 'slot2', label: '2号位', shortLbl: 'Ⅱ', fg: '#ffe484', hi: '#fff4c2', bg: '#2e220b', slab: '#b88b3b', shade: '#191104', border: '#d9ab43', glow: 'rgba(255, 217, 102, 0.42)' },
+        { key: 'slot3', label: '3号位', shortLbl: 'Ⅲ', fg: '#ff9688', hi: '#ffd0c9', bg: '#361318', slab: '#b54646', shade: '#1d080b', border: '#d95c50', glow: 'rgba(255, 123, 107, 0.42)' }
       ];
       const slMap = this.slotLevels || { slot1: 1, slot2: 1, slot3: 1, hand: 1 };
       for (let i = 0; i < 3; i++) {
@@ -3567,9 +3636,9 @@
           ctx.fillText(pillText, Math.round(sx), py + pillH / 2 + 0.5);
         }
 
-        // 2b. Active slot upgrade bonus line floated ABOVE the slot (empty: above foothold; occupied: above unit head)
+        // 2b. Active slot upgrade bonus line floated ABOVE the slot (empty: above foothold; occupied: above unit head/plaque)
         if (!locked && bonusText) {
-          const buffY = occupied ? (BRIDGE_Y - 182) : (BRIDGE_Y - 22);
+          const buffY = occupied ? (shogunMode ? (BRIDGE_Y - 186) : (BRIDGE_Y - 182)) : (BRIDGE_Y - 22);
           ctx.font = '13px "FusionPixel", monospace';
           ctx.lineWidth = 4;
           ctx.strokeStyle = 'rgba(6, 5, 12, 0.95)';
@@ -3580,6 +3649,55 @@
         ctx.restore();
 
         if (!occupied || locked) continue;
+
+        if (shogunMode) {
+          // 3. Allied overhead stepped-pixel speech-bubble plaque (matches Boss speech-bubble plaque!)
+          ctx.save();
+          const rawChips = (u.effectChips && u.effectChips.length) ? u.effectChips : [{ icon: 'atk', text: `${u.atk}`, color: '#f6f4ee' }];
+          ctx.font = '14px "FusionPixel", monospace';
+          const itemGap = 8;
+          const measureChips = (arr) => arr.map((c) => {
+            const icoW = c.icon ? 14 : 0;
+            const txtW = Math.ceil(ctx.measureText(c.text).width);
+            return { ...c, icoW, txtW, w: icoW + (c.icon ? 3 : 0) + txtW };
+          });
+          let items = measureChips(rawChips.slice(0, 3));
+          let contentW = items.reduce((a, b) => a + b.w, 0) + itemGap * (items.length - 1);
+          if (items.length > 2 && contentW > 136) {
+            items = items.slice(0, 2);
+            contentW = items.reduce((a, b) => a + b.w, 0) + itemGap * (items.length - 1);
+          }
+          const plaqueW = Math.max(54, contentW + 18);
+          const plaqueH = 28;
+          const bobY = Math.round(Math.sin((this.time || 0) * 2.8 + i * 0.9) * 1.5);
+          const bottomY = BRIDGE_Y - 144 + bobY;
+          const isInsp = this.inspectedSlotIdx === i;
+          const frameCol = isInsp ? '#ebd078' : '#5c667a';
+          drawShogunSpeechPlaque(ctx, sx, bottomY, plaqueW, plaqueH, frameCol, '#191b22', true);
+
+          let curX = Math.round(sx - contentW / 2);
+          const midY = bottomY - Math.floor(plaqueH / 2);
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          for (let k = 0; k < items.length; k++) {
+            const it = items[k];
+            if (it.icon) {
+              drawPixelGlyph(ctx, it.icon, curX, midY - 7, 1.75);
+              curX += it.icoW + 3;
+            }
+            ctx.fillStyle = '#08070a';
+            ctx.fillText(it.text, curX + 1, midY + 2);
+            ctx.fillStyle = it.icon === 'atk' ? '#f6f4ee' : it.color;
+            ctx.fillText(it.text, curX, midY + 1);
+            curX += it.txtW + itemGap;
+            if (k < items.length - 1) {
+              ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+              ctx.fillRect(Math.round(curX - Math.ceil(itemGap / 2)), midY - 6, 1, 12);
+            }
+          }
+          ctx.restore();
+          continue;
+        }
 
         // 3. Frameless RPG-style overhead unit stats (bold pixel outline, zero web border box!)
         ctx.save();
@@ -3620,6 +3738,128 @@
       // Boss Overhead Minimal High-Signal Intent (Crisp Pixel Glyphs + Numbers, ZERO emojis!)
       if (this.boss && this.boss.alive && !this.boss.dying) {
         const bx = BOSS_X;
+        if (shogunMode) {
+          // Screenshot 3 style Terracotta Speech-Bubble Plaque anchored right above Boss head
+          const t = this.time || 0;
+          const bobY = Math.round(Math.sin(t * 2.8) * 1.5);
+          if (this.bossIntent) {
+            let mainNum = '';
+            let mainIcon = 'atk';
+            let subTag = '';
+            let frameCol = '#c85542'; // Screenshot 3 terracotta-crimson
+            if (this.bossStunned) {
+              subTag = '眩晕';
+              mainIcon = 'stun';
+              frameCol = '#d8b448';
+            } else {
+              const k = this.bossIntent.kind;
+              if (k === 'ult') {
+                mainNum = `${this.bossIntent.dmg}`;
+                mainIcon = 'skull';
+                subTag = '大招';
+                frameCol = '#e64258';
+              } else if (k === 'charge') {
+                mainNum = `${this.bossIntent.breakNeed || ''}`;
+                mainIcon = 'flame';
+                subTag = '蓄力';
+                frameCol = '#df8638';
+              } else if (k === 'shield') {
+                mainNum = `${this.bossIntent.dmg}`;
+                mainIcon = 'atk';
+                subTag = `+${this.bossIntent.shieldGain}盾`;
+                frameCol = '#5c9ec4';
+              } else if (k === 'lock3') {
+                mainNum = `${this.bossIntent.dmg}`;
+                mainIcon = 'atk';
+                subTag = '封3';
+              } else if (k === 'thorns') {
+                mainNum = `${this.bossIntent.dmg}`;
+                mainIcon = 'atk';
+                subTag = '反伤';
+              } else if (k === 'pierce' || k === 'cleanse' || k === 'drain' || k === 'burn' || k === 'seal' || k === 'disarm' || k === 'curse') {
+                const TAG_MAP = { pierce: '破甲', cleanse: '净化', drain: '吸血', burn: '焚手', seal: '禁换', disarm: '缴械', curse: '诅咒' };
+                mainNum = `${this.bossIntent.dmg}`;
+                mainIcon = 'atk';
+                subTag = TAG_MAP[k] || '';
+              } else {
+                mainNum = `${this.bossIntent.dmg}`;
+                mainIcon = 'atk';
+              }
+            }
+
+            ctx.save();
+            ctx.font = '20px "FusionPixel", monospace';
+            const numW = mainNum ? Math.ceil(ctx.measureText(mainNum).width) : 0;
+            ctx.font = '12px "FusionPixel", monospace';
+            const subW = subTag ? Math.ceil(ctx.measureText(subTag).width) + 10 : 0;
+            const icoW = 20;
+            const innerW = (subW ? subW + 6 : 0) + (numW ? numW + 6 : 0) + icoW;
+            const plaqueW = Math.max(62, innerW + 22);
+            const plaqueH = 38;
+            const bottomY = 186 + bobY;
+            if (this.inspectedBoss) frameCol = '#ebd078';
+
+            drawShogunSpeechPlaque(ctx, bx, bottomY, plaqueW, plaqueH, frameCol, '#191b22', true);
+
+            let cxCur = Math.round(bx - innerW / 2);
+            const midY = bottomY - Math.floor(plaqueH / 2);
+            if (subTag) {
+              ctx.fillStyle = '#0e1015';
+              ctx.fillRect(cxCur, midY - 9, subW - 2, 18);
+              ctx.font = '12px "FusionPixel", monospace';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillStyle = '#f2d894';
+              ctx.fillText(subTag, Math.round(cxCur + (subW - 2) / 2), midY + 0.5);
+              cxCur += subW + 6;
+            }
+            if (mainNum) {
+              ctx.font = '20px "FusionPixel", monospace';
+              ctx.textAlign = 'left';
+              ctx.textBaseline = 'middle';
+              ctx.fillStyle = '#08070a';
+              ctx.fillText(mainNum, cxCur + 1, midY + 2);
+              ctx.fillStyle = '#f6f4ee';
+              ctx.fillText(mainNum, cxCur, midY + 1);
+              cxCur += numW + 6;
+            }
+            drawPixelGlyph(ctx, mainIcon, cxCur, midY - 10, 2.2);
+            ctx.restore();
+          }
+
+          // Compact pixel status chips beside/below Boss plaque (Poison / Vuln / Frozen)
+          const stBadges = [];
+          if (this.bossFrozen) stBadges.push({ icon: 'frost', text: '冻结', bg: '#153242', bd: '#74d2eb', fg: '#d6f8ff' });
+          if (this.bossPoison > 0) stBadges.push({ icon: 'poison', text: `${this.bossPoison}`, bg: '#183320', bd: '#5ec96f', fg: '#b8f7c2' });
+          if (this.bossVuln) stBadges.push({ icon: 'vuln', text: '易伤', bg: '#381a2c', bd: '#e078a8', fg: '#ffd4ea' });
+          if (stBadges.length > 0) {
+            ctx.save();
+            ctx.font = '12px "FusionPixel", monospace';
+            const bGap = 6;
+            const measuredB = stBadges.map((b) => {
+              const tw = Math.ceil(ctx.measureText(b.text).width);
+              return { ...b, tw, w: 14 + 4 + tw + 10 };
+            });
+            const rowW = measuredB.reduce((a, c) => a + c.w, 0) + bGap * (measuredB.length - 1);
+            let ox = Math.round(bx - rowW / 2);
+            const sy = 198;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            for (const b of measuredB) {
+              ctx.fillStyle = '#08070a';
+              ctx.fillRect(ox - 1, sy - 1, b.w + 2, 18);
+              ctx.fillStyle = b.bd;
+              ctx.fillRect(ox, sy, b.w, 16);
+              ctx.fillStyle = b.bg;
+              ctx.fillRect(ox + 1, sy + 1, b.w - 2, 14);
+              drawPixelGlyph(ctx, b.icon, ox + 4, sy + 2, 1.4);
+              ctx.fillStyle = b.fg;
+              ctx.fillText(b.text, ox + 19, sy + 8.5);
+              ox += b.w + bGap;
+            }
+            ctx.restore();
+          }
+        } else {
         if (this.bossIntent) {
           const parts = [];
           if (this.bossStunned) {
@@ -3758,14 +3998,15 @@
           ctx.miterLimit = 2;
           ctx.lineWidth = 4;
           ctx.strokeStyle = '#08060f';
-          for (const b of items) {
-            drawPixelGlyph(ctx, b.icon, ox, 180, 1.8);
-            ctx.strokeText(b.text, Math.round(ox + 19), 193);
-            ctx.fillStyle = b.color;
-            ctx.fillText(b.text, Math.round(ox + 19), 193);
-            ox += b.w + gap;
+            for (const b of items) {
+              drawPixelGlyph(ctx, b.icon, ox, 180, 1.8);
+              ctx.strokeText(b.text, Math.round(ox + 19), 193);
+              ctx.fillStyle = b.color;
+              ctx.fillText(b.text, Math.round(ox + 19), 193);
+              ox += b.w + gap;
+            }
+            ctx.restore();
           }
-          ctx.restore();
         }
       }
 

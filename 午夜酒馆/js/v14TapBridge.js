@@ -7,13 +7,18 @@
 (function () {
   window.MT = window.MT || {};
 
-  // Public business IDs populated ONLY from verified live MCP queries for appId 1091768
+  // Public business IDs populated ONLY from verified live MCP queries for appId 1109595
+  const IS_LOCAL_DEV = typeof location !== 'undefined' && (
+    location.hostname === 'localhost' ||
+    location.hostname === '127.0.0.1' ||
+    location.protocol === 'file:'
+  );
   const PUBLIC_CONFIG = {
     developerId: '488823',
-    appId: '1091768',
-    rewardedAdUnitId: '',     // Populated only when check_ads_status returns active space_id
-    leaderboardId: '',        // Populated only when list_leaderboards / create_leaderboard returns public ID
-    allowLocalPreviewMock: true // Only for local browser playtest; NEVER treated as real ad acceptance!
+    appId: '1109595',
+    rewardedAdUnitId: '1054323', // Verified active landscape space_id from check_ads_status
+    leaderboardId: '',           // Populated when list_leaderboards / create_leaderboard returns public ID
+    allowLocalPreviewMock: IS_LOCAL_DEV // Strictly local dev only; NEVER active on production hosts
   };
 
   const LOCAL_BOARD_KEY = 'mt_v14_local_leaderboard_v1';
@@ -34,17 +39,17 @@
 
   // === 12 Built-in Achievements (with one-time Orb Shard rewards + optional Host sync) ===
   const ACHIEVEMENTS = [
-    { id: 'ach_first_w1',    name: '初战告捷',   shards: 5,  desc: '首次击败第 1 波 Boss。' },
-    { id: 'ach_clear_w4',    name: '半程破阵',   shards: 8,  desc: '单局击败第 4 波 Boss。' },
-    { id: 'ach_clear_w8',    name: '八波制霸',   shards: 20, desc: '首次完整通关第 8 波 Boss！' },
+    { id: 'ach_first_w1',    name: '初战告捷',   shards: 5,  desc: '首次击败第 1 章首领。' },
+    { id: 'ach_clear_w4',    name: '半程破阵',   shards: 8,  desc: '单局击败第 4 章首领。' },
+    { id: 'ach_clear_w8',    name: '八章制霸',   shards: 20, desc: '首次完整通关全部 8 章！' },
     { id: 'ach_hit_1k',      name: '千伤初现',   shards: 5,  desc: '单手直伤达到 1,000 以上。' },
     { id: 'ach_hit_5k',      name: '五千裂空',   shards: 10, desc: '单手直伤达到 5,000 以上。' },
     { id: 'ach_hit_20k',     name: '两万绝杀',   shards: 15, desc: '单手直伤达到 20,000 以上。' },
     { id: 'ach_shield_100',  name: '不动如山',   shards: 8,  desc: '单回合小队蓝盾累计达到 100 以上。' },
-    { id: 'ach_poison_kill', name: '蚀骨绝命',   shards: 8,  desc: '通过回合末【剧毒】结算击杀任意 Boss。' },
-    { id: 'ach_freeze_boss', name: '绝对零度',   shards: 8,  desc: '通过【极寒】冻结或碎冰重创 Boss。' },
+    { id: 'ach_poison_kill', name: '蚀骨绝命',   shards: 8,  desc: '通过回合末【剧毒】结算击杀任意首领。' },
+    { id: 'ach_freeze_boss', name: '绝对零度',   shards: 8,  desc: '通过【极寒】冻结或碎冰重创首领。' },
     { id: 'ach_sac_eat',     name: '吞噬进化',   shards: 8,  desc: '触发【献祭】吞噬队友继承永久战力。' },
-    { id: 'ach_hero_3',      name: '广纳英才',   shards: 10, desc: '累计解锁 3 位开局英雄。' },
+    { id: 'ach_hero_3',      name: '广纳英才',   shards: 10, desc: '累计解锁 3 位开局主将。' },
     { id: 'ach_pack_unlock', name: '卡池拓展',   shards: 10, desc: '使用宝珠解锁任意 1 个拓展主题包。' }
   ];
 
@@ -54,6 +59,8 @@
       this.config = { ...PUBLIC_CONFIG };
       this.adBusy = false;
       this.adSeq = 0;
+      this.rewardedVideoAd = null;
+      this._activeAdCallbacks = null;
 
       // Cloud Save sync state
       this.syncStatus = this.caps.canCloud ? '待同步' : '已保存(本机)';
@@ -63,10 +70,42 @@
       this.lastUploadTs = 0;
       this.syncTimer = null;
       this.onSyncStatusChange = null;
+
+      if (this.caps.canAds && this.config.rewardedAdUnitId) {
+        this._initRewardedVideo();
+      }
+    }
+
+    _initRewardedVideo() {
+      if (this.rewardedVideoAd || !this.caps.canAds || !this.config.rewardedAdUnitId) return;
+      try {
+        const ad = globalThis.tap.createRewardedVideoAd({ adUnitId: this.config.rewardedAdUnitId });
+        ad.onLoad(() => {});
+        ad.onError((err) => {
+          const cb = this._activeAdCallbacks;
+          if (cb && cb.onError) cb.onError(err);
+        });
+        ad.onClose((res) => {
+          const cb = this._activeAdCallbacks;
+          if (cb && cb.onClose) cb.onClose(res);
+        });
+        if (typeof ad.load === 'function') {
+          const p = ad.load();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        }
+        this.rewardedVideoAd = ad;
+      } catch (_) {
+        this.rewardedVideoAd = null;
+      }
     }
 
     setPublicIds(ids = {}) {
-      if (ids.rewardedAdUnitId !== undefined) this.config.rewardedAdUnitId = ids.rewardedAdUnitId;
+      if (ids.rewardedAdUnitId !== undefined) {
+        this.config.rewardedAdUnitId = ids.rewardedAdUnitId;
+        if (!this.rewardedVideoAd && this.caps.canAds && this.config.rewardedAdUnitId) {
+          this._initRewardedVideo();
+        }
+      }
       if (ids.leaderboardId !== undefined) this.config.leaderboardId = ids.leaderboardId;
     }
 
@@ -80,7 +119,7 @@
       };
     }
 
-    // ─── 1. Rewarded Video Ad (SOP Section 6 strict callback contract) ───
+    // ─── 1. Rewarded Video Ad (TapTap official singleton + callback + one-time retry) ───
     requestRewardedAd({ title, contextCheck, onGranted, onCancelled, onMockShow }) {
       if (this.adBusy) {
         if (onCancelled) onCancelled('广告请求进行中，请稍候');
@@ -88,10 +127,19 @@
       }
       const reqId = ++this.adSeq;
       let settled = false;
+      const setAudioAdMute = (flag) => {
+        try {
+          if (window.MT && window.MT.audio && typeof window.MT.audio.setExternalMute === 'function') {
+            window.MT.audio.setExternalMute(flag);
+          }
+        } catch (_) {}
+      };
       const finishOnce = (granted, reason = '') => {
         if (settled) return;
         settled = true;
         this.adBusy = false;
+        this._activeAdCallbacks = null;
+        setAudioAdMute(false);
         if (granted) {
           if (typeof contextCheck === 'function' && !contextCheck()) {
             if (onCancelled) onCancelled('上下文已失效，未发放奖励');
@@ -105,49 +153,40 @@
 
       // Real TapTap Host Path
       if (this.caps.canAds && this.config.rewardedAdUnitId) {
+        if (!this.rewardedVideoAd) this._initRewardedVideo();
+        const ad = this.rewardedVideoAd;
+        if (!ad) {
+          finishOnce(false, '创建广告实例失败');
+          return;
+        }
         this.adBusy = true;
-        let ad = null;
-        let retried = false;
-        const cleanup = () => {
-          if (!ad) return;
-          try { if (ad.offLoad) ad.offLoad(onLoad); } catch (_) {}
-          try { if (ad.offError) ad.offError(onError); } catch (_) {}
-          try { if (ad.offClose) ad.offClose(onClose); } catch (_) {}
-          try { if (ad.destroy) ad.destroy(); } catch (_) {}
-          ad = null;
-        };
-        const onLoad = () => {};
-        const onError = (err) => {
-          cleanup();
-          finishOnce(false, `广告加载失败(${(err && err.errCode) || 'err'})`);
-        };
-        const onClose = (res) => {
-          cleanup();
-          const ended = Boolean(res && res.isEnded === true);
-          finishOnce(ended, ended ? '' : '中途关闭广告，未发放奖励');
+        let retrying = false;
+        setAudioAdMute(true);
+        this._activeAdCallbacks = {
+          onError: (err) => {
+            if (retrying) return;
+            finishOnce(false, `广告加载失败(${(err && (err.errCode || err.errMsg)) || 'err'})`);
+          },
+          onClose: (res) => {
+            const ended = Boolean(res && res.isEnded === true);
+            finishOnce(ended, ended ? '' : '中途关闭广告，未发放奖励');
+          }
         };
         try {
-          ad = globalThis.tap.createRewardedVideoAd({ adUnitId: this.config.rewardedAdUnitId });
-          ad.onLoad(onLoad);
-          ad.onError(onError);
-          ad.onClose(onClose);
           ad.show().catch(() => {
-            if (retried || !ad) {
-              cleanup();
-              finishOnce(false, '广告播放失败');
-              return;
-            }
-            retried = true;
-            ad.load()
-              .then(() => ad && ad.show())
-              .catch(() => {
-                cleanup();
-                finishOnce(false, '广告重试播放失败');
+            retrying = true;
+            return ad.load()
+              .then(() => {
+                retrying = false;
+                return ad.show();
+              })
+              .catch((retryErr) => {
+                retrying = false;
+                finishOnce(false, `广告暂无填充，请稍后重试(${(retryErr && retryErr.errCode) || 'retry'})`);
               });
           });
         } catch (_) {
-          cleanup();
-          finishOnce(false, '创建广告实例失败');
+          finishOnce(false, '拉起广告失败');
         }
         return;
       }
@@ -259,16 +298,18 @@
         const fs = globalThis.tap.getFileSystemManager();
         cloud.getArchiveList({
           success: (listRes) => {
-            const items = (listRes && (listRes.archives || listRes.list || listRes.data)) || [];
+            const items = (listRes && (listRes.saves || listRes.archives || listRes.list || listRes.data)) || [];
             if (!items.length) { if (onResolved) onResolved(null); return; }
-            const latest = items[0];
+            const latest = items.find((s) => s && s.name === 'main_save') || items[0];
             this.cloudArchiveUUID = latest.uuid || latest.archiveUUID || null;
             if (!this.cloudArchiveUUID) { if (onResolved) onResolved(null); return; }
+            const dlPath = `${globalThis.tap.env.USER_DATA_PATH}/mt_v14_cloud_dl.json`;
             cloud.getArchiveData({
               archiveUUID: this.cloudArchiveUUID,
               archiveFileId: latest.fileId || latest.archiveFileId,
+              targetFilePath: dlPath,
               success: (dataRes) => {
-                const targetPath = dataRes && (dataRes.archiveFilePath || dataRes.filePath);
+                const targetPath = (dataRes && (dataRes.filePath || dataRes.archiveFilePath)) || dlPath;
                 if (!targetPath) { if (onResolved) onResolved(null); return; }
                 fs.readFile({
                   filePath: targetPath,
@@ -282,6 +323,7 @@
                         this.setSyncStatus('已同步云端');
                         if (onResolved) onResolved(remote);
                       } else {
+                        this.setSyncStatus('已同步云端');
                         if (onResolved) onResolved(null);
                       }
                     } catch (_) {

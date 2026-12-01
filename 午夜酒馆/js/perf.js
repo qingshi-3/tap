@@ -21,12 +21,12 @@
 
   const perf = {
     low: force ? force === 'low' : weak,
-    fps: { bg: 30, fx: 30, game: 60 },
+    fps: { bg: 24, fx: 24, game: 60 },
     gate(obj, kind) {
+      if (document.hidden) return false;
       const fps = this.fps[kind] || 60;
-      if (fps >= 60) return true;
       const now = performance.now();
-      if (obj.__perfT && now - obj.__perfT < 1000 / fps - 3) return false;
+      if (obj.__perfT && now - obj.__perfT < 1000 / fps - 2) return false;
       obj.__perfT = now;
       return true;
     },

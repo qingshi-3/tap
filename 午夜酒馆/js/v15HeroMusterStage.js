@@ -83,7 +83,11 @@
     }
 
     static getHeroAccent(heroId) {
-      return HERO_ACCENTS[heroId] || HERO_ACCENTS.hero_01;
+      if (HERO_ACCENTS[heroId]) return HERO_ACCENTS[heroId];
+      const all = window.MT && window.MT.V14_META && window.MT.V14_META.ALL_HEROES_META;
+      const h = Array.isArray(all) ? all.find((x) => x.id === heroId) : null;
+      if (h && h.accent) return { main: h.accent, sec: h.accent2 || '#d4ae68' };
+      return HERO_ACCENTS.hero_01;
     }
 
     static getSeatLayout() { return []; }
@@ -91,7 +95,7 @@
 
     _applyHeroAccent(heroId) {
       this.selectedHeroId = heroId || 'hero_01';
-      this.accent = HERO_ACCENTS[this.selectedHeroId] || HERO_ACCENTS.hero_01;
+      this.accent = HeroMusterStage.getHeroAccent(this.selectedHeroId);
     }
 
     _initStreams() {

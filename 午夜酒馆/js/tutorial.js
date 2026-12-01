@@ -238,7 +238,7 @@
           done: () => !T.app.activePackState && T.run && T.run.roster.length > T._rosterAtPack
         },
         {
-          text: '右侧展示<b>站位等级与首领契约</b>；击败首领后会出现强力永久契约，货架上也会随机刷出单次站位强化。',
+          text: '右侧展示<b>首领契约</b>；每章击败首领后会出现强力永久契约，上方货架也会随机刷出单次站位强化。',
           target: () => [document.querySelector('#shop-packs-row .camp-group.contract')],
           button: '好的'
         },
@@ -295,10 +295,17 @@
         el.classList.toggle('tut-locked', !ok);
         el.classList.toggle('tut-nodrag', Boolean(st.noDrag));
       });
-      // battle buttons
+      // battle buttons & top HUD / pile buttons
       ['btn-bt-strike', 'btn-bt-discard'].forEach((id) => {
         const el = $(id);
         if (el) el.classList.toggle('tut-locked', battleOn && !(st.allowButtons || []).includes(id));
+      });
+      document.querySelectorAll('#battle-top-bar button, #bt-hero-medallion, #btn-draw-pile, #btn-discard-pile, #btn-hero-burst').forEach((el) => {
+        el.classList.toggle('tut-locked', battleOn && !(st.allowButtons || []).includes(el.id));
+      });
+      // pack reveal overlay: lock abandon & ad-reroll during tutorial so Step 22 can never softlock
+      document.querySelectorAll('#pr-root [data-act="abandon"], #pr-root [data-act="reroll"], #btn-pack-abandon, #btn-pack-ad-reroll').forEach((el) => {
+        el.classList.toggle('tut-locked', true);
       });
       const po = $('po-next-btn');
       if (po) po.classList.toggle('tut-locked', !(st.allowButtons || []).includes('po-next-btn'));

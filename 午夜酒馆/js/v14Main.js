@@ -17,7 +17,7 @@
   // Unified inline slot & status keyword renderer across all UI copy
   const KEYWORD_DEFS = [
     { key: '易伤', cls: 'kw-vuln',   note: '本回合 Boss 后续受伤 ×1.4' },
-    { key: '剧毒', cls: 'kw-poison', note: '回合末每层扣 10 血（无视护盾）' },
+    { key: '剧毒', cls: 'kw-poison', note: '回合末每层扣 10 血（无视护盾，结算后保留 60% 层数）' },
     { key: '冰霜', cls: 'kw-frost',  note: '每层降敌攻 5%（回合末保留 50%），满 10 层冻结脆化（攻降 50% 且受伤 ×1.3）' },
     { key: '眩晕', cls: 'kw-stun',   note: 'Boss 跳过本回合行动，本回合受伤 ×1.5' }
   ];
@@ -131,7 +131,15 @@
       }
       this.titleRain = window.MT.TitleRainFX ? new window.MT.TitleRainFX($('title-fx-canvas'), this.sprites) : null;
       this.heroMusterStage = window.MT.HeroMusterStage ? new window.MT.HeroMusterStage(this.sprites, this.meta) : null;
-      this.previewStudio = window.MT.PreviewStudio ? new window.MT.PreviewStudio(this) : null;
+      const isDevEnv = location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.protocol === 'file:' || new URLSearchParams(location.search).get('dev') === '1';
+      this.isDevEnv = isDevEnv;
+      this.previewStudio = (isDevEnv && window.MT.PreviewStudio) ? new window.MT.PreviewStudio(this) : null;
+      if (isDevEnv && this.previewStudio) {
+        ['btn-title-preview', 'btn-bt-preview', 'btn-shop-preview'].forEach((id) => {
+          const el = $(id);
+          if (el) el.classList.remove('hidden');
+        });
+      }
       this.themeSanctumStage = window.MT.ThemeSanctumStage ? new window.MT.ThemeSanctumStage() : null;
       this._livePortraitRaf = 0;
       this._livePortraitEntries = [];
@@ -157,6 +165,16 @@
       this.bindEvents();
       this.fitViewport();
       window.addEventListener('resize', () => this.fitViewport());
+      window.addEventListener('orientationchange', () => setTimeout(() => this.fitViewport(), 120));
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', () => this.fitViewport());
+      }
+      if ($('btn-pg-dismiss')) {
+        $('btn-pg-dismiss').onclick = () => {
+          const pg = $('portrait-guard');
+          if (pg) pg.classList.add('is-dismissed');
+        };
+      }
       this.boot();
     }
 
@@ -283,13 +301,14 @@
       if (stageTxt) stageTxt.textContent = '准备就绪';
 
       this.meta.syncFromCloud(() => {
+        if (this.run) return;
+        this.updateTitleSavedSlot();
         if (!$('deck-select-modal').classList.contains('hidden')) this.renderPrepHall();
       });
-      const demo = new URLSearchParams(window.location.search).get('demo');
+      const isLocalDev = location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.protocol === 'file:';
+      const demo = isLocalDev ? new URLSearchParams(window.location.search).get('demo') : null;
       if (demo === 'tiers') {
         this.launchTierShowcase();
-      } else if (window.MT.recMode && window.MT.recMode.active) {
-        window.MT.recMode.run(this);
       } else {
         this.showTitleScreen();
       }
@@ -358,6 +377,236 @@
       };
     }
 
+    _getCleanCardBaseCanvas(kind, W, H, cx, cy) {
+      if (!this._cleanCardBaseCache) this._cleanCardBaseCache = new Map();
+      const key = `aurora_clean:${kind}:${W}x${H}`;
+      const hit = this._cleanCardBaseCache.get(key);
+      if (hit) return hit;
+
+      const off = document.createElement('canvas');
+      off.width = W;
+      off.height = H;
+      const c = off.getContext('2d');
+      if (!c) return off;
+
+      if (kind === 'S') {
+        // S · 曜金神辉（去掉四角 + 号）
+        const bg = c.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, '#120902');
+        bg.addColorStop(0.48, '#2d1805');
+        bg.addColorStop(1, '#0a0501');
+        c.fillStyle = bg;
+        c.fillRect(0, 0, W, H);
+
+        const glow = c.createRadialGradient(cx, cy, 4, cx, cy, 42);
+        glow.addColorStop(0, 'rgba(255, 238, 156, 0.68)');
+        glow.addColorStop(0.44, 'rgba(242, 168, 38, 0.36)');
+        glow.addColorStop(0.80, 'rgba(136, 78, 10, 0.14)');
+        glow.addColorStop(1, 'rgba(18, 9, 2, 0)');
+        c.fillStyle = glow;
+        c.fillRect(0, 0, W, H);
+
+        this._cleanCardBaseCache.set(key, off);
+        return off;
+      }
+
+      // C / B / A · 阶梯极光带（Sea of Stars 16-bit 像素极光色带：S 形斜向深宝石色阶 + 4x4 Bayer 像素抖动，无 + 号）
+      const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+      const ramps = {
+        C: [[9, 11, 18], [13, 16, 27], [19, 24, 38], [26, 33, 52], [35, 44, 68], [46, 58, 88]],
+        B: [[4, 10, 22], [7, 19, 38], [11, 33, 64], [17, 50, 94], [25, 72, 130], [36, 98, 168]],
+        A: [[7, 2, 16], [15, 5, 33], [27, 10, 56], [44, 16, 88], [64, 24, 122], [88, 34, 158]]
+      };
+      const ramp = ramps[kind] || ramps.B;
+      const cap = kind === 'C' ? 3.4 : kind === 'B' ? 4.4 : 4.8;
+      const img = c.createImageData(W, H);
+      const data = img.data;
+
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const nx = (x - cx) / 42;
+          const ny = (y - cy) / 54;
+          const vig = Math.max(0, 1 - (nx * nx + ny * ny) * 0.72);
+          const wave1 = Math.sin(x * 0.085 + y * 0.052) * 0.5 + 0.5;
+          const wave2 = Math.cos(x * 0.045 - y * 0.078 + 0.8) * 0.5 + 0.5;
+          const vc = Math.max(0, Math.min(0.999, vig * (0.28 + wave1 * 0.42 + wave2 * 0.30)));
+          const sc = vc * cap;
+          const idx = Math.floor(sc);
+          const frac = sc - idx;
+          const bayer = (BAYER4[((y & 3) << 2) | (x & 3)] + 0.5) / 16;
+          const rgb = ramp[Math.min(ramp.length - 1, idx + (frac > bayer ? 1 : 0))];
+          const p = (y * W + x) * 4;
+          data[p] = rgb[0];
+          data[p + 1] = rgb[1];
+          data[p + 2] = rgb[2];
+          data[p + 3] = 255;
+        }
+      }
+
+      c.putImageData(img, 0, 0);
+      this._cleanCardBaseCache.set(key, off);
+      return off;
+    }
+
+    _paintCleanPixelCardStage(ctx, kind, W, H, cx, cy, t, dt, pts) {
+      // 1) Blit cached stepped-aurora pixel base (zero per-frame allocations!)
+      ctx.drawImage(this._getCleanCardBaseCanvas(kind, W, H, cx, cy), 0, 0);
+
+      const stepPts = (spd) => {
+        if (!pts) return;
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
+          p.y += p.vy * dt * spd;
+          p.x += p.vx * dt * spd;
+          if (p.y < -4) { p.y = H + 3; p.x = 4 + Math.random() * (W - 8); }
+          if (p.x < 2) p.x += W - 4;
+          if (p.x >= W - 2) p.x -= W - 4;
+        }
+      };
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+
+      if (kind === 'C') {
+        const ringA = 0.18 + 0.08 * Math.sin(t * 2.0);
+        ctx.fillStyle = `rgba(198, 216, 250, ${ringA.toFixed(3)})`;
+        for (let s = 0; s < 20; s++) {
+          const a = (s / 20) * Math.PI * 2 + t * 0.25;
+          ctx.fillRect(Math.round(cx + Math.cos(a) * 18), Math.round((cy + 9) + Math.sin(a) * 5.5), 1, 1);
+        }
+
+        stepPts(0.8);
+        if (pts) {
+          for (let i = 0; i < pts.length; i++) {
+            const p = pts[i];
+            const ix = Math.round(p.x), iy = Math.round(p.y);
+            const tw = 0.28 + 0.62 * (0.5 + 0.5 * Math.sin(t * 2.6 + p.ph));
+            ctx.fillStyle = `rgba(204, 220, 250, ${(tw * 0.80).toFixed(2)})`;
+            ctx.fillRect(ix, iy, 1, 1);
+          }
+        }
+      } else if (kind === 'B') {
+        const orbitY = cy + 7;
+        for (let rIdx = 0; rIdx < 2; rIdx++) {
+          const prog = (t * 0.48 + rIdx * 0.5) % 1;
+          const rx = 10 + prog * 16;
+          const ry = 3.2 + prog * 5.4;
+          const alpha = Math.sin(prog * Math.PI) * 0.52;
+          ctx.fillStyle = `rgba(156, 234, 255, ${alpha.toFixed(3)})`;
+          for (let s = 0; s < 28; s++) {
+            const a = (s / 28) * Math.PI * 2 + prog * 0.6;
+            ctx.fillRect(Math.round(cx + Math.cos(a) * rx), Math.round(orbitY + Math.sin(a) * ry), 1, 1);
+          }
+        }
+        for (let k = 0; k < 4; k++) {
+          const ang = t * 0.75 + (k / 4) * Math.PI * 2;
+          const depth = Math.sin(ang);
+          const ox = Math.round(cx + Math.cos(ang) * 23);
+          const oy = Math.round(orbitY + depth * 7.2);
+          const sz = depth > 0 ? 2 : 1;
+          ctx.fillStyle = `rgba(228, 250, 255, ${(depth > 0 ? 0.85 : 0.35).toFixed(2)})`;
+          ctx.fillRect(ox, oy, sz, sz);
+        }
+
+        stepPts(1.0);
+        if (pts) {
+          for (let i = 0; i < pts.length; i++) {
+            const p = pts[i];
+            const ix = Math.round(p.x + Math.sin(t * 1.8 + p.ph) * 2.0);
+            const iy = Math.round(p.y);
+            const tw = 0.42 + 0.58 * (0.5 + 0.5 * Math.sin(t * 3.4 + p.ph));
+            ctx.fillStyle = `rgba(72, 178, 248, ${(tw * 0.45).toFixed(2)})`;
+            ctx.fillRect(ix, iy + 2, 1, 2);
+            ctx.fillStyle = tw > 0.75 ? `rgba(228, 250, 255, ${tw.toFixed(2)})` : `rgba(148, 232, 255, ${(tw * 0.90).toFixed(2)})`;
+            ctx.fillRect(ix, iy, p.s, p.s);
+          }
+        }
+      } else if (kind === 'A') {
+        const cosT = 0.951, sinT = -0.309;
+        const orbitY = cy + 5;
+        ctx.fillStyle = 'rgba(222, 152, 255, 0.36)';
+        for (let s = 0; s < 32; s++) {
+          const a = (s / 32) * Math.PI * 2;
+          const ex = Math.cos(a) * 25.5;
+          const ey = Math.sin(a) * 8.2;
+          ctx.fillRect(Math.round(cx + ex * cosT - ey * sinT), Math.round(orbitY + ex * sinT + ey * cosT), 1, 1);
+        }
+        for (let k = 0; k < 6; k++) {
+          const ang = t * 0.95 + (k / 6) * Math.PI * 2;
+          const ex = Math.cos(ang) * 25.5;
+          const ey = Math.sin(ang) * 8.2;
+          const depth = Math.sin(ang);
+          const ox = Math.round(cx + ex * cosT - ey * sinT);
+          const oy = Math.round(orbitY + ex * sinT + ey * cosT);
+          const a = depth > 0 ? 0.92 : 0.36;
+          const sz = depth > 0 ? 2 : 1;
+          ctx.fillStyle = k % 2 === 0 ? `rgba(250, 224, 255, ${a.toFixed(2)})` : `rgba(206, 118, 255, ${a.toFixed(2)})`;
+          ctx.fillRect(ox - (sz >> 1), oy - (sz >> 1), sz, sz);
+        }
+
+        stepPts(1.08);
+        if (pts) {
+          for (let i = 0; i < pts.length; i++) {
+            const p = pts[i];
+            const ix = Math.round(p.x + Math.sin(t * 2.0 + p.ph) * 2.2);
+            const iy = Math.round(p.y);
+            const tw = 0.46 + 0.54 * (0.5 + 0.5 * Math.sin(t * 3.8 + p.ph));
+            ctx.fillStyle = `rgba(168, 64, 242, ${(tw * 0.48).toFixed(2)})`;
+            ctx.fillRect(ix, iy + 2, p.s, 2);
+            ctx.fillStyle = tw > 0.78 ? `rgba(252, 236, 255, ${tw.toFixed(2)})` : `rgba(218, 140, 255, ${(tw * 0.90).toFixed(2)})`;
+            ctx.fillRect(ix, iy, p.s, p.s);
+          }
+        }
+      } else {
+        // S · 曜金神辉（全部星点改纯方块像素，去掉 + 号）
+        for (let k = 0; k < 3; k++) {
+          const x0 = cx - 22 + k * 19 + Math.sin(t * 0.65 + k * 1.9) * 4;
+          const a = 0.09 + 0.05 * Math.sin(t * 1.4 + k);
+          ctx.fillStyle = `rgba(255, 224, 118, ${a.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.moveTo(x0, 0);
+          ctx.lineTo(x0 + 8, 0);
+          ctx.lineTo(x0 + 16, H);
+          ctx.lineTo(x0 + 5, H);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        const orbitY = cy + 6;
+        ctx.fillStyle = 'rgba(255, 226, 128, 0.34)';
+        for (let s = 0; s < 36; s++) {
+          const a = (s / 36) * Math.PI * 2;
+          ctx.fillRect(Math.round(cx + Math.cos(a) * 26), Math.round(orbitY + Math.sin(a) * 8.5), 1, 1);
+        }
+        for (let k = 0; k < 8; k++) {
+          const ang = -t * 1.05 + (k / 8) * Math.PI * 2;
+          const depth = Math.sin(ang);
+          const ox = Math.round(cx + Math.cos(ang) * 26);
+          const oy = Math.round(orbitY + depth * 8.5);
+          const a = depth > 0 ? 0.95 : 0.38;
+          const sz = depth > 0 ? 2 : 1;
+          ctx.fillStyle = k % 2 === 0 ? `rgba(255, 248, 210, ${a.toFixed(2)})` : `rgba(255, 192, 64, ${a.toFixed(2)})`;
+          ctx.fillRect(ox - (sz >> 1), oy - (sz >> 1), sz, sz);
+        }
+
+        stepPts(1.2);
+        if (pts) {
+          for (let i = 0; i < pts.length; i++) {
+            const p = pts[i];
+            const ix = Math.round(p.x + Math.sin(t * 2.2 + p.ph) * 2.5);
+            const iy = Math.round(p.y);
+            const tw = 0.50 + 0.50 * (0.5 + 0.5 * Math.sin(t * 4.2 + p.ph));
+            ctx.fillStyle = `rgba(242, 152, 28, ${(tw * 0.52).toFixed(2)})`;
+            ctx.fillRect(ix, iy + 2, p.s, 2);
+            ctx.fillStyle = tw > 0.78 ? `rgba(255, 252, 224, ${tw.toFixed(2)})` : `rgba(255, 214, 86, ${(tw * 0.92).toFixed(2)})`;
+            ctx.fillRect(ix, iy, p.s, p.s);
+          }
+        }
+      }
+
+      ctx.restore();
+    }
+
     startCardFxLoop() {
       if (this._cardFxRaf) return;
       const initParticles = (canvas, kind) => {
@@ -381,21 +630,35 @@
         }));
       };
       let lastTs = performance.now();
+      let lastDrawTs = 0;
       const gateKey = {};
       let canvases = [];
       let tiltCards = [];
       let listAt = 0;
       const tick = (now) => {
+        if (document.hidden) {
+          lastTs = now;
+          this._cardFxRaf = requestAnimationFrame(tick);
+          return;
+        }
+        if (window.MT.SHOGUN_UI && (now - lastDrawTs < 40)) {
+          this._cardFxRaf = requestAnimationFrame(tick);
+          return;
+        }
         if (window.MT.perf && !window.MT.perf.gate(gateKey, 'fx')) { this._cardFxRaf = requestAnimationFrame(tick); return; }
-        const dt = Math.min(0.05, (now - lastTs) / 1000);
+        lastDrawTs = now;
+        const dt = Math.min(0.06, (now - lastTs) / 1000);
         lastTs = now;
         const t = now * 0.001;
         // re-scan the DOM a few times per second instead of every frame
-        if (now - listAt > 400 || canvases.some((c) => !c.isConnected)) {
+        if (now - listAt > 500 || canvases.some((c) => !c.isConnected)) {
           listAt = now;
           canvases = [...document.querySelectorAll('.v15-card-fx-canvas')].filter((c) => !c.closest('.hidden'));
-          // idle wobble is decorative: off in low-power mode and inside the pack reveal
-          tiltCards = (window.MT.perf && window.MT.perf.low) ? [] : [...document.querySelectorAll('.v14-card-tier-A, .v14-card-tier-S, .v14-card-tier-SSS, .v15-idle-tilt')].filter((c) => !c.closest('.pr-root, .hidden'));
+          // idle wobble is decorative: in SHOGUN_UI only S/SSS float gently (cuts continuous drop-shadow repaints!)
+          const tiltSel = window.MT.SHOGUN_UI
+            ? '.v14-card-tier-S, .v14-card-tier-SSS'
+            : '.v14-card-tier-A, .v14-card-tier-S, .v14-card-tier-SSS, .v15-idle-tilt';
+          tiltCards = (window.MT.perf && window.MT.perf.low) ? [] : [...document.querySelectorAll(tiltSel)].filter((c) => !c.closest('.pr-root, .swap-fx-layer, .hidden'));
         }
         if (!canvases.length && !tiltCards.length && !document.querySelector('.v15-card-fx-canvas')) {
           this._cardFxRaf = 0;
@@ -416,6 +679,10 @@
 
           const hostTheme = cv.closest('[data-card-theme]');
           const cardTheme = (hostTheme && hostTheme.dataset.cardTheme) || document.documentElement.dataset.cardTheme || 'eclipse_tarot';
+          if (window.MT.SHOGUN_UI && cardTheme === 'eclipse_tarot' && kind !== 'SSS') {
+            this._paintCleanPixelCardStage(ctx, kind, W, H, cx, cy, t, dt, cv._pts);
+            return;
+          }
           if (cardTheme !== 'eclipse' && window.MT && window.MT.paintAltCardTheme) {
             if (window.MT.paintAltCardTheme(cardTheme, ctx, kind, W, H, cx, cy, t, dt, cv._pts)) return;
           }
@@ -732,14 +999,16 @@
           const phase = t * (isGentle ? 0.85 : 1.15) + idx * 1.65;
           const ry = Math.sin(phase) * ampY;
           const rx = Math.cos(phase * 0.85) * ampX;
-          const mx = 50 + Math.sin(phase) * 34;
-          const my = 50 + Math.cos(phase * 0.85) * 28;
           card.style.setProperty('--rx', `${rx.toFixed(2)}deg`);
           card.style.setProperty('--ry', `${ry.toFixed(2)}deg`);
-          card.style.setProperty('--mx', `${mx.toFixed(1)}%`);
-          card.style.setProperty('--my', `${my.toFixed(1)}%`);
-          card.style.setProperty('--sh-x', `${(-ry * 0.72).toFixed(1)}px`);
-          card.style.setProperty('--sh-y', `${(8 + rx * 0.55).toFixed(1)}px`);
+          if (!window.MT.SHOGUN_UI) {
+            const mx = 50 + Math.sin(phase) * 34;
+            const my = 50 + Math.cos(phase * 0.85) * 28;
+            card.style.setProperty('--mx', `${mx.toFixed(1)}%`);
+            card.style.setProperty('--my', `${my.toFixed(1)}%`);
+            card.style.setProperty('--sh-x', `${(-ry * 0.72).toFixed(1)}px`);
+            card.style.setProperty('--sh-y', `${(8 + rx * 0.55).toFixed(1)}px`);
+          }
         });
 
         this._cardFxRaf = requestAnimationFrame(tick);
@@ -748,13 +1017,76 @@
     }
 
     fitViewport() {
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      const scale = Math.min(vw / 1280, vh / 720);
-      this.stage.style.transform = `scale(${scale})`;
+      const vp = $('viewport');
+      const vv = window.visualViewport;
+      const rawW = Math.max(240, vv ? vv.width : window.innerWidth);
+      const rawH = Math.max(160, vv ? vv.height : window.innerHeight);
+
+      if (!window.MT.SHOGUN_UI) {
+        const cs = vp ? window.getComputedStyle(vp) : null;
+        const padX = cs ? (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) : 0;
+        const padY = cs ? (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) : 0;
+        const vw = Math.max(240, rawW - padX);
+        const vh = Math.max(160, rawH - padY);
+        const scale = Math.min(vw / 1280, vh / 720);
+        this.stage.style.transform = `scale(${scale})`;
+        this.stage.style.setProperty('--stage-scale', scale.toFixed(4));
+        const isCompact = scale < 0.78 || vw < 1000 || vh < 520;
+        this.stage.classList.toggle('mobile-compact', isCompact);
+        document.documentElement.classList.toggle('mobile-compact', isCompact);
+        return;
+      }
+
+      const probe = $('safe-area-probe');
+      const pcs = probe ? window.getComputedStyle(probe) : null;
+      let envT = pcs ? (parseFloat(pcs.paddingTop) || 0) : 0;
+      let envR = pcs ? (parseFloat(pcs.paddingRight) || 0) : 0;
+      let envB = pcs ? (parseFloat(pcs.paddingBottom) || 0) : 0;
+      let envL = pcs ? (parseFloat(pcs.paddingLeft) || 0) : 0;
+
+      // Optional URL simulation for QA (?sim_island=59)
+      const qIsland = Number(new URLSearchParams(window.location.search).get('sim_island') || 0);
+      if (qIsland > 0) {
+        envL = Math.max(envL, qIsland);
+        envR = Math.max(envR, qIsland);
+      }
+
+      // Hardware cutout & Dynamic Island guard: even if an embedded WebView reports env() = 0,
+      // mobile landscape phones with punch-holes / Dynamic Island / curved corners need side clearance.
+      const isTouchMobile = ((navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window) && Math.min(rawW, rawH) <= 560 && rawW > rawH;
+      const minCutoutX = isTouchMobile ? 46 : 0;
+      const reqL = Math.max(envL, minCutoutX);
+      const reqR = Math.max(envR, minCutoutX);
+      const reqT = Math.max(0, envT);
+      const reqB = Math.min(envB, 14);
+
+      // Scale against usable vertical height & full width so ultra-wide phones (19.5:9 ~ 21.5:9)
+      // never lose vertical scale to horizontal Dynamic Island padding when natural pillarbox covers it!
+      const availH = Math.max(160, rawH - reqT - reqB);
+      const scale = Math.min(rawW / 1280, availH / 720);
+      const renderedW = 1280 * scale;
+      const renderedH = 720 * scale;
+      const naturalSidePx = Math.max(0, (rawW - renderedW) / 2);
+      const naturalVertPx = Math.max(0, (rawH - renderedH) / 2);
+
+      // Any cutout overhang not already absorbed by the pure-black outer pillarbox becomes an inner HUD safe indent
+      const safeStageL = Math.min(88, Math.ceil(Math.max(0, reqL - naturalSidePx) / scale));
+      const safeStageR = Math.min(88, Math.ceil(Math.max(0, reqR - naturalSidePx) / scale));
+      const safeStageT = Math.min(36, Math.ceil(Math.max(0, reqT - naturalVertPx) / scale));
+      const safeStageB = Math.min(28, Math.ceil(Math.max(0, reqB - naturalVertPx) / scale));
+      const shiftY = Math.round((reqT - reqB) * 0.5);
+
+      this.stage.style.transform = shiftY !== 0 ? `translateY(${shiftY}px) scale(${scale})` : `scale(${scale})`;
       this.stage.style.setProperty('--stage-scale', scale.toFixed(4));
-      const isCompact = scale < 0.78 || vw < 1000 || vh < 520;
+      this.stage.style.setProperty('--stage-safe-l', `${safeStageL}px`);
+      this.stage.style.setProperty('--stage-safe-r', `${safeStageR}px`);
+      this.stage.style.setProperty('--stage-safe-t', `${safeStageT}px`);
+      this.stage.style.setProperty('--stage-safe-b', `${safeStageB}px`);
+
+      const isCompact = scale < 0.78 || rawW < 1000 || rawH < 520;
+      const isUltraWide = rawW / Math.max(1, rawH) >= 1.92;
       this.stage.classList.toggle('mobile-compact', isCompact);
+      this.stage.classList.toggle('is-ultrawide', isUltraWide);
       document.documentElement.classList.toggle('mobile-compact', isCompact);
     }
 
@@ -832,6 +1164,8 @@
       };
       if ($('btn-title-tutorial')) $('btn-title-tutorial').onclick = () => this.startTutorialRun();
       if ($('btn-title-preview')) $('btn-title-preview').onclick = () => this.previewStudio && this.previewStudio.open('scene');
+      if ($('btn-title-credits')) $('btn-title-credits').onclick = () => this.openCreditsModal('credits');
+      if ($('btn-title-age')) $('btn-title-age').onclick = () => this.openCreditsModal('age');
       $('btn-title-hands').onclick = () => this.openCodexModal('codex');
       $('btn-title-mute').onclick = () => this.toggleMute();
 
@@ -893,6 +1227,12 @@
       $('btn-bt-discard').onclick = () => this.handleDiscardButton();
       $('btn-bt-strike').onclick = () => this.handleStrikeButton();
       if ($('btn-hero-burst')) $('btn-hero-burst').onclick = () => this.toggleHeroBurst();
+      if ($('bt-boss-box')) {
+        $('bt-boss-box').onclick = (ev) => {
+          ev.stopPropagation();
+          this.toggleInspectBoss();
+        };
+      }
 
       if ($('btn-shop-preview')) $('btn-shop-preview').onclick = () => this.previewStudio && this.previewStudio.open('scene');
       $('btn-hands-open').onclick = () => this.openCodexModal('codex');
@@ -929,8 +1269,12 @@
         if (tip && !tip.classList.contains('hidden')
           && !e.target.closest('#v14-card-tip')
           && !e.target.closest('#bt-relic-chain')
+          && !e.target.closest('#bt-boss-box')
+          && !e.target.closest('#battle-canvas')
           && !e.target.closest('.v14-card')
           && !e.target.closest('.v15-bridge-hitbox')) {
+          this.inspectedBoss = false;
+          if (this.battleStage) this.battleStage.inspectedBoss = false;
           tip.classList.add('hidden');
         }
       });
@@ -964,6 +1308,12 @@
       };
       $('btn-pack-target-back').onclick = () => {
         if (!this.activePackState) return;
+        if (typeof this._packTargetStepBack === 'function' && this._packTargetStepBack()) {
+          return;
+        }
+        this._packTargetStepBack = null;
+        const cBtn = $('btn-pack-target-confirm');
+        if (cBtn) cBtn.classList.add('hidden');
         this.activePackState.chosenInscription = null;
         this._saveShopState();
         if (this.packReveal) {
@@ -1000,6 +1350,7 @@
         if (this.run && this.run.isTutorial) { this.run = null; this.battle = null; }
       }
       this._battleToken = (this._battleToken || 0) + 1;
+      this._clearSwapFx();
       this.busy = false;
       this.battleStage.stop();
       if (this.heroMusterStage) this.heroMusterStage.stop();
@@ -1029,6 +1380,7 @@
     // =========================================================================
     openPrepHall() {
       this._battleToken = (this._battleToken || 0) + 1;
+      this._clearSwapFx();
       this.busy = false;
       this.battleStage.stop();
       if (this.themeSanctumStage) this.themeSanctumStage.stop();
@@ -1560,7 +1912,7 @@
                         <article class="v17-hero-slice ${active ? 'is-active' : ''} ${unlocked ? 'is-unlocked' : 'is-locked'} ${isPreview ? 'is-preview-only' : ''} ${h.portrait ? 'has-portrait' : 'is-blank'}"
                           data-pick-hero="${h.id}"
                           data-hero-group="${esc(h.group || '主力主将')}"
-                          style="--h-ui:${acc};--slice-idx:${idx};"
+                          style="--h-ui:${acc};--slice-idx:${idx};--art-scale:${h.artScale || 0.98};--art-y:${h.artY || 0}px;"
                           role="button"
                           tabindex="0"
                           aria-pressed="${active ? 'true' : 'false'}"
@@ -1580,7 +1932,7 @@
                                    <div class="v17-sl-fg-glow" aria-hidden="true"></div>
                                  </div>`
                               : (h.portrait
-                                ? `<img class="v17-sl-art" src="${esc(h.portrait)}" alt="${esc(h.name)}" style="object-position:${esc(h.slicePos || '50% 18%')}" draggable="false"${imgLazy} />`
+                                ? `<img class="v17-sl-art-bleed" src="${esc(h.portrait)}" alt="" aria-hidden="true" draggable="false"${imgLazy} /><img class="v17-sl-art" src="${esc(h.portrait)}" alt="${esc(h.name)}" style="object-position:${esc(h.slicePos || '50% 20%')}" draggable="false"${imgLazy} />`
                                 : `<div class="v17-sl-blank-canvas">
                                      <div class="v17-blank-grid" aria-hidden="true"></div>
                                      <div class="v17-blank-watermark">${code}</div>
@@ -1605,8 +1957,10 @@
                           <!-- Expanded full-portrait nameplate + inline start/difficulty dock (ZERO side modal!) -->
                           <div class="v17-sl-expanded-hud">
                             <div class="v17-ex-bottom">
-                              ${h.title ? `<div class="v17-ex-title">${esc(h.title)}</div>` : ''}
-                              <div class="v17-ex-name">${esc(h.name)}</div>
+                              <div class="v17-ex-head">
+                                <div class="v17-ex-name">${esc(h.name)}</div>
+                                ${h.title ? `<div class="v17-ex-title">${esc(h.title)}</div>` : ''}
+                              </div>
                               <div class="v17-ex-sub">${h.skillName ? `<span class="v17-skill-tag ${h.skillType === '主动' ? 'is-active-skill' : ''}">${esc(h.skillType || '被动')}</span><b class="v17-skill-name">【${esc(h.skillName)}】</b> ` : ''}${richText(h.desc)}</div>
                               <div class="v17-inline-dock"></div>
                             </div>
@@ -1811,7 +2165,7 @@
         hand:    'STEEL RESERVES',
         summon:  'SOUL SACRIFICE',
         blood:   'CRIMSON PACT',
-        dice:    'FORTUNE GAMBIT'
+        dice:    'ARCANE FORTUNE'
       };
       return codes[tpId] || 'ARCANE STYLE';
     }
@@ -2536,7 +2890,7 @@
       const evos = Array.isArray(this.run.heroEvolutions) ? this.run.heroEvolutions : [];
       const eff = M.buildEffectiveHero ? M.buildEffectiveHero(baseHero, evos) : { ...baseHero, evoFx: {}, evoList: evos, evoTier: 1 + evos.length };
       this.run.hero = eff;
-      this.run.maxRelicSlots = 5 + (eff.extraRelicSlots || 0);
+      this.run.maxRelicSlots = 5 + (eff.extraRelicSlots || 0) + (this.hasContract('c_relic_cabinet') ? 1 : 0);
       this.run.squadMaxHp = Math.max(40, D.SQUAD_MAX_HP + (eff.maxHpBonus || 0));
       return eff;
     }
@@ -2800,20 +3154,9 @@
               this.run.squadHp = Math.min(this.run.squadMaxHp, (this.run.squadHp || this.run.squadMaxHp) + f.immediateHeal);
             }
             if (f.immediateInscriptions) {
-              const modKeys = ['redSeal', 'glassBlade', 'greedBadge', 'ironPlated'];
-              const cands = (this.run.roster || []).slice().sort((a, b) => {
-                const ca = modKeys.reduce((s, k) => s + (a[k] ? 1 : 0), 0);
-                const cb = modKeys.reduce((s, k) => s + (b[k] ? 1 : 0), 0);
-                return ca - cb;
-              });
-              let applied = 0;
-              for (const h of cands) {
-                if (applied >= f.immediateInscriptions) break;
-                const avail = modKeys.filter((k) => !h[k]);
-                if (!avail.length) continue;
-                h[avail[Math.floor(Math.random() * avail.length)]] = true;
-                applied++;
-              }
+              const applied = D.grantRandomInscriptions
+                ? D.grantRandomInscriptions(this.run.roster, f.immediateInscriptions)
+                : 0;
               if (applied > 0) this.toast(`大师铭刻：为 ${applied} 名队员刻上了随机铭文！`);
             }
             if (f.grantHighRelic) {
@@ -3022,6 +3365,15 @@
         this.openHeroEvolutionModal(this.run.pendingHeroEvoStage, () => this.openShop());
       } else if (this.run.phase === 'shop') {
         this.openShop();
+      } else if (typeof this.run.pendingDefeatBossHp === 'number') {
+        const lostHp = this.run.pendingDefeatBossHp;
+        delete this.run.pendingDefeatBossHp;
+        this.startWaveBattle(this.run.wave, this.run.stage);
+        if (this.battle) {
+          this.battle.squadHp = 0;
+          this.battle.bossHp = lostHp;
+          this.finishBattle(false);
+        }
       } else {
         this.startWaveBattle(this.run.wave, this.run.stage);
       }
@@ -3036,6 +3388,7 @@
     // =========================================================================
     startWaveBattle(wave, stage = null) {
       this._battleToken = (this._battleToken || 0) + 1;
+      this._clearSwapFx();
       if (this.tavernShopStage) this.tavernShopStage.stop();
       if (this.packCeremonyFX) this.packCeremonyFX.stop();
       if (this.altarBg && this.altarBg.stop) this.altarBg.stop();
@@ -3284,6 +3637,7 @@
 
     beginRound() {
       const b = this.battle;
+      this._clearSwapFx();
       this.busy = false;
       this.discardMode = false;
       this.pureFilterMode = false;
@@ -3494,21 +3848,40 @@
           this.toast('请先点选 1~3 张手牌进行纯调度');
           return;
         }
-        const origHandLen = b.hand.length;
+        this.busy = true;
+        const token = this._battleToken || 0;
         const pickedUids = new Set(this.discardPicks);
-        const moved = b.hand.filter((h) => pickedUids.has(h.uid));
-        b.hand = b.hand.filter((h) => !pickedUids.has(h.uid));
-        b.slots = b.slots.map((s) => (s && pickedUids.has(s.uid) ? null : s));
-        this.drawToHandSize();
-        b.discardPile.push(...moved);
-        if (b.hand.length < origHandLen) {
-          this.drawToHandSize();
-        }
-        if (L) L.onDiscard(this.run, b, moved, { pure: true, isAdFilter: true });
-        this.pureFilterMode = false;
-        this.discardPicks.clear();
-        this.inspectedCardUid = null;
-        this.toast(`已完成纯调度（换出 ${moved.length} 张，手牌保持 ${b.hand.length} 张）`);
+        const origHandLen = b.hand.length;
+        let movedCount = 0;
+
+        await this._playSwapHandTransition({
+          pickedUids,
+          token,
+          onMutateState: () => {
+            const prevHandUids = new Set(b.hand.map((h) => h.uid));
+            const moved = b.hand.filter((h) => pickedUids.has(h.uid));
+            movedCount = moved.length;
+            b.hand = b.hand.filter((h) => !pickedUids.has(h.uid));
+            b.slots = b.slots.map((s) => (s && pickedUids.has(s.uid) ? null : s));
+            this.drawToHandSize();
+            b.discardPile.push(...moved);
+            if (b.hand.length < origHandLen) {
+              this.drawToHandSize();
+            }
+            if (L) L.onDiscard(this.run, b, moved, { pure: true, isAdFilter: true });
+            this.pureFilterMode = false;
+            this.discardPicks.clear();
+            this.inspectedCardUid = null;
+            const drawnHeroes = b.hand.filter((h) => !prevHandUids.has(h.uid));
+            this._swapHiddenUids = new Set(drawnHeroes.map((h) => h.uid));
+            this.syncBattleUI();
+            return { drawnHeroes, events: [], preSnap: null };
+          }
+        });
+        if (this._battleToken !== token) return;
+        this._clearSwapFx();
+        this.busy = false;
+        this.toast(`已完成纯调度（换出 ${movedCount} 张，手牌保持 ${b.hand.length} 张）`);
         this.syncBattleUI();
         return;
       }
@@ -3522,82 +3895,58 @@
       this.busy = true;
       const token = this._battleToken || 0;
       const pickedUids = new Set(this.discardPicks);
-      // Slay-the-Spire physical fly-to-discard-pile trajectory!
-      const discPileEl = $('btn-discard-pile');
-      const discRect = discPileEl ? discPileEl.getBoundingClientRect() : null;
-      const cRect = $('battle-canvas').getBoundingClientRect();
-      const scaleX = cRect.width > 0 ? 1280 / cRect.width : 1;
-      const scaleY = cRect.height > 0 ? 720 / cRect.height : 1;
-      const handCards = document.querySelectorAll('#bt-cards-row .v14-card');
-      let flyOrder = 0;
-      handCards.forEach((c) => {
-        if (pickedUids.has(c.dataset.uid)) {
-          if (discRect) {
-            const cr = c.getBoundingClientRect();
-            const dx = Math.round(((discRect.left + discRect.width / 2) - (cr.left + cr.width / 2)) * scaleX);
-            const dy = Math.round(((discRect.top + discRect.height / 2) - (cr.top + cr.height / 2)) * scaleY);
-            c.style.setProperty('--fly-dx', `${dx}px`);
-            c.style.setProperty('--fly-dy', `${dy}px`);
+
+      await this._playSwapHandTransition({
+        pickedUids,
+        token,
+        onMutateState: () => {
+          const discarded = b.hand.filter((h) => pickedUids.has(h.uid));
+          const prevHandUids = new Set(b.hand.map((h) => h.uid));
+          b.hand = b.hand.filter((h) => !pickedUids.has(h.uid));
+          b.slots = b.slots.map((s) => (s && pickedUids.has(s.uid) ? null : s));
+          const slottedUidSet = new Set(b.slots.filter(Boolean).map((s) => s.uid));
+          const remainingHand = b.hand.filter((h) => !slottedUidSet.has(h.uid));
+
+          const evoFx = (b.heroPassive && b.heroPassive.evoFx) || {};
+          if (evoFx.freeFirstDiscard && !b.waveFreeDiscardUsed) {
+            b.waveFreeDiscardUsed = true;
+            this.flashHeroEvoProc('顺手·Ⅱ 免费换牌');
+          } else {
+            b.discardsLeft -= 1;
           }
-          c.style.setProperty('--fly-delay', `${flyOrder * 45}ms`);
-          c.classList.add('card-discard-fly');
-          flyOrder++;
+          if (evoFx.firstDiscardHeal && !b.waveFirstDiscardHealUsed) {
+            b.waveFirstDiscardHealUsed = true;
+            b.squadHp = Math.min(b.squadMaxHp, b.squadHp + evoFx.firstDiscardHeal);
+            this.run.squadHp = b.squadHp;
+            this.flashHeroEvoProc(`洗牌·Ⅱ +${evoFx.firstDiscardHeal}血`);
+          }
+          this.discardMode = false;
+          this.discardPicks.clear();
+          this.inspectedCardUid = null;
+
+          const preDiscSnap = this.snapshotBattleHud();
+          const res = E.onDiscard(b, discarded, remainingHand);
+          if (L) L.onDiscard(this.run, b, discarded, { pure: false });
+          b.discardPile.push(...discarded);
+          this.drawToHandSize();
+          if (evoFx.extraDrawPerDiscard > 0) {
+            const origLimit = b.handLimit;
+            b.handLimit = Math.max(origLimit, b.hand.length) + evoFx.extraDrawPerDiscard;
+            this.drawToHandSize();
+            b.handLimit = origLimit;
+            this.flashHeroEvoProc(`洗牌·Ⅱ +${evoFx.extraDrawPerDiscard}抽`);
+          }
+          this.run.gold = b.gold;
+
+          const drawnHeroes = b.hand.filter((h) => !prevHandUids.has(h.uid));
+          this._swapHiddenUids = new Set(drawnHeroes.map((h) => h.uid));
+          this.syncBattleUI();
+          this.syncBattleHudOnly(preDiscSnap);
+          return { drawnHeroes, events: res.events || [], preSnap: preDiscSnap };
         }
       });
-      this.audio.playDrop();
-      if (discPileEl) {
-        setTimeout(() => {
-          discPileEl.classList.remove('v15-pile-pop');
-          void discPileEl.offsetWidth;
-          discPileEl.classList.add('v15-pile-pop');
-        }, 160);
-      }
-      await new Promise((r) => setTimeout(r, 260 + Math.max(0, flyOrder - 1) * 45));
       if (this._battleToken !== token) return;
-
-      const discarded = b.hand.filter((h) => pickedUids.has(h.uid));
-      const prevHandUids = new Set(b.hand.map((h) => h.uid));
-      b.hand = b.hand.filter((h) => !pickedUids.has(h.uid));
-      b.slots = b.slots.map((s) => (s && pickedUids.has(s.uid) ? null : s));
-      const remainingHand = b.hand.slice();
-
-      const evoFx = (b.heroPassive && b.heroPassive.evoFx) || {};
-      if (evoFx.freeFirstDiscard && !b.waveFreeDiscardUsed) {
-        b.waveFreeDiscardUsed = true;
-        this.flashHeroEvoProc('顺手·Ⅱ 免费换牌');
-      } else {
-        b.discardsLeft -= 1;
-      }
-      if (evoFx.firstDiscardHeal && !b.waveFirstDiscardHealUsed) {
-        b.waveFirstDiscardHealUsed = true;
-        b.squadHp = Math.min(b.squadMaxHp, b.squadHp + evoFx.firstDiscardHeal);
-        this.run.squadHp = b.squadHp;
-        this.flashHeroEvoProc(`洗牌·Ⅱ +${evoFx.firstDiscardHeal}血`);
-      }
-      this.discardMode = false;
-      this.discardPicks.clear();
-      this.inspectedCardUid = null;
-
-      const preDiscSnap = this.snapshotBattleHud();
-      const res = E.onDiscard(b, discarded, remainingHand);
-      if (L) L.onDiscard(this.run, b, discarded, { pure: false });
-      b.discardPile.push(...discarded);
-      this.drawToHandSize();
-      if (evoFx.extraDrawPerDiscard > 0) {
-        const origLimit = b.handLimit;
-        b.handLimit = Math.max(origLimit, b.hand.length) + evoFx.extraDrawPerDiscard;
-        this.drawToHandSize();
-        b.handLimit = origLimit;
-        this.flashHeroEvoProc(`洗牌·Ⅱ +${evoFx.extraDrawPerDiscard}抽`);
-      }
-      this.newlyDrawnUids = new Set(b.hand.filter((h) => !prevHandUids.has(h.uid)).map((h) => h.uid));
-      this.run.gold = b.gold;
-
-      this.syncBattleUI();
-      this.syncBattleHudOnly(preDiscSnap);
-      this.newlyDrawnUids = null;
-      await this.battleStage.playEvents(res.events, this.makePlayEventHooks(preDiscSnap));
-      if (this._battleToken !== token) return;
+      this._clearSwapFx();
       this.syncBattleHudOnly();
 
       if (b.bossHp <= 0) {
@@ -3607,6 +3956,366 @@
 
       this.busy = false;
       this.syncBattleUI();
+    }
+
+    _getSwapFxLayer() {
+      let el = $('bt-swap-fx-layer');
+      if (!el && $('battle-view')) {
+        el = document.createElement('div');
+        el.id = 'bt-swap-fx-layer';
+        el.className = 'swap-fx-layer';
+        el.setAttribute('aria-hidden', 'true');
+        $('battle-view').appendChild(el);
+      }
+      return el;
+    }
+
+    _clearSwapFx() {
+      if (this._swapFxTimers && this._swapFxTimers.length) {
+        for (const tid of this._swapFxTimers) clearTimeout(tid);
+        this._swapFxTimers = [];
+      }
+      if (this._swapHiddenUids) this._swapHiddenUids.clear();
+      const layer = $('bt-swap-fx-layer');
+      if (layer) layer.innerHTML = '';
+      document.querySelectorAll('#bt-cards-row .v14-card.swap-fx-hidden, #bt-cards-row .v14-card.swap-reflow').forEach((c) => {
+        c.classList.remove('swap-fx-hidden', 'swap-reflow');
+      });
+    }
+
+    _stageCenterOf(el) {
+      if (!el || !this.stage) return { cx: 640, cy: 590 };
+      const sr = this.stage.getBoundingClientRect();
+      const scaleX = 1280 / Math.max(1, sr.width);
+      const scaleY = 720 / Math.max(1, sr.height);
+      const r = el.getBoundingClientRect();
+      return {
+        cx: ((r.left + r.right) * 0.5 - sr.left) * scaleX,
+        cy: ((r.top + r.bottom) * 0.5 - sr.top) * scaleY
+      };
+    }
+
+    _primeCardVisualCanvases(cardEl) {
+      if (!cardEl) return;
+      const fxCv = cardEl.querySelector('.v15-card-fx-canvas');
+      if (fxCv && this._getCleanCardBaseCanvas) {
+        const ctx = fxCv.getContext('2d');
+        if (ctx) {
+          const W = fxCv.width || 78;
+          const H = fxCv.height || 104;
+          ctx.clearRect(0, 0, W, H);
+          ctx.drawImage(this._getCleanCardBaseCanvas(fxCv.dataset.fx || 'C', W, H, Math.round(W * 0.5), Math.round(H * 0.40)), 0, 0);
+        }
+      }
+    }
+
+    _cloneCardForSwapFx(srcCardEl) {
+      this._primeCardVisualCanvases(srcCardEl);
+      const clone = srcCardEl.cloneNode(true);
+      clone.classList.remove(
+        'discard-pick', 'selected-card', 'pick-capped',
+        'swap-fx-hidden', 'swap-reflow', 'in-slot',
+        'dragging-centered', 'pick-limit-shake'
+      );
+      const srcCanvases = srcCardEl.querySelectorAll('canvas');
+      const dstCanvases = clone.querySelectorAll('canvas');
+      for (let i = 0; i < srcCanvases.length && i < dstCanvases.length; i++) {
+        const sc = srcCanvases[i];
+        const dc = dstCanvases[i];
+        if (sc.width > 0 && sc.height > 0) {
+          dc.width = sc.width;
+          dc.height = sc.height;
+          const dctx = dc.getContext('2d');
+          if (dctx) dctx.drawImage(sc, 0, 0);
+        }
+        dc.classList.remove('v15-card-fx-canvas');
+      }
+      return clone;
+    }
+
+    _renderSwapCardBackHtml(tier = 'C') {
+      return `
+        <div class="swap-fx-back tier-${esc(tier)}">
+          <div class="swap-fx-back-frame">
+            <svg class="swap-fx-back-svg" viewBox="0 0 18 18" shape-rendering="crispEdges" aria-hidden="true">
+              <rect x="7" y="1" width="4" height="2" fill="#f6ce6b"/>
+              <rect x="4" y="2" width="3" height="2" fill="#f6ce6b"/>
+              <rect x="11" y="2" width="3" height="2" fill="#c9862c"/>
+              <rect x="2" y="4" width="2" height="3" fill="#f6ce6b"/>
+              <rect x="14" y="4" width="2" height="3" fill="#c9862c"/>
+              <rect x="1" y="7" width="2" height="4" fill="#fff6d0"/>
+              <rect x="15" y="7" width="2" height="4" fill="#a86820"/>
+              <rect x="2" y="11" width="2" height="3" fill="#f6ce6b"/>
+              <rect x="14" y="11" width="2" height="3" fill="#a86820"/>
+              <rect x="4" y="14" width="3" height="2" fill="#d99a3a"/>
+              <rect x="11" y="14" width="3" height="2" fill="#8f5418"/>
+              <rect x="7" y="15" width="4" height="2" fill="#c9862c"/>
+              <rect x="8" y="8" width="2" height="2" fill="#fff9df"/>
+            </svg>
+            <span class="swap-fx-back-tag">ACE</span>
+          </div>
+        </div>
+      `;
+    }
+
+    async _playSwapHandTransition({ pickedUids, token, onMutateState }) {
+      const layer = this._getSwapFxLayer();
+      if (!layer) {
+        const mut = onMutateState();
+        if (mut && mut.events && mut.events.length > 0) {
+          await this.battleStage.playEvents(mut.events, this.makePlayEventHooks(mut.preSnap));
+        }
+        return;
+      }
+
+      this._swapFxTimers = this._swapFxTimers || [];
+      const spdFactor = 1 / Math.pow(this.speed || 1, 0.35);
+      const waitScaled = (ms) => new Promise((resolve) => {
+        const tid = setTimeout(resolve, Math.max(0, Math.round(ms * spdFactor)));
+        this._swapFxTimers.push(tid);
+      });
+      const schedScaled = (fn, ms) => {
+        const tid = setTimeout(() => {
+          if (this._battleToken === token) fn();
+        }, Math.max(0, Math.round(ms * spdFactor)));
+        this._swapFxTimers.push(tid);
+      };
+      const animDone = (anim, fallbackMs) => {
+        if (anim && anim.finished && typeof anim.finished.then === 'function') {
+          return anim.finished.catch(() => {});
+        }
+        return new Promise((r) => setTimeout(r, fallbackMs));
+      };
+
+      const tipEl = $('v14-card-tip');
+      if (tipEl) tipEl.classList.add('hidden');
+      const counterEl = $('bt-discard-counter');
+      if (counterEl) counterEl.classList.add('hidden');
+
+      const discPileEl = $('btn-discard-pile');
+      let leftTargetCx = 86;
+      let leftTargetCy = 442;
+      if (discPileEl) {
+        const dp = this._stageCenterOf(discPileEl);
+        if (dp.cx > 10 && dp.cx < 320) {
+          leftTargetCx = dp.cx;
+          leftTargetCy = dp.cy;
+        }
+      }
+
+      // 1) Beat 1: Selected cards peel off in a parabolic arc to the LEFT while gradually shrinking!
+      const keptOldCenters = new Map();
+      const tossPromises = [];
+      const curCards = Array.from(document.querySelectorAll('#bt-cards-row .v14-card'));
+      let tossOrder = 0;
+
+      for (const cardEl of curCards) {
+        const uid = cardEl.dataset.uid;
+        const pos = this._stageCenterOf(cardEl);
+        if (!pickedUids.has(uid)) {
+          keptOldCenters.set(uid, pos);
+          continue;
+        }
+
+        const idx = tossOrder++;
+        const actor = document.createElement('div');
+        actor.className = 'swap-fx-actor is-toss';
+        actor.style.left = `${Math.round(pos.cx - 78)}px`;
+        actor.style.top = `${Math.round(pos.cy - 104)}px`;
+        actor.style.zIndex = String(20 + idx);
+        actor.appendChild(this._cloneCardForSwapFx(cardEl));
+        layer.appendChild(actor);
+
+        cardEl.classList.add('swap-fx-hidden');
+
+        const dx = leftTargetCx - pos.cx;
+        const dy = leftTargetCy - pos.cy;
+        const tossDur = Math.round(430 * spdFactor);
+        const tossDelay = Math.round(idx * 56 * spdFactor);
+
+        schedScaled(() => {
+          if (this.audio && this.audio.playCardToss) this.audio.playCardToss(idx);
+          else if (this.audio && this.audio.playDrop) this.audio.playDrop();
+        }, idx * 56);
+
+        if (discPileEl) {
+          schedScaled(() => {
+            discPileEl.classList.remove('v15-pile-pop');
+            void discPileEl.offsetWidth;
+            discPileEl.classList.add('v15-pile-pop');
+          }, idx * 56 + 380);
+        }
+
+        if (typeof actor.animate === 'function') {
+          const anim = actor.animate([
+            { offset: 0.00, transform: 'translate3d(0px, 0px, 0) scale(1.05) rotate(0deg)', opacity: 1 },
+            { offset: 0.14, transform: `translate3d(${(dx * 0.10).toFixed(1)}px, ${(dy * 0.10 - 22).toFixed(1)}px, 0) scale(0.96) rotate(-7deg)`, opacity: 1 },
+            { offset: 0.38, transform: `translate3d(${(dx * 0.38).toFixed(1)}px, ${(dy * 0.34 - 30).toFixed(1)}px, 0) scale(0.75) rotate(-16deg)`, opacity: 1 },
+            { offset: 0.66, transform: `translate3d(${(dx * 0.70).toFixed(1)}px, ${(dy * 0.66 - 16).toFixed(1)}px, 0) scale(0.47) rotate(-25deg)`, opacity: 0.98 },
+            { offset: 0.88, transform: `translate3d(${(dx * 0.93).toFixed(1)}px, ${(dy * 0.92 - 4).toFixed(1)}px, 0) scale(0.25) rotate(-32deg)`, opacity: 0.80 },
+            { offset: 1.00, transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(0.13) rotate(-36deg)`, opacity: 0 }
+          ], {
+            duration: tossDur,
+            delay: tossDelay,
+            easing: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
+            fill: 'both'
+          });
+          tossPromises.push(animDone(anim, tossDur + tossDelay + 30).then(() => {
+            actor.remove();
+          }));
+        } else {
+          actor.remove();
+        }
+      }
+
+      // 2) Short beat after toss lifts off -> mutate hand & smoothly slide remaining kept cards leftward
+      await waitScaled(105);
+      if (this._battleToken !== token) return;
+
+      const mut = onMutateState() || { drawnHeroes: [], events: [], preSnap: null };
+      const drawnHeroes = mut.drawnHeroes || [];
+
+      const afterCards = Array.from(document.querySelectorAll('#bt-cards-row .v14-card'));
+      for (const kc of afterCards) {
+        const uid = kc.dataset.uid;
+        if (!keptOldCenters.has(uid) || (this._swapHiddenUids && this._swapHiddenUids.has(uid))) continue;
+        const oldPos = keptOldCenters.get(uid);
+        const newPos = this._stageCenterOf(kc);
+        const rdx = oldPos.cx - newPos.cx;
+        const rdy = oldPos.cy - newPos.cy;
+        if (Math.abs(rdx) > 1.5 || Math.abs(rdy) > 1.5) {
+          const fanY = parseFloat(kc.style.getPropertyValue('--fan-y')) || 0;
+          kc.classList.add('swap-reflow');
+          if (typeof kc.animate === 'function') {
+            const ra = kc.animate([
+              { transform: `translate3d(${rdx.toFixed(1)}px, ${(fanY + rdy).toFixed(1)}px, 0)` },
+              { transform: `translate3d(0px, ${fanY.toFixed(1)}px, 0)` }
+            ], {
+              duration: Math.round(260 * spdFactor),
+              easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+            });
+            animDone(ra, Math.round(280 * spdFactor)).then(() => {
+              kc.classList.remove('swap-reflow');
+            });
+          } else {
+            kc.classList.remove('swap-reflow');
+          }
+        }
+      }
+
+      // Fire discard-triggered combat events (e.g. throwing knives / shields) as tossed cards reach the pile
+      let eventsPromise = Promise.resolve();
+      if (mut.events && mut.events.length > 0) {
+        eventsPromise = waitScaled(95).then(() => {
+          if (this._battleToken !== token) return;
+          return this.battleStage.playEvents(mut.events, this.makePlayEventHooks(mut.preSnap));
+        });
+      }
+
+      // 3) Beat 2: Drawn cards enter from the RIGHT side as Card Backs and 3D-flip face-up into their slots!
+      const preDrawBeatMs = 155 + Math.min(90, Math.max(0, tossOrder - 1) * 28);
+      await waitScaled(preDrawBeatMs);
+      if (this._battleToken !== token) return;
+
+      const rightOriginCx = 1236;
+      const rightOriginCy = 494;
+      const drawPromises = [];
+
+      drawnHeroes.forEach((h, j) => {
+        const dstEl = document.querySelector(`#bt-cards-row .v14-card[data-uid="${h.uid}"]`);
+        if (!dstEl) {
+          if (this._swapHiddenUids) this._swapHiddenUids.delete(h.uid);
+          return;
+        }
+
+        const endPos = this._stageCenterOf(dstEl);
+        const actor = document.createElement('div');
+        actor.className = 'swap-fx-actor is-draw';
+        actor.style.left = `${Math.round(endPos.cx - 78)}px`;
+        actor.style.top = `${Math.round(endPos.cy - 104)}px`;
+        actor.style.zIndex = String(40 + j);
+
+        const flipper = document.createElement('div');
+        flipper.className = 'swap-fx-flipper';
+
+        const front = document.createElement('div');
+        front.className = 'swap-fx-front';
+        front.appendChild(this._cloneCardForSwapFx(dstEl));
+        const glint = document.createElement('div');
+        glint.className = 'swap-fx-glint';
+        front.appendChild(glint);
+
+        flipper.appendChild(front);
+        flipper.insertAdjacentHTML('beforeend', this._renderSwapCardBackHtml(h.tier || 'C'));
+        actor.appendChild(flipper);
+        layer.appendChild(actor);
+
+        const fromDx = rightOriginCx - endPos.cx;
+        const fromDy = rightOriginCy - endPos.cy;
+        const drawDur = Math.round(480 * spdFactor);
+        const drawDelay = Math.round(j * 72 * spdFactor);
+
+        schedScaled(() => {
+          if (this.audio && this.audio.playCardFlipDeal) this.audio.playCardFlipDeal(h.tier, j);
+          else if (this.audio && this.audio.playPickup) this.audio.playPickup();
+        }, j * 72 + 210);
+
+        if (typeof actor.animate === 'function') {
+          const flightAnim = actor.animate([
+            { offset: 0.00, transform: `translate3d(${fromDx.toFixed(1)}px, ${fromDy.toFixed(1)}px, 0) scale(0.38) rotate(15deg)`, opacity: 0 },
+            { offset: 0.10, transform: `translate3d(${(fromDx * 0.88).toFixed(1)}px, ${(fromDy * 0.85 - 10).toFixed(1)}px, 0) scale(0.48) rotate(13deg)`, opacity: 1 },
+            { offset: 0.36, transform: `translate3d(${(fromDx * 0.52).toFixed(1)}px, ${(fromDy * 0.45 - 28).toFixed(1)}px, 0) scale(0.74) rotate(7deg)`, opacity: 1 },
+            { offset: 0.54, transform: `translate3d(${(fromDx * 0.24).toFixed(1)}px, ${(fromDy * 0.16 - 22).toFixed(1)}px, 0) scale(0.94) rotate(1.5deg)`, opacity: 1 },
+            { offset: 0.82, transform: 'translate3d(-4px, -7px, 0) scale(1.04) rotate(-1.2deg)', opacity: 1 },
+            { offset: 1.00, transform: 'translate3d(0px, 0px, 0) scale(1) rotate(0deg)', opacity: 1 }
+          ], {
+            duration: drawDur,
+            delay: drawDelay,
+            easing: 'cubic-bezier(0.22, 0.88, 0.32, 1)',
+            fill: 'both'
+          });
+
+          flipper.animate([
+            { offset: 0.00, transform: 'rotateY(180deg)' },
+            { offset: 0.30, transform: 'rotateY(152deg)' },
+            { offset: 0.48, transform: 'rotateY(90deg)' },
+            { offset: 0.68, transform: 'rotateY(16deg)' },
+            { offset: 0.84, transform: 'rotateY(-6deg)' },
+            { offset: 1.00, transform: 'rotateY(0deg)' }
+          ], {
+            duration: drawDur,
+            delay: drawDelay,
+            easing: 'linear',
+            fill: 'both'
+          });
+
+          glint.animate([
+            { offset: 0.00, opacity: 0 },
+            { offset: 0.46, opacity: 0 },
+            { offset: 0.56, opacity: 0.62 },
+            { offset: 0.78, opacity: 0 },
+            { offset: 1.00, opacity: 0 }
+          ], {
+            duration: drawDur,
+            delay: drawDelay,
+            easing: 'ease-out',
+            fill: 'both'
+          });
+
+          drawPromises.push(animDone(flightAnim, drawDur + drawDelay + 30).then(() => {
+            if (this._swapHiddenUids) this._swapHiddenUids.delete(h.uid);
+            const liveDst = document.querySelector(`#bt-cards-row .v14-card[data-uid="${h.uid}"]`);
+            if (liveDst) liveDst.classList.remove('swap-fx-hidden');
+            actor.remove();
+          }));
+        } else {
+          if (this._swapHiddenUids) this._swapHiddenUids.delete(h.uid);
+          dstEl.classList.remove('swap-fx-hidden');
+          actor.remove();
+        }
+      });
+
+      await Promise.all([...tossPromises, ...drawPromises, eventsPromise]);
     }
 
     // 主将01「整备一击」：蓄势 / 取消，真正出手时由引擎消耗次数
@@ -3628,16 +4337,19 @@
       const left = E.burstChargesLeft(b);
       const armed = Boolean(b.burstArmed) && left > 0;
       const mult = `×${hp.handBurstMult}`;
+      if (left > 0 && window.MT.tips) {
+        window.MT.tips.show('hero_burst_intro', `主将主动技<b>【${esc(hp.skillName || '整备一击')}】</b>：挑伤害最高的那一手点一下开启，本手伤害/护盾/剧毒全部 <b>${mult}</b>！`);
+      }
       btn.disabled = left <= 0;
       btn.classList.toggle('is-armed', armed);
       btn.classList.toggle('is-spent', left <= 0);
       btn.setAttribute('aria-pressed', armed ? 'true' : 'false');
-      btn.title = '整备一击：下一手所有出手效果（伤害、护盾、剧毒）' + mult + '，每波 1 次';
+      btn.title = '整备一击：下一手所有出手效果（伤害、护盾、剧毒）' + mult + '，每场重置';
       btn.innerHTML = left <= 0
-        ? `<b>整备一击</b><small>本波已用</small>`
+        ? `<b>整备一击</b><small>本场已用</small>`
         : armed
           ? `<b>已整备 ${mult}</b><small>点击取消</small>`
-          : `<b>整备一击 ${mult}</b><small>本波 ${left} 次</small>`;
+          : `<b>整备一击 ${mult}</b><small>本场 ${left} 次</small>`;
     }
 
     async handleStrikeButton() {
@@ -3761,18 +4473,8 @@
       const slottedUids = new Set(slotted.filter(Boolean).map((h) => h.uid));
       for (const h of slotted) {
         if (!h) continue;
-        if (devouredSet.has(h.uid)) {
-          b.exhaustPile.push(h);
-        } else if (h.glassBlade) {
-          const saved = E.triggerExhaustHooks(b, h, this.run.roster, [], false);
-          if (saved) b.discardPile.push(h);
-          else {
-            b.exhaustPile.push(h);
-            this.toast(`玻璃刃【${h.shortName}】本波力竭退场`);
-          }
-        } else {
-          b.discardPile.push(h);
-        }
+        if (devouredSet.has(h.uid)) b.exhaustPile.push(h);
+        else b.discardPile.push(h);
       }
       b.hand = b.hand.filter((h) => !slottedUids.has(h.uid));
       b.round += 1;
@@ -4021,61 +4723,48 @@
         // Dynamic Victory Rank (S / A / B) based on speed & remaining squad HP
         const hpPct = b.squadMaxHp > 0 ? b.squadHp / b.squadMaxHp : 1;
         const rank = (roundBonus >= 2 || (roundBonus >= 1 && hpPct >= 0.85) || isFinalClear)
-          ? { code: 'S', label: isFinalClear ? '终极制霸' : '神速完破', cls: 'rank-s' }
+          ? { code: 'S', cls: 'rank-s' }
           : (roundBonus >= 1 || hpPct >= 0.65)
-          ? { code: 'A', label: '完美破阵', cls: 'rank-a' }
-          : { code: 'B', label: '涉险克敌', cls: 'rank-b' };
+          ? { code: 'A', cls: 'rank-a' }
+          : { code: 'B', cls: 'rank-b' };
 
         card.className = `v16-po-vault ${isFinalClear ? 'is-final' : 'is-win'}`;
-        emblemBox.innerHTML = this._vaultEmblemSvg(isFinalClear ? 'crown' : 'trophy');
-        kickerEl.textContent = isFinalClear
-          ? 'ALL CHAPTERS CLEARED · 8/8'
-          : isOutpost
-          ? `CHAPTER ${b.wave} · OUTPOST CLEARED`
-          : `CHAPTER ${b.wave} / ${this.run.maxWaves} · BOSS CLEARED`;
-        titleEl.textContent = isFinalClear
-          ? '八章全胜 · 全线通关'
-          : isOutpost
-          ? `第 ${b.wave} 章 · 前哨告捷`
-          : `第 ${b.wave} 章 · 首领讨伐凯旋`;
+        emblemBox.innerHTML = `<canvas class="v16-portrait-canvas" width="52" height="52" data-portrait-unit="${esc(b.bossCfg.unitId)}" data-portrait-flip="1"></canvas>`;
+        this._paintDomPortraits(emblemBox);
 
+        kickerEl.textContent = isFinalClear
+          ? '全 8 章通关'
+          : `第 ${b.wave} / ${this.run.maxWaves} 章 · ${isOutpost ? '前哨' : '首领'}`;
+        titleEl.textContent = isFinalClear
+          ? `击败 ${b.bossCfg.name} · 全章通关`
+          : `击败 ${b.bossCfg.name}`;
+
+        const roundTxt = b.round > b.maxRounds ? `${b.round} 回合（狂暴）` : `${b.round}/${b.maxRounds} 回合`;
+        const hpTxt = (!isFinalClear && !isOutpost && restGained > 0)
+          ? `生命 <b>${Math.max(1, hpBeforeRest)} → ${this.run.squadHp}/${this.run.squadMaxHp}</b> <em class="po-stat-heal">(+${restGained})</em>`
+          : `生命 <b>${this.run.squadHp}/${this.run.squadMaxHp}</b>`;
         bossBanner.innerHTML = `
-          <div class="v16-pb-portrait">
-            <canvas class="v16-portrait-canvas" width="54" height="54" data-portrait-unit="${esc(b.bossCfg.unitId)}" data-portrait-flip="1"></canvas>
-            <span class="v16-pb-slain">已斩</span>
-          </div>
-          <div class="v16-pb-info">
-            <div class="v16-pb-name">${esc(b.bossCfg.name)} <b>已陨落</b></div>
-            <div class="v16-pb-stats">
-              <span>用时 <b>${b.round}</b> 回合${b.round > b.maxRounds ? '（狂暴）' : ''}</span>
-              <span class="v16-pb-sep">·</span>
-              <span>剩余血量 <b>${b.squadHp}/${b.squadMaxHp}</b></span>
-              ${this.run.peakHit > 0 ? `<span class="v16-pb-sep">·</span><span>峰值直伤 <b>${this.run.peakHit.toLocaleString()}</b></span>` : ''}
-            </div>
+          <div class="v16-pb-stats is-strip">
+            <span>用时 <b>${roundTxt}</b></span>
+            <span class="v16-pb-sep">·</span>
+            <span>${hpTxt}</span>
+            ${this.run.peakHit > 0 ? `<span class="v16-pb-sep">·</span><span>最高单次 <b>${this.run.peakHit.toLocaleString()}</b></span>` : ''}
           </div>
         `;
-        this._paintDomPortraits(bossBanner);
 
         const lootItems = [
-          { label: isOutpost ? '前哨赏金' : '首领赏金报酬', sub: `击败 ${b.bossCfg.name}`, val: `+${baseReward}G`, cls: 'gold' },
-          { label: '金币利息', sub: `每 5G 生 1G · 上限 ${maxInt}G`, val: `+${interest}G`, cls: interest > 0 ? 'gold' : 'dim' },
-          { label: '速胜回合奖励', sub: `${b.maxRounds} 回合内剩余 ${roundBonus} 回合`, val: `+${roundBonus}G`, cls: roundBonus > 0 ? 'cyan' : 'dim' }
+          { label: '过关赏金', sub: '', val: `+${baseReward}G`, cls: 'gold' },
+          { label: '存款利息', sub: `每存 5G +1G，上限 ${maxInt}G`, val: `+${interest}G`, cls: interest > 0 ? 'gold' : 'dim' },
+          { label: '速胜奖励', sub: roundBonus > 0 ? `提前 ${roundBonus} 回合结束` : '最后一回合过关', val: `+${roundBonus}G`, cls: roundBonus > 0 ? 'cyan' : 'dim' }
         ];
-        if (!isFinalClear) {
-          if (isOutpost) {
-            lootItems.push({ label: '前哨直通', sub: `前哨战不回血 · 当前 ${this.run.squadHp}/${this.run.squadMaxHp} 血`, val: '无休整', cls: 'dim' });
-          } else {
-            lootItems.push({ label: '过章休整', sub: `回复 ${Math.round(D.WAVE_CLEAR_HEAL_PCT * 100)}% · 下场 ${this.run.squadHp}/${this.run.squadMaxHp} 血`, val: `+${restGained} 血`, cls: restGained > 0 ? 'crimson' : 'dim' });
-          }
-        }
         if (fxWaveGold > 0) {
-          lootItems.push({ label: '秘宝与队员奖励', sub: '过场触发的额外收入', val: `+${fxWaveGold}G`, cls: 'crimson' });
+          lootItems.push({ label: '额外收益', sub: '秘宝与队员效果', val: `+${fxWaveGold}G`, cls: 'gold' });
         }
         if (isFinalClear) {
-          lootItems.push({ label: '通关碎片', sub: `${this.run.chaptersCleared || 0} 章 + 通关奖励${(this.run.ascension || 0) > 0 ? ` · 难度 ${this.run.ascension} 加成` : ''}${mergedInfo}`, val: `+${shardsEarned} 碎片`, cls: 'cyan' });
+          lootItems.push({ label: '通关奖励', sub: `通关 ${this.run.chaptersCleared || 0} 章${(this.run.ascension || 0) > 0 ? ` · 进阶 ${this.run.ascension}` : ''}${mergedInfo}`, val: `+${shardsEarned} 碎片`, cls: 'cyan' });
         }
         if (ascBonusOrbs > 0) {
-          lootItems.push({ label: '进阶首通嘉奖', sub: `首次通关阶 ${this.run.ascension || 0}`, val: `+${ascBonusOrbs} 宝珠`, cls: 'gold' });
+          lootItems.push({ label: '进阶首通', sub: `首次通过进阶 ${this.run.ascension || 0}`, val: `+${ascBonusOrbs} 宝珠`, cls: 'gold' });
         }
         if (isFinalClear) lootItems.push(...this._metaSettleRows());
 
@@ -4083,7 +4772,7 @@
           <div class="v16-po-row" data-po-row="${idx}">
             <div class="v16-pr-left">
               <span class="v16-pr-label">${esc(it.label)}</span>
-              <span class="v16-pr-sub">${esc(it.sub)}</span>
+              ${it.sub ? `<span class="v16-pr-sub">${esc(it.sub)}</span>` : ''}
             </div>
             <b class="v16-pr-val ${it.cls}">${esc(it.val)}</b>
           </div>
@@ -4092,8 +4781,8 @@
         totalBar.innerHTML = `
           <div class="v16-pt-left">
             <span class="v16-pt-icon">${pxIcon('gold')}</span>
-            <span class="v16-pt-lbl">当前军资总金币</span>
-            <span class="v16-pt-gain">本次 +${totalEarn}G</span>
+            <span class="v16-pt-lbl">现有金币</span>
+            <span class="v16-pt-gain">本场 +${totalEarn}G</span>
           </div>
           <b class="v16-pt-val" id="po-gold-counter">${prevGold}G</b>
         `;
@@ -4140,12 +4829,10 @@
 
         nextBtn.className = `v16-po-cta ${isFinalClear || evoStageAfterWave ? 'gold' : 'win'}`;
         nextBtn.textContent = isFinalClear
-          ? '凯旋回廊 · 领奖解锁新英雄 →'
+          ? '返回选将台'
           : evoStageAfterWave
-          ? `主将觉醒 · 选择 ${evoStageAfterWave === 2 ? 'Ⅱ' : 'Ⅲ'} 阶进化 →`
-          : isOutpost
-          ? '进入商店 · 备战本章首领 →'
-          : '进入首领商店 · 解锁契约格 →';
+          ? `选择主将进化（${evoStageAfterWave === 2 ? 'Ⅱ' : 'Ⅲ'}阶）`
+          : '前往商店';
         nextBtn.onclick = () => {
           this._closePayoutModal();
           if (isFinalClear) {
@@ -4190,7 +4877,7 @@
 
         schedulePo(totalAtMs + 180, () => {
           rankEl.className = `v16-po-rank-seal ${rank.cls} is-stamped`;
-          rankEl.innerHTML = `<b>${rank.code}</b><span>${rank.label}</span>`;
+          rankEl.innerHTML = `<span>评级</span><b>${rank.code}</b>`;
           if (this.audio && this.audio.playRankStamp) this.audio.playRankStamp(rank.code);
         });
       } else {
@@ -4199,26 +4886,20 @@
         const stageLabel = b.isOutpost ? '前哨' : '首领';
         const renderLossContent = (isFinalSettle) => {
           card.className = 'v16-po-vault is-lose';
-          emblemBox.innerHTML = this._vaultEmblemSvg('book');
-          kickerEl.textContent = isFinalSettle ? 'EXPEDITION CONCLUDED' : `CHAPTER ${b.wave} · ${b.isOutpost ? 'OUTPOST' : 'BOSS'} DEFEAT`;
-          titleEl.textContent = isFinalSettle ? '本局讨伐结算' : '讨伐受挫 · 尚可重整';
+          emblemBox.innerHTML = `<canvas class="v16-portrait-canvas" width="52" height="52" data-portrait-unit="${esc(b.bossCfg.unitId)}" data-portrait-flip="1"></canvas>`;
+          this._paintDomPortraits(emblemBox);
+
+          kickerEl.textContent = `第 ${b.wave} / ${this.run.maxWaves} 章 · ${stageLabel}`;
+          titleEl.textContent = isFinalSettle ? '本局结算' : `不敌 ${b.bossCfg.name}`;
 
           bossBanner.innerHTML = `
-            <div class="v16-pb-portrait lose">
-              <canvas class="v16-portrait-canvas" width="54" height="54" data-portrait-unit="${esc(b.bossCfg.unitId)}" data-portrait-flip="1"></canvas>
-            </div>
-            <div class="v16-pb-info">
-              <div class="v16-pb-name">止步于第 ${b.wave} 章 · ${stageLabel} · ${esc(b.bossCfg.name)}</div>
-              <div class="v16-pb-stats">
-                <span>敌方剩余 <b>${b.bossHp}</b> HP</span>
-                <span class="v16-pb-sep">·</span>
-                <span>累计通关 <b>${chaptersDone}</b> 章</span>
-                <span class="v16-pb-sep">·</span>
-                <span>峰值直伤 <b>${this.run.peakHit.toLocaleString()}</b></span>
-              </div>
+            <div class="v16-pb-stats is-strip">
+              <span>敌方剩余 <b>${b.bossHp} 血</b></span>
+              <span class="v16-pb-sep">·</span>
+              <span>已通 <b>${chaptersDone}/${this.run.maxWaves} 章</b></span>
+              ${this.run.peakHit > 0 ? `<span class="v16-pb-sep">·</span><span>最高单次 <b>${this.run.peakHit.toLocaleString()}</b></span>` : ''}
             </div>
           `;
-          this._paintDomPortraits(bossBanner);
 
           let mergedInfo = '';
           if (isFinalSettle) {
@@ -4238,28 +4919,18 @@
           }
           const metaRows = isFinalSettle ? this._metaSettleRows() : [];
 
-          rowsEl.innerHTML = `
+          rowsEl.innerHTML = metaRows.map((it) => `
             <div class="v16-po-row is-shown">
-              <div class="v16-pr-left"><span class="v16-pr-label">本局通关章数</span><span class="v16-pr-sub">主将 · ${esc(this.run.hero.name)}（累计击破 ${this.run.totalKills} 场）</span></div>
-              <b class="v16-pr-val gold">${chaptersDone} / ${this.run.maxWaves} 章</b>
+              <div class="v16-pr-left"><span class="v16-pr-label">${esc(it.label)}</span>${it.sub ? `<span class="v16-pr-sub">${esc(it.sub)}</span>` : ''}</div>
+              <b class="v16-pr-val ${it.cls}">${esc(it.val)}</b>
             </div>
-            <div class="v16-po-row is-shown">
-              <div class="v16-pr-left"><span class="v16-pr-label">单手最高直伤</span><span class="v16-pr-sub">已计入本局战绩</span></div>
-              <b class="v16-pr-val crimson">${this.run.peakHit.toLocaleString()}</b>
-            </div>
-            ${metaRows.map((it) => `
-              <div class="v16-po-row is-shown">
-                <div class="v16-pr-left"><span class="v16-pr-label">${esc(it.label)}</span><span class="v16-pr-sub">${esc(it.sub)}</span></div>
-                <b class="v16-pr-val ${it.cls}">${esc(it.val)}</b>
-              </div>
-            `).join('')}
-          `;
+          `).join('');
 
           totalBar.className = 'v16-po-total-bar is-shown';
           totalBar.innerHTML = `
             <div class="v16-pt-left">
               <span class="v16-pt-icon">${pxIcon('orb')}</span>
-              <span class="v16-pt-lbl">${isFinalSettle ? '已发放宝珠碎片' : '若现在结束可得'}</span>
+              <span class="v16-pt-lbl">${isFinalSettle ? '本局获得' : '直接结算可得'}</span>
             </div>
             <b class="v16-pt-val cyan">+${shardsEarned} 碎片${mergedInfo}</b>
           `;
@@ -4280,7 +4951,7 @@
               };
             }
             nextBtn.className = 'v16-po-cta lose';
-            nextBtn.textContent = '返回点将台 · 重整旗鼓 →';
+            nextBtn.textContent = '返回选将台';
             nextBtn.onclick = () => {
               this._closePayoutModal();
               this.openPrepHall();
@@ -4288,7 +4959,7 @@
           } else {
             const reviveHp = Math.max(1, Math.round(b.squadMaxHp * D.REVIVE_HP_PCT));
             if (window.MT.tips) window.MT.tips.show('revive', '输了也没关系：可以<b>看广告复活</b>，保留全部构筑重打本场；或者直接结算拿碎片。');
-            extraBox.innerHTML = `<button class="v14-ad-btn" id="btn-po-revive">▶ 看广告复活 · ${reviveHp} 血重打第 ${b.wave} 章${stageLabel}</button>`;
+            extraBox.innerHTML = `<button class="v14-ad-btn" id="btn-po-revive">▶ 看广告复活（回 ${reviveHp} 血重打本场）</button>`;
             $('btn-po-revive').onclick = () => {
               this.playRewardedAd(`${reviveHp} 血重打第 ${b.wave} 章${stageLabel}（保留全部构筑）`, () => {
                 if (L) L.onAdReward(this.run, 'ad_revive', { phase: 'payout', wave: b.wave, round: b.round, detail: { reviveHp, bossHpLeft: b.bossHp } });
@@ -4300,13 +4971,14 @@
               });
             };
             nextBtn.className = 'v16-po-cta lose';
-            nextBtn.textContent = '放弃重打 · 结算本局碎片 →';
+            nextBtn.textContent = '直接结算';
             nextBtn.onclick = () => renderLossContent(true);
           }
         };
 
         this._startPayoutFx('lose');
         if (this.run.adReviveLeft > 0) {
+          this.meta.saveActiveRunDefeatPending(b.bossHp);
           renderLossContent(false);
         } else {
           renderLossContent(true);
@@ -4437,11 +5109,31 @@
         roundEl.classList.toggle('final-round', b.round >= b.maxRounds);
       }
       if (pipsEl) {
-        pipsEl.innerHTML = Array.from({ length: maxWaves }, (_, i) => {
-          const w = i + 1;
-          const cls = w < b.wave ? 'done' : (w === b.wave ? 'cur' : '');
-          return `<span class="bwb-pip ${cls}"></span>`;
-        }).join('');
+        if (window.MT.SHOGUN_UI) {
+          const nodeSvg = (w, isCur, isDone, isLast) => {
+            if (isLast) {
+              const col = isCur ? '#ff6478' : isDone ? '#a88a52' : '#9c3644';
+              return `<svg class="shg-wave-ico" viewBox="0 0 12 12" shape-rendering="crispEdges"><rect x="2" y="1" width="2" height="2" fill="${col}"/><rect x="8" y="1" width="2" height="2" fill="${col}"/><rect x="2" y="3" width="8" height="6" fill="${col}"/><rect x="3" y="9" width="6" height="2" fill="${col}"/><rect x="3" y="5" width="2" height="2" fill="#08070a"/><rect x="7" y="5" width="2" height="2" fill="#08070a"/></svg>`;
+            }
+            const col = isCur ? '#f4f2ec' : isDone ? '#8c7a5b' : '#4a4754';
+            return `<svg class="shg-wave-ico" viewBox="0 0 10 10" shape-rendering="crispEdges"><rect x="2" y="1" width="6" height="5" fill="${col}"/><rect x="1" y="2" width="8" height="3" fill="${col}"/><rect x="3" y="6" width="4" height="3" fill="${col}"/><rect x="2" y="3" width="2" height="2" fill="#08070a"/><rect x="6" y="3" width="2" height="2" fill="#08070a"/></svg>`;
+          };
+          pipsEl.innerHTML = Array.from({ length: maxWaves }, (_, i) => {
+            const w = i + 1;
+            const isDone = w < b.wave;
+            const isCur = w === b.wave;
+            const isLast = w === maxWaves;
+            const cls = isDone ? 'done' : (isCur ? 'cur' : '');
+            const dots = w < maxWaves ? `<i class="shg-wave-dots" aria-hidden="true">··</i>` : '';
+            return `<span class="shg-wave-node ${cls} ${isLast ? 'is-boss' : ''}">${nodeSvg(w, isCur, isDone, isLast)}</span>${dots}`;
+          }).join('');
+        } else {
+          pipsEl.innerHTML = Array.from({ length: maxWaves }, (_, i) => {
+            const w = i + 1;
+            const cls = w < b.wave ? 'done' : (w === b.wave ? 'cur' : '');
+            return `<span class="bwb-pip ${cls}"></span>`;
+          }).join('');
+        }
       }
       $('bt-squad-hp-text').textContent = `${b.squadHp}/${b.squadMaxHp}${b.squadShield > 0 ? ` (+${b.squadShield}盾)` : ''}`;
       const sqPct = Math.max(0, Math.min(100, (b.squadHp / b.squadMaxHp) * 100));
@@ -4510,11 +5202,31 @@
           const r = this.run.relics.find((x) => x.uid === chip.dataset.ruid);
           const tip = $('v14-card-tip');
           if (r && tip) {
+            this.inspectedBoss = false;
+            if (this.battleStage) this.battleStage.inspectedBoss = false;
             this.inspectedSlotIdx = -1;
             this.inspectedCardUid = null;
             if (this.battleStage.setInspectedSlot) this.battleStage.setInspectedSlot(-1, []);
-            tip.innerHTML = `<b style="color:#ffe266">${esc(this._plainName(r.name))}</b><br/>${richText(r.desc)}${renderKeywordNotes(r.desc)}`;
-            tip.classList.remove('hidden');
+            if (window.MT.SHOGUN_UI) {
+              const th = D.THEMES[r.theme || 'core'] || D.THEMES.core;
+              tip.innerHTML = `
+                <div class="shg-bubble-head">
+                  <div class="shg-bubble-title-row">
+                    <i class="shg-bubble-rule" aria-hidden="true"></i>
+                    <span class="shg-bubble-title">${esc(this._plainName(r.name))}</span>
+                    <i class="shg-bubble-rule is-r" aria-hidden="true"></i>
+                  </div>
+                  <div class="shg-bubble-sub"><span style="color:${th.color}">${esc(th.short)}秘宝</span> · ${esc(r.tier || 'A')}阶</div>
+                </div>
+                <div class="shg-bubble-desc">${richText(r.desc)}${renderKeywordNotes(r.desc)}</div>
+                ${this._shogunBubbleTailSvg()}
+              `;
+              tip.classList.remove('hidden');
+              this._placeShogunBubble(tip, chip, 'below');
+            } else {
+              tip.innerHTML = `<b style="color:#ffe266">${esc(this._plainName(r.name))}</b><br/>${richText(r.desc)}${renderKeywordNotes(r.desc)}`;
+              tip.classList.remove('hidden');
+            }
             this.audio.playPickup();
           }
         };
@@ -4555,6 +5267,8 @@
           const onMove = (mev) => {
             if (!dragging && Math.hypot(mev.clientX - startX, mev.clientY - startY) > 8) {
               dragging = true;
+              const tip = $('v14-card-tip');
+              if (tip) tip.classList.add('hidden');
               // Ensure this unit's relation arrows & spotlight appear & follow it live during drag!
               if (this.inspectedSlotIdx !== fromIdx) {
                 this.inspectedSlotIdx = fromIdx;
@@ -4585,6 +5299,7 @@
             if (!wasDragging) {
               // Tap on bridge unit -> inspect unit (yellow outline + aura + synergy arrows + info card; drag down to recall!)
               if (b.slots[fromIdx]) {
+                this.inspectedBoss = false;
                 this.inspectedSlotIdx = (this.inspectedSlotIdx === fromIdx) ? -1 : fromIdx;
                 this.inspectedCardUid = null;
                 this.audio.playPickup();
@@ -4682,13 +5397,17 @@
       let firstUnslottedMarked = false;
       const totalCards = b.hand.length;
       const midIdx = (totalCards - 1) / 2;
-      // Dynamically tighten card overlap when hand has >=7 cards so left/right wing buttons never get pushed off-screen
+      // Dynamically tighten card overlap when hand has >=7 cards (or when cutout safe-insets narrow the dock) so wing buttons never overlap cards!
       const shadowVisible = $('btn-shadow-box') && !$('btn-shadow-box').classList.contains('hidden');
-      const handAvailW = shadowVisible ? 820 : 940;
+      const safeDockL = window.MT.SHOGUN_UI ? (parseFloat(this.stage.style.getPropertyValue('--stage-safe-l')) || 0) : 0;
+      const safeDockR = window.MT.SHOGUN_UI ? (parseFloat(this.stage.style.getPropertyValue('--stage-safe-r')) || 0) : 0;
+      const handAvailW = window.MT.SHOGUN_UI
+        ? Math.max(540, (shadowVisible ? 800 : 920) - safeDockL - safeDockR)
+        : (shadowVisible ? 820 : 940);
       let handMx = -4;
       if (totalCards > 1) {
         const maxStep = (handAvailW - 156) / (totalCards - 1);
-        handMx = Math.min(-4, Math.max(-48, Math.floor((maxStep - 158) / 2)));
+        handMx = Math.min(-4, Math.max(-54, Math.floor((maxStep - 158) / 2)));
       }
       row.style.setProperty('--hand-mx', `${handMx}px`);
       const discardLimit = this.pureFilterMode ? 3 : 4;
@@ -4709,14 +5428,9 @@
         const fanY = Math.round(Math.abs(offset) * 2.2);
         const hasHolo = h.tier === 'A' || h.tier === 'S' || h.tier === 'SSS';
         const isSelected = this.inspectedCardUid === h.uid && (!isPickCapped || isPick || inSlot);
-        const isNewlyDrawn = this.newlyDrawnUids && this.newlyDrawnUids.has(h.uid);
-        const drawDelay = isNewlyDrawn ? `${(idx % 5) * 55}ms` : '0ms';
-        // Exact trajectory from draw pile (stage x≈64, y≈526) to each card's fan slot!
-        const estCardX = 640 + offset * 144;
-        const dealDx = Math.round(64 - estCardX);
-        const dealDy = Math.round(526 - 600);
+        const isSwapHidden = Boolean(this._swapHiddenUids && this._swapHiddenUids.has(h.uid));
         return `
-          <div class="v14-card v14-card-tier-${h.tier} ${inSlot ? 'in-slot' : ''} ${isPick ? 'discard-pick' : ''} ${isCappedOut ? 'pick-capped' : ''} ${isSelected ? 'selected-card' : ''} ${isNewlyDrawn ? 'card-draw-in' : ''} ${b.disarmedUid === h.uid ? 'is-disarmed' : ''} ${h.isCurse ? 'is-curse' : ''}" data-uid="${h.uid}" style="--fan-rot:${fanRot}deg;--fan-y:${fanY}px;--card-glow:${theme.bg};--draw-delay:${drawDelay};--deal-dx:${dealDx}px;--deal-dy:${dealDy}px;z-index:${10 + idx}">
+          <div class="v14-card v14-card-tier-${h.tier} ${inSlot ? 'in-slot' : ''} ${isPick ? 'discard-pick' : ''} ${isCappedOut ? 'pick-capped' : ''} ${isSelected ? 'selected-card' : ''} ${isSwapHidden ? 'swap-fx-hidden' : ''} ${b.disarmedUid === h.uid ? 'is-disarmed' : ''} ${h.isCurse ? 'is-curse' : ''}" data-uid="${h.uid}" style="--fan-rot:${fanRot}deg;--fan-y:${fanY}px;--card-glow:${theme.bg};z-index:${10 + idx}">
             ${this._unitCardInner(h, leftmostBadge)}
             ${b.disarmedUid === h.uid ? '<span class="v14-disarm-tag">缴械</span>' : ''}
           </div>
@@ -4765,26 +5479,74 @@
         this.startCardFxLoop();
       }
       const tipEl = $('v14-card-tip');
+      if (this.busy) this.inspectedBoss = false;
+      if (this.battleStage) {
+        this.battleStage.onBossClick = () => this.toggleInspectBoss();
+        this.battleStage.onEmptyClick = () => {
+          if (this.inspectedSlotIdx >= 0 || this.inspectedCardUid || this.inspectedBoss) {
+            this.inspectedSlotIdx = -1;
+            this.inspectedCardUid = null;
+            this.inspectedBoss = false;
+            this.syncBattleUI();
+          }
+        };
+        this.battleStage.inspectedBoss = Boolean(this.inspectedBoss);
+      }
       const inspectedUnit = (this.inspectedSlotIdx >= 0 && b.slots[this.inspectedSlotIdx]) ? b.slots[this.inspectedSlotIdx] : null;
       const inspectedHero = (!inspectedUnit && this.inspectedCardUid) ? b.hand.find((x) => x.uid === this.inspectedCardUid) : null;
       if (tipEl) {
-        if (inspectedUnit) {
-          const badges = [];
-          if (inspectedUnit.redSeal) badges.push('双连印');
-          if (inspectedUnit.glassBlade) badges.push('玻璃刃');
-          if (inspectedUnit.greedBadge) badges.push('贪财+2G');
-          if (inspectedUnit.ironPlated) badges.push('铁壁+18盾');
-          const bStr = badges.length ? ` <span style="color:#ff9cb0">[${badges.join(' · ')}]</span>` : '';
-          tipEl.innerHTML = `<b style="color:#ffe266">${esc(inspectedUnit.shortName || this._plainName(inspectedUnit.name))} · ${pxIcon('atk')}${inspectedUnit.atk}</b>${bStr}<br/>${richText(inspectedUnit.desc)}${renderKeywordNotes(inspectedUnit.desc)}`;
+        if (this.inspectedBoss && b && b.bossCfg) {
+          tipEl.innerHTML = this._buildBossInspectHtml(b);
           tipEl.classList.remove('hidden');
-        } else if (inspectedHero) {
-          const hBadges = [];
-          if (inspectedHero.redSeal) hBadges.push('双连印');
-          if (inspectedHero.glassBlade) hBadges.push('玻璃刃');
-          if (inspectedHero.greedBadge) hBadges.push('贪财+2G');
-          if (inspectedHero.ironPlated) hBadges.push('铁壁+18盾');
-          const hbStr = hBadges.length ? ` <span style="color:#ff9cb0">[${hBadges.join(' · ')}]</span>` : '';
-          tipEl.innerHTML = `<b style="color:#ffd966">${esc(inspectedHero.shortName || this._plainName(inspectedHero.name))} · ${pxIcon('atk')}${inspectedHero.atk}</b>${hbStr}<br/>${richText(inspectedHero.desc)}${renderKeywordNotes(inspectedHero.desc)}`;
+          if (window.MT.SHOGUN_UI) {
+            this._placeShogunBubble(tipEl, { x: 1030, top: 146, bottom: 193 }, 'below', { lockDir: true, gap: 10 });
+          }
+        } else if (window.MT.SHOGUN_UI) {
+          const target = inspectedUnit || inspectedHero;
+          if (target) {
+            const insList = D.getHeroInscriptions ? D.getHeroInscriptions(target) : [];
+            const badges = insList.map((ins) => ins.short);
+            const th = D.THEMES[target.theme || 'core'] || D.THEMES.core;
+            const bStr = badges.length ? ` · <span style="color:#ffd59e">${esc(badges.join(' / '))}</span>` : '';
+            const insNotesHtml = insList.length
+              ? `<div class="shg-ins-notes">${insList.map((ins) => `
+                  <div class="shg-ins-note-row" style="--ins-col:${ins.color}">
+                    ${D.renderInscriptionSvg ? D.renderInscriptionSvg(ins, 'shg-ins-note-ico') : ''}
+                    <b style="color:${ins.color}">${esc(ins.short)}</b>
+                    <span>${richText(String(ins.desc || '').replace(/^刻入(兵纹|魂印)槽：/, ''))}</span>
+                  </div>
+                `).join('')}</div>`
+              : '';
+            const combinedText = [target.desc || '', ...insList.map((x) => x.desc || '')].join(' ');
+            tipEl.innerHTML = `
+              <div class="shg-bubble-head">
+                <div class="shg-bubble-title-row">
+                  <i class="shg-bubble-rule" aria-hidden="true"></i>
+                  <span class="shg-bubble-title">${esc(target.shortName || this._plainName(target.name))}</span>
+                  <i class="shg-bubble-rule is-r" aria-hidden="true"></i>
+                </div>
+                <div class="shg-bubble-sub"><span style="color:${th.color}">${esc(th.short)}</span> · ${esc(target.tier)}阶 · 攻 ${target.atk}${target.isTemporary ? ' · 临时' : ''}${bStr}</div>
+              </div>
+              <div class="shg-bubble-desc">${richText(target.desc || '无特殊效果。')}${insNotesHtml}${renderKeywordNotes(combinedText)}</div>
+              ${this._shogunBubbleTailSvg()}
+            `;
+            tipEl.classList.remove('hidden');
+            if (inspectedUnit) {
+              // 桥面出战单位悬浮框向下展开（紧贴 1/2/3 号位铭牌下方），彻底避开上方连携箭头与单位头顶数值
+              this._placeShogunBubble(tipEl, { x: slotCenters[this.inspectedSlotIdx] || 405, top: 300, bottom: 446 }, 'below', { lockDir: true, gap: 12 });
+            } else {
+              const cardEl = row.querySelector(`.v14-card[data-uid="${target.uid}"]`);
+              this._placeShogunBubble(tipEl, cardEl || { x: 640, top: 472, bottom: 700 }, 'above');
+            }
+          } else {
+            tipEl.classList.add('hidden');
+          }
+        } else if (inspectedUnit || inspectedHero) {
+          const u = inspectedUnit || inspectedHero;
+          const insList = D.getHeroInscriptions ? D.getHeroInscriptions(u) : [];
+          const bStr = insList.length ? ` <span style="color:#ffd59e">[${esc(insList.map((x) => x.short).join(' · '))}]</span>` : '';
+          const insExtra = insList.map((ins) => `<div style="margin-top:3px;color:${ins.color}">◆ <b>${esc(ins.short)}</b>：${richText(String(ins.desc || '').replace(/^刻入(兵纹|魂印)槽：/, ''))}</div>`).join('');
+          tipEl.innerHTML = `<b style="color:#ffe266">${esc(u.shortName || this._plainName(u.name))} · ${pxIcon('atk')}${u.atk}</b>${bStr}<br/>${richText(u.desc)}${insExtra}${renderKeywordNotes(u.desc)}`;
           tipEl.classList.remove('hidden');
         } else {
           tipEl.classList.add('hidden');
@@ -4800,6 +5562,13 @@
         const uid = card.dataset.uid;
         card.onpointerdown = (ev) => {
           if (this.busy || (ev.button !== undefined && ev.button !== 0)) return;
+          if (this.inspectedSlotIdx >= 0 || this.inspectedBoss) {
+            this.inspectedSlotIdx = -1;
+            this.inspectedBoss = false;
+            if (this.battleStage) this.battleStage.inspectedBoss = false;
+            if (this.battleStage.setInspectedSlot) this.battleStage.setInspectedSlot(-1, []);
+            if (tipEl) tipEl.classList.add('hidden');
+          }
           const startX = ev.clientX;
           const startY = ev.clientY;
           const canDrag = !this.pureFilterMode && !slottedUids.has(uid) && !card.classList.contains('tut-nodrag') && !(this.tutorial && this.tutorial.blocksDrag());
@@ -4959,6 +5728,7 @@
             : `再点已选牌取消`;
           counterEl.classList.remove('hidden');
           counterEl.classList.toggle('is-full', isFullPick);
+          counterEl.classList.toggle('below-forecast', b.slots.some(Boolean));
           counterEl.innerHTML = `
             <span class="bdc-mode">${modeLabel}</span>
             <span class="bdc-pips">${pipsHtml}</span>
@@ -4968,7 +5738,7 @@
           `;
         } else {
           counterEl.classList.add('hidden');
-          counterEl.classList.remove('is-full', 'limit-bump');
+          counterEl.classList.remove('is-full', 'below-forecast', 'limit-bump');
         }
       }
 
@@ -5048,6 +5818,107 @@
       `;
     }
 
+    toggleInspectBoss() {
+      if (this.busy || !this.battle || !this.battle.bossCfg) return;
+      this.inspectedBoss = !this.inspectedBoss;
+      if (this.inspectedBoss) {
+        this.inspectedSlotIdx = -1;
+        this.inspectedCardUid = null;
+      }
+      if (this.audio && this.audio.playPickup) this.audio.playPickup();
+      this.syncBattleUI();
+    }
+
+    _buildBossInspectHtml(b) {
+      const cfg = b.bossCfg || {};
+      const intent = b.intent || {};
+      const IN = D.INTENT_NUM || {};
+      let intentTitle = '普通重击';
+      let intentDesc = `本回合结束后造成 ${intent.dmg || 0} 点伤害（可被护盾抵挡）。`;
+      if (b.bossStunned) {
+        intentTitle = '眩晕';
+        intentDesc = '已被打断并陷入眩晕，本回合跳过行动，不会攻击。';
+      } else if (intent.berserk) {
+        intentTitle = `狂暴重击 · ${intent.dmg} 伤`;
+        intentDesc = `超出速胜回合进入狂暴（伤害 ×${D.BERSERK_MULT || 1.5}），本回合造成 ${intent.dmg} 点伤害。`;
+      } else {
+        const k = intent.kind;
+        if (k === 'ult') {
+          intentTitle = `蓄力大招 · ${intent.dmg} 伤`;
+          intentDesc = `上一回合未被破招，本回合将造成 ${intent.dmg} 点高额伤害。`;
+        } else if (k === 'charge') {
+          intentTitle = `蓄力 · 需 ${intent.breakNeed} 伤破招`;
+          intentDesc = `本回合不攻击；若本回合对其造成至少 ${intent.breakNeed} 点直伤即可打断并使其眩晕（当前已打 ${b.bossBreakProgress || 0}/${intent.breakNeed}），否则下回合释放高伤大招。`;
+        } else if (k === 'pierce') {
+          intentTitle = `破甲 · ${intent.dmg} 伤`;
+          intentDesc = `造成 ${intent.dmg} 点伤害，无视我方护盾直接扣除小队生命。`;
+        } else if (k === 'shield') {
+          intentTitle = `加盾 +${intent.shieldGain} · ${intent.dmg} 伤`;
+          intentDesc = `先给自己增加 ${intent.shieldGain} 点护盾，再对我方造成 ${intent.dmg} 点伤害。`;
+        } else if (k === 'lock3') {
+          intentTitle = `封3号位 · ${intent.dmg} 伤`;
+          intentDesc = `本回合封锁我方 3 号位（无法上人），回合结束造成 ${intent.dmg} 点伤害。`;
+        } else if (k === 'thorns') {
+          intentTitle = `反伤 · ${intent.dmg} 伤`;
+          intentDesc = `本回合我方队员每命中 1 段受到 4 点反伤，回合结束再造成 ${intent.dmg} 点伤害。`;
+        } else if (k === 'cleanse') {
+          intentTitle = `净化 · ${intent.dmg} 伤`;
+          intentDesc = `回合结束结算毒伤前清空自身全部中毒与冰霜层数，并造成 ${intent.dmg} 点伤害。`;
+        } else if (k === 'drain') {
+          intentTitle = `吸血 · ${intent.dmg} 伤`;
+          intentDesc = `造成 ${intent.dmg} 点伤害；若有伤害未被护盾挡住，按比例最多回复 ${intent.healMax || 0} 点生命。`;
+        } else if (k === 'burn') {
+          intentTitle = `焚手 · ${intent.dmg} 伤`;
+          intentDesc = `回合开始烧掉我方 ${IN.burnCards || 2} 张手牌（本场移出），回合结束造成 ${intent.dmg} 点伤害。`;
+        } else if (k === 'seal') {
+          intentTitle = `禁换 · ${intent.dmg} 伤`;
+          intentDesc = `本回合禁止我方使用换牌，回合结束造成 ${intent.dmg} 点伤害。`;
+        } else if (k === 'disarm') {
+          intentTitle = `缴械 · ${intent.dmg} 伤`;
+          intentDesc = `本回合封锁我方手牌中攻击最高的 1 张牌（无法上阵），并造成 ${intent.dmg} 点伤害。`;
+        } else if (k === 'curse') {
+          intentTitle = `诅咒 · ${intent.dmg} 伤`;
+          intentDesc = `向我方抽牌堆塞入 ${IN.curseCards || 2} 张 0 攻废牌（本场有效），并造成 ${intent.dmg} 点伤害。`;
+        } else if (intent.dmg !== undefined) {
+          intentTitle = `重击 · ${intent.dmg} 伤`;
+          intentDesc = `本回合结束后造成 ${intent.dmg} 点伤害（可被护盾抵挡）。`;
+        }
+      }
+
+      const traitNotes = (cfg.traits || []).map((t) => {
+        const tt = D.ENEMY_TRAITS && D.ENEMY_TRAITS[t];
+        if (!tt) return '';
+        const desc = t === 'fragile' ? '低血高攻（面板已折算）' : t === 'thick' ? '高血低攻（面板已折算）' : D.traitText(t, cfg);
+        return `<div class="shg-kw-row"><span class="shg-kw-tag" style="color:${tt.color};border-color:${tt.color}88">${esc(tt.name)}</span><span>${esc(desc)}</span></div>`;
+      }).filter(Boolean);
+
+      const statusNotes = [];
+      if (b.bossEnraged) statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#ff667d;border-color:#ff667d88">激怒</span><span>生命低于一半，攻击伤害 ×1.4</span></div>`);
+      if (b.bossVuln) statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#ff9ce6;border-color:#ff9ce688">易伤</span><span>本回合受到的直伤 ×1.4</span></div>`);
+      if ((b.bossPoison || 0) > 0) statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#7ef28a;border-color:#7ef28a88">中毒 ${b.bossPoison}</span><span>回合结束受到层数对应毒伤后减半</span></div>`);
+      if ((b.bossFrost || 0) > 0 || b.bossFrozen) {
+        const need = (cfg.traits || []).includes('icy') ? 15 : 10;
+        statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#9ef2ff;border-color:#9ef2ff88">${b.bossFrozen ? '冻结' : `冰霜 ${b.bossFrost}/${need}`}</span><span>${b.bossFrozen ? '已冻结，跳过本回合行动' : `叠满 ${need} 层立即冻结并打断行动`}</span></div>`);
+      }
+
+      const extraHtml = (traitNotes.length || statusNotes.length)
+        ? `<div class="shg-kw-notes">${traitNotes.join('')}${statusNotes.join('')}</div>`
+        : '';
+      const shdPart = (b.bossShield || 0) > 0 ? ` · 护盾 ${b.bossShield}` : '';
+      return `
+        <div class="shg-bubble-head">
+          <div class="shg-bubble-title-row">
+            <i class="shg-bubble-rule" aria-hidden="true"></i>
+            <span class="shg-bubble-title">${esc(cfg.name)}</span>
+            <i class="shg-bubble-rule is-r" aria-hidden="true"></i>
+          </div>
+          <div class="shg-bubble-sub">第 ${b.wave} 章 · ${b.isOutpost ? '前哨' : '首领'} · 生命 ${b.bossHp}/${b.bossMaxHp}${shdPart}</div>
+        </div>
+        <div class="shg-bubble-desc"><b style="color:#ffe28a">本回合行动：${esc(intentTitle)}</b><br/>${esc(intentDesc)}${extraHtml}</div>
+        ${this._shogunBubbleTailSvg()}
+      `;
+    }
+
     applyInspectSpotlight(slotIdx) {
       const cards = document.querySelectorAll('#bt-cards-row .v14-card');
       const relics = document.querySelectorAll('#bt-relic-chain .v14-relic-chip');
@@ -5079,8 +5950,10 @@
       if (!u) return { arrows: [], meta };
       const centers = [225, 405, 585];
       const ux = centers[slotIdx];
-      // High overhead anchor (y = 266, well above character heads — NEVER cuts through sprites!)
-      const headY = 266;
+      // High overhead anchor cleanly ABOVE unit speech-bubble plaques (y = 220 / 202 when slot upgraded — zero overlap with unit stats!)
+      const slotTopOy = (k) => (((b.slotLevels && b.slotLevels['slot' + (k + 1)]) || 1) > 1 ? -214 : -196);
+      const slotTopY = (k) => 416 + slotTopOy(k);
+      const headY = slotTopY(slotIdx);
       const arrows = [];
       const cRect = $('battle-canvas').getBoundingClientRect();
       const toStage = (el) => {
@@ -5097,25 +5970,29 @@
       const uiAt = (k) => this.uiOf(b.slots[k]);
       if ((uU.retrigLeft || uU.devour) && slotIdx > 0 && b.slots[slotIdx - 1]) {
         const lbl = uU.devour ? '吞噬继承' : '复读再动';
-        meta.slots.add(slotIdx - 1); meta.slotColors[slotIdx - 1] = '#ffe266';
-        arrows.push({ fromSlot: slotIdx, toSlot: slotIdx - 1, fromOy: -146, toOy: -146, fromX: ux, fromY: headY, toX: centers[slotIdx - 1], toY: headY, color: '#ffe266', glowRgb: '255, 220, 96', label: lbl, arcLift: 58, nodes: 9 });
+        const j = slotIdx - 1;
+        meta.slots.add(j); meta.slotColors[j] = '#ffe266';
+        arrows.push({ fromSlot: slotIdx, toSlot: j, fromOy: slotTopOy(slotIdx), toOy: slotTopOy(j), fromX: ux, fromY: headY, toX: centers[j], toY: slotTopY(j), color: '#ffe266', glowRgb: '255, 220, 96', label: lbl, arcLift: 42, nodes: 9 });
       }
       if (uU.ampRight && slotIdx < 2 && b.slots[slotIdx + 1]) {
-        meta.slots.add(slotIdx + 1); meta.slotColors[slotIdx + 1] = '#ff9666';
-        arrows.push({ fromSlot: slotIdx, toSlot: slotIdx + 1, fromOy: -146, toOy: -146, fromX: ux, fromY: headY, toX: centers[slotIdx + 1], toY: headY, color: '#ff9666', glowRgb: '255, 145, 92', label: `增伤 ×${uU.ampRight}`, arcLift: 58, nodes: 9 });
+        const j = slotIdx + 1;
+        meta.slots.add(j); meta.slotColors[j] = '#ff9666';
+        arrows.push({ fromSlot: slotIdx, toSlot: j, fromOy: slotTopOy(slotIdx), toOy: slotTopOy(j), fromX: ux, fromY: headY, toX: centers[j], toY: slotTopY(j), color: '#ff9666', glowRgb: '255, 145, 92', label: `增伤 ×${uU.ampRight}`, arcLift: 42, nodes: 9 });
       }
       if (slotIdx < 2 && b.slots[slotIdx + 1] && uiAt(slotIdx + 1).retrigLeft) {
-        meta.slots.add(slotIdx + 1); meta.slotColors[slotIdx + 1] = '#ffe266';
-        arrows.push({ fromSlot: slotIdx + 1, toSlot: slotIdx, fromOy: -146, toOy: -146, fromX: centers[slotIdx + 1], fromY: headY, toX: ux, toY: headY, color: '#ffe266', glowRgb: '255, 220, 96', label: '触发再动', arcLift: 58, nodes: 9 });
+        const j = slotIdx + 1;
+        meta.slots.add(j); meta.slotColors[j] = '#ffe266';
+        arrows.push({ fromSlot: j, toSlot: slotIdx, fromOy: slotTopOy(j), toOy: slotTopOy(slotIdx), fromX: centers[j], fromY: slotTopY(j), toX: ux, toY: headY, color: '#ffe266', glowRgb: '255, 220, 96', label: '触发再动', arcLift: 42, nodes: 9 });
       }
       if (slotIdx > 0 && b.slots[slotIdx - 1] && uiAt(slotIdx - 1).ampRight) {
-        meta.slots.add(slotIdx - 1); meta.slotColors[slotIdx - 1] = '#ff9666';
-        arrows.push({ fromSlot: slotIdx - 1, toSlot: slotIdx, fromOy: -146, toOy: -146, fromX: centers[slotIdx - 1], fromY: headY, toX: ux, toY: headY, color: '#ff9666', glowRgb: '255, 145, 92', label: `受增伤 ×${uiAt(slotIdx - 1).ampRight}`, arcLift: 58, nodes: 9 });
+        const j = slotIdx - 1;
+        meta.slots.add(j); meta.slotColors[j] = '#ff9666';
+        arrows.push({ fromSlot: j, toSlot: slotIdx, fromOy: slotTopOy(j), toOy: slotTopOy(slotIdx), fromX: centers[j], fromY: slotTopY(j), toX: ux, toY: headY, color: '#ff9666', glowRgb: '255, 145, 92', label: `受增伤 ×${uiAt(j).ampRight}`, arcLift: 42, nodes: 9 });
       }
       if (uU.follow && slotIdx > 0 && b.slots[slotIdx - 1]) {
         const j = slotIdx - 1;
         meta.slots.add(j); meta.slotColors[j] = '#7be8ff';
-        arrows.push({ fromSlot: j, toSlot: slotIdx, fromOy: -146, toOy: -146, fromX: centers[j], fromY: headY, toX: ux, toY: headY, color: '#7be8ff', glowRgb: '110, 230, 255', label: '顺手补刀', arcLift: 68, nodes: 9 });
+        arrows.push({ fromSlot: j, toSlot: slotIdx, fromOy: slotTopOy(j), toOy: slotTopOy(slotIdx), fromX: centers[j], fromY: slotTopY(j), toX: ux, toY: headY, color: '#7be8ff', glowRgb: '110, 230, 255', label: '顺手补刀', arcLift: 50, nodes: 9 });
       }
 
       // 2. Direct Unslotted Hand Card Interactions
@@ -5157,7 +6034,7 @@
           const el = document.querySelector(`#bt-relic-chain .v14-relic-chip[data-ruid="${r.uid}"]`);
           const pt = toStage(el);
           if (pt) {
-            arrows.push({ fromSlot: slotIdx, fromOy: -146, fromX: ux, fromY: headY, toX: pt.x, toY: pt.y + 48, color: '#d896ff', glowRgb: '216, 150, 255', label: relLabel, arcLift: 32, nodes: 8 });
+            arrows.push({ fromSlot: slotIdx, fromOy: slotTopOy(slotIdx), fromX: ux, fromY: headY, toX: pt.x, toY: pt.y + 42, color: '#d896ff', glowRgb: '216, 150, 255', label: relLabel, arcLift: 28, nodes: 8 });
           }
         }
       }
@@ -5171,7 +6048,8 @@
         else if (uU.frost > 0) { bossLbl = `叠冰 +${uU.frost}`; bossCol = '#7be8ff'; bossGlow = '123, 232, 255'; }
         meta.boss = true;
         meta.bossColor = bossCol;
-        arrows.push({ fromSlot: slotIdx, fromOy: -146, fromX: ux, fromY: headY, toX: 935, toY: 222, color: bossCol, glowRgb: bossGlow, label: bossLbl, arcLift: 68 });
+        const bossOy = slotTopOy(slotIdx) - 6;
+        arrows.push({ fromSlot: slotIdx, fromOx: 14, fromOy: bossOy, fromX: ux + 14, fromY: 416 + bossOy, toX: 935, toY: 212, color: bossCol, glowRgb: bossGlow, label: bossLbl, arcLift: 58 });
       }
 
       return { arrows, meta };
@@ -5234,20 +6112,18 @@
     _rollPackContents(packId, extraChoices = 0) {
       const pack = (D.PACKS || []).find((p) => p.id === packId);
       if (!pack) return null;
-      const pickCount = (pack.count || 3) + extraChoices;
+      const pickCount = (pack.count || 2) + extraChoices;
       if (pack.kind === 'hero' || packId === 'pack_hero' || packId === 'pack_hero_deluxe') {
         const heroPool = D.getActiveShopHeroes(this.run.activeThemes);
         const picks = D.weightedPick(heroPool, pickCount);
         const inscripRate = this.run.hero.bonusHeroInscripRate || 0.24;
         const instances = picks.map((tpl) => {
-          const ov = {};
-          if (Math.random() < inscripRate) {
-            const roll = Math.random();
-            if (roll < 0.34) ov.redSeal = true;
-            else if (roll < 0.67) ov.greedBadge = true;
-            else ov.ironPlated = true;
+          const inst = D.makeHeroInstance(tpl);
+          if (Math.random() < inscripRate && D.rollRandomEquipInscription) {
+            const eq = D.rollRandomEquipInscription(false);
+            if (eq) D.equipInscriptionOnHero(inst, eq);
           }
-          return D.makeHeroInstance(tpl, ov);
+          return inst;
         });
         return { type: 'hero', instances };
       }
@@ -5255,8 +6131,11 @@
         const picks = shuffle(D.SLOT_UPGRADES).slice(0, Math.min(D.SLOT_UPGRADES.length, pickCount));
         return { type: 'upgrade', pickIds: picks.map((u) => u.id) };
       }
-      const picks = shuffle(D.INSCRIPTIONS).slice(0, Math.min(D.INSCRIPTIONS.length, pickCount));
-      return { type: 'inscription', pickIds: picks.map((x) => x.id) };
+      const isBig = pack.size === 'big' || packId === 'pack_inscription_big';
+      const pickIds = D.rollInscriptionPackIds
+        ? D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, pickCount, isBig)
+        : shuffle(D.INSCRIPTIONS).slice(0, Math.min(D.INSCRIPTIONS.length, pickCount)).map((x) => x.id);
+      return { type: 'inscription', pickIds };
     }
 
     _serializeShopState() {
@@ -5364,10 +6243,10 @@
         if (picks.length === 0) return null;
         return { type: 'upgrade', packId: pack.id, pack, picks, torn: true, cost: saved.cost || 0, isAdReroll: Boolean(saved.isAdReroll) };
       }
-      const picks = (saved.pickIds || []).map((id) => (D.INSCRIPTIONS || []).find((ins) => ins.id === id)).filter(Boolean);
+      const picks = (saved.pickIds || []).map((id) => (D.getInscription ? D.getInscription(id) : (D.INSCRIPTIONS || []).find((ins) => ins.id === id))).filter(Boolean);
       if (picks.length === 0) return null;
       const chosenInscription = saved.chosenInscriptionId
-        ? (D.INSCRIPTIONS || []).find((ins) => ins.id === saved.chosenInscriptionId) || null
+        ? (D.getInscription ? D.getInscription(saved.chosenInscriptionId) : (D.INSCRIPTIONS || []).find((ins) => ins.id === saved.chosenInscriptionId)) || null
         : null;
       return { type: 'inscription', packId: pack.id, pack, picks, chosenInscription, torn: true, cost: saved.cost || 0, isAdReroll: Boolean(saved.isAdReroll) };
     }
@@ -5741,7 +6620,7 @@
       offer.sold = true;
 
       if (c.id === 'c_relic_cabinet') {
-        this.run.maxRelicSlots = (this.run.maxRelicSlots || 5) + 1;
+        this.refreshEffectiveHero();
       } else if (c.id === 'c_regular_discount') {
         this.shop.baseRerollCost = Math.max(1, (this.shop.baseRerollCost || 3) - 1);
         this.shop.rerollCost = Math.max(1, (this.shop.rerollCost || 3) - 1);
@@ -5759,8 +6638,10 @@
             const avail = (D.SLOT_UPGRADES || []).filter((u) => !po.contents.pickIds.includes(u.id));
             if (avail.length > 0) po.contents.pickIds.push(avail[Math.floor(Math.random() * avail.length)].id);
           } else if (po.contents.type === 'inscription' && Array.isArray(po.contents.pickIds)) {
-            const avail = (D.INSCRIPTIONS || []).filter((x) => !po.contents.pickIds.includes(x.id));
-            if (avail.length > 0) po.contents.pickIds.push(avail[Math.floor(Math.random() * avail.length)].id);
+            const extraIds = D.rollInscriptionPackIds
+              ? D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, 1, false, po.contents.pickIds)
+              : [];
+            if (extraIds[0]) po.contents.pickIds.push(extraIds[0]);
           }
         }
       } else if (c.id === 'c_extra_shelf') {
@@ -5860,7 +6741,19 @@
         const picks = (rolled.pickIds || []).map((id) => (D.SLOT_UPGRADES || []).find((u) => u.id === id)).filter(Boolean);
         this.activePackState = { type: 'upgrade', packId, pack, picks, torn: false, cost: actualCost, isAdReroll };
       } else {
-        const picks = ((rolled && rolled.pickIds) || []).map((id) => (D.INSCRIPTIONS || []).find((x) => x.id === id)).filter(Boolean);
+        const rawIds = (rolled && rolled.pickIds) || [];
+        const validIds = [];
+        for (const id of rawIds) {
+          const ins = D.getInscription ? D.getInscription(id) : (D.INSCRIPTIONS || []).find((x) => x.id === id);
+          if (ins && (!D.isInscriptionUsable || D.isInscriptionUsable(ins, this.run.roster, this.run.activeThemes)) && !validIds.includes(ins.id)) {
+            validIds.push(ins.id);
+          }
+        }
+        if (validIds.length < rawIds.length && D.rollInscriptionPackIds) {
+          const refill = D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, rawIds.length - validIds.length, false, validIds);
+          validIds.push(...refill);
+        }
+        const picks = validIds.map((id) => (D.getInscription ? D.getInscription(id) : (D.INSCRIPTIONS || []).find((x) => x.id === id))).filter(Boolean);
         this.activePackState = { type: 'inscription', packId, pack, picks, chosenInscription: null, torn: false, cost: actualCost, isAdReroll };
       }
       this._saveShopState();
@@ -6015,11 +6908,7 @@
               <div class="v14-pack-sprite-stage" data-unit="${h.unitId}"></div>
               <div class="v14-shop-card-name" style="text-align:center">${esc(h.shortName || this._plainName(h.name))}</div>
               <div class="v14-shop-card-desc">${esc(h.desc)}</div>
-              <div class="v14-card-badges">
-                ${h.redSeal ? `<span class="v14-inscrip-pill">自带·双连印</span>` : ''}
-                ${h.greedBadge ? `<span class="v14-inscrip-pill greed">自带·贪财徽</span>` : ''}
-                ${h.ironPlated ? `<span class="v14-inscrip-pill iron">自带·铁壁甲</span>` : ''}
-              </div>
+              ${this._renderHeroInscripPills(h, true)}
             </div>
           `;
         }).join('');
@@ -6070,14 +6959,14 @@
       } else {
         const picks = st.picks;
         grid.className = 'v14-modal-choices cols-3';
-        const insTier = (ins) => (ins.id === 'm_clone' ? 'SSS' : (ins.id === 'm_red_seal' || ins.id === 'm_glass' ? 'S' : 'A'));
+        const insTier = (ins) => this._packInsTier(ins);
         grid.innerHTML = picks.map((ins, i) => {
           const t = insTier(ins);
           return `
             <div class="v14-shop-card v15-shop-3d v152-deal-card tier-border-${t}" data-pidx="${i}" style="--deal-delay:${i * 115}ms;align-items:center;text-align:center;padding:18px 16px;">
               ${renderCardTierOrnament(t, 64, 72)}
               <div class="v152-ins-float-stage">
-                ${this.renderSafeIconImg(ins.icon, 'pack_inscription', 'v152-ins-float-icon')}
+                ${D.renderInscriptionSvg ? D.renderInscriptionSvg(ins, 'v152-ins-float-icon') : ''}
               </div>
               <div class="v14-shop-card-name" style="color:${ins.color};font-size:15.5px;">${esc(ins.name)}</div>
               <div class="v14-shop-card-desc">${esc(ins.desc)}</div>
@@ -6102,6 +6991,17 @@
       }
     }
 
+    _renderHeroInscripPills(h, isPack = false) {
+      const insList = D.getHeroInscriptions ? D.getHeroInscriptions(h) : [];
+      if (!insList.length) return '';
+      return `<div class="v14-card-badges">${insList.map((ins) => `
+        <span class="v14-inscrip-pill ins-slot-${esc(ins.slot)}" style="--ins-col:${ins.color}">
+          ${D.renderInscriptionSvg ? D.renderInscriptionSvg(ins, 'v14-ins-pill-ico') : ''}
+          <span>${esc(isPack ? (ins.chip || ins.short) : ins.short)}</span>
+        </span>
+      `).join('')}</div>`;
+    }
+
     // Shared card face (battle hand + pack reveal): tier ornament, tier/theme/atk row,
     // sprite stage, name, perk line and inscription badges. Callers wrap it in
     // <div class="v14-card v14-card-tier-X">.
@@ -6110,9 +7010,8 @@
       const grown = D.heroHasGrown(h);
       const isPack = Boolean(opts.packMode);
       const shortPerk = this.getShortPerk(h);
-      const perkText = isPack ? (h.desc || shortPerk) : shortPerk;
       const isPlain = !isPack && shortPerk === '无特殊效果';
-      const hasBadges = h.redSeal || h.glassBlade || h.greedBadge || h.ironPlated;
+      const perkText = isPack ? (h.desc || shortPerk) : shortPerk;
       return `
             ${renderCardTierOrnament(h.tier)}
             ${extraTop}
@@ -6125,15 +7024,8 @@
               <div class="v14-card-sprite" data-unit="${h.unitId}"></div>
               <div class="v14-card-name">${esc(h.shortName || this._plainName(h.name))}</div>
             </div>
-            <div class="v14-card-perk ${isPack ? 'is-full-desc' : ''} ${isPlain ? 'is-plain' : ''}"><span class="v14-perk-flow">${richText(perkText)}</span></div>
-            ${hasBadges ? `
-              <div class="v14-card-badges">
-                ${h.redSeal ? `<span class="v14-inscrip-pill">${isPack ? '双连印·出手2次' : '双连印'}</span>` : ''}
-                ${h.glassBlade ? `<span class="v14-inscrip-pill glass">${isPack ? '玻璃刃·×2伤退场' : '玻璃刃'}</span>` : ''}
-                ${h.greedBadge ? `<span class="v14-inscrip-pill greed">${isPack ? '贪财徽·+2G' : '+2G'}</span>` : ''}
-                ${h.ironPlated ? `<span class="v14-inscrip-pill iron">${isPack ? '铁壁甲·+18盾' : '+18盾'}</span>` : ''}
-              </div>
-            ` : ''}`;
+            <div class="v14-card-perk ${isPack ? 'is-full-desc' : ''} ${isPlain ? 'is-plain' : ''}"><span class="v14-perk-flow">${perkText ? richText(perkText) : ''}</span></div>
+            ${this._renderHeroInscripPills(h, isPack)}`;
     }
 
     // Non-unit card (relic, inscription) in the same frame as the battle hand card.
@@ -6173,6 +7065,7 @@
     }
 
     _packInsTier(ins) {
+      if (ins && ins.tier) return ins.tier;
       return ins.id === 'm_clone' ? 'SSS' : (ins.id === 'm_red_seal' || ins.id === 'm_glass' ? 'S' : 'A');
     }
 
@@ -6183,11 +7076,12 @@
 
     _prInsFront(ins) {
       const t = this._packInsTier(ins);
+      const slotMeta = (D.INSCRIPTION_SLOTS && D.INSCRIPTION_SLOTS[ins.slot]) || { name: '铭文', color: ins.color };
       return this._itemCardHtml({
-        tier: t, pill: '铭文', pillColor: ins.color,
-        iconHtml: this.renderSafeIconImg(ins.icon, 'pack_inscription', 'item-card-icon'),
-        name: this._plainName(ins.name), nameColor: ins.color,
-        perk: String(ins.desc).replace(/侠客/g, '队员')
+        tier: t, pill: slotMeta.name, pillColor: slotMeta.color,
+        iconHtml: `<div class="pr-ins-emblem">${D.renderInscriptionSvg ? D.renderInscriptionSvg(ins, 'item-card-ins-svg') : ''}</div>`,
+        name: ins.short || this._plainName(ins.name), nameColor: ins.color,
+        perk: String(ins.desc).replace(/^刻入(兵纹|魂印)槽：/, '').replace(/^一次性秘卷：/, '')
       });
     }
 
@@ -6227,7 +7121,7 @@
           ? `${st.instances.length} 选 1 · 招募 1 名队员`
           : isUpgrade
           ? `${st.picks.length} 选 1 · 立即提升站位等级`
-          : `${st.picks.length} 选 1 · 改造 1 名队员`,
+          : `${st.picks.length} 选 1 · 兵纹 / 魂印 / 秘卷`,
         pickHint: isHero ? '选择 1 名加入小队' : isUpgrade ? '选择 1 个站位立即升级' : '选择 1 个铭文',
         cards,
         skipSeal: isAdReroll,
@@ -6294,8 +7188,8 @@
             return true;
           }
           const ins = st.picks[i];
-          if (ins.minRoster && this.run.roster.length <= ins.minRoster) {
-            this.toast(`小队至少要保留 ${ins.minRoster} 人，无法驱逐`);
+          if (D.isInscriptionUsable && !D.isInscriptionUsable(ins, this.run.roster, this.run.activeThemes)) {
+            this.toast('当前小队不满足该秘卷施展条件');
             return false;
           }
           // reuse the existing target picker in the old ceremony modal
@@ -6325,72 +7219,355 @@
       });
     }
 
+    _finishInscriptionApply(ins, toastMsg, targetHeroId = null) {
+      const pst = this.activePackState;
+      if (L && pst) L.onShopAction(this.run, {
+        type: 'open_pack',
+        packId: pst.packId,
+        cost: pst.cost || 0,
+        isAdReroll: Boolean(pst.isAdReroll),
+        offeredIds: (pst.picks || []).map((x) => x.id),
+        pickedId: ins.id,
+        targetHeroId,
+        abandoned: false
+      });
+      this._packTargetStepBack = null;
+      const cBtn = $('btn-pack-target-confirm');
+      if (cBtn) cBtn.classList.add('hidden');
+      this.activePackState = null;
+      if (this.run) this.run.savedPack = null;
+      if (this.packCeremonyFX) this.packCeremonyFX.stop();
+      if (this.packReveal) this.packReveal.close();
+      const pf = $('pack-ceremony-modal').querySelector('.pack-footer');
+      if (pf) pf.classList.remove('hidden');
+      if (this.audio && this.audio.setAmbience) this.audio.setAmbience('tavern');
+      $('pack-ceremony-modal').classList.add('hidden');
+      if (this.audio.playWaxSlam) this.audio.playWaxSlam();
+      if (this.tavernShopStage) this.tavernShopStage.triggerCelebrate(ins.color || '#ffd966');
+      if (toastMsg) this.toast(toastMsg);
+      this._saveShopState();
+      this.renderShop();
+    }
+
     selectInscriptionTarget(ins) {
-      if (ins.minRoster && this.run.roster.length <= ins.minRoster) {
-        this.toast(`小队至少需保留 ${ins.minRoster} 名队员，无法驱逐`);
+      if (D.isInscriptionUsable && !D.isInscriptionUsable(ins, this.run.roster, this.run.activeThemes)) {
+        this.toast('当前小队不满足该铭文条件');
         return;
       }
       this.activePackState.chosenInscription = ins;
       this._saveShopState();
       $('pack-reveal-stage').classList.add('hidden');
       $('pack-target-stage').classList.remove('hidden');
-      $('pack-target-title').innerHTML = `选择 1 名队员施加 <span style="color:${ins.color || '#ffd966'}">【${esc(this._plainName(ins.name))}】</span><div class="pack-target-sub">${esc(ins.desc || '')}</div>`;
+      this._renderInscriptionTargetUI(ins);
+    }
 
-      const tGrid = $('pack-target-grid');
-      tGrid.className = 'pack-target-cards';
-      tGrid.innerHTML = this.run.roster.map((h, i) => {
-        const theme = D.THEMES[h.theme] || D.THEMES.core;
-        return `
-          <button type="button" class="v14-card v14-card-tier-${h.tier} pr-hero-card pack-target-card" data-hidx="${i}" style="--card-glow:${theme.bg}">
-            ${this._unitCardInner(h, '', { packMode: true })}
-          </button>
-        `;
-      }).join('');
+    _renderInscriptionTargetUI(ins) {
+      const roster = this.run.roster || [];
+      roster.forEach((h) => { if (D.normalizeHeroInscriptions) D.normalizeHeroInscriptions(h); });
+      const slotMeta = (D.INSCRIPTION_SLOTS && D.INSCRIPTION_SLOTS[ins.slot]) || { name: '铭文', color: ins.color };
+      const cBtn = $('btn-pack-target-confirm');
+      const backBtn = $('btn-pack-target-back');
+      if (cBtn) { cBtn.classList.add('hidden'); cBtn.disabled = false; cBtn.onclick = null; }
+      if (backBtn) backBtn.textContent = '← 返回重选铭文';
+      this._packTargetStepBack = null;
 
-      tGrid.querySelectorAll('.pack-target-card [data-unit]').forEach((sp) => {
-        if (this.sprites && this.sprites.createDomSprite) {
-          sp.appendChild(this.sprites.createDomSprite(sp.dataset.unit, 'idle', 56));
-        }
-      });
+      let stepSrcIdx = null;
+      const selectedSet = new Set();
+      const activeThemes = Array.isArray(this.run.activeThemes) && this.run.activeThemes.length
+        ? this.run.activeThemes
+        : ['discard', 'shield', 'poison'];
+      let convertTheme = activeThemes.find((th) => roster.some((h) => h.theme !== th)) || activeThemes[0];
 
-      tGrid.querySelectorAll('[data-hidx]').forEach((el) => {
-        el.onclick = () => {
-          const idx = Number(el.dataset.hidx);
-          const h = this.run.roster[idx];
-          const pst = this.activePackState;
-          const targetId = h ? (h.tplId || h.id) : null;
-          if (ins.id === 'm_red_seal') h.redSeal = true;
-          else if (ins.id === 'm_glass') h.glassBlade = true;
-          else if (ins.id === 'm_greed') h.greedBadge = true;
-          else if (ins.id === 'm_iron') h.ironPlated = true;
-          else if (ins.id === 'm_clone') this.run.roster.push(D.cloneHeroInstance(h));
-          else if (ins.id === 'm_banish') this.run.roster.splice(idx, 1);
+      const mountSprites = (container) => {
+        container.querySelectorAll('.pack-target-card [data-unit]').forEach((sp) => {
+          if (this.sprites && this.sprites.createDomSprite) {
+            sp.appendChild(this.sprites.createDomSprite(sp.dataset.unit, 'idle', 56));
+          }
+        });
+      };
 
-          if (L && pst) L.onShopAction(this.run, {
-            type: 'open_pack',
-            packId: pst.packId,
-            cost: pst.cost || 0,
-            isAdReroll: Boolean(pst.isAdReroll),
-            offeredIds: (pst.picks || []).map((x) => x.id),
-            pickedId: ins.id,
-            targetHeroId: targetId,
-            abandoned: false
+      const renderView = () => {
+        const tTitle = $('pack-target-title');
+        const tGrid = $('pack-target-grid');
+        tGrid.className = 'pack-target-cards';
+        const icoHtml = D.renderInscriptionSvg ? D.renderInscriptionSvg(ins, 'pack-target-head-ico') : '';
+
+        // 1) Multi-select Scrolls: sc_drill (1~2 units +15 atk) & sc_dismiss (1~2 units -> +4G each)
+        if (ins.id === 'sc_drill' || ins.id === 'sc_dismiss') {
+          const isDismiss = ins.id === 'sc_dismiss';
+          const maxPick = isDismiss ? Math.max(1, Math.min(2, roster.length - 4)) : Math.min(2, roster.length);
+          tTitle.innerHTML = `
+            <div class="pack-target-head-row">${icoHtml}<span>选择 1~${maxPick} 名队员施展 <b style="color:${ins.color}">【${esc(ins.short)}】</b></span></div>
+            <div class="pack-target-sub">${esc(ins.desc)}</div>
+          `;
+          tGrid.innerHTML = roster.map((h, i) => {
+            const theme = D.THEMES[h.theme] || D.THEMES.core;
+            const isSel = selectedSet.has(i);
+            const tag = isSel
+              ? `<span class="pack-slot-tag is-selected">${isDismiss ? '已选 · 遣散+4G' : '已选 · +15攻'}</span>`
+              : `<span class="pack-slot-tag is-open">${isDismiss ? '点选遣散' : '点选操练'}</span>`;
+            return `
+              <button type="button" class="v14-card v14-card-tier-${h.tier} pr-hero-card pack-target-card ${isSel ? 'is-picked' : ''}" data-hidx="${i}" style="--card-glow:${theme.bg}">
+                ${this._unitCardInner(h, tag, { packMode: true })}
+              </button>
+            `;
+          }).join('');
+          mountSprites(tGrid);
+          tGrid.querySelectorAll('[data-hidx]').forEach((el) => {
+            el.onclick = () => {
+              const idx = Number(el.dataset.hidx);
+              if (selectedSet.has(idx)) selectedSet.delete(idx);
+              else {
+                if (selectedSet.size >= maxPick) {
+                  const first = selectedSet.values().next().value;
+                  selectedSet.delete(first);
+                }
+                selectedSet.add(idx);
+              }
+              renderView();
+            };
           });
-          this.activePackState = null;
-          if (this.run) this.run.savedPack = null;
-          if (this.packCeremonyFX) this.packCeremonyFX.stop();
-          if (this.packReveal) this.packReveal.close();
-          const pf = $('pack-ceremony-modal').querySelector('.pack-footer');
-          if (pf) pf.classList.remove('hidden');
-          if (this.audio && this.audio.setAmbience) this.audio.setAmbience('tavern');
-          $('pack-ceremony-modal').classList.add('hidden');
-          if (this.audio.playWaxSlam) this.audio.playWaxSlam();
-          if (this.tavernShopStage) this.tavernShopStage.triggerCelebrate(ins.color || '#ffd966');
-          this.toast(`已对【${h.shortName || this._plainName(h.name)}】施加 ${this._plainName(ins.name)}！`);
-          this._saveShopState();
-          this.renderShop();
-        };
-      });
+          if (cBtn) {
+            cBtn.classList.remove('hidden');
+            cBtn.disabled = selectedSet.size === 0;
+            cBtn.textContent = isDismiss
+              ? `确认遣散 (${selectedSet.size}/${maxPick}人 · +${selectedSet.size * 4}G)`
+              : `确认操练 (${selectedSet.size}/${maxPick}人 · 各+15攻)`;
+            cBtn.onclick = () => {
+              if (selectedSet.size === 0) return;
+              const idxs = Array.from(selectedSet).sort((a, b) => b - a);
+              const names = idxs.slice().reverse().map((k) => roster[k] && (roster[k].shortName || this._plainName(roster[k].name))).filter(Boolean);
+              const firstTargetId = roster[idxs[idxs.length - 1]] ? roster[idxs[idxs.length - 1]].tplId : null;
+              if (isDismiss) {
+                for (const k of idxs) roster.splice(k, 1);
+                const gainGold = idxs.length * 4;
+                this.run.gold += gainGold;
+                this._finishInscriptionApply(ins, `遣散 ${names.join('、')} · 获得 +${gainGold}G！`, firstTargetId);
+              } else {
+                for (const k of idxs) if (roster[k]) roster[k].atk = (roster[k].atk || 0) + 15;
+                this._finishInscriptionApply(ins, `操练完成：【${names.join('、')}】永久 +15 攻击！`, firstTargetId);
+              }
+            };
+          }
+          return;
+        }
+
+        // 2) Theme Conversion Scroll: sc_convert
+        if (ins.id === 'sc_convert') {
+          const destTh = D.THEMES[convertTheme] || D.THEMES.core;
+          tTitle.innerHTML = `
+            <div class="pack-target-head-row">${icoHtml}<span>先选目标流派，再点 1 名其他流派队员 <b style="color:${ins.color}">【定向转职】</b></span></div>
+            <div class="pack-target-sub">将其转职为【${esc(destTh.short)}】流派同品阶随机队员（C 阶转为 B 阶，保留攻击成长与双槽铭文）</div>
+            <div class="pack-convert-bar">
+              ${activeThemes.map((thId) => {
+                const th = D.THEMES[thId] || D.THEMES.core;
+                return `<button type="button" class="pack-th-pill ${thId === convertTheme ? 'active' : ''}" data-conv-th="${esc(thId)}" style="--th-col:${th.color};--th-bg:${th.bg}">转职【${esc(th.short)}】</button>`;
+              }).join('')}
+            </div>
+          `;
+          tTitle.querySelectorAll('[data-conv-th]').forEach((btn) => {
+            btn.onclick = () => {
+              convertTheme = btn.dataset.convTh;
+              renderView();
+            };
+          });
+          tGrid.innerHTML = roster.map((h, i) => {
+            const theme = D.THEMES[h.theme] || D.THEMES.core;
+            const ok = D.canConvertHeroToTheme ? D.canConvertHeroToTheme(h, convertTheme) : (h.theme !== convertTheme);
+            const destTier = h.tier === 'C' ? 'B' : h.tier;
+            const tag = ok
+              ? `<span class="pack-slot-tag is-open">转职 · ${esc(destTh.short)} ${destTier}阶</span>`
+              : `<span class="pack-slot-tag is-same">已是${esc(destTh.short)}</span>`;
+            return `
+              <button type="button" class="v14-card v14-card-tier-${h.tier} pr-hero-card pack-target-card ${ok ? '' : 'is-disabled'}" data-hidx="${i}" ${ok ? '' : 'disabled'} style="--card-glow:${theme.bg}">
+                ${this._unitCardInner(h, tag, { packMode: true })}
+              </button>
+            `;
+          }).join('');
+          mountSprites(tGrid);
+          tGrid.querySelectorAll('[data-hidx]').forEach((el) => {
+            if (el.disabled) return;
+            el.onclick = () => {
+              const h = roster[Number(el.dataset.hidx)];
+              if (!h || h.theme === convertTheme) return;
+              const oldName = h.shortName || this._plainName(h.name);
+              const converted = D.convertHeroInstance ? D.convertHeroInstance(h, convertTheme) : null;
+              if (!converted) return;
+              const newName = converted.shortName || this._plainName(converted.name);
+              this._finishInscriptionApply(ins, `✦ 转职成功：【${oldName}】转职为【${destTh.short} · ${newName}】！`, h.tplId);
+            };
+          });
+          return;
+        }
+
+        // 3) Two-Step Pair Scrolls: sc_inherit (sacrifice -> recipient) & sc_rubbing (source -> empty-slot recipient)
+        if (ins.id === 'sc_inherit' || ins.id === 'sc_rubbing') {
+          const isInherit = ins.id === 'sc_inherit';
+          if (stepSrcIdx === null) {
+            if (backBtn) backBtn.textContent = '← 返回重选铭文';
+            this._packTargetStepBack = null;
+            const validRubSrcs = !isInherit && D.getRubbingSources ? new Set(D.getRubbingSources(roster).map((x) => x.uid)) : null;
+            tTitle.innerHTML = `
+              <div class="pack-target-head-row">${icoHtml}<span>第 1/2 步：${isInherit ? '选择传出功力并销毁的队员' : '选择提供铭文的源队员'} <b style="color:${ins.color}">【${esc(ins.short)}】</b></span></div>
+              <div class="pack-target-sub">${esc(ins.desc)}</div>
+            `;
+            tGrid.innerHTML = roster.map((h, i) => {
+              const theme = D.THEMES[h.theme] || D.THEMES.core;
+              const ok = isInherit ? true : validRubSrcs.has(h.uid);
+              const tag = isInherit
+                ? `<span class="pack-slot-tag is-replace">传出 +${Math.ceil((h.atk || 0) * 0.6)}攻 · 销毁</span>`
+                : ok
+                ? `<span class="pack-slot-tag is-open">可拓印源</span>`
+                : `<span class="pack-slot-tag is-same">无可拓印空槽目标</span>`;
+              return `
+                <button type="button" class="v14-card v14-card-tier-${h.tier} pr-hero-card pack-target-card ${ok ? '' : 'is-disabled'}" data-hidx="${i}" ${ok ? '' : 'disabled'} style="--card-glow:${theme.bg}">
+                  ${this._unitCardInner(h, tag, { packMode: true })}
+                </button>
+              `;
+            }).join('');
+            mountSprites(tGrid);
+            tGrid.querySelectorAll('[data-hidx]').forEach((el) => {
+              if (el.disabled) return;
+              el.onclick = () => {
+                stepSrcIdx = Number(el.dataset.hidx);
+                renderView();
+              };
+            });
+          } else {
+            const src = roster[stepSrcIdx];
+            if (!src) { stepSrcIdx = null; renderView(); return; }
+            if (backBtn) backBtn.textContent = '← 重选第 1 步队员';
+            this._packTargetStepBack = () => { stepSrcIdx = null; renderView(); return true; };
+            const gain = Math.ceil((src.atk || 0) * 0.6);
+            tTitle.innerHTML = `
+              <div class="pack-target-head-row">${icoHtml}<span>第 2/2 步：${isInherit ? `选择接收 +${gain} 永久攻击的队员` : `选择接收【${esc(src.shortName || src.name)}】铭文空槽的队员`}</span></div>
+              <div class="pack-target-sub">点下方按钮可重选第 1 步队员</div>
+            `;
+            tGrid.innerHTML = roster.map((h, i) => {
+              const theme = D.THEMES[h.theme] || D.THEMES.core;
+              const isSrc = i === stepSrcIdx;
+              const ok = !isSrc && (isInherit ? true : D.canRubFromTo(src, h));
+              let tag = '';
+              if (isSrc) {
+                tag = `<span class="pack-slot-tag is-selected">${isInherit ? '传功源 · 将销毁' : '拓印源队员'}</span>`;
+              } else if (isInherit) {
+                tag = `<span class="pack-slot-tag is-open">继承 +${gain} 攻</span>`;
+              } else if (ok) {
+                const parts = [];
+                if (src.weaponRune && !h.weaponRune && D.INSCRIPTION_MAP[src.weaponRune]) parts.push(D.INSCRIPTION_MAP[src.weaponRune].short);
+                if (src.soulSeal && !h.soulSeal && D.INSCRIPTION_MAP[src.soulSeal]) parts.push(D.INSCRIPTION_MAP[src.soulSeal].short);
+                tag = `<span class="pack-slot-tag is-open">拓印：${esc(parts.join('+'))}</span>`;
+              } else {
+                tag = `<span class="pack-slot-tag is-same">对应槽位已满</span>`;
+              }
+              return `
+                <button type="button" class="v14-card v14-card-tier-${h.tier} pr-hero-card pack-target-card ${isSrc ? 'is-picked' : ''} ${ok ? '' : 'is-disabled'}" data-hidx="${i}" ${ok ? '' : 'disabled'} style="--card-glow:${theme.bg}">
+                  ${this._unitCardInner(h, tag, { packMode: true })}
+                </button>
+              `;
+            }).join('');
+            mountSprites(tGrid);
+            tGrid.querySelectorAll('[data-hidx]').forEach((el) => {
+              if (el.disabled) return;
+              el.onclick = () => {
+                const dstIdx = Number(el.dataset.hidx);
+                const dst = roster[dstIdx];
+                if (!dst || dstIdx === stepSrcIdx) return;
+                if (isInherit) {
+                  const srcName = src.shortName || this._plainName(src.name);
+                  const dstName = dst.shortName || this._plainName(dst.name);
+                  dst.atk = (dst.atk || 0) + gain;
+                  roster.splice(stepSrcIdx, 1);
+                  this._finishInscriptionApply(ins, `传功完成：【${srcName}】化功退隐，【${dstName}】永久 +${gain} 攻！`, dst.tplId);
+                } else {
+                  const copied = [];
+                  if (src.weaponRune && !dst.weaponRune) {
+                    D.equipWeaponRune(dst, src.weaponRune);
+                    if (D.INSCRIPTION_MAP[src.weaponRune]) copied.push(D.INSCRIPTION_MAP[src.weaponRune].short);
+                  }
+                  if (src.soulSeal && !dst.soulSeal) {
+                    D.equipSoulSeal(dst, src.soulSeal);
+                    if (D.INSCRIPTION_MAP[src.soulSeal]) copied.push(D.INSCRIPTION_MAP[src.soulSeal].short);
+                  }
+                  this._finishInscriptionApply(ins, `拓印成功：【${dst.shortName || this._plainName(dst.name)}】习得 ${copied.join(' · ')}！`, dst.tplId);
+                }
+              };
+            });
+          }
+          return;
+        }
+
+        // 4) Single-click Equipment (weapon / soul) & Single-click Scrolls (sc_banish / sc_mirror / sc_promote)
+        const actionVerb = ins.slot === 'weapon' ? '刻入兵纹' : ins.slot === 'soul' ? '刻入魂印' : '施展秘卷';
+        tTitle.innerHTML = `
+          <div class="pack-target-head-row">${icoHtml}<span>选择 1 名队员${actionVerb} <b style="color:${ins.color || '#ffd966'}">【${esc(slotMeta.name)} · ${esc(ins.short || this._plainName(ins.name))}】</b></span></div>
+          <div class="pack-target-sub">${esc(ins.desc || '')}</div>
+        `;
+        tGrid.innerHTML = roster.map((h, i) => {
+          const theme = D.THEMES[h.theme] || D.THEMES.core;
+          const isNoAtk = Boolean(window.MT.V14_FX && window.MT.V14_FX.unitHasMod(h, '不攻击'));
+          let disabled = false;
+          let tag = '';
+          if (ins.slot === 'weapon') {
+            const cur = h.weaponRune ? D.getInscription(h.weaponRune) : null;
+            if (isNoAtk) { disabled = true; tag = `<span class="pack-slot-tag is-same">辅助不攻击</span>`; }
+            else if (cur && cur.id === ins.id) { disabled = true; tag = `<span class="pack-slot-tag is-same">已刻此兵纹</span>`; }
+            else if (cur) { tag = `<span class="pack-slot-tag is-replace">覆盖：${esc(cur.short)}</span>`; }
+            else { tag = `<span class="pack-slot-tag is-open">空兵纹槽</span>`; }
+          } else if (ins.slot === 'soul') {
+            const cur = h.soulSeal ? D.getInscription(h.soulSeal) : null;
+            const noAtkBlocked = isNoAtk && ['s_vanguard', 's_bounty', 's_frenzy', 's_double', 's_solar'].includes(ins.id);
+            if (noAtkBlocked) { disabled = true; tag = `<span class="pack-slot-tag is-same">辅助不攻击</span>`; }
+            else if (cur && cur.id === ins.id) { disabled = true; tag = `<span class="pack-slot-tag is-same">已刻此魂印</span>`; }
+            else if (cur) { tag = `<span class="pack-slot-tag is-replace">覆盖：${esc(cur.short)}</span>`; }
+            else { tag = `<span class="pack-slot-tag is-open">空魂印槽</span>`; }
+          } else if (ins.id === 'sc_promote') {
+            if (D.canPromoteHero && D.canPromoteHero(h)) {
+              const nextMap = { C: 'B', B: 'A', A: 'S' };
+              tag = `<span class="pack-slot-tag is-open">${h.tier} → ${nextMap[h.tier]}阶 (${esc(theme.short)})</span>`;
+            } else {
+              disabled = true;
+              tag = `<span class="pack-slot-tag is-same">已至高阶</span>`;
+            }
+          } else if (ins.id === 'sc_banish' || ins.id === 'm_banish') {
+            tag = `<span class="pack-slot-tag is-replace">驱逐离队</span>`;
+          } else if (ins.id === 'sc_mirror' || ins.id === 'm_clone') {
+            tag = `<span class="pack-slot-tag is-open">完整克隆</span>`;
+          }
+          return `
+            <button type="button" class="v14-card v14-card-tier-${h.tier} pr-hero-card pack-target-card ${disabled ? 'is-disabled' : ''}" data-hidx="${i}" ${disabled ? 'disabled' : ''} style="--card-glow:${theme.bg}">
+              ${this._unitCardInner(h, tag, { packMode: true })}
+            </button>
+          `;
+        }).join('');
+        mountSprites(tGrid);
+        tGrid.querySelectorAll('[data-hidx]').forEach((el) => {
+          if (el.disabled) return;
+          el.onclick = () => {
+            const idx = Number(el.dataset.hidx);
+            const h = roster[idx];
+            if (!h) return;
+            const targetId = h.tplId || h.id;
+            const hName = h.shortName || this._plainName(h.name);
+            if (ins.slot === 'weapon' || ins.slot === 'soul') {
+              D.equipInscriptionOnHero(h, ins);
+              this._finishInscriptionApply(ins, `已为【${hName}】刻入 ${ins.short}！`, targetId);
+            } else if (ins.id === 'sc_mirror' || ins.id === 'm_clone') {
+              roster.push(D.cloneHeroInstance(h));
+              this._finishInscriptionApply(ins, `已镜像克隆【${hName}】加入牌组！`, targetId);
+            } else if (ins.id === 'sc_banish' || ins.id === 'm_banish') {
+              roster.splice(idx, 1);
+              this._finishInscriptionApply(ins, `已将【${hName}】驱逐离队！`, targetId);
+            } else if (ins.id === 'sc_promote') {
+              const promoted = D.promoteHeroInstance(h);
+              const newName = promoted ? (promoted.shortName || this._plainName(promoted.name)) : (h.shortName || h.name);
+              this._finishInscriptionApply(ins, `✦ 晋升成功：【${hName}】蜕变为 ${h.tier} 阶【${newName}】！`, h.tplId);
+            }
+          };
+        });
+      };
+
+      renderView();
     }
 
     _slotEmblemSvg(slotId) {
@@ -6464,6 +7641,83 @@
       return `当前 Lv.${curLv}（留手 +${curBonus * 6}永久攻） → 升至 Lv.${nextLv}（留手 +${nextBonus * 6}永久攻）`;
     }
 
+    _shogunBubbleTailSvg() {
+      return `<svg class="shg-bubble-tail" viewBox="0 0 20 14" width="20" height="14" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="4" y="0" width="12" height="4" fill="#161820"/>
+        <rect x="2" y="2" width="2" height="2" fill="#dfd8c8"/>
+        <rect x="16" y="2" width="2" height="2" fill="#dfd8c8"/>
+        <rect x="6" y="4" width="8" height="2" fill="#161820"/>
+        <rect x="4" y="4" width="2" height="2" fill="#dfd8c8"/>
+        <rect x="14" y="4" width="2" height="2" fill="#dfd8c8"/>
+        <rect x="2" y="4" width="2" height="2" fill="#07060a"/>
+        <rect x="16" y="4" width="2" height="2" fill="#07060a"/>
+        <rect x="8" y="6" width="4" height="2" fill="#161820"/>
+        <rect x="6" y="6" width="2" height="2" fill="#dfd8c8"/>
+        <rect x="12" y="6" width="2" height="2" fill="#dfd8c8"/>
+        <rect x="4" y="6" width="2" height="2" fill="#07060a"/>
+        <rect x="14" y="6" width="2" height="2" fill="#07060a"/>
+        <rect x="8" y="8" width="4" height="2" fill="#dfd8c8"/>
+        <rect x="6" y="8" width="2" height="2" fill="#07060a"/>
+        <rect x="12" y="8" width="2" height="2" fill="#07060a"/>
+        <rect x="8" y="10" width="4" height="2" fill="#07060a"/>
+      </svg>`;
+    }
+
+    _placeShogunBubble(tipEl, anchorSpec, preferredDir = 'above', opts = null) {
+      if (!tipEl || !this.stage) return;
+      const stageRect = this.stage.getBoundingClientRect();
+      const scaleX = 1280 / Math.max(1, stageRect.width);
+      const scaleY = 720 / Math.max(1, stageRect.height);
+
+      let ax = 640;
+      let aTop = 360;
+      let aBot = 400;
+      if (anchorSpec && typeof anchorSpec.getBoundingClientRect === 'function') {
+        const r = anchorSpec.getBoundingClientRect();
+        ax = ((r.left + r.right) * 0.5 - stageRect.left) * scaleX;
+        aTop = (r.top - stageRect.top) * scaleY;
+        aBot = (r.bottom - stageRect.top) * scaleY;
+      } else if (anchorSpec && typeof anchorSpec.x === 'number') {
+        ax = anchorSpec.x;
+        aTop = anchorSpec.top !== undefined ? anchorSpec.top : 300;
+        aBot = anchorSpec.bottom !== undefined ? anchorSpec.bottom : 420;
+      }
+
+      const w = tipEl.offsetWidth || 340;
+      const h = tipEl.offsetHeight || 168;
+      const gap = (opts && typeof opts.gap === 'number') ? opts.gap : 14;
+      const lockDir = Boolean(opts && opts.lockDir);
+      const safeL = parseFloat(this.stage.style.getPropertyValue('--stage-safe-l')) || 0;
+      const safeR = parseFloat(this.stage.style.getPropertyValue('--stage-safe-r')) || 0;
+      const minX = 18 + safeL;
+      const maxX = Math.max(minX, 1262 - safeR - w);
+      const left = Math.round(Math.max(minX, Math.min(maxX, ax - w * 0.5)));
+      const arrowX = Math.round(Math.max(24, Math.min(w - 24, ax - left)));
+
+      let dir = preferredDir;
+      let top = dir === 'below' ? Math.round(aBot + gap) : Math.round(aTop - h - gap);
+      if (!lockDir) {
+        if (dir === 'above' && top < 46) {
+          dir = 'below';
+          top = Math.round(aBot + gap);
+        } else if (dir === 'below' && top + h > 706) {
+          dir = 'above';
+          top = Math.max(46, Math.round(aTop - h - gap));
+        }
+      }
+      top = Math.max(12, Math.min(712 - h, top));
+
+      tipEl.classList.add('shg-pixel-bubble');
+      tipEl.classList.toggle('shg-dir-above', dir === 'above');
+      tipEl.classList.toggle('shg-dir-below', dir === 'below');
+      tipEl.style.setProperty('left', `${left}px`, 'important');
+      tipEl.style.setProperty('top', `${top}px`, 'important');
+      tipEl.style.setProperty('right', 'auto', 'important');
+      tipEl.style.setProperty('bottom', 'auto', 'important');
+      tipEl.style.setProperty('transform', 'none', 'important');
+      tipEl.style.setProperty('--tip-arrow-x', `${arrowX}px`);
+    }
+
     closeShopInspector() {
       this.inspectedShopKey = null;
       const pop = $('shop-detail-popover');
@@ -6504,63 +7758,84 @@
       const pop = $('shop-detail-popover');
       if (!pop) return;
 
-      pop.innerHTML = `
-        <div class="sdp-head">
-          <div class="sdp-icon-wrap">${spec.iconHtml}</div>
-          <div class="sdp-head-text">
-            <div class="sdp-badges">${spec.badgesHtml}</div>
-            <div class="sdp-title">${esc(spec.title)}</div>
+      if (window.MT.SHOGUN_UI) {
+        pop.innerHTML = `
+          <div class="shg-bubble-head">
+            <div class="shg-bubble-title-row">
+              <i class="shg-bubble-rule" aria-hidden="true"></i>
+              <span class="shg-bubble-title">${esc(spec.title)}</span>
+              <i class="shg-bubble-rule is-r" aria-hidden="true"></i>
+            </div>
+            ${spec.badgesHtml ? `<div class="shg-bubble-sub">${spec.badgesHtml}</div>` : ''}
           </div>
-          <div class="sdp-price-badge">${pxIcon('gold')}${spec.cost}G</div>
-        </div>
-        <div class="sdp-desc">${richText(spec.desc)}${renderKeywordNotes(spec.desc)}</div>
-        ${spec.extraHtml ? `<div class="sdp-extra">${spec.extraHtml}</div>` : ''}
-        <div class="sdp-actions">
-          <button type="button" class="sdp-btn-cancel" id="sdp-btn-cancel">取消</button>
-          <button type="button" class="sdp-btn-confirm ${spec.canConfirm ? '' : 'disabled'}" id="sdp-btn-confirm" ${spec.canConfirm ? '' : 'aria-disabled="true"'}>
-            ${spec.canConfirm ? `${esc(spec.confirmLabel)} · ${spec.cost}G` : esc(spec.disabledReason)}
-          </button>
-        </div>
-      `;
+          <div class="shg-bubble-desc">${richText(spec.desc)}${renderKeywordNotes(spec.desc)}</div>
+          ${spec.extraHtml ? `<div class="shg-bubble-extra">${spec.extraHtml}</div>` : ''}
+          <div class="sdp-actions shg-bubble-actions">
+            <button type="button" class="sdp-btn-cancel" id="sdp-btn-cancel">取消</button>
+            <button type="button" class="sdp-btn-confirm ${spec.canConfirm ? '' : 'disabled'}" id="sdp-btn-confirm" ${spec.canConfirm ? '' : 'aria-disabled="true"'}>
+              ${spec.canConfirm ? `${esc(spec.confirmLabel)} · ${spec.cost}G` : esc(spec.disabledReason)}
+            </button>
+          </div>
+          ${this._shogunBubbleTailSvg()}
+        `;
+        pop.classList.remove('hidden');
+        this._placeShogunBubble(pop, anchorEl, 'above');
+      } else {
+        pop.innerHTML = `
+          <div class="sdp-head">
+            <div class="sdp-icon-wrap">${spec.iconHtml}</div>
+            <div class="sdp-head-text">
+              <div class="sdp-badges">${spec.badgesHtml}</div>
+              <div class="sdp-title">${esc(spec.title)}</div>
+            </div>
+            <div class="sdp-price-badge">${pxIcon('gold')}${spec.cost}G</div>
+          </div>
+          <div class="sdp-desc">${richText(spec.desc)}${renderKeywordNotes(spec.desc)}</div>
+          ${spec.extraHtml ? `<div class="sdp-extra">${spec.extraHtml}</div>` : ''}
+          <div class="sdp-actions">
+            <button type="button" class="sdp-btn-cancel" id="sdp-btn-cancel">取消</button>
+            <button type="button" class="sdp-btn-confirm ${spec.canConfirm ? '' : 'disabled'}" id="sdp-btn-confirm" ${spec.canConfirm ? '' : 'aria-disabled="true"'}>
+              ${spec.canConfirm ? `${esc(spec.confirmLabel)} · ${spec.cost}G` : esc(spec.disabledReason)}
+            </button>
+          </div>
+        `;
 
-      pop.classList.remove('hidden');
+        pop.classList.remove('hidden');
 
-      // Smart positioning inside the 1280x720 #stage coordinate space
-      const stageRect = this.stage.getBoundingClientRect();
-      const anchorRect = anchorEl.getBoundingClientRect();
-      const scaleX = 1280 / Math.max(1, stageRect.width);
-      const scaleY = 720 / Math.max(1, stageRect.height);
+        // Smart positioning inside the 1280x720 #stage coordinate space
+        const stageRect = this.stage.getBoundingClientRect();
+        const anchorRect = anchorEl.getBoundingClientRect();
+        const scaleX = 1280 / Math.max(1, stageRect.width);
+        const scaleY = 720 / Math.max(1, stageRect.height);
 
-      const aLeft = (anchorRect.left - stageRect.left) * scaleX;
-      const aRight = (anchorRect.right - stageRect.left) * scaleX;
-      const aTop = (anchorRect.top - stageRect.top) * scaleY;
-      const aCenterY = aTop + (anchorRect.height * scaleY) / 2;
+        const aLeft = (anchorRect.left - stageRect.left) * scaleX;
+        const aRight = (anchorRect.right - stageRect.left) * scaleX;
+        const aTop = (anchorRect.top - stageRect.top) * scaleY;
+        const aCenterY = aTop + (anchorRect.height * scaleY) / 2;
 
-      const popW = pop.offsetWidth || 356;
-      const popH = pop.offsetHeight || 200;
+        const popW = pop.offsetWidth || 356;
+        const popH = pop.offsetHeight || 200;
 
-      // Keep shop popover anchored cleanly inside the right baize market area (x >= 472)
-      // so it stays right beside the clicked item and NEVER obscures the left Boss Bounty / Battle CTA!
-      const MARKET_MIN_X = 472;
-      const aCenterX = (aLeft + aRight) / 2;
-      let left = aRight + 14;
-      if (left + popW > 1258) {
-        left = aLeft - popW - 14;
+        const MARKET_MIN_X = 472;
+        const aCenterX = (aLeft + aRight) / 2;
+        let left = aRight + 14;
+        if (left + popW > 1258) {
+          left = aLeft - popW - 14;
+        }
+        if (left < MARKET_MIN_X) {
+          left = Math.max(MARKET_MIN_X, Math.min(1258 - popW, Math.round(aCenterX - popW / 2)));
+        }
+        let top = Math.round(aCenterY - popH / 2);
+        if (left < aRight && left + popW > aLeft) {
+          const belowTop = Math.round(aTop + (anchorRect.height * scaleY) + 10);
+          const aboveTop = Math.round(aTop - popH - 10);
+          top = (belowTop + popH <= 704) ? belowTop : Math.max(70, aboveTop);
+        }
+        top = Math.max(70, Math.min(704 - popH, top));
+
+        pop.style.left = `${Math.round(left)}px`;
+        pop.style.top = `${Math.round(top)}px`;
       }
-      if (left < MARKET_MIN_X) {
-        left = Math.max(MARKET_MIN_X, Math.min(1258 - popW, Math.round(aCenterX - popW / 2)));
-      }
-      let top = Math.round(aCenterY - popH / 2);
-      // If overlapping horizontally with anchor (e.g. middle column), open cleanly below or above anchor
-      if (left < aRight && left + popW > aLeft) {
-        const belowTop = Math.round(aTop + (anchorRect.height * scaleY) + 10);
-        const aboveTop = Math.round(aTop - popH - 10);
-        top = (belowTop + popH <= 704) ? belowTop : Math.max(70, aboveTop);
-      }
-      top = Math.max(70, Math.min(704 - popH, top));
-
-      pop.style.left = `${Math.round(left)}px`;
-      pop.style.top = `${Math.round(top)}px`;
 
       $('sdp-btn-cancel').onclick = (e) => {
         e.stopPropagation();
@@ -6626,7 +7901,7 @@
                 <span class="chp-evo-tag">${ev.kind === 'exclusive' ? '专属' : '通用'}·${idx === 0 ? 'Ⅱ' : 'Ⅲ'}</span>
                 <div><b>${esc(ev.name)}</b><p>${richText(ev.desc)}</p></div>
               </div>
-            `).join('')}` : `<div class="chp-hint">击败第 3 / 6 章首领后可触发主将进化</div>`}
+            `).join('')}` : `<div class="chp-hint">击败第 2 / 5 章首领后可触发主将进化</div>`}
           </div>
         </div>
       `;
@@ -6647,10 +7922,11 @@
         const r = run.relics[i];
         if (r) {
           const isSel = this.selectedRelicUid === r.uid;
+          const liveStat = this.formatRelicLiveStat(r);
           slotHtml.push(`
-            <button type="button" class="camp-rslot filled tier-${r.tier || 'A'} ${isSel ? 'is-sel' : ''}" data-ridx="${i}" title="${esc(r.name)}">
+            <button type="button" class="camp-rslot filled tier-${r.tier || 'A'} ${isSel ? 'is-sel' : ''}" data-ridx="${i}" title="${esc(this._plainName(r.name))}">
               ${this.renderSafeIconImg(r.icon, r.theme || 'core', 'camp-rslot-icon')}
-              <span class="camp-rslot-stat">${esc(this.formatRelicLiveStat(r) || r.short || r.tier)}</span>
+              <span class="camp-rslot-stat">${esc(liveStat || r.short || r.tier)}</span>
             </button>
           `);
         } else {
@@ -6717,11 +7993,12 @@
         insp.classList.add('hidden');
       }
 
-      // 2. Left: next encounter (Outpost or Boss) + optional Skip Outpost button
+      // 2. Next encounter (Outpost or Boss) + optional Skip Outpost button
       const nextBoss = D.getStageEncounter ? D.getStageEncounter(run.wave, nextStage, run.encounterSeq) : D.getWaveBoss(run.wave);
       const isNextOutpost = Boolean(nextBoss.isOutpost);
       const asc = this.meta.getAscension(run.ascension || 0);
       const nextBossHp = Math.round(nextBoss.maxHp * asc.hpMult);
+      const nextBossAtk = Math.round((nextBoss.heavyDmg || 12) * asc.dmgMult);
       const bountyGold = Math.max(1, nextBoss.reward + (run.hero.rewardDelta || 0));
 
       let bossTier = isNextOutpost ? 1 : (run.wave >= 7 ? 4 : run.wave >= 5 ? 3 : run.wave >= 3 ? 2 : 1);
@@ -6733,24 +8010,46 @@
 
       const bossEl = $('boss-bounty-panel');
       bossEl.className = `camp-boss tier-${bossTier} ${isNextOutpost ? 'is-outpost' : 'is-boss'}`;
+      const humanTraitDesc = (tid) => {
+        if (tid === 'fragile') return '低血高攻（面板已折算）';
+        if (tid === 'thick') return '高血低攻（面板已折算）';
+        return D.traitText(tid, nextBoss);
+      };
       const traitLines = (nextBoss.traits || []).map((t) => {
         const tt = (D.ENEMY_TRAITS || {})[t];
         const isAffix = (nextBoss.affixes || []).includes(t) && !(nextBoss.baseTraits || []).includes(t);
-        return tt ? `<div class="camp-boss-trait${isAffix ? ' is-affix' : ''}" style="--tc:${tt.color}"><b>${esc(tt.name)}</b>${isAffix ? '<em>词缀</em>' : ''}<span>${esc(D.traitText(t, nextBoss))}</span></div>` : '';
+        return tt ? `<div class="camp-boss-trait${isAffix ? ' is-affix' : ''}" style="--tc:${tt.color}"><b>${esc(tt.name)}</b>${isAffix ? '<em>词缀</em>' : ''}<span>${esc(humanTraitDesc(t))}</span></div>` : '';
       }).join('');
+      const MOVE_LABELS = {
+        shield: '加盾', lock3: '封3号位', thorns: '反伤', pierce: '无视护盾',
+        cleanse: '清毒冰', drain: '吸血', burn: '烧手牌', seal: '禁换牌', disarm: '缴械', curse: '塞诅咒'
+      };
+      const specialMoves = [];
+      if (!isNextOutpost && Array.isArray(nextBoss.pattern)) {
+        for (const k of nextBoss.pattern) {
+          if (MOVE_LABELS[k] && !specialMoves.includes(MOVE_LABELS[k])) specialMoves.push(MOVE_LABELS[k]);
+        }
+      }
+      const moveLine = specialMoves.length
+        ? `<div class="camp-boss-trait is-move" style="--tc:#f2c97d"><b>招式</b><span>会使用：${esc(specialMoves.join(' · '))}</span></div>`
+        : '';
       const chapterBoss = isNextOutpost && D.getStageEncounter && !run.isTutorial ? D.getStageEncounter(run.wave, 'boss', run.encounterSeq) : null;
-      const canRerollBoss = !run.isTutorial && run.encounterSeq && (run.adBossRerollLeft || 0) > 0;
+      const chapterBossTraits = chapterBoss
+        ? (chapterBoss.traits || []).map((t) => (D.ENEMY_TRAITS && D.ENEMY_TRAITS[t] ? D.ENEMY_TRAITS[t].name : '')).filter(Boolean).join(' · ')
+        : '';
+      // 仅在首领商店（当前场上站的就是首领本人）展示换首领按钮，点完文字与像素立绘同步切换！
+      const canRerollBoss = !isNextOutpost && !run.isTutorial && run.encounterSeq && (run.adBossRerollLeft || 0) > 0;
+      const stageRuleTxt = isNextOutpost ? '3 回合 · 不回血' : '4 回合 · 过关回血';
       bossEl.innerHTML = `
-        <div class="camp-boss-eyebrow"><span>下一战 · 第 ${run.wave} 章 · ${isNextOutpost ? '前哨战' : '首领战'}${asc.lv > 0 ? ` · 进阶 ${asc.lv}` : ''}</span></div>
-        <div class="camp-boss-name"><b>${esc(nextBoss.name)}</b><span>${esc(nextBoss.title || '强敌')}</span></div>
-        <div class="camp-boss-hp"><i></i><b>${nextBossHp.toLocaleString()}</b><small>HP</small></div>
-        <div class="camp-boss-pills">
-          <span class="camp-boss-pill trait"><small>${isNextOutpost ? '前哨' : '特性'}</small><b>${richText(isNextOutpost ? `3回合 · 不回血${nextBoss.trait ? ' · ' + nextBoss.trait : ''}` : (nextBoss.trait || '高伤重击'))}</b></span>
-          <span class="camp-boss-pill gold"><small>赏金</small><b>+${bountyGold}G</b></span>
+        <div class="camp-boss-head-row">
+          <span class="camp-boss-stage-tag">第 ${run.wave} 章 · ${isNextOutpost ? '前哨' : '首领'}${asc.lv > 0 ? ` · 进阶${asc.lv}` : ''}</span>
+          <span class="camp-boss-bounty-tag">赏金 <b>+${bountyGold}G</b></span>
         </div>
-        ${traitLines ? `<div class="camp-boss-traits">${traitLines}</div>` : ''}
-        ${chapterBoss ? `<div class="camp-boss-next"><small>本章首领</small><b>${esc(chapterBoss.name)}</b><span>${esc(chapterBoss.trait || '')}</span></div>` : ''}
-        ${canRerollBoss ? `<button class="camp-boss-reroll" id="btn-boss-reroll" type="button">▶ 看广告 · 换掉本章首领</button>` : ''}
+        <div class="camp-boss-name"><b>${esc(nextBoss.name)}</b><span>${stageRuleTxt}</span></div>
+        <div class="camp-boss-hp"><i></i><span class="cbh-l"><b>${nextBossHp.toLocaleString()}</b><small>HP</small></span><span class="cbh-r"><small>普攻</small><b>${nextBossAtk}</b></span></div>
+        ${(traitLines || moveLine) ? `<div class="camp-boss-traits">${traitLines}${moveLine}</div>` : ''}
+        ${chapterBoss ? `<div class="camp-boss-next"><small>本章首领</small><b>${esc(chapterBoss.name)}</b>${chapterBossTraits ? `<span>${esc(chapterBossTraits)}</span>` : ''}</div>` : ''}
+        ${canRerollBoss ? `<button class="camp-boss-reroll" id="btn-boss-reroll" type="button">▶ 看广告 · 换个首领</button>` : ''}
       `;
       const rerollBtn = $('btn-boss-reroll');
       if (rerollBtn) {
@@ -6771,24 +8070,28 @@
           weather: scene ? scene.weather : 'drizzle',
           bossUnitId: nextBoss.unitId,
           bossTier,
+          isOutpost: isNextOutpost,
           aura: bossAura,
           roster: run.roster
         });
       }
 
       $('btn-shop-next').innerHTML = `
-        <span class="camp-cta-k">${isNextOutpost ? '前哨出战' : '挑战首领'}</span>
+        <span class="camp-cta-k">${isNextOutpost ? '出战' : '挑战首领'}</span>
         <span class="camp-cta-arrow" aria-hidden="true">→</span>
       `;
       const skipBtn = $('btn-shop-skip');
       if (skipBtn) {
         if (isNextOutpost && !run.isTutorial) {
           const skipTag = (D.SKIP_TAGS || []).find((t) => t.id === run.nextSkipTagId) || (D.SKIP_TAGS && D.SKIP_TAGS[0]);
+          if (window.MT.tips) {
+            window.MT.tips.show('skip_outpost_intro', '每章先打<b>前哨</b>再战<b>首领</b>：打前哨可多逛一次商店；跳过前哨则直接领奖励挑战首领。');
+          }
           skipBtn.classList.remove('hidden');
           skipBtn.style.setProperty('--tag-col', (skipTag && skipTag.color) || '#ffd966');
           skipBtn.innerHTML = `
-            <span class="camp-skip-top">跳过前哨 · 领【${esc(skipTag ? skipTag.name : '标签')}】</span>
-            <span class="camp-skip-sub">${esc(skipTag ? skipTag.short : '放弃前哨与商店')}</span>
+            <span class="camp-skip-top">跳过前哨 · 直战首领</span>
+            <span class="camp-skip-sub">奖励：${esc(skipTag ? skipTag.short : '立即 +8G')}</span>
           `;
           skipBtn.onclick = () => this.skipOutpost();
         } else {
@@ -7063,6 +8366,7 @@
         `;
       } else {
         const allDone = this.shop.isBossShop;
+        const hasOwned = ownedContracts.length > 0;
         contractHtml = `
           <div class="camp-contract camp-contract-locked">
             <span class="camp-contract-altar">
@@ -7078,16 +8382,16 @@
             </span>
             <span class="camp-contract-plate is-locked">
               <span class="camp-contract-head">
-                <span class="camp-contract-tag is-dim">契约格</span>
-                <span class="camp-contract-once">${allDone ? '已集齐' : '首领后出现'}</span>
+                <span class="camp-contract-tag is-dim">首领契约</span>
+                <span class="camp-contract-once">${allDone ? '5 / 5 已签满' : hasOwned ? `已签 ${ownedContracts.length} 份` : '整局增益'}</span>
               </span>
-              <span class="camp-contract-name">${allDone ? '全部契约已签' : '首领契约 · 未解锁'}</span>
-              <span class="camp-contract-desc">${allDone ? '本局 5 项永久经济契约均已生效。' : '击败本章首领进入首领商店时出现，提供永久经济规则加成（不买会保留）。'}</span>
-              ${ownedContracts.length > 0 ? `
+              <span class="camp-contract-name">${allDone ? '全部契约生效中' : hasOwned ? '生效中的契约' : '永久经济契约'}</span>
+              ${hasOwned ? `
                 <span class="camp-ci-owned">
                   ${ownedContracts.map((oc) => `<span class="camp-ci-chip" style="border-color:${oc.color}77;color:${oc.color}">${esc(oc.name)}</span>`).join('')}
                 </span>
-              ` : `<span class="camp-contract-foot"><span class="camp-slot-cta sold">首领战后解锁</span></span>`}
+              ` : `<span class="camp-contract-desc">每章击败首领后刷新 1 份整局经济加成，暂不购买也会保留到下一章。</span>`}
+              ${allDone ? '' : `<span class="camp-contract-foot"><span class="camp-slot-cta sold">击败首领后刷新</span></span>`}
             </span>
           </div>
         `;
@@ -7203,19 +8507,23 @@
       this.startWaveBattle(this.run.wave, this.run.stage || 'boss');
     }
 
-    // 广告位：每局一次，同段重抽本章首领（换考题，不加快解锁）
+    // 广告位：每局一次，同段重抽本章首领（换考题，文字与桥面立绘同步切换）
     rerollChapterBoss() {
       const run = this.run;
       if (!run || run.isTutorial || !run.encounterSeq || (run.adBossRerollLeft || 0) <= 0) return;
       const before = D.getStageEncounter(run.wave, 'boss', run.encounterSeq);
-      this.playRewardedAd(`换掉本章首领【${before.name}】`, () => {
+      this.playRewardedAd(`换掉首领【${before.name}】`, () => {
         const pick = D.rerollSeqBoss(run.encounterSeq, run.wave);
-        if (!pick) { this.toast('这一段已经没有别的首领可换了'); return; }
+        if (!pick) { this.toast('这一段没有其他首领可换了'); return; }
         run.adBossRerollLeft -= 1;
         if (L) L.onAdReward(run, 'ad_boss_reroll', { phase: 'shop', wave: run.wave, round: null, detail: { from: before.id, to: pick.id } });
         this.meta.saveActiveRun(run);
-        this.toast(`本章首领换成了【${pick.name}】`);
         this.renderShop();
+        if (this.tavernShopStage && this.tavernShopStage.triggerBossRoar) {
+          this.tavernShopStage.triggerBossRoar();
+        }
+        if (this.audio && this.audio.playSlash) this.audio.playSlash();
+        this.toast(`首领已切换为：${pick.name}`);
       });
     }
 
@@ -7651,15 +8959,15 @@
         $('rm-summary').innerHTML = `
           <div class="v16-board-stats">
             <div class="v16-stat-card">
-              <span class="v16-stat-lbl">最高破阵波次</span>
-              <b class="v16-stat-val gold">${bestKills > 0 ? `W${bestKills} / 8` : '--'}</b>
+              <span class="v16-stat-lbl">最高通关章数</span>
+              <b class="v16-stat-val gold">${bestKills > 0 ? `第 ${bestKills} / 8 章` : '--'}</b>
             </div>
             <div class="v16-stat-card">
               <span class="v16-stat-lbl">单手峰值直伤</span>
               <b class="v16-stat-val crimson">${bestPeak > 0 ? bestPeak.toLocaleString() : '--'}</b>
             </div>
             <div class="v16-stat-card">
-              <span class="v16-stat-lbl">麾下队员</span>
+              <span class="v16-stat-lbl">已解锁主将</span>
               <b class="v16-stat-val cyan">${heroCount} / ${M.HEROES_META.length}</b>
             </div>
             <div class="v16-stat-card">
@@ -7670,7 +8978,7 @@
           <div class="v16-board-rule">
             <span>${ready ? 'TapTap 全服荣耀排行' : '本机荣耀战绩榜'}</span>
             <span class="v16-rule-sep">·</span>
-            <span>计分规则：通关波次 × 10,000 + 单手最高直伤</span>
+            <span>计分规则：通关章数 × 10,000 + 单手最高直伤</span>
           </div>
         `;
 
@@ -7680,7 +8988,7 @@
             <div class="v16-board-empty">
               ${this._vaultEmblemSvg('crown')}
               <div class="v16-be-title">荣耀碑尚未铭刻战绩</div>
-              <div class="v16-be-desc">完成任意一局讨伐（或挑战至更高波次），你的英雄阵容、流派构筑与单手峰值直伤将自动镌刻于此。</div>
+              <div class="v16-be-desc">完成任意一局讨伐（或挑战至更高章节），你的主将阵容、流派构筑与单手峰值直伤将自动镌刻于此。</div>
               <button type="button" class="v16-be-cta" id="btn-board-go-play">返回点将台 · 开启首局出征 →</button>
             </div>
           `
@@ -7697,7 +9005,7 @@
                   <div class="v16-br-info">
                     <div class="v16-br-hero">${esc(item.heroName)}</div>
                     <div class="v16-br-meta">
-                      <span>破阵 <b>${item.kills}</b> 波</span>
+                      <span>通关 <b>${item.kills}</b> 章</span>
                       <span>峰值 <b>${(item.peakHit || 0).toLocaleString()}</b> 伤</span>
                       ${item.themes ? `<span class="v16-br-themes">${esc(item.themes)}</span>` : ''}
                     </div>
@@ -7769,6 +9077,52 @@
       }).join('')}</div>`;
     }
 
+    openCreditsModal(mode = 'credits') {
+      $('roster-modal').classList.remove('hidden');
+      if (mode === 'age') {
+        this._setVaultHeader('ach', '适龄提示（12+）', 'CADPA 12+', 'trophy');
+        $('rm-summary').innerHTML = `
+          <div class="v16-ach-banner">
+            <div class="v16-ach-hint">本游戏适合年满 12 周岁及以上的用户使用，建议未成年人在家长监护下合理安排游戏时间。</div>
+          </div>
+        `;
+        $('rm-body').innerHTML = `
+          <div style="padding:18px 22px;line-height:1.8;font-size:14px;color:#e8e4f8;">
+            <p style="margin-bottom:12px;"><b>1. 游戏类型与内容说明：</b>本作是一款轻度幻想题材的单局策略构筑游戏，核心玩法为小队排兵布阵与数值策略搭配，包含卡通像素风格奇幻战斗演出，无写实血腥、恐怖或违法不良导向内容。</p>
+            <p style="margin-bottom:12px;"><b>2. 商业化与社交说明：</b>本游戏免费畅玩，无付费充值与随机付费抽卡，仅包含自愿观看的激励视频广告；游戏内不含陌生人文字/语音聊天功能。</p>
+            <p style="color:#ffd966;"><b>《健康游戏忠告》：</b>抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。</p>
+          </div>
+        `;
+        return;
+      }
+      this._setVaultHeader('ach', '制作鸣谢与开源许可', 'CREDITS & LICENSES', 'crown');
+      $('rm-summary').innerHTML = `
+        <div class="v16-ach-banner">
+          <div class="v16-ach-hint">《王牌小队》由阿芙工作室制作 · 感谢以下开源项目与创作者授权支持</div>
+        </div>
+      `;
+      $('rm-body').innerHTML = `
+        <div style="padding:16px 22px;line-height:1.75;font-size:13.5px;color:#e8e4f8;display:flex;flex-direction:column;gap:14px;">
+          <div>
+            <b style="color:#ffd966;">✦ 像素战斗特效引擎 · pixelfx（MIT License）</b>
+            <p style="opacity:0.86;">Copyright (c) 2026 Patch &amp; Hugo Duprez. Permission is hereby granted, free of charge, under the MIT License (see <code>assets/vfx/PIXELFX-LICENSE.txt</code>).</p>
+          </div>
+          <div>
+            <b style="color:#ffd966;">✦ 中文像素字体 · 缝合像素体 Fusion Pixel 12px（SIL OFL 1.1）</b>
+            <p style="opacity:0.86;">Copyright (c) 2022 TakWolf. Licensed under the SIL Open Font License, Version 1.1 (see <code>assets/fonts/OFL.txt</code>).</p>
+          </div>
+          <div>
+            <b style="color:#ffd966;">✦ 像素单位与图标美术资源（CC0 1.0 Universal）</b>
+            <p style="opacity:0.86;">Unit animations and pixel icons dedicated to the public domain under Creative Commons Zero v1.0 Universal (see <code>assets/duelyst/UPSTREAM-CC0.txt</code>; upstream trademarks excluded).</p>
+          </div>
+          <div>
+            <b style="color:#ffd966;">✦ 程序化音效引擎</b>
+            <p style="opacity:0.86;">全游戏战斗打击、秘宝连携与拆包仪式音效均由内置 WebAudio 合成器实时生成。</p>
+          </div>
+        </div>
+      `;
+    }
+
     openCodexModal(tab = 'roster') {
       $('roster-modal').classList.remove('hidden');
       this.renderCodexModal(tab);
@@ -7799,12 +9153,7 @@
         body.innerHTML = `<div class="v16-codex-grid">${this.run.roster.map((h) => {
           const th = D.THEMES[h.theme] || D.THEMES.core;
           const grown = h.atk > h.baseAtk;
-          const tags = [
-            h.redSeal ? '双连印' : '',
-            h.glassBlade ? '玻璃刃' : '',
-            h.greedBadge ? '+2G' : '',
-            h.ironPlated ? '+18盾' : ''
-          ].filter(Boolean);
+          const insList = D.getHeroInscriptions ? D.getHeroInscriptions(h) : [];
           return `
             <article class="v16-codex-card tier-${h.tier}" style="--th-col:${th.color};--th-bg:${th.bg};">
               <div class="v16-cc-art">
@@ -7816,7 +9165,7 @@
                   <span class="v14-theme-pill" style="background:${th.bg};color:${th.color}">${th.short}</span>
                   <span class="v16-cc-stat ${grown ? 'grown' : ''}">${pxIcon('atk')}${h.atk}</span>
                 </div>
-                <div class="v16-cc-name">${esc(h.shortName || h.name)}${tags.map((tg) => ` <span class="v16-cc-inscrip">${tg}</span>`).join('')}</div>
+                <div class="v16-cc-name">${esc(h.shortName || h.name)}${insList.map((ins) => ` <span class="v16-cc-inscrip" style="color:${ins.color};border-color:${ins.color}66">${D.renderInscriptionSvg ? D.renderInscriptionSvg(ins, 'v16-cc-ins-mini') : ''}${esc(ins.short)}</span>`).join('')}</div>
                 <p class="v16-cc-desc">${richText(h.desc)}</p>
               </div>
             </article>
@@ -7826,33 +9175,46 @@
         return;
       }
 
-      // Full Visual Codex with Interactive Theme & Category Filters
+      // Full Visual Codex with Interactive Theme & Category Filters (Heroes / Relics / Inscriptions / Contracts)
       const allHeroes = (D.SHOP_HEROES || []);
       const allRelics = (D.RELICS || []);
+      const allInscriptions = (D.INSCRIPTIONS || []);
+      const allContracts = (D.CONTRACTS || []);
       const activeThemes = new Set(['core', ...(this.meta.data.selectedThemes || [])]);
       const themeOrder = ['all', 'core', 'discard', 'shield', 'poison', 'frost', 'hand', 'summon', 'blood', 'dice'];
 
       const filterTheme = this.codexFilterTheme || 'all';
       const filterKind = this.codexFilterKind || 'all';
 
-      const shownHeroes = (filterKind === 'relics')
-        ? []
-        : allHeroes.filter((h) => filterTheme === 'all' || h.theme === filterTheme);
-      const shownRelics = (filterKind === 'heroes')
-        ? []
-        : allRelics.filter((r) => filterTheme === 'all' || r.theme === filterTheme);
+      const shownHeroes = (filterKind === 'all' || filterKind === 'heroes')
+        ? allHeroes.filter((h) => filterTheme === 'all' || h.theme === filterTheme)
+        : [];
+      const shownRelics = (filterKind === 'all' || filterKind === 'relics')
+        ? allRelics.filter((r) => filterTheme === 'all' || r.theme === filterTheme)
+        : [];
+      const shownInscriptions = (filterKind === 'all' || filterKind === 'inscriptions') && (filterTheme === 'all' || filterTheme === 'core')
+        ? allInscriptions
+        : [];
+      const shownContracts = (filterKind === 'all' || filterKind === 'contracts') && (filterTheme === 'all' || filterTheme === 'core')
+        ? allContracts
+        : [];
+
+      const totalCount = allHeroes.length + allRelics.length + allInscriptions.length + allContracts.length;
+      const hideThemeRow = filterKind === 'inscriptions' || filterKind === 'contracts';
 
       sum.innerHTML = `
         <div class="v16-codex-controls">
           <div class="v16-codex-kind-row">
             <div class="v16-kind-pills">
-              <button type="button" class="v16-filter-btn ${filterKind === 'all' ? 'active' : ''}" data-codex-kind="all">全部 (${allHeroes.length + allRelics.length})</button>
+              <button type="button" class="v16-filter-btn ${filterKind === 'all' ? 'active' : ''}" data-codex-kind="all">全部 (${totalCount})</button>
               <button type="button" class="v16-filter-btn ${filterKind === 'heroes' ? 'active' : ''}" data-codex-kind="heroes">队员 (${allHeroes.length})</button>
               <button type="button" class="v16-filter-btn ${filterKind === 'relics' ? 'active' : ''}" data-codex-kind="relics">秘宝 (${allRelics.length})</button>
+              <button type="button" class="v16-filter-btn ${filterKind === 'inscriptions' ? 'active' : ''}" data-codex-kind="inscriptions">铭文 (${allInscriptions.length})</button>
+              <button type="button" class="v16-filter-btn ${filterKind === 'contracts' ? 'active' : ''}" data-codex-kind="contracts">契约 (${allContracts.length})</button>
             </div>
-            <span class="v16-codex-meta">当前匹配：<b>${shownHeroes.length}</b> 名队员 · <b>${shownRelics.length}</b> 件秘宝</span>
+            <span class="v16-codex-meta">当前显示：<b>${shownHeroes.length + shownRelics.length + shownInscriptions.length + shownContracts.length}</b> 项</span>
           </div>
-          <div class="v16-theme-filter-row">
+          ${hideThemeRow ? '' : `<div class="v16-theme-filter-row">
             ${themeOrder.map((tid) => {
               const isAll = tid === 'all';
               const th = isAll ? { short: '全流派', color: '#ffe08a', bg: '#2c2214' } : (D.THEMES[tid] || D.THEMES.core);
@@ -7860,7 +9222,7 @@
               const inRun = !isAll && activeThemes.has(tid);
               return `<button type="button" class="v16-th-chip ${isOn ? 'active' : ''} ${inRun ? 'in-run' : ''}" data-codex-theme="${tid}" style="--th-col:${th.color};--th-bg:${th.bg};">${esc(th.short)}</button>`;
             }).join('')}
-          </div>
+          </div>`}
         </div>
       `;
 
@@ -7912,7 +9274,50 @@
         }).join('')}</div>
       ` : '';
 
-      body.innerHTML = heroSectionHtml + relicSectionHtml;
+      const inscripSectionHtml = shownInscriptions.length > 0 ? `
+        <div class="v16-codex-sec-title relic"><span>铭文图鉴（兵纹 · 魂印 · 秘卷）</span><b>${shownInscriptions.length} 种</b></div>
+        <div class="v16-codex-grid">${shownInscriptions.map((ins) => {
+          const tier = this._packInsTier(ins);
+          const slotMeta = (D.INSCRIPTION_SLOTS && D.INSCRIPTION_SLOTS[ins.slot]) || { name: '铭文', color: ins.color, bg: '#1c1228' };
+          const shortTitle = ins.short || ((ins.name || '').includes('·') ? ins.name.split('·').pop().trim() : ins.name);
+          return `
+            <article class="v16-codex-card relic tier-${tier}" style="--th-col:${ins.color};--th-bg:${slotMeta.bg};">
+              <div class="v16-cc-art relic-art ins-art">
+                ${D.renderInscriptionSvg ? D.renderInscriptionSvg(ins, 'v16-cc-ins-svg') : ''}
+              </div>
+              <div class="v16-cc-info">
+                <div class="v16-cc-head">
+                  <span class="v14-tier tier-${tier}">${tier}</span>
+                  <span class="v14-theme-pill" style="background:${slotMeta.bg};color:${slotMeta.color}">${esc(slotMeta.name)}</span>
+                </div>
+                <div class="v16-cc-name" style="color:${ins.color}">${esc(shortTitle)}</div>
+                <p class="v16-cc-desc">${richText(ins.desc)}</p>
+              </div>
+            </article>
+          `;
+        }).join('')}</div>
+      ` : '';
+
+      const contractSectionHtml = shownContracts.length > 0 ? `
+        <div class="v16-codex-sec-title relic"><span>首领契约</span><b>${shownContracts.length} 份</b></div>
+        <div class="v16-codex-grid">${shownContracts.map((c) => `
+          <article class="v16-codex-card relic tier-S" style="--th-col:${c.color};--th-bg:rgba(32,24,14,0.85);">
+            <div class="v16-cc-art relic-art">
+              ${this.renderSafeIconImg(c.icon, 'core', 'v16-cc-relic-img')}
+            </div>
+            <div class="v16-cc-info">
+              <div class="v16-cc-head">
+                <span class="v14-theme-pill" style="background:rgba(32,24,14,0.9);color:${c.color}">首领契约</span>
+                <span class="v16-cc-stat gold">${pxIcon('gold')}${c.cost}G</span>
+              </div>
+              <div class="v16-cc-name">${esc(c.name)}</div>
+              <p class="v16-cc-desc">${richText(c.desc)}</p>
+            </div>
+          </article>
+        `).join('')}</div>
+      ` : '';
+
+      body.innerHTML = heroSectionHtml + relicSectionHtml + inscripSectionHtml + contractSectionHtml;
       this._paintDomPortraits(body);
 
       sum.querySelectorAll('[data-codex-kind]').forEach((btn) => {
