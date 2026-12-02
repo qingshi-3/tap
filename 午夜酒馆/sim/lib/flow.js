@@ -241,6 +241,7 @@ class SimRun {
     // 离场区（镜像 v14Main 换牌）：弃掉的牌一律进离场区；换牌补牌不能触发洗牌
     b.exhaustPile.push(...discarded);
     this.drawToHandSize({ noReshuffle: true });
+    if ((b.drawPile || []).length === 0) b.roundClimax = 1; // 洗牌高潮：换牌把抽牌堆换空
     if (b.extraDrawPending > 0) {
       const lim0 = b.handLimit;
       b.handLimit = Math.max(lim0, b.hand.length) + b.extraDrawPending;

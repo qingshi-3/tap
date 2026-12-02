@@ -264,6 +264,7 @@
     // 易伤默认只持续一回合；「持续」类效果（破甲斥候 5 级）让它多留一回合
     if ((state.vulnHold || 0) > 0) { state.vulnHold -= 1; } else { state.bossVuln = false; }
     state.roundSoulDiscardUsed = false;
+    state.roundClimax = 0; // 洗牌高潮（本回合换牌把抽牌堆换空）
     state.roundHouseUsed = false;
     state.roundSoulwardUsed = false;
     // 通用进化【破甲先声】：每波前 N 回合 Boss 易伤（必须在重置之后设置，否则会被上一行清掉）
@@ -367,26 +368,27 @@
 
     // --- 系统规则：兵纹 / 魂印 / 出战位升级 / 蓄能 ---
     const IN = window.MT.V14_DATA.INS_NUM;
+    let insPct = 0; // 铭文、通用进化的「+X%」（规则 4：先相加再乘），出手上下文建好后并入 sk.pct
     if (wRune === 'w_iron') bv.api.addShield(IN.ironShield, '铁壁纹');
     if (wRune === 'w_poison') bv.api.addPoison(IN.poison);
     if (wRune === 'w_frost') bv.api.addFrost(IN.frost);
-    if (wRune === 'w_vuln' && preVuln) heroMult *= IN.vulnMult;
+    if (wRune === 'w_vuln' && preVuln) insPct += (IN.vulnPct || 0.6);
     if (wRune === 'w_lucky') {
-      // 两次独立判定（暴击 35%、产金 20%），都走厄运保底；预估时除必中外按反面
+      // 体系重做：一次判定（计入奇运、走厄运保底），正面本次 +80%；去掉产金（经济层规则）
       if (isDryRun && bv.forecastFlags) bv.forecastFlags.gamble = true;
-      const critWin = bv.api.rollWin(0.35);
-      bv.api.gamble(critWin);
-      if (critWin) {
-        heroMult *= 1.8;
-        pushEv(bv, { type: 'toast', text: `🎲 幸运纹暴击：【${hero.shortName || hero.name}】本刀 ×1.8！` });
+      const win = bv.api.rollWin(0.5);
+      bv.api.gamble(win);
+      if (win) {
+        insPct += (IN.luckyPct || 0.8);
+        pushEv(bv, { type: 'toast', text: `🎲 幸运纹：【${hero.shortName || hero.name}】本次 +80%！` });
       }
-      const goldWin = bv.api.rollWin(0.20);
-      bv.api.gamble(goldWin);
-      // 产金：每次 +1G（2026-12-01 经济调整，原 +3G）
-      if (goldWin && !isDryRun) {
-        state.gold += 1;
-        pushEv(bv, { type: 'gold_gain', amount: 1, heroUid: hero.uid });
-      }
+    }
+    if (wRune === 'w_blood' && !isKnife) {
+      const cost = IN.bloodCost || 6;
+      const before = state.squadHp || 0;
+      state.squadHp = Math.max(1, before - cost);
+      if (before - state.squadHp > 0) bv.api.hpLoss(before - state.squadHp);
+      insPct += (IN.bloodPct || 0.5);
     }
     if (!isKnife) {
       if (ctx.slotIdx === 0 && lv1 > 0) { bv.api.addShield(lv1 * 12, '1号位强化'); extraHeroAtk += lv1 * 15; }
@@ -405,14 +407,9 @@
         }
       }
     }
-    // 赏金印：出手 +1G，每场最多 2 次（2026-12-01 经济调整，原每次出手 +2G、无上限）
-    if (sSeal === 's_bounty' && (state.bountySealGold || 0) < 2) {
-      state.bountySealGold = (state.bountySealGold || 0) + 1;
-      state.gold += 1;
-      pushEv(bv, { type: 'gold_gain', amount: 1, heroUid: hero.uid });
-    }
+    // 赏金印：体系重做移出（按事件产金不符合经济层规则），旧存档里的赏金印不再产金
     if (wRune === 'w_glass') heroMult *= IN.glassMult;
-    if (sSeal === 's_solar') heroMult *= IN.solarMult;
+    if (sSeal === 's_solar' || wRune === 'w_solar') heroMult *= IN.solarMult; // 曜金刃（旧：曜金印）
     if (bv.burst > 1) heroMult *= bv.burst; // 主将01「整备一击」：本手所有出手效果 ×N
 
     // --- 主将被动与进化（主将系统仍是代码规则）---
@@ -459,6 +456,8 @@
         if (pct > 0) { heroMult *= +(1 + pct).toFixed(2); proc(`黄金威压 +${Math.round(pct * 100)}%`); }
       }
       if (evoFx.fullSquadMult && emptySlots === 0) { heroMult *= evoFx.fullSquadMult; proc(`三军齐发 ×${evoFx.fullSquadMult}`); }
+      if (evoFx.fullSquadPct && emptySlots === 0) { insPct += evoFx.fullSquadPct; proc(`三军齐发 +${Math.round(evoFx.fullSquadPct * 100)}%`); }
+      if (evoFx.fewSquadPct && emptySlots > 0) { insPct += evoFx.fewSquadPct; proc(`孤军 +${Math.round(evoFx.fewSquadPct * 100)}%`); }
       if (evoFx.echoSlot2Mult && ctx.isEchoSlot2) { heroMult *= evoFx.echoSlot2Mult; proc(`回响 ×${evoFx.echoSlot2Mult}`); }
       if (evoFx.teamDmgPct) { heroMult *= +(1 + evoFx.teamDmgPct).toFixed(2); proc(`终伤 +${Math.round(evoFx.teamDmgPct * 100)}%`); }
     }
@@ -510,9 +509,9 @@
 
     // 2) 基础伤害
     sk.phase = 'any';
-    sk.dmg = (hero.atk || 0) + sk.selfAdd + extraHeroAtk + (state.roundTeamAtkBonus || 0);
+    sk.dmg = (hero.atk || 0) + sk.selfAdd + extraHeroAtk + (state.roundTeamAtkBonus || 0) + (state.fightTeamAtkBonus || 0);
     sk.mult = heroMult * sk.selfMult;
-    sk.pct = sk.selfPct;
+    sk.pct = sk.selfPct + insPct;
     const initBaseAtk = Math.round(sk.dmg);
     const initBaseMult = Number(sk.mult.toFixed(2));
 
@@ -678,10 +677,8 @@
       FX().fire(bv, '换牌', { cards }, { excludeUid: hero.uid });
       for (let t = 0; t < triggersPerCard; t++) {
         if (hero.soulSeal === 's_tactic') {
-          state.gold = (state.gold || 0) + 1;
           state.roundTeamAtkBonus = (state.roundTeamAtkBonus || 0) + 15;
-          pushEv(bv, { type: 'gold_gain', amount: 1, heroUid: hero.uid });
-          pushEv(bv, { type: 'toast', text: `📜 弃策印：【${hero.shortName || hero.name}】弃置 +1G，本回合全队 +15 攻！` });
+          pushEv(bv, { type: 'toast', text: `📜 弃策印：【${hero.shortName || hero.name}】被弃，本回合全队 +15 攻！` });
         }
         FX().fireOwner(bv, '被弃', { kind: 'unit', ref: hero, slotIdx: -1, handIdx: -1 }, { cards });
       }
@@ -932,7 +929,7 @@
 
     // --- 手末：手牌区升级（系统规则）+ 铭文（援护纹 / 蓄锐印 / 残影印）+ 数据效果 ---
     for (const h of workHand) {
-      if (h && h.weaponRune === 'w_volley' && (workState.bossHp > 0 || isDryRun)) {
+      if (h && (h.weaponRune === 'w_volley' || h.soulSeal === 's_volley') && (workState.bossHp > 0 || isDryRun)) {
         const vDmg = Math.max(1, Math.round((h.atk || 0) * window.MT.V14_DATA.INS_NUM.volleyPct));
         bv.api.damage(vDmg, { label: `${h.shortName || h.name}·援护` });
       }
@@ -1157,6 +1154,12 @@
       st.waveExhaustCount = (st.waveExhaustCount || 0) + 1;
     }
     const ev = { saved: false, victim_atk: victim.atk || 0 };
+    // 退场印：退场时全队本场 +20 攻（随退场时效果一起触发、一起翻倍）
+    if (victim.soulSeal === 's_exit') {
+      const add = (window.MT.V14_DATA.INS_NUM.exitAtk || 20) * Math.max(1, lastWords);
+      st.fightTeamAtkBonus = (st.fightTeamAtkBonus || 0) + add;
+      pushEv(bv, { type: 'toast', text: `🕯 退场印：全队本场 +${add} 攻` });
+    }
     for (let k = 0; k < Math.max(1, lastWords); k++) {
       FX().fireOwner(bv, '自身退场', { kind: 'unit', ref: victim, slotIdx: -1, handIdx: -1 }, ev);
     }
@@ -1217,7 +1220,7 @@
         (sourceKey === 'frost' && wRune === 'w_frost') ||
         (sourceKey === 'dice' && wRune === 'w_lucky') ||
         (sourceKey === 'discard' && sSeal === 's_tactic') ||
-        (sourceKey === 'hand' && (wRune === 'w_volley' || sSeal === 's_temper'))
+        (sourceKey === 'hand' && (wRune === 'w_volley' || sSeal === 's_volley' || sSeal === 's_temper'))
       ) n += 1;
     }
     return n;

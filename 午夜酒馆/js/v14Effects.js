@@ -198,7 +198,7 @@
     victim_atk: '[退场 / 自身退场] 退场队员的攻击',
     bad_luck: '本场厄运层数（每次奇运判定输了 +1，满阈值下一次必中并清零）',
     is_outpost: '本场是前哨战=1（首领战=0）',
-    fortune: '拥有者本回合的运势 1~6（掷运势后才有）', lv: '基础卡等级 1~8（每打赢一个首领升 1 级）', hand_dealt: '本手到目前为止造成的伤害', intent_dmg: 'Boss 本回合意图的伤害', freeze_at: '当前冻结阈值', fight_strikes: '本场已出手段数（连段计数）', frost_ready: 'Boss 冰霜达到冻结阈值=1',
+    fortune: '拥有者本回合的运势 1~6（掷运势后才有）', exile: '离场区张数', climax: '本回合换牌把抽牌堆换空了（洗牌高潮）=1', lv: '基础卡等级 1~8（每打赢一个首领升 1 级）', hand_dealt: '本手到目前为止造成的伤害', intent_dmg: 'Boss 本回合意图的伤害', freeze_at: '当前冻结阈值', fight_strikes: '本场已出手段数（连段计数）', frost_ready: 'Boss 冰霜达到冻结阈值=1',
     dmg: '[受击] Boss 原始伤害', blocked: '[受击] 护盾挡下的伤害', lost: '[受击/掉血] 实际掉血',
     dealt: '[命中] 本次造成的伤害', spend: '[商店花费] 金额', stacks: '[获得护盾/施毒/叠冰] 数量', tick: '[毒结算] 实际扣血',
     cards: '[换牌] 本次弃牌数', win: '[抛币/掷骰之后] 是否正面 1/0', roll: '[掷骰之后] 点数 1~6',
@@ -367,6 +367,8 @@
         case 'hp_pct': return st.squadMaxHp ? (st.squadHp || 0) / st.squadMaxHp : 0;
         case 'fortune': return owner && owner.ref ? (owner.ref.fortune || 0) : 0;
         case 'lv': return owner && owner.ref ? (owner.ref.baseLv || 1) : 1;
+        case 'exile': return Array.isArray(st.exhaustPile) ? st.exhaustPile.length : 0;
+        case 'climax': return st.roundClimax ? 1 : 0;
         case 'hand_dealt': return bv.totalDealt || 0;
         case 'intent_dmg': return st.intent && st.intent.dmg ? st.intent.dmg : 0;
         case 'freeze_at': return bv.api && bv.api.freezeAtNow ? bv.api.freezeAtNow() : 8;
@@ -472,6 +474,25 @@
       const st = bv.state; if (!st.bossVuln) { st.bossVuln = true; pushEv(bv, { type: 'boss_vuln' }); }
       if (String(p || '').includes('持续')) st.vulnHold = Math.max(st.vulnHold || 0, 1);
       return 1;
+    } },
+    '本场加攻': { desc: '本场战斗内，全队之后每次出手 +数值 攻击（规则 2：全队按事件的成长只在本场）', run(bv, o, v) {
+      const n = Math.round(v); if (!n) return 0;
+      bv.state.fightTeamAtkBonus = (bv.state.fightTeamAtkBonus || 0) + n;
+      return n;
+    } },
+    '取回': { desc: '从离场区取回 数值 张牌到手里（攻击最高的优先；临时卡不取）', run(bv, o, v) {
+      const st = bv.state;
+      if (bv.isDryRun || !Array.isArray(st.exhaustPile) || !Array.isArray(st.hand)) return 0;
+      let n = Math.max(1, Math.round(v || 1)); let got = 0;
+      while (n-- > 0) {
+        let bi = -1;
+        st.exhaustPile.forEach((h, i) => { if (h && !h.isTemporary && (bi < 0 || (h.atk || 0) > (st.exhaustPile[bi].atk || 0))) bi = i; });
+        if (bi < 0) break;
+        const [c] = st.exhaustPile.splice(bi, 1);
+        st.hand.push(c); got += 1;
+        pushEv(bv, { type: 'toast', text: `${ownerName(o)}：从离场区取回【${c.shortName || c.name}】` });
+      }
+      return got;
     } },
     '下手加攻': { desc: '下一手全队每次出手 +数值 攻击（回合开始时兑现）', run(bv, o, v) {
       const n = Math.max(0, Math.round(v)); if (!n) return 0;

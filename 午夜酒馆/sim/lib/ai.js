@@ -228,8 +228,8 @@ class HeuristicAI {
   }
 
   cardWorth(h) {
-    const sBonus = h.soulSeal === 's_double' || h.soulSeal === 's_solar' || h.soulSeal === 's_phantom' ? 42 : (h.soulSeal ? 18 : 0);
-    const wBonus = h.weaponRune === 'w_glass' || h.weaponRune === 'w_volley' ? 28 : (h.weaponRune ? 16 : 0);
+    const sBonus = h.soulSeal === 's_double' || h.soulSeal === 's_solar' || h.soulSeal === 's_phantom' || h.weaponRune === 'w_solar' ? 42 : (h.soulSeal ? 18 : 0);
+    const wBonus = h.weaponRune === 'w_glass' || h.weaponRune === 'w_volley' || h.soulSeal === 's_volley' ? 28 : (h.weaponRune ? 16 : 0);
     return (h.atk || 0) + ((h.ui && h.ui.shield) || 0) * 0.8 + (this.p.tierValue[h.tier] || 1) * 6 + sBonus + wBonus;
   }
 
@@ -385,6 +385,12 @@ class HeuristicAI {
           const syn = sim.run.activeThemes.includes(thKey) ? 1.4 : 0;
           const cand = openAtk || byWorth.find((h) => !h.weaponRune);
           if (cand) moves.push({ ins, t: cand, v: 4.5 + syn });
+        } else if (ins.id === 'w_solar') {
+          const cand = openAtk || attackers[0];
+          if (cand && cand.weaponRune !== 'w_solar') moves.push({ ins, t: cand, v: cand.weaponRune ? 7.2 : 9.5 });
+        } else if (ins.id === 'w_blood') {
+          const cand = openAtk || byWorth.find((h) => !h.weaponRune);
+          if (cand) moves.push({ ins, t: cand, v: 4.2 + (sim.run.activeThemes.includes('blood') ? 1.4 : 0) });
         } else if (ins.id === 'w_hone') {
           const cand = openAtk || attackers[0];
           if (cand) moves.push({ ins, t: cand, v: cand.weaponRune ? 1.5 : 3.8 });
@@ -409,6 +415,12 @@ class HeuristicAI {
         } else if (ins.id === 's_tactic') {
           const cand = byWeak.find((h) => !h.soulSeal);
           if (cand) moves.push({ ins, t: cand, v: sim.run.activeThemes.includes('discard') ? 5.2 : 3.8 });
+        } else if (ins.id === 's_volley') {
+          const cand = byWorth.find((h) => !h.soulSeal) || attackers[0];
+          if (cand) moves.push({ ins, t: cand, v: cand.soulSeal ? 4.8 : 6.5 });
+        } else if (ins.id === 's_exit') {
+          const cand = byWeak.find((h) => !h.soulSeal);
+          if (cand) moves.push({ ins, t: cand, v: sim.run.activeThemes.includes('summon') ? 5.4 : 2.4 });
         } else if (ins.id === 's_temper') {
           const cand = openAtk || byWorth.find((h) => !h.soulSeal);
           if (cand) moves.push({ ins, t: cand, v: 4.6 });

@@ -581,14 +581,16 @@
   };
 
   const GENERAL_EVOLUTIONS = [
-    { id: 'gen_full_squad_mult', kind: 'general', name: '三军齐发', shortTag: '齐发', desc: '单手派满 3 名队员出战时，全队本次伤害 ×1.26。', fx: { fullSquadMult: 1.26 } },
-    { id: 'gen_all_slots_lv1',   kind: 'general', name: '全阵升阶', shortTag: '全阵', desc: '2 号与 3 号战位立刻免费 +1 级，并立刻获得 +3G。', fx: { immediateSlotsUp: { slot2: 1, slot3: 1 }, immediateGold: 3 } },
-    { id: 'gen_start_shield',    kind: 'general', name: '铁壁先手', shortTag: '铁壁', desc: '每波开局获得 90 点护盾，且每回合开始额外 +15 护盾。', fx: { extraStartShield: 90, roundStartShield: 15 } },
-    { id: 'gen_extra_discard',   kind: 'general', name: '神速整备', shortTag: '整备', desc: '每波换牌次数 +1，且每次出牌后额外多抽 1 张手牌。', fx: { extraDiscards: 1, extraDrawPerPlay: 1 } },
-    { id: 'gen_hand_plus1',      kind: 'general', name: '广袖蓄锋', shortTag: '蓄锋', desc: '手牌上限 +1，且每波首手全队攻击 +30。', fx: { handLimitBonus: 1, firstHandFlatAtk: 30 } },
-    { id: 'gen_wave_bounty',     kind: 'general', name: '战利倍增', shortTag: '赏金', desc: '立刻获得 +5G，且此后每波过关赏金 +1G。', fx: { immediateGold: 5, rewardDeltaBonus: 1 } },
-    { id: 'gen_max_hp_heal',     kind: 'general', name: '坚韧生机', shortTag: '生机', desc: '小队血量上限 +45 并立刻回满，过波休整多回 20%，且全队终伤 +12%。', fx: { maxHpBonus: 45, immediateHeal: 999, extraRestHealPct: 0.20, teamDmgPct: 0.12 } },
-    { id: 'gen_boss_vuln_open',  kind: 'general', name: '破甲先声', shortTag: '破甲', desc: '每波前 4 回合使敌人陷入【易伤】（受伤害 ×1.4），且首手全队攻击 +30。', fx: { startBossVuln: true, bossVulnRounds: 4, firstHandFlatAtk: 30 } }
+    // 体系重做：Ⅱ 阶通用进化 = 一条主循环规则、只做一件事（docs/设计-第二层与通用进化.md 4.3）；Ⅲ 阶通用改接第 2 层（阶段 5）
+    { id: 'gen_hand_plus1',      kind: 'general', name: '广袖', shortTag: '广袖', desc: '手牌上限 +1。', fx: { handLimitBonus: 1 } },
+    { id: 'gen_extra_discard',   kind: 'general', name: '神速', shortTag: '神速', desc: '每场换牌次数 +1。', fx: { extraDiscards: 1 } },
+    { id: 'gen_all_slots_lv1',   kind: 'general', name: '全阵', shortTag: '全阵', desc: '2 号与 3 号战位立刻各 +1 级。', fx: { immediateSlotsUp: { slot2: 1, slot3: 1 } } },
+    { id: 'gen_full_squad_mult', kind: 'general', name: '三军齐发', shortTag: '齐发', desc: '派满 3 名队员出战时，全队 +30%。', fx: { fullSquadPct: 0.3 } },
+    { id: 'gen_few_squad',       kind: 'general', name: '孤军', shortTag: '孤军', desc: '只派 1–2 名队员出战时，全队 +30%。', fx: { fewSquadPct: 0.3 } },
+    { id: 'gen_start_shield',    kind: 'general', name: '铁壁', shortTag: '铁壁', desc: '每场开局获得 90 护盾。', fx: { extraStartShield: 90 } },
+    { id: 'gen_boss_vuln_open',  kind: 'general', name: '破甲', shortTag: '破甲', desc: '每场前 3 回合，Boss 处于易伤。', fx: { startBossVuln: true, bossVulnRounds: 3 } },
+    { id: 'gen_max_hp_heal',     kind: 'general', name: '坚韧', shortTag: '坚韧', desc: '小队血量上限 +45，并立刻回满。', fx: { maxHpBonus: 45, immediateHeal: 999 } },
+    { id: 'gen_wave_bounty',     kind: 'general', name: '战利', shortTag: '战利', desc: '此后每场胜利赏金 +1G。', fx: { rewardDeltaBonus: 1 } }
   ];
 
   function pickHeroEvolutionOptions(heroId, stage, pickedIds = []) {
@@ -645,6 +647,8 @@
       if (f.echoSlot2Mult) fx.echoSlot2Mult = Math.max(fx.echoSlot2Mult || 1, f.echoSlot2Mult);
       if (f.firstHandSlot3TriggersSlot1) fx.firstHandSlot3TriggersSlot1 = true;
       if (f.fullSquadMult) fx.fullSquadMult = Math.max(fx.fullSquadMult || 1, f.fullSquadMult);
+      if (f.fullSquadPct) fx.fullSquadPct = (fx.fullSquadPct || 0) + f.fullSquadPct;
+      if (f.fewSquadPct) fx.fewSquadPct = (fx.fewSquadPct || 0) + f.fewSquadPct;
       if (f.extraRestHealPct) fx.extraRestHealPct = (fx.extraRestHealPct || 0) + f.extraRestHealPct;
       if (f.startBossVuln) { fx.startBossVuln = true; fx.bossVulnRounds = Math.max(fx.bossVulnRounds || 1, f.bossVulnRounds || 1); }
       if (f.burstExtraCharges) h.burstPerWave = (h.burstPerWave || 1) + f.burstExtraCharges;

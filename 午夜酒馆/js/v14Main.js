@@ -3898,6 +3898,7 @@
             b.slots = b.slots.map((s) => (s && pickedUids.has(s.uid) ? null : s));
             b.exhaustPile.push(...moved);
             this.drawToHandSize({ noReshuffle: true });
+            if ((b.drawPile || []).length === 0) b.roundClimax = 1; // 洗牌高潮：换牌把抽牌堆换空
             if (L) L.onDiscard(this.run, b, moved, { pure: true, isAdFilter: true });
             this.pureFilterMode = false;
             this.discardPicks.clear();
@@ -3960,6 +3961,7 @@
           // 离场区：换牌弃掉的牌（含被改成退场的）一律进离场区，到下一次洗牌回来
           b.exhaustPile.push(...discarded);
           this.drawToHandSize({ noReshuffle: true });
+          if ((b.drawPile || []).length === 0) b.roundClimax = 1; // 洗牌高潮：换牌把抽牌堆换空
           if (b.extraDrawPending > 0) {
             const lim0 = b.handLimit;
             b.handLimit = Math.max(lim0, b.hand.length) + b.extraDrawPending;
