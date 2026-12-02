@@ -138,6 +138,7 @@ class SimRun {
       isOutpost: stg === 'outpost',
       round: 1,
       maxRounds: bossCfg.maxRounds || D.MAX_ROUNDS,
+      baseMaxRounds: bossCfg.maxRounds || D.MAX_ROUNDS,
       handLimit: baseHandLimit,
       bossCfg,
       heroPassive: hero,
@@ -327,7 +328,7 @@ class SimRun {
       const baseReward = Math.max(1, b.bossCfg.reward + (this.run.hero.rewardDelta || 0));
       const maxInt = (this.run.hero.maxInterest || 5) + (this.hasContract('c_compound_ledger') ? 2 : 0);
       const interest = Math.min(maxInt, Math.floor(this.run.gold / 5));
-      const roundBonus = Math.max(0, b.maxRounds - b.round);
+      const roundBonus = Math.max(0, (b.baseMaxRounds || b.maxRounds) - b.round);
       const totalEarn = baseReward + interest + roundBonus + fxWaveGold;
       this.run.gold += totalEarn;
       // 前哨战不回血；首领战回 30%（+进化加成）

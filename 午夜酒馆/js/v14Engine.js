@@ -118,14 +118,26 @@
         st.bossFrost = (st.bossFrost || 0) + n;
         FX().fire(bv, '叠冰', { stacks: n });
         pushEv(bv, { type: 'toast', text: `❄ Boss 冰霜 +${n}（共 ${st.bossFrost} 层）` });
-        if (st.bossFrost >= freezeAt(st) && !st.bossFrozen) {
-          st.bossFrozen = true;
-          pushEv(bv, { type: 'ach_trigger', id: 'ach_freeze_boss' });
-          const brokeCharge = Boolean(st.bossCharging);
-          if (brokeCharge) st.bossCharging = false;
-          pushEv(bv, { type: 'freeze', brokeCharge });
-          FX().fire(bv, '冻结', {});
-        }
+        // 体系重做（极寒第三版）：叠冰到阈值不再自动冻结，冻结由冻结卡主动执行（freezeBoss）
+      },
+      // 主动冻结（冰封时间，docs/设计-流派重写-极寒.md 1.3b 节）：
+      // 消耗 阈值 × costRatio 层冰霜；Boss 跳过本回合行动、打断蓄力；本回合不计入狂暴倒计时；冰封持续到下一手结束。
+      frostReady(costRatio = 1) { return !st.bossFrozen && (st.bossFrost || 0) >= Math.max(1, Math.ceil(freezeAt(st) * (costRatio > 0 ? costRatio : 1))); },
+      freezeBoss(costRatio = 1) {
+        if (st.bossFrozen || !(st.bossHp > 0)) return false;
+        const need = Math.max(1, Math.ceil(freezeAt(st) * (costRatio > 0 ? costRatio : 1)));
+        if ((st.bossFrost || 0) < need) return false;
+        st.bossFrost -= need;
+        st.bossFrozen = true;
+        st.frozenSkip = true;
+        st.waveFreezeCount = (st.waveFreezeCount || 0) + 1;
+        st.maxRounds = (st.maxRounds || 4) + 1;
+        pushEv(bv, { type: 'ach_trigger', id: 'ach_freeze_boss' });
+        const brokeCharge = Boolean(st.bossCharging);
+        if (brokeCharge) st.bossCharging = false;
+        pushEv(bv, { type: 'freeze', brokeCharge, timeFrozen: true, nextAt: freezeAt(st) });
+        FX().fire(bv, '冻结', {});
+        return true;
       },
       hpLoss(n) {
         if (n > 0) FX().fire(bv, '掉血', { lost: n });
@@ -507,7 +519,7 @@
     let statusMultLabel = null;
     if (state.bossStunned) { sk.mult *= 1.5; statusMultLabel = '眩晕×1.5'; }
     else if (state.bossVuln) { sk.mult *= 1.4; statusMultLabel = '易伤×1.4'; }
-    if (state.bossFrozen) { sk.mult *= 1.3; statusMultLabel = statusMultLabel ? `${statusMultLabel} 冻结×1.3` : '冻结×1.3'; }
+    // 冰封时间：冻结期间不再有全局 ×1.3（进攻收益交给「攻击冻结的 Boss」类卡）
 
     let finalDmg = Math.max(1, Math.round(sk.dmg * sk.mult * (1 + (sk.pct || 0))));
     // 灵巧：每回合第一段攻击落空；铁皮：每段减伤
@@ -989,7 +1001,13 @@
     const events = [];
     const bv = makeBV(state, slots, remainingHand, roster, events, false);
 
-    const frozenSkip = state.bossHp > 0 && Boolean(state.bossFrozen);
+    // 冰封时间：冻结那一回合 Boss 跳过行动；冰封持续到玩家下一手结束，Boss 下一次行动前解冻
+    if (state.bossFrozen && !state.frozenSkip) {
+      state.bossFrozen = false;
+      events.push({ type: 'shatter', nextAt: freezeAt(state) });
+    }
+    const frozenSkip = state.bossHp > 0 && Boolean(state.bossFrozen) && Boolean(state.frozenSkip);
+    state.frozenSkip = false;
     if (frozenSkip && intent) events.push({ type: 'frozen_skip', skillName: intent.skillName || '行动' });
     if (state.bossHp > 0 && !state.bossStunned && !frozenSkip && intent) {
       let incoming = intent.dmg || 0;
@@ -1073,13 +1091,8 @@
       if (pFloor && state.bossPoison > 0) state.bossPoison = Math.max(state.bossPoison, pFloor);
     }
 
-    // 回合末冰霜：冻结的回合结束时碎冰（冰霜清零、解冻，本场冻结次数 +1，下次阈值 +5）；否则按保留率衰减
-    if (state.bossFrozen) {
-      state.bossFrozen = false;
-      state.bossFrost = 0;
-      state.waveFreezeCount = (state.waveFreezeCount || 0) + 1;
-      events.push({ type: 'shatter', nextAt: freezeAt(state) });
-    } else if ((state.bossFrost || 0) > 0) {
+    // 回合末冰霜：按保留率衰减（冻结只消耗阈值层数，多出来的冰霜留着；解冻在 Boss 下一次行动前）
+    if ((state.bossFrost || 0) > 0) {
       const keep = FX().queryMod(bv, '冰保留');
       state.bossFrost = keep > 0 ? Math.floor(state.bossFrost * Math.min(1, keep)) : 0;
     }

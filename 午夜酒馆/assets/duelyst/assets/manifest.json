@@ -4820,6 +4820,33 @@
           "anchorY": 115
         }
       }
+    },
+    "f6_seismicelemental": {
+      "name": "Seismic Elemental",
+      "grade": 3,
+      "group": "f6",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f6_seismicelemental_idle.png",
+          "width": 57,
+          "height": 62,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 29,
+          "anchorY": 62
+        },
+        "attack": {
+          "path": "assets/units/f6_seismicelemental_attack.png",
+          "width": 90,
+          "height": 62,
+          "count": 36,
+          "ms": 100,
+          "cols": 36,
+          "anchorX": 45,
+          "anchorY": 62
+        }
+      }
     }
   },
   "effects": {

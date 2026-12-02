@@ -12409,5 +12409,8 @@ button, input, select, textarea, optgroup, option {
 #bt-boss-name .bt-boss-trait { font-style: normal; font-size: 0.72em; margin-left: 6px; padding: 0 4px; color: var(--tc, #fff); box-shadow: inset 0 0 0 1px var(--tc, #fff); background: rgba(0, 0, 0, 0.45); vertical-align: middle; }
 #bt-boss-name .bt-boss-trait.is-on { background: rgba(255, 102, 125, 0.35); }
 .v14-card.is-disarmed > :not(.v14-disarm-tag) { filter: grayscale(0.9) brightness(0.6); }
+.v14-card .v14-fortune-tag { position: absolute; right: 4px; top: 4px; padding: 1px 5px; font-size: 12px; color: #2a1a00; background: linear-gradient(180deg, #ffe89e, #e0a93a); box-shadow: 0 0 0 1px #6b4a12, 0 2px 4px rgba(0,0,0,0.6); border-radius: 3px; pointer-events: none; z-index: 5; }
+.v14-card .v14-fortune-tag.f5, .v14-card .v14-fortune-tag.f6 { background: linear-gradient(180deg, #fff6c8, #ffc94a); box-shadow: 0 0 0 1px #8a5a00, 0 0 8px rgba(255, 210, 90, 0.8); }
+.v14-card .v14-fortune-tag.f1, .v14-card .v14-fortune-tag.f2 { background: linear-gradient(180deg, #c9c4d6, #8d86a3); color: #1a1626; }
 .v14-card .v14-disarm-tag { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) rotate(-12deg); padding: 1px 6px; white-space: nowrap; filter: none; font-size: 13px; color: #fff; background: rgba(120, 20, 40, 0.9); box-shadow: 0 0 0 1px #ff9aa8; pointer-events: none; z-index: 5; }
 .v14-card.is-curse { filter: hue-rotate(220deg) saturate(0.6); }

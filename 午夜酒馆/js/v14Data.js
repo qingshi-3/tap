@@ -190,9 +190,9 @@
       desc: '6 选 1 招募队员加入牌组（更多选项，更易凑齐核心）。'
     },
     {
-      id: 'pack_inscription', kind: 'inscription', size: 'normal', name: '普通铭文匣', subtitle: '2选1 强化铭文', cost: 4, count: 2,
+      id: 'pack_inscription', kind: 'inscription', size: 'normal', name: '普通铭文匣', subtitle: '3选1 强化铭文', cost: 4, count: 3,
       icon: 'icon-0d75e9fcb8c79b6b313ec227', accent: '#df7dff', glow: '#a93dff', burstVfx: 'fx_f4_shadownova',
-      desc: '2 选 1 铭文强化小队：为队员刻录【兵纹】、【魂印】或施展【秘卷】。'
+      desc: '3 选 1 铭文强化小队：为队员刻录【兵纹】、【魂印】或施展【秘卷】。'
     },
     {
       id: 'pack_inscription_big', kind: 'inscription', size: 'big', name: '大铭文匣', subtitle: '4选1 保底高阶', cost: 6, count: 4,
@@ -847,40 +847,53 @@
     return true;
   }
 
+  // 铭文出现规则（体系重做，docs/设计-铭文重写.md 第 8 节）：
+  // - 每个选项先按类别抽（兵纹 40 / 魂印 35 / 秘卷 25），再在类别里按档位抽
+  // - 每个铭文匣最多 1 张秘卷；删牌类（驱逐、传功、遣散）权重低，牌组 ≤ 9 张时不出
+  const INSCRIPTION_SLOT_WEIGHTS = { weapon: 40, soul: 35, scroll: 25 };
+  const REMOVAL_SCROLLS = ['sc_banish', 'sc_inherit', 'sc_dismiss'];
   function rollInscriptionPackIds(roster = [], activeThemes = [], count = 2, isBig = false, excludeIds = []) {
     const used = new Set(excludeIds || []);
-    const legal = INSCRIPTIONS.filter((ins) => !used.has(ins.id) && isInscriptionUsable(ins, roster, activeThemes));
+    const deckSize = Array.isArray(roster) ? roster.length : 0;
+    const legal = INSCRIPTIONS.filter((ins) => !used.has(ins.id) && isInscriptionUsable(ins, roster, activeThemes)
+      && !(REMOVAL_SCROLLS.includes(ins.id) && deckSize <= MIN_DECK + 1));
     const picked = [];
+    let scrolls = (excludeIds || []).filter((id) => { const x = getInscription(id); return x && x.slot === 'scroll'; }).length;
+    const weightOf = (x, weightMap) => (weightMap[x.tier] || 10) * (REMOVAL_SCROLLS.includes(x.id) ? 0.4 : 1);
     const pickWeighted = (pool, weightMap) => {
-      const avail = pool.filter((x) => !used.has(x.id));
+      const avail = pool.filter((x) => !used.has(x.id) && !(x.slot === 'scroll' && scrolls >= 1));
       if (!avail.length) return null;
-      const total = avail.reduce((s, x) => s + (weightMap[x.tier] || 10), 0);
+      const total = avail.reduce((t, x) => t + weightOf(x, weightMap), 0);
       let r = Math.random() * total;
       for (const item of avail) {
-        r -= (weightMap[item.tier] || 10);
+        r -= weightOf(item, weightMap);
         if (r <= 0) return item;
       }
       return avail[0];
     };
+    const take = (item) => { used.add(item.id); picked.push(item.id); if (item.slot === 'scroll') scrolls += 1; };
     if (isBig && count > 0) {
       const highPool = legal.filter((x) => x.tier === 'S' || x.tier === 'SSS');
       const first = pickWeighted(highPool.length ? highPool : legal, INSCRIPTION_BIG_FIRST_WEIGHTS);
-      if (first) {
-        used.add(first.id);
-        picked.push(first.id);
-      }
+      if (first) take(first);
     }
     while (picked.length < count) {
-      const next = pickWeighted(legal, INSCRIPTION_TIER_WEIGHTS);
+      const slots = Object.keys(INSCRIPTION_SLOT_WEIGHTS).filter((sl) => legal.some((x) => x.slot === sl && !used.has(x.id)) && !(sl === 'scroll' && scrolls >= 1));
+      if (!slots.length) break;
+      const tot = slots.reduce((t, sl) => t + INSCRIPTION_SLOT_WEIGHTS[sl], 0);
+      let r = Math.random() * tot;
+      let slot = slots[0];
+      for (const sl of slots) { r -= INSCRIPTION_SLOT_WEIGHTS[sl]; if (r <= 0) { slot = sl; break; } }
+      const next = pickWeighted(legal.filter((x) => x.slot === slot), INSCRIPTION_TIER_WEIGHTS);
       if (!next) break;
-      used.add(next.id);
-      picked.push(next.id);
+      take(next);
     }
     return picked;
   }
 
+  // 招募自带铭文只带兵纹（魂印决定「这张卡加入哪个玩法」，由玩家自己选；docs/设计-铭文重写.md 8.3）
   function rollRandomEquipInscription(allowFragile = false) {
-    const pool = INSCRIPTIONS.filter((x) => (x.slot === 'weapon' || x.slot === 'soul') && (allowFragile || x.id !== 'w_glass'));
+    const pool = INSCRIPTIONS.filter((x) => x.slot === 'weapon' && (allowFragile || x.id !== 'w_glass'));
     const weights = { B: 40, A: 42, S: 15, SSS: 3 };
     const total = pool.reduce((s, x) => s + (weights[x.tier] || 10), 0);
     let r = Math.random() * total;
@@ -1089,9 +1102,39 @@
     return SHOP_HEROES.filter((h) => allowed.has(h.theme));
   }
 
-  function getActiveRelics(activeThemes = ['discard', 'shield', 'poison']) {
+  // 秘宝池（体系重做）：
+  // - 双流派秘宝：theme 写成「a+b」，两个流派都选了才出现（docs/设计-体系框架.md 6.4 节）
+  // - 第 2 层秘宝：requiresCat 写类别，传入 run 时只给「拥有至少 2 件该类别东西」的人（docs/设计-第二层与通用进化.md 2.2 节）
+  function relicThemeAllowed(theme, allowed) {
+    if (!theme) return false;
+    if (theme.includes('+')) return theme.split('+').every((t) => allowed.has(t.trim()));
+    return allowed.has(theme);
+  }
+  function getActiveRelics(activeThemes = ['discard', 'shield', 'poison'], run = null) {
     const allowed = new Set(['core', ...activeThemes]);
-    return RELICS.filter((r) => allowed.has(r.theme));
+    return RELICS.filter((r) => relicThemeAllowed(r.theme, allowed)
+      && (!run || !r.requiresCat || countCategory(r.requiresCat, run.roster || [], run.relics || []) >= 2));
+  }
+
+  // 第 2 层类别计数：单位 / 秘宝的效果里，时机属于该类别（TRIGGERS[x].cat），或动作属于该类别
+  const CATEGORY_ACTIONS = {
+    'Boss负面': ['挂毒', '叠冰', '易伤', '冻结'],
+    '护盾': ['护盾'],
+    '自扣血': ['扣血'],
+    '判定': ['抛币', '掷骰', '连抛', '掷运势'],
+    '额外出手': ['再动', '额外出手', '首击后追打', '手末追打', '召灵']
+  };
+  function countCategory(cat, roster = [], relics = []) {
+    const FXM = window.MT && window.MT.V14_FX;
+    if (cat === '铭文') return (roster || []).reduce((n, h) => n + (h && h.weaponRune ? 1 : 0) + (h && h.soulSeal ? 1 : 0), 0);
+    if (!FXM || !FXM.effectsOf) return 0;
+    const acts = CATEGORY_ACTIONS[cat] || [];
+    let n = 0;
+    for (const x of [...(roster || []), ...(relics || [])]) {
+      const effs = FXM.effectsOf(x) || [];
+      if (effs.some((e) => (FXM.TRIGGERS[e.trigger] && FXM.TRIGGERS[e.trigger].cat === cat) || acts.includes(e.action))) n += 1;
+    }
+    return n;
   }
 
   window.MT.V14_DATA = {
@@ -1175,6 +1218,7 @@
     refreshHeroFromTpl,
     weightedPick,
     getActiveShopHeroes,
-    getActiveRelics
+    getActiveRelics,
+    countCategory
   };
 })();

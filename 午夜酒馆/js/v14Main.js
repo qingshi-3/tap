@@ -3441,6 +3441,7 @@
         isOutpost: stg === 'outpost',
         round: 1,
         maxRounds: bossCfg.maxRounds || D.MAX_ROUNDS,
+        baseMaxRounds: bossCfg.maxRounds || D.MAX_ROUNDS, // 冰封时间会让 maxRounds +1，速胜奖励按原始上限算
         handLimit: baseHandLimit,
         bossCfg,
         heroPassive: hero,
@@ -3629,6 +3630,11 @@
     // - 抽牌堆空时，把弃牌堆和离场区一起洗回（离场区的牌「到下一次洗牌回来」）；临时卡离场后直接消失。
     // - opts.noReshuffle：换牌时补牌不能触发洗牌，抽牌堆空了就补不上，这一手手牌少于上限。
     // 返回本次新抽到的牌（给「被抽到时」时机用）。
+    // 卡上有「掷运势」才显示运势角标
+    _hasFortune(h) {
+      try { return (window.MT.V14_FX.effectsOf(h) || []).some((e) => e.action === '掷运势'); } catch (e) { return false; }
+    }
+
     drawToHandSize(opts = {}) {
       const b = this.battle;
       const lim = b.handLimit || D.HAND_SIZE;
@@ -4704,7 +4710,7 @@
         const baseReward = Math.max(1, b.bossCfg.reward + (this.run.hero.rewardDelta || 0));
         const maxInt = (this.run.hero.maxInterest || 5) + (this.hasContract('c_compound_ledger') ? 2 : 0);
         const interest = Math.min(maxInt, Math.floor(this.run.gold / 5));
-        const roundBonus = Math.max(0, b.maxRounds - b.round);
+        const roundBonus = Math.max(0, (b.baseMaxRounds || b.maxRounds) - b.round);
         const totalEarn = baseReward + interest + roundBonus + fxWaveGold;
         this.run.gold += totalEarn;
         if (L) L.onWaveEnd(this.run, b, 'win', { base: baseReward, interest, roundBonus, fxWaveGold, total: totalEarn, stage: b.stage || 'boss' });
@@ -5477,6 +5483,7 @@
           <div class="v14-card v14-card-tier-${h.tier} ${inSlot ? 'in-slot' : ''} ${isPick ? 'discard-pick' : ''} ${isCappedOut ? 'pick-capped' : ''} ${isSelected ? 'selected-card' : ''} ${isSwapHidden ? 'swap-fx-hidden' : ''} ${b.disarmedUid === h.uid ? 'is-disarmed' : ''} ${h.isCurse ? 'is-curse' : ''}" data-uid="${h.uid}" style="--fan-rot:${fanRot}deg;--fan-y:${fanY}px;--card-glow:${theme.bg};z-index:${10 + idx}">
             ${this._unitCardInner(h, leftmostBadge)}
             ${b.disarmedUid === h.uid ? '<span class="v14-disarm-tag">缴械</span>' : ''}
+            ${h.fortune && this._hasFortune(h) ? `<span class="v14-fortune-tag f${h.fortune}">运势 ${h.fortune}</span>` : ''}
           </div>
         `;
       }).join('');
@@ -5942,7 +5949,7 @@
       if ((b.bossPoison || 0) > 0) statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#7ef28a;border-color:#7ef28a88">中毒 ${b.bossPoison}</span><span>回合结束受到层数对应毒伤后减半</span></div>`);
       if ((b.bossFrost || 0) > 0 || b.bossFrozen) {
         const need = E.freezeAt ? E.freezeAt(b) : ((cfg.traits || []).includes('icy') ? 13 : 10);
-        statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#9ef2ff;border-color:#9ef2ff88">${b.bossFrozen ? '冻结' : `冰霜 ${b.bossFrost}/${need}`}</span><span>${b.bossFrozen ? '已冻结，跳过本回合行动' : `叠满 ${need} 层立即冻结并打断行动`}</span></div>`);
+        statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#9ef2ff;border-color:#9ef2ff88">${b.bossFrozen ? '冻结' : `冰霜 ${b.bossFrost}/${need}`}</span><span>${b.bossFrozen ? '冰封中：本回合跳过行动、不计入狂暴倒计时，冰封持续到下一手结束' : `冰霜达到 ${need} 层后，冻结卡可以消耗冰霜冻结 Boss（冰封时间）`}</span></div>`);
       }
 
       const extraHtml = (traitNotes.length || statusNotes.length)
@@ -6459,7 +6466,7 @@
     }
 
     _rollSingleGoodsOffer(usedRelicIds, usedSlotIds, forceRelic = false, guaranteeHigh = false) {
-      const pool = D.getActiveRelics(this.run.activeThemes);
+      const pool = D.getActiveRelics(this.run.activeThemes, this.run);
       const availSlots = (D.SLOT_UPGRADES || []).filter((u) => !usedSlotIds.has(u.id));
       const wantSlot = !forceRelic && !guaranteeHigh && availSlots.length > 0 && Math.random() < 0.30;
       if (wantSlot) {

@@ -198,6 +198,7 @@
     victim_atk: '[退场 / 自身退场] 退场队员的攻击',
     bad_luck: '本场厄运层数（每次奇运判定输了 +1，满阈值下一次必中并清零）',
     is_outpost: '本场是前哨战=1（首领战=0）',
+    fortune: '拥有者本回合的运势 1~6（掷运势后才有）', fight_strikes: '本场已出手段数（连段计数）', frost_ready: 'Boss 冰霜达到冻结阈值=1',
     dmg: '[受击] Boss 原始伤害', blocked: '[受击] 护盾挡下的伤害', lost: '[受击/掉血] 实际掉血',
     dealt: '[命中] 本次造成的伤害', spend: '[商店花费] 金额', stacks: '[获得护盾/施毒/叠冰] 数量', tick: '[毒结算] 实际扣血',
     cards: '[换牌] 本次弃牌数', win: '[抛币/掷骰之后] 是否正面 1/0', roll: '[掷骰之后] 点数 1~6',
@@ -208,10 +209,11 @@
   const MODS = {
     '护盾保留': { mode: 'max', def: 0, desc: '回合结束保留护盾的比例（0~1）' },
     '毒保留':   { mode: 'max', def: 0.6, desc: '回合末剧毒结算后保留的比例（默认 0.6）' },
-    '冰保留':   { mode: 'max', def: 0.5, desc: '回合结束保留冰霜的比例（默认 0.5）' },
+    '冰保留':   { mode: 'max', def: 0.8, desc: '回合结束保留冰霜的比例（默认 0.8；体系重做：让「攒着冰霜」可行）' },
     '单层毒伤': { mode: 'add', def: 0, desc: '每层剧毒额外伤害（基础 10）' },
     '毒伤倍率': { mode: 'mult', def: 1, desc: '回合末毒伤与毒爆的倍率' },
     '幸运概率': { mode: 'add', def: 0, desc: '抛币正面概率加成（基础 0.5，上限 0.9）；掷骰 ≥0.25 时取两次较高' },
+    '运势加成': { mode: 'add', def: 0, desc: '掷运势的结果 +数值（最高 6；敌人特性「阴天」用负数）' },
     '换牌触发': { mode: 'add', def: 0, desc: '弃牌触发的效果额外再触发几次' },
     '厄运阈值': { mode: 'add', def: 0, desc: '厄运满多少层必中：3 + 本修正（最低 1）' },
     '开局厄运': { mode: 'add', def: 0, desc: '每场开局的厄运层数' },
@@ -363,6 +365,9 @@
         case 'hp': return st.squadHp || 0;
         case 'max_hp': return st.squadMaxHp || 0;
         case 'hp_pct': return st.squadMaxHp ? (st.squadHp || 0) / st.squadMaxHp : 0;
+        case 'fortune': return owner && owner.ref ? (owner.ref.fortune || 0) : 0;
+        case 'fight_strikes': return st.fightStrikes || 0;
+        case 'frost_ready': return bv.api && bv.api.frostReady ? (bv.api.frostReady() ? 1 : 0) : 0;
         case 'lost_pct': return st.squadMaxHp ? Math.max(0, Math.round(((st.squadMaxHp - st.squadHp) / st.squadMaxHp) * 100)) : 0;
         case 'gold': return st.gold || 0;
         case 'round': return st.round || 0;
@@ -455,6 +460,10 @@
     '护盾': { desc: '小队获得护盾', run(bv, o, v) { const n = Math.round(v); bv.api.addShield(n, ownerName(o)); return n; } },
     '挂毒': { desc: '给 Boss 挂剧毒', run(bv, o, v) { const n = Math.round(v); bv.api.addPoison(n); return n; } },
     '叠冰': { desc: '给 Boss 挂冰霜', run(bv, o, v) { const n = Math.round(v); bv.api.addFrost(n); return n; } },
+    '冻结': { desc: '主动冻结（冰封时间）：冰霜达到阈值 × 数值（默认 1）时，消耗这么多层冻结 Boss，返回 1；不够返回 0（下一行可用 last==0 改为叠冰）', run(bv, o, v) {
+      if (!bv.api.freezeBoss) return 0;
+      return bv.api.freezeBoss(v > 0 ? v : 1) ? 1 : 0;
+    } },
     '易伤': { desc: '给 Boss 挂易伤（本回合，伤害 ×1.4）', run(bv) {
       const st = bv.state; if (!st.bossVuln) { st.bossVuln = true; pushEv(bv, { type: 'boss_vuln' }); } return 1;
     } },
@@ -601,6 +610,21 @@
       chain.roll = roll; chain.win = roll >= 5 ? 1 : 0; bv.api.gamble(roll >= 5);
       if (bv.isDryRun && bv.forecastFlags) bv.forecastFlags.gamble = true;
       return roll;
+    } },
+    // 运势（体系重做 · 奇运，docs/设计-流派重写-奇运.md）：回合开始（或被抽到时）给拥有者掷 1~6，显示在卡上，玩家看着运势决定派谁
+    '掷运势': { desc: '给拥有者掷运势 1~6（幸运概率修正 ≥0.25 时掷两次取高；参数 hold = 留在手里时不重掷、改为 +1），结果记在卡上，变量 fortune 读取', run(bv, o, v, p) {
+      if (bv.isDryRun || !o || o.kind !== 'unit' || !o.ref) return o && o.ref ? (o.ref.fortune || 0) : 0;
+      const keep = String(p || '').includes('hold') && o.ref.fortune > 0 && o.handIdx >= 0;
+      let f;
+      if (keep) f = Math.min(6, o.ref.fortune + 1);
+      else {
+        f = 1 + Math.floor(Math.random() * 6);
+        if (queryMod(bv, '幸运概率') >= 0.25) f = Math.max(f, 1 + Math.floor(Math.random() * 6));
+        if (queryMod(bv, '运势加成') > 0) f = Math.min(6, f + Math.round(queryMod(bv, '运势加成')));
+      }
+      o.ref.fortune = f;
+      pushEv(bv, { type: 'fortune', heroUid: o.ref.uid, value: f });
+      return f;
     } },
     '厄运': { desc: '厄运层数 +数值（输了以外的额外加层）', run(bv, o, v) {
       const n = Math.round(v); if (!n) return 0;

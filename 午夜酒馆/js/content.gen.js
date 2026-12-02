@@ -1,7 +1,7 @@
 // 由 tools/content.cjs 从 数据表/*.xlsx 生成，请勿手改（改表后运行 node tools/content.cjs build）
 window.MT = window.MT || {};
 window.MT.CONTENT = {
- "version": 1796229220656,
+ "version": 1796231035161,
  "units": [
   {
    "id": "st_blade",
@@ -734,8 +734,8 @@ window.MT.CONTENT = {
    "atk": 34,
    "cost": 5,
    "tag": "翻毒/养成",
-   "short": "出手挂毒 毒×1.25",
-   "desc": "出手挂 4 层毒并使 Boss 毒层 ×1.25；回合末剧毒击杀 Boss 后，挂毒永久 +2 层。",
+   "short": "开打毒×1.25 命中挂4",
+   "desc": "开打时：Boss 剧毒 ×1.25。命中后：Boss +4 层剧毒；剧毒毒死 Boss 时，本卡挂毒永久 +2 层。",
    "isBridge": false,
    "unitId": "f5_general",
    "vfx": "pfx_spore_burst",
@@ -750,7 +750,7 @@ window.MT.CONTENT = {
      "limit": ""
     },
     {
-     "trigger": "自身命中",
+     "trigger": "上阵",
      "cond": "poison>0",
      "action": "挂毒",
      "value": "ceil(poison*0.25)",
@@ -766,7 +766,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）"
+   "note": "2026-12-02 体系重做：毒层翻倍改为开打时触发（docs/设计-流派重写-剧毒.md 2.1）"
   },
   {
    "id": "t_poi_blood",
@@ -2759,6 +2759,43 @@ window.MT.CONTENT = {
    "note": "2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）"
   },
   {
+   "id": "u_frz_chisel",
+   "kind": "shop",
+   "enabled": true,
+   "theme": "frost",
+   "tier": "B",
+   "shortName": "凿冰卫",
+   "name": "极寒 B · 凿冰卫",
+   "atk": 36,
+   "cost": 4,
+   "tag": "冻结",
+   "short": "够阈值就冻结 否则+4冰",
+   "desc": "出手时：如果 Boss 冰霜达到冻结阈值，消耗阈值层数，冻结 Boss（本回合跳过行动、不计入狂暴倒计时）；否则 Boss +4 层冰霜。",
+   "isBridge": false,
+   "unitId": "f6_seismicelemental",
+   "vfx": "pfx_ice_spikes",
+   "placeholder": false,
+   "effects": [
+    {
+     "trigger": "自身出手",
+     "cond": "",
+     "action": "冻结",
+     "value": "1",
+     "param": "",
+     "limit": ""
+    },
+    {
+     "trigger": "自身出手",
+     "cond": "last==0",
+     "action": "叠冰",
+     "value": "4",
+     "param": "",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：冻结改为主动，商店里最基础的冻结卡（docs/设计-定稿卡表.md 1.1）"
+  },
+  {
    "id": "u_frz_wisp",
    "kind": "shop",
    "enabled": true,
@@ -3806,19 +3843,27 @@ window.MT.CONTENT = {
    "name": "奇运 B · 占星骰士",
    "atk": 40,
    "cost": 4,
-   "tag": "掷骰",
-   "short": "掷骰 +点数×12攻",
-   "desc": "出手掷骰，本次 + 点数×12 攻击。",
+   "tag": "运势",
+   "short": "运势×12攻",
+   "desc": "回合开始：掷出运势（1–6）。出手时：本次 + 运势 × 12 攻。",
    "isBridge": false,
    "unitId": "neutral_mercarcanelimiter",
    "vfx": "pfx_star_fall",
    "placeholder": false,
    "effects": [
     {
-     "trigger": "自身出手",
+     "trigger": "回合开始",
+     "cond": "in_hand",
+     "action": "掷运势",
+     "value": "1",
+     "param": "",
+     "limit": ""
+    },
+    {
+     "trigger": "被抽到",
      "cond": "",
-     "action": "掷骰",
-     "value": "",
+     "action": "掷运势",
+     "value": "1",
      "param": "",
      "limit": ""
     },
@@ -3826,12 +3871,12 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "",
      "action": "加攻",
-     "value": "roll*12",
+     "value": "fortune*12",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 体系重做：重做为运势卡（docs/设计-定稿卡表.md 9.1）"
   },
   {
    "id": "u_dic_highroller",
