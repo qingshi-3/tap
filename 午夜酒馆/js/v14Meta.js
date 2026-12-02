@@ -8,15 +8,17 @@
 
   const HEROES_META = [
     { id: 'hero_01', code: '01', codename: 'CRIMSON BLADE', group: '主力主将', accent: '#ffd966', accent2: '#ff5c8a', uiAccent: '#b8323f', portrait: './assets/heroes/hero_01.webp?v=252', cutout: './assets/heroes/cutout/hero_01.webp?v=278', slicePos: '50% 20%', artScale: 0.98, artY: -30, avatarPos: '50% 22%', title: '绯红之刃', name: '露西娅', cost: 0,  unitId: 'f1_spellbladeadept', skillType: '被动', skillName: '剑舞连段', desc: '每 3 次出手，露西娅亲自冲上场追斩一刀：伤害 = 剑势（每一段出手把实际伤害的 30% 存进剑里）；同一手里第 2 刀 ×1.5、第 3 刀 ×2，依次递增。', baseFx: { bladeDance: true, bladePct: 0.3, bladeEvery: 3, bladeEscStep: 0.5 } },
-    { id: 'hero_02', code: '02', codename: 'AEGIS MAIDEN',  group: '主力主将', accent: '#6be5ff', accent2: '#3a88ff', uiAccent: '#5fb6d6', portrait: './assets/heroes/hero_02.webp?v=263', cutout: './assets/heroes/cutout/hero_02.webp?v=281', slicePos: '50% 22%', artScale: 0.99, artY: -34, avatarPos: '50% 22%', title: '霜晶壁垒', name: '克莱尔', cost: 12, unitId: 'f1_3rdgeneral',      skillType: '被动', skillName: '圣盾庇护', desc: '每场开局 +15 护盾，小队血量上限 +15。', startShield: 15, maxHpBonus: 15 },
-    { id: 'hero_03', code: '03', codename: 'PHANTOM DEAL',  group: '主力主将', accent: '#4ef0c4', accent2: '#38a6e8', uiAccent: '#2f8a64', portrait: './assets/heroes/hero_03.webp?v=263', cutout: './assets/heroes/cutout/hero_03.webp?v=281', slicePos: '50% 22%', artScale: 0.98, artY: -34, avatarPos: '50% 24%', title: '诡影牌师', name: '莱拉',   cost: 20, unitId: 'f2_altgeneral',      skillType: '被动', skillName: '灵手洗牌', desc: '每场换牌次数 +1。', extraDiscards: 1 },
-    { id: 'hero_05', code: '04', codename: 'LONE ECLIPSE',  group: '主力主将', accent: '#ff7a52', accent2: '#ffd24c', uiAccent: '#d0782a', portrait: './assets/heroes/hero_05.webp?v=252', cutout: './assets/heroes/cutout/hero_05.webp?v=278', slicePos: '52% 20%', artScale: 0.98, artY: -18, avatarPos: '55% 26%', title: '孤狼日蚀', name: '琳恩',   cost: 28, unitId: 'f5_rancour',         skillType: '被动', skillName: '孤锋掠影', desc: '每空 1 个出战位：全队伤害 ×1.05，手牌最高攻队员从场下追打 1 次。', emptySlotExtraMult: 1.05, emptySlotHandStrikes: 1 },
-    { id: 'hero_07', code: '05', codename: 'VENOM ROSE',    group: '主力主将', accent: '#7ef28a', accent2: '#a855f0', uiAccent: '#7a4fc2', portrait: './assets/heroes/hero_07.jpg?v=262',  cutout: './assets/heroes/cutout/hero_07.webp?v=280', slicePos: '50% 24%', artScale: 0.99, artY: -44, avatarPos: '52% 24%', title: '暗夜蔷薇', name: '薇洛',   cost: 36, unitId: 'f4_blacksolus',      skillType: '被动', skillName: '蔷薇毒雾', desc: '每场开局给敌人施加 12 层【剧毒】；回合末 Boss 剧毒不低于 10 层。', startBossPoison: 12, baseFx: { poisonFloor: 10 } },
-    { id: 'hero_08', code: '06', codename: 'RUNE WEAVER',   group: '主力主将', accent: '#c97dff', accent2: '#ff7aa8', uiAccent: '#9b7fd4', portrait: './assets/heroes/hero_08.webp?v=264', cutout: './assets/heroes/cutout/hero_08.webp?v=282', slicePos: '50% 24%', artScale: 0.95, artY: -4,  avatarPos: '50% 26%', title: '星纹织者', name: '塞拉',   cost: 48, unitId: 'f3_grandmasternoshrak',skillType: '被动', skillName: '织纹附魔', desc: '铭文匣便宜 1G；招募包队员 40% 概率自带铭文。', inscriptionDiscount: 1, bonusHeroInscripRate: 0.40 },
-    { id: 'hero_09', code: '07', codename: 'VAULT KEEPER',  group: '主力主将', accent: '#ffe066', accent2: '#6be5ff', uiAccent: '#2f7fb8', portrait: './assets/heroes/hero_09.webp?v=263', cutout: './assets/heroes/cutout/hero_09.webp?v=281', slicePos: '50% 22%', artScale: 0.94, artY: 2,   avatarPos: '50% 24%', title: '星穹司库', name: '艾达',   cost: 60, unitId: 'f1_altgeneral',      skillType: '被动', skillName: '秘库典藏', desc: '初始秘宝槽 +1（共 6 槽）；首领战后商店的首件秘宝便宜 2G。', extraRelicSlots: 1, firstRelicDiscount: 2, firstRelicBossShopOnly: true },
-    { id: 'hero_10', code: '08', codename: 'ABYSS CROWN',   group: '主力主将', accent: '#ff5286', accent2: '#c97dff', uiAccent: '#8e2f5a', portrait: './assets/heroes/hero_10.webp?v=252', cutout: './assets/heroes/cutout/hero_10.webp?v=278', slicePos: '50% 20%', artScale: 0.99, artY: -30, avatarPos: '52% 24%', title: '深渊王冠', name: '卡米拉', cost: 72, unitId: 'f4_reaperninemoons', skillType: '被动', skillName: '深渊献礼', desc: '开局获得 1 件随机 S/SSS 秘宝，且开局额外 +3G（自带 9G）。', startHighRelic: true, startGold: 9 },
-    { id: 'hero_04', code: '09', codename: 'GILDED QUEEN',  group: '主力主将', accent: '#f5b841', accent2: '#fff2a6', uiAccent: '#b07a3a', portrait: './assets/heroes/hero_04.webp?v=263', cutout: './assets/heroes/cutout/hero_04.webp?v=281', slicePos: '50% 22%', artScale: 0.99, artY: -36, avatarPos: '48% 24%', title: '鎏金女王', name: '维奥拉', cost: 85, unitId: 'f3_allomancer',      skillType: '被动', skillName: '复利金库', desc: '开局自带 8G，每场胜利赏金 +2G，利息上限提至 8G。', startGold: 8, rewardDelta: 2, maxInterest: 8 },
-    { id: 'hero_06', code: '10', codename: 'ECHO DANCER',   group: '主力主将', accent: '#ff8c42', accent2: '#ff5286', uiAccent: '#c9577f', portrait: './assets/heroes/hero_06.jpg?v=260',  cutout: './assets/heroes/cutout/hero_06.webp?v=278', slicePos: '50% 20%', artScale: 0.96, artY: -8,  avatarPos: '36% 28%', title: '绯日舞者', name: '尤莉',   cost: 100, unitId: 'f2_grandmasterzendo',skillType: '被动', skillName: '双影回响', desc: '每手 3 号位首次出手后，2 号位额外再出手 1 次。', slot3TriggersSlot2: true }
+    { id: 'hero_02', code: '02', codename: 'AEGIS MAIDEN',  group: '主力主将', accent: '#6be5ff', accent2: '#3a88ff', uiAccent: '#5fb6d6', portrait: './assets/heroes/hero_02.webp?v=263', cutout: './assets/heroes/cutout/hero_02.webp?v=281', slicePos: '50% 22%', artScale: 0.99, artY: -34, avatarPos: '50% 22%', title: '霜晶壁垒', name: '克莱尔', cost: 12, unitId: 'f1_3rdgeneral',      skillType: '主动', skillName: '盾击', desc: '回合末保留 50% 护盾。【盾击】出手前按下：把全部护盾砸向 Boss，造成护盾量 ×2 的伤害，护盾清空（每场 1 次）。', baseFx: { mods: { '护盾保留': 0.5 }, skill: 'shieldBash', bashMult: 2, bashCharges: 1 } },
+    { id: 'hero_04', code: '09', codename: 'GILDED QUEEN',  group: '主力主将', accent: '#f5b841', accent2: '#fff2a6', uiAccent: '#b07a3a', portrait: './assets/heroes/hero_04.webp?v=263', cutout: './assets/heroes/cutout/hero_04.webp?v=281', slicePos: '50% 22%', artScale: 0.99, artY: -36, avatarPos: '48% 24%', title: '鎏金女王', name: '维奥拉', cost: 20, unitId: 'f3_allomancer',      skillType: '主动', skillName: '金币雨', desc: '开局自带 8G，每场胜利赏金 +2G。【金币雨】出手前按下：花掉最多 6G，每 1G 对 Boss 造成它最大血量 2% 的伤害（每回合 1 次；不算本回合伤害，不能破招）。', startGold: 8, rewardDelta: 2, baseFx: { skill: 'goldRain', rainMax: 6, rainPct: 0.02 } },
+    { id: 'hero_05', code: '04', codename: 'LONE ECLIPSE',  group: '主力主将', accent: '#ff7a52', accent2: '#ffd24c', uiAccent: '#d0782a', portrait: './assets/heroes/hero_05.webp?v=252', cutout: './assets/heroes/cutout/hero_05.webp?v=278', slicePos: '52% 20%', artScale: 0.98, artY: -18, avatarPos: '55% 26%', title: '孤狼日蚀', name: '琳恩',   cost: 28, unitId: 'f5_rancour',         skillType: '被动', skillName: '补位', desc: '每个空出战位，由琳恩本人从场下出手 1 次（攻击 40，每章 +24）。', baseFx: { lynn: true, lynnBase: 40, lynnPerWave: 24 } },
+    { id: 'hero_06', code: '10', codename: 'ECHO DANCER',   group: '主力主将', accent: '#ff8c42', accent2: '#ff5286', uiAccent: '#c9577f', portrait: './assets/heroes/hero_06.jpg?v=260',  cutout: './assets/heroes/cutout/hero_06.webp?v=278', slicePos: '50% 20%', artScale: 0.96, artY: -8,  avatarPos: '36% 28%', title: '绯日舞者', name: '尤莉',   cost: 36, unitId: 'f2_grandmasterzendo',skillType: '被动', skillName: '回声', desc: '每手 3 号位第一次出手后，2 号位再出手 1 次。', slot3TriggersSlot2: true },
+    { id: 'hero_07', code: '05', codename: 'VENOM ROSE',    group: '主力主将', accent: '#7ef28a', accent2: '#a855f0', uiAccent: '#7a4fc2', portrait: './assets/heroes/hero_07.jpg?v=262',  cutout: './assets/heroes/cutout/hero_07.webp?v=280', slicePos: '50% 24%', artScale: 0.99, artY: -44, avatarPos: '52% 24%', title: '暗夜蔷薇', name: '薇洛',   cost: 48, unitId: 'f4_blacksolus',      skillType: '主动', skillName: '催化', desc: '开局给 Boss 挂 8 层剧毒。【催化】出手前按下：本手出手的直接伤害全部改为挂剧毒（每 15 点伤害 1 层），不限次数。', startBossPoison: 8, baseFx: { skill: 'catalyze', catalyzeDiv: 15 } },
+    { id: 'hero_03', code: '03', codename: 'PHANTOM DEAL',  group: '主力主将', accent: '#4ef0c4', accent2: '#38a6e8', uiAccent: '#2f8a64', portrait: './assets/heroes/hero_03.webp?v=263', cutout: './assets/heroes/cutout/hero_03.webp?v=281', slicePos: '50% 22%', artScale: 0.98, artY: -34, avatarPos: '50% 24%', title: '诡影牌师', name: '莱拉',   cost: 60, unitId: 'f2_altgeneral',      skillType: '被动', skillName: '灵手', desc: '每场换牌次数 +2。洗牌高潮（换牌把抽牌堆换空）的回合：全队每次出手 + 本回合离场牌攻击总和的 25%。', extraDiscards: 2, baseFx: { climaxPct: 0.25 } },
+    { id: 'hero_08', code: '06', codename: 'RUNE WEAVER',   group: '主力主将', accent: '#c97dff', accent2: '#ff7aa8', uiAccent: '#9b7fd4', portrait: './assets/heroes/hero_08.webp?v=264', cutout: './assets/heroes/cutout/hero_08.webp?v=282', slicePos: '50% 24%', artScale: 0.95, artY: -4,  avatarPos: '50% 26%', title: '星纹织者', name: '塞拉',   cost: 72, unitId: 'f3_grandmasternoshrak',skillType: '被动', skillName: '刻位', desc: '兵纹和魂印可以刻在出战位上：谁站这个位置谁享受（自身同类槽空着时生效）。每个出战位可刻 1 条。', baseFx: { slotEngrave: 1 } },
+    { id: 'hero_09', code: '07', codename: 'VAULT KEEPER',  group: '主力主将', accent: '#ffe066', accent2: '#6be5ff', uiAccent: '#2f7fb8', portrait: './assets/heroes/hero_09.webp?v=263', cutout: './assets/heroes/cutout/hero_09.webp?v=281', slicePos: '50% 22%', artScale: 0.94, artY: 2,   avatarPos: '50% 24%', title: '星穹司库', name: '艾达',   cost: 85, unitId: 'f1_altgeneral',      skillType: '主动', skillName: '轮值', desc: '秘宝槽 +1（共 6 槽）。【轮值】出手前点按钮选一件秘宝：它本回合效果翻倍（每回合可以换）。', extraRelicSlots: 1, baseFx: { skill: 'rotation', rotationK: 2 } },
+    { id: 'hero_10', code: '08', codename: 'ABYSS CROWN',   group: '主力主将', accent: '#ff5286', accent2: '#c97dff', uiAccent: '#8e2f5a', portrait: './assets/heroes/hero_10.webp?v=252', cutout: './assets/heroes/cutout/hero_10.webp?v=278', slicePos: '50% 20%', artScale: 0.99, artY: -30, avatarPos: '52% 24%', title: '深渊王冠', name: '卡米拉', cost: 100, unitId: 'f4_reaperninemoons', skillType: '契约', skillName: '深渊契约', desc: '开局从 3 件 S/SSS 秘宝里选 1 件签约，每件附带一份整局有效的代价；之后每次首领战胜利，可以再签一份或拒绝。第 5 章后选择深渊或赎罪。不走标准进化。', baseFx: { contracts: true } },
+    { id: 'hero_11', code: 'E11', codename: 'SPIDER LILY', group: '绑定主将', boundTheme: 'blood', accent: '#ff5268', accent2: '#ff9671', uiAccent: '#b52b40', portrait: './assets/heroes/exp_11_spider_lily_card.jpg?v=260', cutout: './assets/heroes/exp_11_spider_lily_card.jpg?v=260', slicePos: '50% 18%', artScale: 0.95, artY: -2, avatarPos: '50% 20%', title: '彼岸红伞', name: '红叶', cost: 50, unitId: 'f2_onnabugeisha', skillType: '绑定', skillName: '燃血凝刃', desc: '【绑定燃血】自扣血的效果：扣血量 ×1.5，那次出手的伤害也 ×1.5。', baseFx: { bloodMult: 1.5 } },
+    { id: 'hero_12', code: 'E01', codename: 'SCARLET DICE', group: '绑定主将', boundTheme: 'dice', accent: '#ff5e7e', accent2: '#ffd166', uiAccent: '#b8324c', portrait: './assets/heroes/exp_01_scarlet_dice_card.jpg?v=260', cutout: './assets/heroes/exp_01_scarlet_dice_card.jpg?v=260', slicePos: '50% 20%', artScale: 0.98, artY: -40, avatarPos: '50% 22%', title: '星骰千金', name: '洛蒂', cost: 50, unitId: 'neutral_mercgambitgirl', skillType: '主动', skillName: '星骰', desc: '【绑定奇运】【星骰】每回合 1 次，出手前按下：手牌中运势最低的一张重掷运势；本回合下一次判定为反面时，重掷一次。', baseFx: { skill: 'starDice' } }
   ];
 
   // 26 Preview-only Heroes (6 Backup + 20 Expansion) — strictly isolated from playable roster, runs, and preloader
@@ -30,7 +32,6 @@
     { id: 'bk_06', code: 'B6', codename: 'WOLF BOW',         group: '典藏预告', previewOnly: true, locked: true, accent: '#8ee8ff', accent2: '#5e9cff', uiAccent: '#4b86b8', portrait: './assets/heroes/backup_06.jpg?v=265', slicePos: '50% 20%', artScale: 0.95, artY: -4,   title: '雪原银狼', name: '雪见',     cost: 0, desc: '雪原银狼相伴的弓手，敬请期待。' },
 
     // 主题一：午夜暗街 (5)
-    { id: 'exp_01', code: 'E01', codename: 'SCARLET DICE',     group: '午夜暗街', previewOnly: true, locked: true, accent: '#ff5e7e', accent2: '#ffd166', uiAccent: '#b8324c', portrait: './assets/heroes/exp_01_scarlet_dice_card.jpg?v=260',     slicePos: '50% 20%', artScale: 0.98, artY: -40, title: '星骰千金',   name: '洛蒂',   cost: 0, desc: '转动命运星骰改写奇运倍率，敬请期待。' },
     { id: 'exp_02', code: 'E02', codename: 'IVORY MARIONETTE', group: '午夜暗街', previewOnly: true, locked: true, accent: '#e8dff5', accent2: '#9f82d8', uiAccent: '#7b63a8', portrait: './assets/heroes/exp_02_ivory_marionette_card.jpg?v=260', slicePos: '50% 18%', artScale: 0.98, artY: -28, title: '苍白偶师',   name: '艾玛',   cost: 0, desc: '提线牵引秘偶协同追打再动，敬请期待。' },
     { id: 'exp_03', code: 'E03', codename: 'OBSIDIAN SHEARS',  group: '午夜暗街', previewOnly: true, locked: true, accent: '#c9a6ff', accent2: '#ff6b9e', uiAccent: '#6f4c9e', portrait: './assets/heroes/exp_03_obsidian_shears_card.jpg?v=260',  slicePos: '50% 24%', artScale: 0.98, artY: -44, title: '黑天鹅裁缝', name: '薇薇安', cost: 0, desc: '裁剪命运丝线，精修核心队员战力，敬请期待。' },
     { id: 'exp_04', code: 'E04', codename: 'MIRROR THIEF',     group: '午夜暗街', previewOnly: true, locked: true, accent: '#8be0ff', accent2: '#b388ff', uiAccent: '#4f7ea8', portrait: './assets/heroes/exp_04_mirror_thief_card.jpg?v=260',     slicePos: '50% 18%', artScale: 0.98, artY: -28, title: '镜中盗影',   name: '米拉',   cost: 0, desc: '碎镜折射幻影，复刻相邻站位出手，敬请期待。' },
@@ -44,7 +45,6 @@
     { id: 'exp_10', code: 'E10', codename: 'AMBER DIVER',      group: '深海秘境', previewOnly: true, locked: true, accent: '#ffb85c', accent2: '#5ac8d8', uiAccent: '#b3742d', portrait: './assets/heroes/exp_10_amber_diver_card.jpg?v=260',      slicePos: '50% 18%', artScale: 0.98, artY: -28, title: '琥珀寻宝',   name: '科拉',   cost: 0, desc: '潜入遗迹打捞秘宝，联动多槽位共鸣增伤，敬请期待。' },
 
     // 主题三：东方异闻 (5)
-    { id: 'exp_11', code: 'E11', codename: 'SPIDER LILY',      group: '东方异闻', previewOnly: true, locked: true, accent: '#ff5268', accent2: '#ff9671', uiAccent: '#b52b40', portrait: './assets/heroes/exp_11_spider_lily_card.jpg?v=260',      slicePos: '50% 18%', artScale: 0.95, artY: -2,  title: '彼岸红伞',   name: '红叶',   cost: 0, desc: '红伞轻旋燃血凝刃，残血爆发致命斩击，敬请期待。' },
     { id: 'exp_12', code: 'E12', codename: 'JADE DRAGON',      group: '东方异闻', previewOnly: true, locked: true, accent: '#5ef2b6', accent2: '#ffd966', uiAccent: '#2f9670', portrait: './assets/heroes/exp_12_jade_dragon_card.jpg?v=260',      slicePos: '50% 18%', artScale: 0.97, artY: -16, title: '青龙戏珠',   name: '青璃',   cost: 0, desc: '三军齐出唤起苍龙破甲，全队连携倍增，敬请期待。' },
     { id: 'exp_13', code: 'E13', codename: 'EMBER PIPA',       group: '东方异闻', previewOnly: true, locked: true, accent: '#ff8a4c', accent2: '#ffd25a', uiAccent: '#c45b2b', portrait: './assets/heroes/exp_13_ember_pipa_card.jpg?v=260',       slicePos: '50% 18%', artScale: 0.97, artY: -22, title: '琵琶焚音',   name: '云霓',   cost: 0, desc: '急弦催动多段连击，随出手次数层层升温，敬请期待。' },
     { id: 'exp_14', code: 'E14', codename: 'LOTUS SERPENT',    group: '东方异闻', previewOnly: true, locked: true, accent: '#9eff9e', accent2: '#f6d365', uiAccent: '#4f9c64', portrait: './assets/heroes/exp_14_lotus_serpent_card.jpg?v=260',    slicePos: '50% 20%', artScale: 0.98, artY: -34, title: '金莲白蛇',   name: '白芷',   cost: 0, desc: '金莲芳华化作层层剧毒，回合末引爆蚀骨奇效，敬请期待。' },
@@ -69,7 +69,7 @@
     : PREVIEW_HEROES_META;
 
   const ALL_HEROES_META = [...HEROES_META, ...ACTIVE_PREVIEW_HEROES_META];
-  const HERO_GROUPS = ['主力主将', '典藏预告', '午夜暗街', '深海秘境', '东方异闻', '发条绯月'];
+  const HERO_GROUPS = ['主力主将', '绑定主将', '典藏预告', '午夜暗街', '深海秘境', '东方异闻', '发条绯月'];
 
   const THEME_PACKS_META = [
     { id: 'discard', name: '主题包 · 换牌', cost: 0,  live: true,  desc: '免费开放 · 弃牌飞刀、弃牌加攻与免费追打' },
@@ -270,6 +270,7 @@
       if (this.isPreviewHero(id)) return false;
       const h = HEROES_META.find((item) => item.id === id);
       if (!h || this.isHeroUnlocked(id)) return false;
+      if (h.boundTheme && !this.data.unlockedThemes.includes(h.boundTheme)) return false; // 绑定主将：先解锁对应流派
       if (this.data.orbs < h.cost) return false;
       this.data.orbs -= h.cost;
       this.data.unlockedHeroes.push(id);
@@ -324,7 +325,16 @@
       this.save(true);
     }
 
-    resolveRunThemes() {
+    // boundTheme：绑定主将（红叶·燃血、洛蒂·奇运）必带对应流派（docs/设计-英雄重写.md 3 节）
+    resolveRunThemes(boundTheme = null) {
+      const res = this._resolveRunThemesRaw();
+      if (boundTheme && !res.themes.includes(boundTheme)) { // 试用时流派未解锁也带上
+        res.themes = [boundTheme, ...res.themes].slice(0, 3);
+      }
+      return res;
+    }
+
+    _resolveRunThemesRaw() {
       const unlocked = this.data.unlockedThemes.filter((id) => {
         const tp = THEME_PACKS_META.find((t) => t.id === id);
         return tp && tp.live;
@@ -505,80 +515,168 @@
   //  Internal keys w3/w6 and ids evo_hXX_w3/_w6 are kept for save compatibility.)
   // Budget (sim/ scan evos, 1 point = +10% team damage all run): Tier II ≈ 1.5, Tier III ≈ 2.
   const HERO_EVO_AFTER_WAVE = { 2: 2, 3: 5 };
-  // Strictly theme-neutral; every hero's exclusive evolutions deepen its own passive
-  // (with hard caps on scaling effects), paired with a conflict-filtered general pool.
+  // 体系重做第二版（docs/设计-英雄重写.md）：进化按英雄配置
+  // - w3 / w6 可以是一个选项，也可以是两条路线 [A, B]（两条路线时只配 1 个通用）
+  // - w6ByBranch：Ⅲ 阶跟着 Ⅱ 阶的选择走（琳恩）
+  // - 卡米拉不走标准进化：每次首领战后的契约就是她的成长（pickHeroEvolutionOptions 里单独处理）
   const HERO_EVOLUTIONS = {
     hero_01: {
       quoteW3: '「节奏稳了，接下来每一手都要更利落。」',
       quoteW6: '「终局就在眼前，手里的牌就是全部底气。」',
       excludeGen: [],
       w3: { id: 'evo_h01_w3', kind: 'exclusive', tier: 2, name: '剑势', shortTag: '剑势·Ⅱ', desc: '每段存进剑里的比例 30% → 40%；连斩递增加快：二斩 ×2、三斩 ×3。', fx: { bladePctOverride: 0.4, bladeEscStepOverride: 1.0 } },
-      w6: { id: 'evo_h01_w6', kind: 'exclusive', tier: 3, name: '疾风', shortTag: '疾风·Ⅲ', desc: '每 2 段出手就追斩一刀（原为每 3 段）。', fx: { bladeEveryOverride: 2 } }
+      w6: [
+        { id: 'evo_h01_w6', kind: 'exclusive', tier: 3, route: 'A', name: '疾风', shortTag: '疾风·Ⅲ', desc: '路线 A（连携）：每 2 段出手就追斩一刀（原为每 3 段）。', fx: { bladeEveryOverride: 2 } },
+        { id: 'evo_h01_w6b', kind: 'exclusive', tier: 3, route: 'B', name: '一闪', shortTag: '一闪·Ⅲ', desc: '路线 B（王牌）：不再每 3 段斩一次，而是把整手的剑势攒到这一手最后一次斩出：伤害 ×(1 + 0.2 × 本手段数)，无视铁皮和 Boss 护盾。', fx: { bladeHandEnd: true, bladeIgnoreArmor: true } }
+      ]
     },
     hero_02: {
       quoteW3: '「阵线已经筑牢，盾面所向即是锋芒。」',
       quoteW6: '「无人能破此壁垒，反击之时已至。」',
-      excludeGen: ['gen_start_shield', 'gen_max_hp_heal'],
-      w3: { id: 'evo_h02_w3', kind: 'exclusive', tier: 2, name: '重甲启阵', shortTag: '重甲·Ⅱ', desc: '每波开局护盾 15 → 60，且每波首手全队攻击额外 +45。', fx: { extraStartShield: 45, firstHandFlatAtk: 45 } },
-      w6: { id: 'evo_h02_w6', kind: 'exclusive', tier: 3, name: '壁垒反震', shortTag: '壁垒·Ⅲ', desc: '每回合开始 +15 护盾；小队持有护盾时，每 10 点护盾使全队终伤 +10%（上限 +60%）。', fx: { shieldDmgPctPer10: 0.10, shieldDmgPctCap: 0.60, roundStartShield: 15 } }
-    },
-    hero_03: {
-      quoteW3: '「好牌不是等来的，是亲手洗出来的。」',
-      quoteW6: '「每一次换牌，都在为致命一击蓄力。」',
-      excludeGen: ['gen_extra_discard', 'gen_wave_bounty'],
-      w3: { id: 'evo_h03_w3', kind: 'exclusive', tier: 2, name: '无损洗牌', shortTag: '洗牌·Ⅱ', desc: '每波换牌次数再 +1，且每次换牌额外多抽 1 张手牌。', fx: { extraDiscards: 1, extraDrawPerDiscard: 1 } },
-      w6: { id: 'evo_h03_w6', kind: 'exclusive', tier: 3, name: '换牌蓄势', shortTag: '蓄势·Ⅲ', desc: '每波换牌次数再 +1；本波每换过 1 次牌，全队本波伤害 +20%（上限 +80%）。', fx: { discardDmgPct: 0.20, discardDmgCap: 0.80, extraDiscards: 1 } }
-    },
-    hero_05: {
-      quoteW3: '「人多反倒碍事，空出的位置就是我的杀域。」',
-      quoteW6: '「一人成军，一剑双影。」',
-      excludeGen: ['gen_full_squad_mult', 'gen_all_slots_lv1'],
-      w3: { id: 'evo_h05_w3', kind: 'exclusive', tier: 2, name: '孤锋绝影', shortTag: '孤狼·Ⅱ', desc: '场上每空 1 个出战位的伤害倍率由 ×1.05 强化至 ×1.25（单人 ×1.56）。', fx: { emptySlotMultOverride: 1.25 } },
-      w6: { id: 'evo_h05_w6', kind: 'exclusive', tier: 3, name: '独行连斩', shortTag: '独行·Ⅲ', desc: '场上仅上阵 1 名队员时，该队员每次出手后额外再追打 2 次。', fx: { soloFirstStrikeDouble: true, soloDoubleEveryHand: true, soloExtraStrikes: 2 } }
-    },
-    hero_07: {
-      quoteW3: '「毒雾已渗入骨髓，它再也甩不掉了。」',
-      quoteW6: '「听见了吗？那是毒素同时引爆的声音。」',
-      excludeGen: ['gen_boss_vuln_open'],
-      w3: { id: 'evo_h07_w3', kind: 'exclusive', tier: 2, name: '浓毒蚀骨', shortTag: '浓毒·Ⅱ', desc: '每波开局给 Boss 挂毒 12 → 20 层；剧毒每回合结算伤害 +50%。', fx: { extraStartPoison: 8, poisonDmgPct: 0.5 } },
-      w6: { id: 'evo_h07_w6', kind: 'exclusive', tier: 3, name: '毒爆引燃', shortTag: '毒爆·Ⅲ', desc: '每波开局额外给敌人挂 +20 层毒；每手首次出手命中带毒敌人时，引爆当前毒层 ×8 的直伤（上限目标最大生命 10%）。', fx: { extraStartPoison: 20, firstHitDetonatePoisonMult: 8, firstHitDetonateCapPct: 0.10, detonateEveryHand: true } }
-    },
-    hero_08: {
-      quoteW3: '「普通武器已经不够用了，把符文刻深一点。」',
-      quoteW6: '「铭文彼此呼应之时，战局便已注定。」',
-      excludeGen: [],
-      w3: { id: 'evo_h08_w3', kind: 'exclusive', tier: 2, name: '大师铭刻', shortTag: '铭刻·Ⅱ', desc: '立刻为 1 名队员刻上随机铭文；招募包必定自带随机铭文，且铭文匣价格再 -1G（最低 1G）。', fx: { immediateInscriptions: 1, bonusInscripRateOverride: 1, extraInscripDiscount: 1 } },
-      w6: { id: 'evo_h08_w6', kind: 'exclusive', tier: 3, name: '符文共鸣', shortTag: '共鸣·Ⅲ', desc: '队员身上每有 1 条铭文，该队员出手伤害额外 +35%（单人上限 +105%）。', fx: { dmgPctPerInscrip: 0.35, dmgPctPerInscripCap: 1.05 } }
-    },
-    hero_09: {
-      quoteW3: '「秘宝越多，整支小队的星辉就越炽盛。」',
-      quoteW6: '「第七格秘匣已启，尽情收纳星界之力吧。」',
-      excludeGen: [],
-      w3: { id: 'evo_h09_w3', kind: 'exclusive', tier: 2, name: '宝库加护', shortTag: '宝库·Ⅱ', desc: '每装备 1 件秘宝，全队所有队员攻击 +5（上限 +30）。', fx: { atkPerRelic: 5, atkPerRelicCap: 30 } },
-      w6: { id: 'evo_h09_w6', kind: 'exclusive', tier: 3, name: '七星秘匣', shortTag: '七星·Ⅲ', desc: '秘宝槽上限再 +1（共 7 槽），且每装备 1 件秘宝全队终伤 +7%（上限 +49%）。', fx: { extraRelicSlots: 1, dmgPctPerRelic: 0.07, dmgPctPerRelicCap: 0.49 } }
-    },
-    hero_10: {
-      quoteW3: '「深渊的威压正在苏醒，无人可挡。」',
-      quoteW6: '「再来一件王冠级秘宝，把对面彻底碾碎。」',
-      excludeGen: ['gen_max_hp_heal'],
-      w3: { id: 'evo_h10_w3', kind: 'exclusive', tier: 2, name: '深渊回春', shortTag: '深渊·Ⅱ', desc: '小队血量上限 +20（并立刻回复 20 血）；持有 S/SSS 秘宝时全队终伤 +25%。', fx: { maxHpBonus: 20, immediateHeal: 20, highRelicDmgPct: 0.25 } },
-      w6: { id: 'evo_h10_w6', kind: 'exclusive', tier: 3, name: '王冠再临', shortTag: '王冠·Ⅲ', desc: '秘宝槽上限 +1 并立刻获赠 1 件随机 S/SSS 秘宝（满槽改为 +18G），且全队终伤 +25%。', fx: { extraRelicSlots: 1, grantHighRelic: true, teamDmgPct: 0.25 } }
+      excludeGen: ['gen_start_shield'],
+      w3: { id: 'evo_h02_w3', kind: 'exclusive', tier: 2, name: '盾势', shortTag: '盾势·Ⅱ', desc: '盾击每场 2 次；Boss 蓄力的回合，盾击伤害翻倍。', fx: { bashChargesBonus: 1, bashChargeDouble: true } },
+      w6: [
+        { id: 'evo_h02_w6', kind: 'exclusive', tier: 3, route: 'A', name: '盾山', shortTag: '盾山·Ⅲ', desc: '路线 A（囤盾）：护盾不再衰减；盾击只消耗一半护盾。', fx: { mods: { '护盾保留': 1 }, bashHalf: true } },
+        { id: 'evo_h02_w6b', kind: 'exclusive', tier: 3, route: 'B', name: '盾转攻', shortTag: '盾转攻·Ⅲ', desc: '路线 B（盾转攻）：盾击不再清空护盾；每场盾击次数 +1。', fx: { bashKeep: true, bashChargesBonus: 1 } }
+      ]
     },
     hero_04: {
       quoteW3: '「会花钱，更要会让钱自己生钱。」',
       quoteW6: '「金币堆到这个份上，本身就是最锋利的武器。」',
       excludeGen: ['gen_wave_bounty'],
-      w3: { id: 'evo_h04_w3', kind: 'exclusive', tier: 2, name: '金库生息', shortTag: '金库·Ⅱ', desc: '立刻获得 +6G；每波利息上限 8G → 12G，且每波营地商店首次刷新免费。', fx: { immediateGold: 6, extraMaxInterest: 4, freeFirstReroll: true } },
-      w6: { id: 'evo_h04_w6', kind: 'exclusive', tier: 3, name: '黄金威压', shortTag: '黄金·Ⅲ', desc: '当前每持有 10G，全队终伤 +10%（上限 +40%）。', fx: { dmgPctPer10Gold: 0.10, dmgPctPer10GoldCap: 0.40 } }
+      w3: { id: 'evo_h04_w3', kind: 'exclusive', tier: 2, name: '金雨破阵', shortTag: '金雨·Ⅱ', desc: '金币雨的伤害算作本回合伤害，可以破招。', fx: { rainBreak: true } },
+      w6: [
+        { id: 'evo_h04_w6', kind: 'exclusive', tier: 3, route: 'A', name: '复利', shortTag: '复利·Ⅲ', desc: '路线 A：去掉利息上限。', fx: { noInterestCap: true } },
+        { id: 'evo_h04_w6b', kind: 'exclusive', tier: 3, route: 'B', name: '借贷', shortTag: '借贷·Ⅲ', desc: '路线 B：金币雨可以透支最多 10G（金币变成负数，从之后的赏金里扣回）。', fx: { rainDebt: 10 } }
+      ]
+    },
+    hero_05: {
+      quoteW3: '「人多反倒碍事，空出的位置就是我的杀域。」',
+      quoteW6: '「一人成军，一剑双影。」',
+      excludeGen: ['gen_full_squad_mult'],
+      w3: [
+        { id: 'evo_h05_w3', kind: 'exclusive', tier: 2, route: 'A', name: '孤狼', shortTag: '孤狼·Ⅱ', desc: '决定这局的用法 · 孤狼：琳恩补位时，每个空出战位让她 +50%。', fx: { lynnLonePct: 0.5 } },
+        { id: 'evo_h05_w3b', kind: 'exclusive', tier: 2, route: 'B', name: '狼群', shortTag: '狼群·Ⅱ', desc: '决定这局的用法 · 狼群：琳恩补位时视为站在那个出战位上，吃该号位的站位强化和站位效果。', fx: { lynnPack: true } }
+      ],
+      w6ByBranch: {
+        evo_h05_w3: { id: 'evo_h05_w6', kind: 'exclusive', tier: 3, route: 'A', name: '独行', shortTag: '独行·Ⅲ', desc: '孤狼加深：只派 1 名队员出战时，琳恩出手 3 次（原为 2 次）。', fx: { lynnSoloTriple: true } },
+        evo_h05_w3b: { id: 'evo_h05_w6b', kind: 'exclusive', tier: 3, route: 'B', name: '头狼', shortTag: '头狼·Ⅲ', desc: '狼群加深：琳恩补位出手后，相邻的队员各再出手 1 次。', fx: { lynnPackRetrig: true } }
+      }
     },
     hero_06: {
       quoteW3: '「听好节拍——第二声回响会比第一声更响。」',
       quoteW6: '「尾音落下，全阵共鸣，三重奏鸣！」',
-      excludeGen: ['gen_full_squad_mult'],
-      w3: { id: 'evo_h06_w3', kind: 'exclusive', tier: 2, name: '回响增幅', shortTag: '回响·Ⅱ', desc: '3 号位触发 2 号位复读时，该次复读伤害额外 ×1.8。', fx: { echoSlot2Mult: 1.8 } },
-      w6: { id: 'evo_h06_w6', kind: 'exclusive', tier: 3, name: '三重奏鸣', shortTag: '奏鸣·Ⅲ', desc: '每手 3 号位首次出手后，除 2 号位复读外，1 号位也额外再出手 1 次。', fx: { firstHandSlot3TriggersSlot1: true, slot1EchoEveryHand: true } }
+      excludeGen: [],
+      w3: { id: 'evo_h06_w3', kind: 'exclusive', tier: 2, name: '定音', shortTag: '定音·Ⅱ', desc: '每手自己指定回声位：出手前点按钮，在 1 号位和 2 号位之间切换。', fx: { echoPick: true } },
+      w6: [
+        { id: 'evo_h06_w6', kind: 'exclusive', tier: 3, route: 'A', name: '全员回响', shortTag: '回响·Ⅲ', desc: '路线 A：3 号位每次出手后（不只第一次），回声位都再出手 1 次。', fx: { echoAll: true } },
+        { id: 'evo_h06_w6b', kind: 'exclusive', tier: 3, route: 'B', name: '三重奏', shortTag: '三重奏·Ⅲ', desc: '路线 B：回声出手时，另一个前排位也同步再出手 1 次。', fx: { echoTrio: true } }
+      ]
+    },
+    hero_07: {
+      quoteW3: '「毒雾已渗入骨髓，它再也甩不掉了。」',
+      quoteW6: '「听见了吗？那是毒素同时引爆的声音。」',
+      excludeGen: [],
+      w3: { id: 'evo_h07_w3', kind: 'exclusive', tier: 2, name: '毒根', shortTag: '毒根·Ⅱ', desc: '回合末 Boss 剧毒不低于 10 层。', fx: { poisonFloor: 10 } },
+      w6: [
+        { id: 'evo_h07_w6', kind: 'exclusive', tier: 3, route: 'A', name: '蔓延', shortTag: '蔓延·Ⅲ', desc: '路线 A：首领战胜利时，Boss 剩余剧毒的 50% 带到下一场开局。', fx: { poisonCarry: 0.5 } },
+        { id: 'evo_h07_w6b', kind: 'exclusive', tier: 3, route: 'B', name: '淬炼', shortTag: '淬炼·Ⅲ', desc: '路线 B：每次回合末剧毒结算，全队本场 + 结算伤害 3% 的攻击。', fx: { poisonTemper: 0.03 } }
+      ]
+    },
+    hero_03: {
+      quoteW3: '「好牌不是等来的，是亲手洗出来的。」',
+      quoteW6: '「每一次换牌，都在为致命一击蓄力。」',
+      excludeGen: ['gen_extra_discard'],
+      w3: { id: 'evo_h03_w3', kind: 'exclusive', tier: 2, name: '挑牌', shortTag: '挑牌·Ⅱ', desc: '每次换牌多摸 1 张，然后把新摸到的牌里攻击最低的 1 张放进离场区（烧牌更快，高潮更容易打出来）。', fx: { pickDraw: true } },
+      w6: [
+        { id: 'evo_h03_w6', kind: 'exclusive', tier: 3, route: 'A', name: '千术', shortTag: '千术·Ⅲ', desc: '路线 A：换牌次数无限（仍受「抽牌堆换空就不能再换」限制）。', fx: { extraDiscards: 99 } },
+        { id: 'evo_h03_w6b', kind: 'exclusive', tier: 3, route: 'B', name: '满堂彩', shortTag: '满堂彩·Ⅲ', desc: '路线 B：洗牌高潮时，本回合离场牌的「被弃时」效果再触发 1 次。', fx: { climaxReplay: true } }
+      ]
+    },
+    hero_08: {
+      quoteW3: '「普通武器已经不够用了，把符文刻深一点。」',
+      quoteW6: '「铭文彼此呼应之时，战局便已注定。」',
+      excludeGen: [],
+      w3: { id: 'evo_h08_w3', kind: 'exclusive', tier: 2, name: '双刻', shortTag: '双刻·Ⅱ', desc: '每个出战位可以刻 2 条（兵纹、魂印各 1）；铭文匣多 1 个选项。', fx: { slotEngraveBonus: 1, bonusInscripOption: 1 } },
+      w6: [
+        { id: 'evo_h08_w6', kind: 'exclusive', tier: 3, route: 'A', name: '神装', shortTag: '神装·Ⅲ', desc: '路线 A：所有铭文（含刻位）的数值效果 ×1.5。', fx: { mods: { '铭文增幅': 1 } } },
+        { id: 'evo_h08_w6b', kind: 'exclusive', tier: 3, route: 'B', name: '阵纹', shortTag: '阵纹·Ⅲ', desc: '路线 B：三个出战位都刻了铭文时，全队 +40%。', fx: { fullEngravePct: 0.4 } }
+      ]
+    },
+    hero_09: {
+      quoteW3: '「秘宝越多，整支小队的星辉就越炽盛。」',
+      quoteW6: '「第七格秘匣已启，尽情收纳星界之力吧。」',
+      excludeGen: [],
+      w3: { id: 'evo_h09_w3', kind: 'exclusive', tier: 2, name: '鉴宝', shortTag: '鉴宝·Ⅱ', desc: '轮值的秘宝效果 ×3（原为翻倍）。', fx: { rotationK: 3 } },
+      w6: [
+        { id: 'evo_h09_w6', kind: 'exclusive', tier: 3, route: 'A', name: '典藏', shortTag: '典藏·Ⅲ', desc: '路线 A：商店里可以买到已经拥有的秘宝（仿品，效果叠加）；秘宝槽 +1。', fx: { allowDupRelics: true, extraRelicSlots: 1 } },
+        { id: 'evo_h09_w6b', kind: 'exclusive', tier: 3, route: 'B', name: '双轮值', shortTag: '双轮值·Ⅲ', desc: '路线 B：轮值同时作用于选中秘宝和它右边的一件。', fx: { rotationPair: true } }
+      ]
+    },
+    hero_10: {
+      quoteW3: '「契约已立，代价由你来付。」',
+      quoteW6: '「深渊在凝视你——要回应它，还是赎回自己？」',
+      excludeGen: [],
+      contracts: true
+    },
+    hero_11: {
+      quoteW3: '「血还没流干，刀就不会停。」',
+      quoteW6: '「红伞之下，只剩最后一滴血——也足够了。」',
+      excludeGen: ['gen_max_hp_heal'],
+      w3: { id: 'evo_h11_w3', kind: 'exclusive', tier: 2, name: '残血再动', shortTag: '残血·Ⅱ', desc: '小队血量 ≤ 30% 时，每手第一位出手的队员再出手 1 次。', fx: { bloodLowExtraAct: 0.3 } },
+      w6: [
+        { id: 'evo_h11_w6', kind: 'exclusive', tier: 3, route: 'A', name: '刀尖起舞', shortTag: '起舞·Ⅲ', desc: '路线 A：每场第一次致命伤锁 1 血；小队处于 1 血时，全队伤害 ×2。', fx: { bloodLock: true, oneHpMult: 2 } },
+        { id: 'evo_h11_w6b', kind: 'exclusive', tier: 3, route: 'B', name: '血盾', shortTag: '血盾·Ⅲ', desc: '路线 B（接盾反）：自扣血时，同时获得等量护盾。', fx: { bloodShield: true } }
+      ]
+    },
+    hero_12: {
+      quoteW3: '「骰子还在转，命运就还没写完。」',
+      quoteW6: '「这一把，我全押。」',
+      excludeGen: [],
+      w3: { id: 'evo_h12_w3', kind: 'exclusive', tier: 2, name: '天降鸿运', shortTag: '鸿运·Ⅱ', desc: '厄运必中的那一次，那次出手 +100%。', fx: { forcedWinPct: 1.0 } },
+      w6: [
+        { id: 'evo_h12_w6', kind: 'exclusive', tier: 3, route: 'A', name: '豪赌', shortTag: '豪赌·Ⅲ', desc: '路线 A：厄运满 2 层就必中。', fx: { mods: { '厄运阈值': -1 } } },
+        { id: 'evo_h12_w6b', kind: 'exclusive', tier: 3, route: 'B', name: '天命所归', shortTag: '运势·Ⅲ', desc: '路线 B：运势最高的那一名队员（运势 ≥ 4），本回合多出手 1 次。', fx: { fortuneTopExtra: true } }
+      ]
     }
   };
+
+  // 卡米拉的契约（docs/设计-英雄重写.md 4.10）：S/SSS 秘宝 + 一份整局有效的代价
+  const CONTRACT_COSTS = [
+    { id: 'c_hand',    text: '手牌上限 −1',              fx: { handLimitBonus: -1 } },
+    { id: 'c_bossatk', text: 'Boss 伤害 +15%',           fx: { bossDmgPct: 0.15 } },
+    { id: 'c_curse',   text: '每场开局塞 1 张诅咒牌进抽牌堆', fx: { curseCards: 1 } },
+    { id: 'c_discard', text: '每场换牌次数 −1',           fx: { extraDiscards: -1 } },
+    { id: 'c_hp',      text: '小队血量上限 −20',          fx: { maxHpBonus: -20 } },
+    { id: 'c_bounty',  text: '每场胜利赏金 −1G',          fx: { rewardDeltaBonus: -1 } }
+  ];
+  function rollContractOptions(run, n) {
+    const D = window.MT && window.MT.V14_DATA;
+    if (!D || !D.getActiveRelics) return [];
+    const owned = new Set(((run && run.relics) || []).map((r) => r.id || r.tplId));
+    const pool = D.getActiveRelics((run && run.activeThemes) || []).filter((r) => (r.tier === 'S' || r.tier === 'SSS') && !owned.has(r.id) && !r.requiresCat);
+    const costs = CONTRACT_COSTS.slice();
+    const out = [];
+    while (out.length < n && pool.length && costs.length) {
+      const r = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+      const c = costs.splice(Math.floor(Math.random() * costs.length), 1)[0];
+      out.push({ id: `contract_${r.id}_${c.id}_${Date.now() % 100000}_${out.length}`, kind: 'contract', tier: 2, name: `契约 · ${r.shortName || r.name}`, shortTag: '契约',
+        desc: `获得 ${r.tier} 秘宝【${r.shortName || r.name}】：${r.desc || r.short || ''}<br>代价：${c.text}（整局有效）。`, fx: { ...c.fx, grantRelicId: r.id, contractCost: c.id } });
+    }
+    return out;
+  }
+  const CONTRACT_DECLINE = { id: 'contract_decline', kind: 'contract', tier: 2, name: '拒绝', shortTag: '拒绝', desc: '这次不签约。', fx: {} };
+  const CONTRACT_FINALE = [
+    { id: 'evo_h10_abyss', kind: 'exclusive', tier: 3, route: 'A', name: '深渊', shortTag: '深渊·Ⅲ', desc: '每背着一份契约代价，全队 +15%。', fx: { abyssPct: 0.15 } },
+    { id: 'evo_h10_atone', kind: 'exclusive', tier: 3, route: 'B', name: '赎罪', shortTag: '赎罪·Ⅲ', desc: '立刻解除全部契约代价（秘宝保留），每解除一份 +6G。', fx: { atonement: true } }
+  ];
+
+  // 这一章首领战打完后要不要进化：返回 2（Ⅱ 阶）/ 3（Ⅲ 阶）/ 0
+  function heroEvoStageAfter(heroId, clearedWave) {
+    const cfg = HERO_EVOLUTIONS[heroId];
+    if (cfg && cfg.contracts) return clearedWave === HERO_EVO_AFTER_WAVE[3] ? 3 : (clearedWave >= 1 && clearedWave <= 7 ? 2 : 0);
+    return clearedWave === HERO_EVO_AFTER_WAVE[2] ? 2 : clearedWave === HERO_EVO_AFTER_WAVE[3] ? 3 : 0;
+  }
 
   const GENERAL_EVOLUTIONS = [
     // 体系重做：Ⅱ 阶通用进化 = 一条主循环规则、只做一件事（docs/设计-第二层与通用进化.md 4.3）；Ⅲ 阶通用改接第 2 层（阶段 5）
@@ -621,21 +719,63 @@
 
   function pickHeroEvolutionOptions(heroId, stage, pickedIds = [], run = null) {
     const cfg = HERO_EVOLUTIONS[heroId] || HERO_EVOLUTIONS.hero_01;
-    const exclusive = stage === 2 ? cfg.w3 : cfg.w6;
     const picked = new Set(pickedIds || []);
+    // 卡米拉：契约就是成长
+    if (cfg.contracts) {
+      if (stage === 3) return { stage, quote: cfg.quoteW6, badge: '深渊抉择', options: CONTRACT_FINALE.slice() };
+      const isStart = !run || !(run.chaptersCleared > 0);
+      const offers = rollContractOptions(run, isStart ? 3 : 2);
+      return { stage, quote: cfg.quoteW3, badge: isStart ? '开局契约 · 三选一' : '首领战后 · 再签一份契约', options: isStart ? offers : [...offers, CONTRACT_DECLINE] };
+    }
+    let exclusive = stage === 2 ? cfg.w3 : cfg.w6;
+    if (stage !== 2 && cfg.w6ByBranch) {
+      const branch = Object.keys(cfg.w6ByBranch).find((k) => picked.has(k));
+      exclusive = branch ? cfg.w6ByBranch[branch] : Object.values(cfg.w6ByBranch);
+    }
+    const exclusives = (Array.isArray(exclusive) ? exclusive : [exclusive]).filter(Boolean);
     const excluded = new Set(cfg.excludeGen || []);
     let candidates = GENERAL_EVOLUTIONS.filter((g) => !picked.has(g.id) && !excluded.has(g.id));
     if (candidates.length < 2) candidates = GENERAL_EVOLUTIONS.filter((g) => !picked.has(g.id));
     const pool = candidates.slice();
     const generals = [];
+    const nGen = Math.max(1, 3 - exclusives.length);
     // Ⅲ 阶：一个通用位换成第 2 层（抽不到用得上的，就退回 Ⅱ 阶通用）
     if (stage !== 2) { const l2 = pickLayer2General(run, picked); if (l2) generals.push(l2); }
-    while (generals.length < 2 && pool.length > 0) generals.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    while (generals.length < nGen && pool.length > 0) generals.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
     return {
       stage,
       quote: stage === 2 ? cfg.quoteW3 : cfg.quoteW6,
-      options: [exclusive, ...generals]
+      options: [...exclusives, ...generals]
     };
+  }
+
+  // 进化选完后的一次性效果（主游戏和模拟器共用）。返回要提示的文字
+  function applyEvolutionGrants(run, chosen, D) {
+    const msgs = [];
+    const f = (chosen && chosen.fx) || {};
+    if (f.immediateGold) run.gold += f.immediateGold;
+    if (f.immediateSlotsUp) {
+      const sl = run.slotLevels || { slot1: 1, slot2: 1, slot3: 1, hand: 1 };
+      for (const [k, n] of Object.entries(f.immediateSlotsUp)) sl[k] = (sl[k] || 1) + n;
+      run.slotLevels = sl;
+    }
+    if (f.immediateHeal) run.squadHp = Math.min(run.squadMaxHp || 100, (run.squadHp || run.squadMaxHp || 100) + f.immediateHeal);
+    if (f.immediateInscriptions && D.grantRandomInscriptions) {
+      const n = D.grantRandomInscriptions(run.roster, f.immediateInscriptions);
+      if (n > 0) msgs.push(`为 ${n} 名队员刻上了随机铭文！`);
+    }
+    if (f.grantRelicId) {
+      const tpl = (D.RELICS || []).find((r) => r.id === f.grantRelicId);
+      if (tpl) {
+        run.relics.push(D.makeRelicInstance(tpl));
+        msgs.push(`契约生效：获得【${tpl.shortName || tpl.name}】`);
+      }
+    }
+    if (f.atonement) {
+      const n = (run.heroEvolutions || []).filter((e) => e && e.kind === 'contract' && e.fx && e.fx.contractCost).length;
+      if (n > 0) { run.gold += n * 6; msgs.push(`赎罪：解除 ${n} 份代价，+${n * 6}G`); }
+    }
+    return msgs;
   }
 
   function buildEffectiveHero(baseHero, evolutions = []) {
@@ -695,12 +835,44 @@
       if (f.bladeEscStepOverride) fx.bladeEscStep = Math.max(fx.bladeEscStep || 0, f.bladeEscStepOverride);
       if (f.bladeEveryOverride) fx.bladeEvery = Math.min(fx.bladeEvery || 3, f.bladeEveryOverride);
       if (f.bladeHandEnd) fx.bladeHandEnd = true;
+      // 体系重做第二版英雄
+      for (const k of ['bashChargeDouble', 'bashHalf', 'bashKeep', 'rainBreak', 'noInterestCap', 'lynnPack', 'lynnSoloTriple', 'lynnPackRetrig', 'echoPick', 'echoAll', 'echoTrio',
+        'pickDraw', 'climaxReplay', 'rotationPair', 'allowDupRelics', 'bloodLock', 'bloodShield', 'fortuneTopExtra', 'bladeIgnoreArmor']) if (f[k]) fx[k] = true;
+      for (const k of ['bashChargesBonus', 'lynnLonePct', 'rainDebt', 'slotEngraveBonus', 'bonusInscripOption', 'fullEngravePct', 'poisonCarry', 'poisonTemper', 'bloodLowExtraAct', 'forcedWinPct', 'abyssPct', 'curseCards', 'bossDmgPct']) {
+        if (f[k]) fx[k] = (fx[k] || 0) + f[k];
+      }
+      if (f.rotationK) fx.rotationK = Math.max(fx.rotationK || 2, f.rotationK);
+      if (f.oneHpMult) fx.oneHpMult = Math.max(fx.oneHpMult || 1, f.oneHpMult);
+      if (f.atonement) fx.atonement = true;
       // Ⅲ 阶通用（第 2 层）：修正键并入 evoFx.mods，由 queryMod 读取
       if (f.mods) { fx.mods = { ...(fx.mods || {}) }; for (const [k, v] of Object.entries(f.mods)) fx.mods[k] = (fx.mods[k] || 0) + v; }
     }
+    // 赎罪：契约代价全部解除（秘宝保留）
+    if (fx.atonement) {
+      for (const evo of evos) {
+        if (!evo || evo.kind !== 'contract' || !evo.fx) continue;
+        const c = evo.fx;
+        if (c.handLimitBonus) fx.handLimitBonus = (fx.handLimitBonus || 0) - c.handLimitBonus;
+        if (c.extraDiscards) h.extraDiscards = (h.extraDiscards || 0) - c.extraDiscards;
+        if (c.maxHpBonus) h.maxHpBonus = (h.maxHpBonus || 0) - c.maxHpBonus;
+        if (c.rewardDeltaBonus) h.rewardDelta = (h.rewardDelta || 0) - c.rewardDeltaBonus;
+        if (c.curseCards) fx.curseCards = (fx.curseCards || 0) - c.curseCards;
+        if (c.bossDmgPct) fx.bossDmgPct = (fx.bossDmgPct || 0) - c.bossDmgPct;
+      }
+    }
+    if (fx.abyssPct) {
+      const n = fx.atonement ? 0 : evos.filter((e) => e && e.kind === 'contract' && e.fx && e.fx.contractCost).length;
+      fx.teamDmgPctAdd = (fx.teamDmgPctAdd || 0) + n * fx.abyssPct;
+    }
+    if (fx.noInterestCap) h.maxInterest = 99;
+    // 契约秘宝自带一格秘宝槽（不挤占已有的槽）
+    h.extraRelicSlots = (h.extraRelicSlots || 0) + evos.filter((e) => e && e.kind === 'contract' && e.fx && e.fx.grantRelicId).length;
+    // 主动技能每场次数
+    if (fx.skill === 'shieldBash') fx.bashCharges = (fx.bashCharges || 1) + (fx.bashChargesBonus || 0);
+    if (fx.slotEngrave) fx.slotEngrave += (fx.slotEngraveBonus || 0);
+    h.evoTier = 1 + evos.filter((e) => e && e.kind !== 'contract').length;
     h.evoFx = fx;
     h.evoList = evos;
-    h.evoTier = 1 + evos.length; // 1 = I, 2 = II, 3 = III
     return h;
   }
 
@@ -714,6 +886,9 @@
     HERO_EVOLUTIONS,
     GENERAL_EVOLUTIONS,
     LAYER2_EVOLUTIONS,
+    CONTRACT_COSTS,
+    heroEvoStageAfter,
+    applyEvolutionGrants,
     HERO_EVO_AFTER_WAVE,
     pickHeroEvolutionOptions,
     buildEffectiveHero,

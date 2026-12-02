@@ -5414,6 +5414,33 @@
           "anchorY": 69
         }
       }
+    },
+    "f2_onnabugeisha": {
+      "name": "Suzumebachi",
+      "grade": 0,
+      "group": "f2",
+      "actions": {
+        "attack": {
+          "path": "assets/units/f2_onnabugeisha_attack.png",
+          "width": 115,
+          "height": 93,
+          "count": 26,
+          "ms": 100,
+          "cols": 26,
+          "anchorX": 58,
+          "anchorY": 93
+        },
+        "idle": {
+          "path": "assets/units/f2_onnabugeisha_idle.png",
+          "width": 67,
+          "height": 93,
+          "count": 32,
+          "ms": 100,
+          "cols": 32,
+          "anchorX": 34,
+          "anchorY": 93
+        }
+      }
     }
   },
   "effects": {

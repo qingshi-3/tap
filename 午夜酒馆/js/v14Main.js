@@ -1799,6 +1799,11 @@
       if ($('btn-prep-buy')) {
         $('btn-prep-buy').onclick = (e) => {
           e.stopPropagation();
+          if (curHero.boundTheme && !(this.meta.data.unlockedThemes || []).includes(curHero.boundTheme)) {
+            const tp = (M.THEME_PACKS_META || []).find((t) => t.id === curHero.boundTheme);
+            this.toast(`【${curHero.name}】是绑定主将：先解锁「${tp ? tp.name.replace('主题包 · ', '') : curHero.boundTheme}」流派`);
+            return;
+          }
           if (this.meta.buyHero(curHero.id)) {
             this.toast(`已解锁【${curHero.name}】！`);
             this.syncPrepTopRail();
@@ -2681,7 +2686,7 @@
         this.meta.setSelectedPlayableHero(baseHero.id);
       }
       const hero = M.buildEffectiveHero ? M.buildEffectiveHero(baseHero, []) : { ...baseHero, evoFx: {}, evoList: [], evoTier: 1 };
-      const themeSetup = this.meta.resolveRunThemes();
+      const themeSetup = this.meta.resolveRunThemes(baseHero.boundTheme || null);
       const activeRelicPool = D.getActiveRelics(themeSetup.themes);
       const startRelics = [];
       if (hero.startHighRelic) {
@@ -2745,6 +2750,12 @@
       $('deck-select-modal').classList.add('hidden');
       this._closePayoutModal();
       this.playHeroSortieTransition(hero);
+      // 卡米拉：开局先签一份契约（docs/设计-英雄重写.md 4.10）
+      if (hero.evoFx && hero.evoFx.contracts && !this.run.isTutorial) {
+        const st0 = this.run.stage;
+        this.openHeroEvolutionModal(2, () => this.startWaveBattle(1, st0));
+        return;
+      }
       this.startWaveBattle(1, this.run.stage);
     }
 
@@ -3097,7 +3108,7 @@
       if ($('v20-evo-quote')) $('v20-evo-quote').textContent = pack.quote || '';
       if ($('v20-evo-stage-badge')) {
         const evoAt = M.HERO_EVO_AFTER_WAVE || { 2: 3, 3: 6 };
-        $('v20-evo-stage-badge').textContent = `第 ${evoAt[stage]} 章突破 · ${stage === 2 ? 'Ⅰ → Ⅱ' : 'Ⅱ → Ⅲ'} 阶`;
+        $('v20-evo-stage-badge').textContent = pack.badge || `第 ${evoAt[stage]} 章突破 · ${stage === 2 ? 'Ⅰ → Ⅱ' : 'Ⅱ → Ⅲ'} 阶`;
       }
 
       const curWrap = $('v20-evo-current-traits');
@@ -3105,18 +3116,19 @@
         const prevEvos = this.run.heroEvolutions || [];
         curWrap.innerHTML = `
           <div class="v20-ect-row"><span>初始被动</span><p>${richText(baseHero.desc || '')}</p></div>
-          ${prevEvos.map((ev) => `<div class="v20-ect-row is-evo"><span>Ⅱ阶已选 · ${esc(ev.name)}</span><p>${richText(ev.desc)}</p></div>`).join('')}
+          ${prevEvos.map((ev) => `<div class="v20-ect-row is-evo"><span>${ev.kind === 'contract' ? '已签' : `${ev.tier === 3 ? 'Ⅲ' : 'Ⅱ'}阶已选`} · ${esc(ev.name)}</span><p>${richText(ev.desc)}</p></div>`).join('')}
         `;
       }
 
       const cardsWrap = $('v20-evo-cards');
       if (cardsWrap) {
         cardsWrap.innerHTML = pack.options.map((opt, idx) => {
-          const isEx = opt.kind === 'exclusive';
+          const isEx = opt.kind === 'exclusive' || opt.kind === 'contract';
+          const badgeText = opt.kind === 'contract' ? (opt.id === 'contract_decline' ? '不签约' : '深渊契约') : isEx ? (opt.route ? `主将专属 · 路线 ${opt.route}` : '主将专属进化') : '通用规则进化';
           return `
             <button type="button" class="v20-evo-card ${isEx ? 'is-exclusive' : 'is-general'}" data-evo-idx="${idx}">
               <div class="v20-ec-top">
-                <span class="v20-ec-badge ${isEx ? 'ex' : 'gen'}">${isEx ? '主将专属进化' : '通用规则进化'}</span>
+                <span class="v20-ec-badge ${isEx ? 'ex' : 'gen'}">${badgeText}</span>
                 <span class="v20-ec-stage">${stage === 2 ? 'Ⅱ 阶' : 'Ⅲ 阶'}</span>
               </div>
               <strong class="v20-ec-name">${esc(opt.name)}</strong>
@@ -3131,37 +3143,21 @@
             const chosen = pack.options[Number(btn.dataset.evoIdx)];
             if (!chosen) return;
             modal.classList.add('hidden');
-            this.run.heroEvolutions = [...(this.run.heroEvolutions || []), chosen];
+            if (chosen.id !== 'contract_decline') this.run.heroEvolutions = [...(this.run.heroEvolutions || []), chosen];
             this.run.pendingHeroEvoStage = null;
             this.run.pendingHeroEvoPack = null;
             if (L) L.onHeroEvolution(this.run, stage, pack.options, chosen);
 
-            // Apply immediate one-off evolution grants
+            // 一次性效果（和模拟器共用 M.applyEvolutionGrants）
             const f = chosen.fx || {};
-            if (f.immediateGold) this.run.gold += f.immediateGold;
-            if (f.immediateSlotsUp) {
-              const sl = this.run.slotLevels || { slot1: 1, slot2: 1, slot3: 1, hand: 1 };
-              for (const [k, n] of Object.entries(f.immediateSlotsUp)) sl[k] = (sl[k] || 1) + n;
-              this.run.slotLevels = sl;
-            }
             if (f.immediateAllSlotsUp) {
               const sl = this.run.slotLevels || { slot1: 1, slot2: 1, slot3: 1, hand: 1 };
-              sl.slot1 += f.immediateAllSlotsUp;
-              sl.slot2 += f.immediateAllSlotsUp;
-              sl.slot3 += f.immediateAllSlotsUp;
-              sl.hand += f.immediateAllSlotsUp;
+              sl.slot1 += f.immediateAllSlotsUp; sl.slot2 += f.immediateAllSlotsUp; sl.slot3 += f.immediateAllSlotsUp; sl.hand += f.immediateAllSlotsUp;
               this.run.slotLevels = sl;
             }
             this.refreshEffectiveHero();
-            if (f.immediateHeal) {
-              this.run.squadHp = Math.min(this.run.squadMaxHp, (this.run.squadHp || this.run.squadMaxHp) + f.immediateHeal);
-            }
-            if (f.immediateInscriptions) {
-              const applied = D.grantRandomInscriptions
-                ? D.grantRandomInscriptions(this.run.roster, f.immediateInscriptions)
-                : 0;
-              if (applied > 0) this.toast(`大师铭刻：为 ${applied} 名队员刻上了随机铭文！`);
-            }
+            const grantMsgs = M.applyEvolutionGrants ? M.applyEvolutionGrants(this.run, chosen, D) : [];
+            grantMsgs.forEach((m) => this.toast(m));
             if (f.grantHighRelic) {
               const pool = D.getActiveRelics(this.run.activeThemes || []).filter((r) => (r.tier === 'S' || r.tier === 'SSS') && !this.run.relics.some((o) => o.id === r.id));
               if (this.run.relics.length < (this.run.maxRelicSlots || 5) && pool.length > 0) {
@@ -3498,6 +3494,7 @@
         hand: [],
         slots: [null, null, null]
       };
+      if (E.applyHeroBattleSetup) E.applyHeroBattleSetup(this.battle, this.run);
       if (L) L.onWaveStart(this.run, this.battle);
 
       const scene = this._getWaveScene(wave, bossCfg.tier || (wave >= 8 ? 4 : wave >= 6 ? 3 : wave >= 3 ? 2 : 1));
@@ -3977,6 +3974,12 @@
             b.handLimit = origLimit;
             this.flashHeroEvoProc(`洗牌·Ⅱ +${evoFx.extraDrawPerDiscard}抽`);
           }
+          // 莱拉：洗牌高潮 / 挑牌 / 满堂彩（引擎共用）
+          if (E.afterSwap) {
+            const swEv = E.afterSwap(b, discarded, prevHandUids, this.run.roster);
+            swEv.filter((e) => e.type === 'toast').forEach((e) => this.toast(e.text));
+            if (swEv.some((e) => e.type === 'hero_skill' && e.kind === 'climax')) this.flashHeroEvoProc('洗牌高潮');
+          }
           this.run.gold = b.gold;
 
           const drawnHeroes = b.hand.filter((h) => !prevHandUids.has(h.uid));
@@ -4362,6 +4365,17 @@
     // 主将01「整备一击」：蓄势 / 取消，真正出手时由引擎消耗次数
     toggleHeroBurst() {
       const b = this.battle;
+      // 体系重做第二版：英雄主动技能（盾击、金币雨、催化、轮值、星骰、回声位）都走这个按钮
+      const info = b && E.heroSkillInfo ? E.heroSkillInfo(b) : null;
+      if (info) {
+        if (this.busy || !info.enabled) return;
+        const evs = E.heroSkillClick(b) || [];
+        evs.filter((e) => e.type === 'toast').forEach((e) => this.toast(e.text));
+        const after = E.heroSkillInfo(b);
+        if (after && after.armed) { this.pulseHeroMedallion(); if (this.audio && this.audio.playPickup) this.audio.playPickup(); }
+        this.syncBattleUI();
+        return;
+      }
       if (this.busy || !b || !E.burstChargesLeft || E.burstChargesLeft(b) <= 0) return;
       b.burstArmed = !b.burstArmed;
       if (b.burstArmed) { this.pulseHeroMedallion(); if (this.audio && this.audio.playPickup) this.audio.playPickup(); }
@@ -4371,6 +4385,20 @@
     renderHeroBurstButton(b) {
       const btn = $('btn-hero-burst');
       if (!btn) return;
+      const info = b && E.heroSkillInfo ? E.heroSkillInfo(b) : null;
+      if (info) {
+        const hidden = Boolean(this.run && this.run.isTutorial && b.wave === 1);
+        btn.classList.toggle('hidden', hidden);
+        if (hidden) return;
+        btn.disabled = !info.enabled;
+        btn.classList.toggle('is-armed', Boolean(info.armed) && info.kind !== 'rotation' && info.kind !== 'echoPick');
+        btn.classList.toggle('is-spent', !info.enabled);
+        btn.setAttribute('aria-pressed', info.armed ? 'true' : 'false');
+        btn.title = `${info.title}：${info.sub}`;
+        btn.innerHTML = `<b>${esc(info.title)}</b><small>${esc(info.sub)}</small>`;
+        if (window.MT.tips && b.heroPassive) window.MT.tips.show('hero_skill_' + info.kind, `主将技能<b>【${esc(b.heroPassive.skillName || info.title)}】</b>：${richText(b.heroPassive.desc || '')}`);
+        return;
+      }
       const hp = b && b.heroPassive;
       const hasSkill = Boolean(hp && hp.handBurstMult > 1) && !(this.run && this.run.isTutorial && b.wave === 1);
       btn.classList.toggle('hidden', !hasSkill);
@@ -4845,8 +4873,9 @@
         }
 
         const evoAt = M.HERO_EVO_AFTER_WAVE || { 2: 3, 3: 6 };
-        const evoStageAfterWave = (isOutpost || isFinalClear) ? 0 : b.wave === evoAt[2] ? 2 : b.wave === evoAt[3] ? 3 : 0;
+        const evoStageAfterWave = (isOutpost || isFinalClear) ? 0 : M.heroEvoStageAfter ? M.heroEvoStageAfter(this.run.hero.id, b.wave) : b.wave === evoAt[2] ? 2 : b.wave === evoAt[3] ? 3 : 0;
 
+        if (E.onHeroBattleWon) E.onHeroBattleWon(b, this.run);
         // Commit post-battle transition & save immediately so refreshing on the victory modal never loses rewards or replays the fight!
         if (!isFinalClear) {
           this.run.savedShop = null;
@@ -4875,7 +4904,7 @@
         nextBtn.textContent = isFinalClear
           ? '返回选将台'
           : evoStageAfterWave
-          ? `选择主将进化（${evoStageAfterWave === 2 ? 'Ⅱ' : 'Ⅲ'}阶）`
+          ? (this.run.hero.evoFx && this.run.hero.evoFx.contracts ? (evoStageAfterWave === 3 ? '深渊抉择' : '签订契约') : `选择主将进化（${evoStageAfterWave === 2 ? 'Ⅱ' : 'Ⅲ'}阶）`)
           : '前往商店';
         nextBtn.onclick = () => {
           this._closePayoutModal();
@@ -6225,8 +6254,9 @@
         return { type: 'upgrade', pickIds: picks.map((u) => u.id) };
       }
       const isBig = pack.size === 'big' || packId === 'pack_inscription_big';
+      const insBonus = (this.run.hero && this.run.hero.evoFx && this.run.hero.evoFx.bonusInscripOption) || 0; // 塞拉 Ⅱ：铭文匣多 1 个选项
       const pickIds = D.rollInscriptionPackIds
-        ? D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, pickCount, isBig)
+        ? D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, pickCount + insBonus, isBig)
         : shuffle(D.INSCRIPTIONS).slice(0, Math.min(D.INSCRIPTIONS.length, pickCount)).map((x) => x.id);
       return { type: 'inscription', pickIds };
     }
@@ -6549,7 +6579,8 @@
 
     rollShopOffers(guaranteeHigh = false, applyHalfRelic = false) {
       const slotCount = 3 + (this.hasContract('c_extra_shelf') ? 1 : 0);
-      const usedRelicIds = new Set(this.run.relics.map((r) => r.id));
+      const dupOk = Boolean(this.run.hero && this.run.hero.evoFx && this.run.hero.evoFx.allowDupRelics); // 艾达 Ⅲ·典藏
+      const usedRelicIds = new Set(dupOk ? [] : this.run.relics.map((r) => r.id));
       const usedSlotIds = new Set();
       const offers = [];
       for (let i = 0; i < slotCount; i++) {
@@ -7645,8 +7676,22 @@
               ${this._unitCardInner(h, tag, { packMode: true })}
             </button>
           `;
-        }).join('');
+        }).join('') + this._slotEngraveTargetsHtml(ins);
         mountSprites(tGrid);
+        // 塞拉·刻位：把兵纹 / 魂印刻在出战位上
+        tGrid.querySelectorAll('[data-slotidx]').forEach((el) => {
+          if (el.disabled) return;
+          el.onclick = () => {
+            const si = Number(el.dataset.slotidx);
+            const runes = this.run.slotRunes || [{}, {}, {}];
+            const key = ins.slot === 'weapon' ? 'w' : 's';
+            runes[si] = { ...(runes[si] || {}) };
+            if (this._slotEngraveCap() <= 1) { runes[si] = {}; }
+            runes[si][key] = ins.id;
+            this.run.slotRunes = runes;
+            this._finishInscriptionApply(ins, `已把 ${ins.short} 刻在 ${si + 1} 号出战位上！`, null);
+          };
+        });
         tGrid.querySelectorAll('[data-hidx]').forEach((el) => {
           if (el.disabled) return;
           el.onclick = () => {
@@ -7680,6 +7725,32 @@
       };
 
       renderView();
+    }
+
+    _slotEngraveCap() {
+      const fx = this.run && this.run.hero && this.run.hero.evoFx;
+      return (fx && fx.slotEngrave) || 0;
+    }
+
+    // 塞拉·刻位：铭文目标里多出三个出战位
+    _slotEngraveTargetsHtml(ins) {
+      const cap = this._slotEngraveCap();
+      if (!cap || !ins || (ins.slot !== 'weapon' && ins.slot !== 'soul')) return '';
+      const runes = (this.run && this.run.slotRunes) || [{}, {}, {}];
+      const key = ins.slot === 'weapon' ? 'w' : 's';
+      return [0, 1, 2].map((si) => {
+        const r = runes[si] || {};
+        const cur = r[key] ? D.getInscription(r[key]) : null;
+        const other = cap <= 1 ? (r.w || r.s) : null;
+        const otherIns = other && other !== r[key] ? D.getInscription(other) : null;
+        const same = cur && cur.id === ins.id;
+        const tag = same ? '已刻此铭文' : cur ? `覆盖：${cur.short}` : otherIns ? `覆盖：${otherIns.short}` : '空刻位';
+        return `
+          <button type="button" class="v14-card pr-hero-card pack-target-card pack-slot-engrave ${same ? 'is-disabled' : ''}" data-slotidx="${si}" ${same ? 'disabled' : ''}>
+            <div class="pack-slot-engrave-inner"><b>${si + 1} 号出战位</b><small>谁站这里谁享受</small>
+              <span class="pack-slot-tag ${same ? 'is-same' : cur || otherIns ? 'is-replace' : 'is-open'}">${esc(tag)}</span></div>
+          </button>`;
+      }).join('');
     }
 
     _slotEmblemSvg(slotId) {

@@ -356,7 +356,7 @@
         case 's1': return slots[0] ? 1 : 0;
         case 's2': return slots[1] ? 1 : 0;
         case 's3': return slots[2] ? 1 : 0;
-        case 'striker': return sk ? sk.slotIdx + 1 : 0;
+        case 'striker': return sk ? (sk.noSlot ? 0 : sk.slotIdx + 1) : 0;
         case 'self': return sk && owner.kind === 'unit' && sk.hero && sk.hero.uid === owner.ref.uid ? 1 : 0;
         case 'main': return sk && sk.main ? 1 : 0;
         case 'left_atk': return sk && sk.leftHero ? (sk.leftHero.atk || 0) : 0;
@@ -545,8 +545,12 @@
       const st = bv.state;
       let want = Math.round(v);
       if (queryMod(bv, '血誓') > 0) { want *= 2; if (bv.strike) bv.strike.bloodOath = true; } // 第 2 层·血誓
+      const hfx = (st.heroPassive && st.heroPassive.evoFx) || {};
+      if (hfx.bloodMult > 1) { want = Math.round(want * hfx.bloodMult); if (bv.strike) bv.strike.bloodHero = hfx.bloodMult; } // 红叶·燃血凝刃
       const cost = Math.min(Math.max(0, st.squadHp - 1), want);
-      if (cost > 0) { st.squadHp -= cost; bv.api.hpLoss(cost); } return cost;
+      if (cost > 0) { st.squadHp -= cost; bv.api.hpLoss(cost); }
+      if (cost > 0 && hfx.bloodShield) bv.api.addShield(cost, '血盾'); // 红叶 Ⅲ·血盾
+      return cost;
     } },
     '生成': { desc: '在手牌里生成 数值 张临时卡（参数 = 衍生卡模板 ID）。临时卡本场有效，离场即消失', run(bv, o, v, p) {
       const st = bv.state; const D = window.MT.V14_DATA;
@@ -811,7 +815,8 @@
             }
             continue;
           }
-          runOwner(bv, o, trigLabel, ev);
+          const rk = o.kind === 'relic' ? rotationK(bv, o) : 1;
+          for (let t = 0; t < rk; t++) runOwner(bv, o, trigLabel, ev);
         } finally {
           if (ownerKey) _firingOwners.delete(ownerKey);
         }
@@ -825,6 +830,14 @@
   // ---------------------------------------------------------------------------
   // 8. 修正查询
   // ---------------------------------------------------------------------------
+  // 艾达·轮值：被选中的秘宝本回合效果 ×K（触发 K 次；修正值按 K 倍算）
+  function rotationK(bv, o) {
+    const st = bv.state; const fx = st && st.heroPassive && st.heroPassive.evoFx;
+    if (!fx || fx.skill !== 'rotation' || o.rackIdx == null) return 1;
+    const idx = st.rotationIdx == null ? 0 : st.rotationIdx;
+    return (o.rackIdx === idx || (fx.rotationPair && o.rackIdx === idx + 1)) ? (fx.rotationK || 2) : 1;
+  }
+
   function hasModOnOwner(bv, owner, key) {
     return effectsOf(owner.ref).some((e) => e.trigger === '常驻' && e.action === '修正' && String(e.param).trim() === key);
   }
@@ -841,8 +854,9 @@
         if (e.cond && !compile(e.cond).fn(get)) continue;
         const v = e.value === '' || e.value == null ? 1 : compile(e.value).fn(get);
         found = true;
-        if (def.mode === 'add') acc += v;
-        else if (def.mode === 'mult') acc *= v;
+        const rk = o.kind === 'relic' ? rotationK(bv, o) : 1;
+        if (def.mode === 'add') acc += v * rk;
+        else if (def.mode === 'mult') acc *= Math.pow(v, rk);
         else if (def.mode === 'max') acc = Math.max(acc, v);
         else if (def.mode === 'flag') acc = acc || (v ? 1 : 0);
       }

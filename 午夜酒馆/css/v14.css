@@ -12465,3 +12465,9 @@ button, input, select, textarea, optgroup, option {
 
 /* 基础卡等级角标（体系重做：基础卡每打赢一个首领升 1 级） */
 .v14-tier.tier-base { background: linear-gradient(180deg, #e9e3d2, #a89c7c) !important; color: #2a2010 !important; font-size: 11px !important; letter-spacing: 0 !important; padding: 0 4px !important; box-shadow: 0 0 0 1px #5e5338 !important; }
+
+/* 塞拉·刻位：铭文目标里的出战位 */
+.pack-slot-engrave { display: flex; align-items: center; justify-content: center; min-height: 120px; border: 1px dashed rgba(201, 125, 255, 0.55); background: rgba(40, 24, 60, 0.55); }
+.pack-slot-engrave-inner { display: flex; flex-direction: column; align-items: center; gap: 6px; color: #e9dcff; text-align: center; }
+.pack-slot-engrave-inner b { font-size: 15px; letter-spacing: 1px; }
+.pack-slot-engrave-inner small { font-size: 11px; opacity: 0.75; }

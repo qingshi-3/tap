@@ -51,7 +51,8 @@ class SimRun {
     const { D } = this;
     const cfg = this.cfg;
     const hero = this.G.META.buildEffectiveHero(this.getHero(cfg.heroId || 'hero_01'), []);
-    const themes = cfg.themes;
+    const baseH = this.getHero(cfg.heroId || 'hero_01');
+    const themes = baseH.boundTheme && !cfg.themes.includes(baseH.boundTheme) ? [baseH.boundTheme, ...cfg.themes].slice(0, 3) : cfg.themes;
     const activeRelicPool = D.getActiveRelics(themes);
     const startRelics = [];
     if (hero.startHighRelic) {
@@ -100,6 +101,15 @@ class SimRun {
       const tpl = D.RELICS.find((r) => r.id === id);
       if (!tpl) throw new Error('未知秘宝 ' + id);
       this.run.relics.push(D.makeRelicInstance(tpl));
+    }
+    // 卡米拉：开局签一份契约（AI 取第一个）
+    if (hero.evoFx && hero.evoFx.contracts && !this.cfg.noEvo) {
+      const pack = this.G.META.pickHeroEvolutionOptions(hero.id, 2, [], this.run);
+      if (pack.options[0]) {
+        this.run.heroEvolutions.push(pack.options[0]);
+        this.refreshEffectiveHero();
+        this.G.META.applyEvolutionGrants(this.run, pack.options[0], D);
+      }
     }
   }
 
@@ -194,6 +204,7 @@ class SimRun {
       hand: [],
       slots: [null, null, null]
     };
+    if (this.E.applyHeroBattleSetup) this.E.applyHeroBattleSetup(this.battle, this.run);
     this.waveStat = {
       wave, stage: stg, boss: bossCfg.id, traits: bossCfg.traits || [], bossHp: bossCfg.maxHp, hpStart: this.run.squadHp, rounds: 0,
       hpLost: 0, shieldBlocked: 0, berserkRounds: 0, ultTaken: 0, breaks: 0, discards: 0, peakHit: 0, dmgDealt: 0
@@ -225,6 +236,7 @@ class SimRun {
     if ((b.drawPile || []).length === 0) return 'continue'; // 离场区：抽牌堆空时不能换牌（镜像 v14Main）
     const picked = new Set(uids);
     const discarded = b.hand.filter((h) => picked.has(h.uid));
+    const prevHandUidsSim = new Set(b.hand.map((h) => h.uid));
     b.hand = b.hand.filter((h) => !picked.has(h.uid));
     b.slots = b.slots.map((s) => (s && picked.has(s.uid) ? null : s));
     const slottedUidSet = new Set(b.slots.filter(Boolean).map((s) => s.uid));
@@ -256,6 +268,7 @@ class SimRun {
       this.drawToHandSize({ noReshuffle: true });
       b.handLimit = origLimit;
     }
+    if (this.E.afterSwap) this.E.afterSwap(b, discarded, prevHandUidsSim, this.run.roster);
     this.run.gold = b.gold;
     this.waveStat.discards += 1;
     this.waveStat.dmgDealt += Math.max(0, hpBefore - b.bossHp);
@@ -358,6 +371,7 @@ class SimRun {
         this.run.stage = 'boss';
         this.run.nextSkipTagId = null;
       } else {
+        if (this.E.onHeroBattleWon) this.E.onHeroBattleWon(b, this.run);
         this.run.lastClearedStage = 'boss';
         this.run.wave += 1;
         this.run.chapter = this.run.wave;
@@ -462,8 +476,9 @@ class SimRun {
       return { type: 'upgrade', pickIds: picks.map((u) => u.id) };
     }
     const isBig = pack.size === 'big' || packId === 'pack_inscription_big';
+    const insBonus = (this.run.hero && this.run.hero.evoFx && this.run.hero.evoFx.bonusInscripOption) || 0;
     const pickIds = D.rollInscriptionPackIds
-      ? D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, pickCount, isBig)
+      ? D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, pickCount + insBonus, isBig)
       : this.G.shuffle(D.INSCRIPTIONS).slice(0, Math.min(D.INSCRIPTIONS.length, pickCount)).map((x) => x.id);
     return { type: 'inscription', pickIds };
   }
@@ -721,35 +736,24 @@ class SimRun {
     else if (forced) {
       chosen = pack.options.find((o) => o.id === forced) || M.GENERAL_EVOLUTIONS.find((g) => g.id === forced) || (M.LAYER2_EVOLUTIONS || []).find((g) => g.id === forced);
       if (!chosen) {
-        for (const h of Object.values(M.HERO_EVOLUTIONS)) if (h.w3.id === forced) chosen = h.w3; else if (h.w6.id === forced) chosen = h.w6;
+        const flat = (x) => (Array.isArray(x) ? x : x ? [x] : []);
+        for (const h of Object.values(M.HERO_EVOLUTIONS)) {
+          for (const o of [...flat(h.w3), ...flat(h.w6), ...Object.values(h.w6ByBranch || {})]) if (o.id === forced) chosen = o;
+        }
       }
       if (!chosen) throw new Error('未知进化 ' + forced);
     } else chosen = ai.chooseEvolution ? ai.chooseEvolution(this, pack.options, stage) : pack.options[0];
     (this.evoLog = this.evoLog || []).push({ stage, offered: pack.options.map((o) => o.id), chosen: chosen ? chosen.id : null });
     if (!chosen) return;
+    if (chosen.id === 'contract_decline') return;
     this.run.heroEvolutions = [...(this.run.heroEvolutions || []), chosen];
     const f = chosen.fx || {};
-    if (f.immediateGold) this.run.gold += f.immediateGold;
-    if (f.immediateSlotsUp) {
-      const sl = this.run.slotLevels;
-      for (const [k, n] of Object.entries(f.immediateSlotsUp)) sl[k] = (sl[k] || 1) + n;
-    }
     if (f.immediateAllSlotsUp) {
       const sl = this.run.slotLevels;
-      sl.slot1 += f.immediateAllSlotsUp;
-      sl.slot2 += f.immediateAllSlotsUp;
-      sl.slot3 += f.immediateAllSlotsUp;
-      sl.hand += f.immediateAllSlotsUp;
+      sl.slot1 += f.immediateAllSlotsUp; sl.slot2 += f.immediateAllSlotsUp; sl.slot3 += f.immediateAllSlotsUp; sl.hand += f.immediateAllSlotsUp;
     }
     this.refreshEffectiveHero();
-    if (f.immediateHeal) {
-      this.run.squadHp = Math.min(this.run.squadMaxHp, (this.run.squadHp || this.run.squadMaxHp) + f.immediateHeal);
-    }
-    if (f.immediateInscriptions) {
-      if (this.D.grantRandomInscriptions) {
-        this.D.grantRandomInscriptions(this.run.roster, f.immediateInscriptions);
-      }
-    }
+    if (M.applyEvolutionGrants) M.applyEvolutionGrants(this.run, chosen, this.D);
     if (f.grantHighRelic) {
       const pool = this.D.getActiveRelics(this.run.activeThemes || []).filter((r) => (r.tier === 'S' || r.tier === 'SSS') && !this.run.relics.some((o) => o.id === r.id));
       if (this.run.relics.length < (this.run.maxRelicSlots || 5) && pool.length > 0) {
@@ -798,8 +802,9 @@ class SimRun {
       // 镜像 v14Main：首领战打完、第 HERO_EVO_AFTER_WAVE 章后先进化，再进商店（前哨后不进化）
       const afterBoss = this.run.lastClearedStage === 'boss';
       const clearedWave = this.run.wave - 1;
-      const evoAt = this.G.META.HERO_EVO_AFTER_WAVE || { 2: 3, 3: 6 };
-      const evoStage = !afterBoss ? 0 : clearedWave === evoAt[2] ? 2 : clearedWave === evoAt[3] ? 3 : 0;
+      const M2 = this.G.META;
+      const evoAt = M2.HERO_EVO_AFTER_WAVE || { 2: 3, 3: 6 };
+      const evoStage = !afterBoss ? 0 : M2.heroEvoStageAfter ? M2.heroEvoStageAfter(this.run.hero.id, clearedWave) : clearedWave === evoAt[2] ? 2 : clearedWave === evoAt[3] ? 3 : 0;
       this.phaseSeed(2);
       if (evoStage && !this.cfg.noEvo) this.heroEvolutionStep(evoStage, ai);
       this.phaseSeed(3);
