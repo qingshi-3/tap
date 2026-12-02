@@ -122,6 +122,7 @@
       },
       // 主动冻结（冰封时间，docs/设计-流派重写-极寒.md 1.3b 节）：
       // 消耗 阈值 × costRatio 层冰霜；Boss 跳过本回合行动、打断蓄力；本回合不计入狂暴倒计时；冰封持续到下一手结束。
+      freezeAtNow() { return freezeAt(st); },
       frostReady(costRatio = 1) { return !st.bossFrozen && (st.bossFrost || 0) >= Math.max(1, Math.ceil(freezeAt(st) * (costRatio > 0 ? costRatio : 1))); },
       freezeBoss(costRatio = 1) {
         if (st.bossFrozen || !(st.bossHp > 0)) return false;
@@ -260,7 +261,8 @@
   // ---------------------------------------------------------------------------
   function onRoundStart(state, roster = null) {
     const events = [];
-    state.bossVuln = false;
+    // 易伤默认只持续一回合；「持续」类效果（破甲斥候 5 级）让它多留一回合
+    if ((state.vulnHold || 0) > 0) { state.vulnHold -= 1; } else { state.bossVuln = false; }
     state.roundSoulDiscardUsed = false;
     state.roundHouseUsed = false;
     state.roundSoulwardUsed = false;
@@ -274,7 +276,9 @@
     }
     state.roundDiscardsCount = 0;
     state.roundUsedDiscard = false;
-    state.roundTeamAtkBonus = 0;
+    // 「下一手全队加攻」（盾卫 5 级）在这里兑现
+    state.roundTeamAtkBonus = state.nextRoundTeamAtk || 0;
+    state.nextRoundTeamAtk = 0;
     state.roundStrikesTaken = 0;
     state.roundDmgTaken = 0;
     state.roundBulwarkHit = false;
@@ -555,6 +559,18 @@
       hitIndex: sk.hitIndex,
       dodged
     });
+    // 露西娅·剑舞连段：每段出手把实际伤害的一部分存进剑势；满 N 段追斩（飞刀、追斩本身不计）
+    const bladeFx = state.heroPassive && state.heroPassive.evoFx;
+    if (bladeFx && bladeFx.bladeDance && !isKnife && !ctx.isHeroSlash) {
+      state.bladePower = (state.bladePower || 0) + Math.round((dodged ? 0 : dealt) * (bladeFx.bladePct || 0.3));
+      state.bladeCount = (state.bladeCount || 0) + 1;
+      const lastStrike = bv.events && bv.events[bv.events.length - 1];
+      if (lastStrike && lastStrike.type === 'strike') { lastStrike.bladeAfter = state.bladePower; lastStrike.bladeCountAfter = state.bladeCount; }
+      if (!bladeFx.bladeHandEnd && state.bladeCount >= (bladeFx.bladeEvery || 3) && state.bossHp > 0) {
+        state.bladeCount = 0;
+        heroSlash(bv, ctx.slotIdx);
+      }
+    }
     if (dodged) {
       pushEv(bv, { type: 'boss_dodge' });
       bv.strike = prevStrike;
@@ -599,6 +615,29 @@
 
     bv.strike = prevStrike;
     return finalDmg;
+  }
+
+  // 露西娅追斩：伤害 = 剑势 × 本手连斩递增（第 1 刀 ×1，第 2 刀 ×(1+step)…），算一次完整出手（触发命中效果）
+  function heroSlash(bv, slotIdx) {
+    const st = bv.state;
+    const fx = (st.heroPassive && st.heroPassive.evoFx) || {};
+    const n = bv.slashIndex || 0;
+    const esc = 1 + n * (fx.bladeEscStep || 0.5);
+    let dmg = Math.round((st.bladePower || 0) * esc);
+    st.bladePower = 0;
+    bv.slashIndex = n + 1;
+    if (dmg <= 0) return 0;
+    const armor = (st.bossCfg && st.bossCfg.armor) || 0;
+    if (armor > 0 && !fx.bladeIgnoreArmor) dmg = Math.max(1, dmg - armor);
+    const dealt = dealDamageToBoss(st, dmg, { ignoreShield: Boolean(fx.bladeIgnoreArmor) }, bv.events, bv.isDryRun);
+    bv.totalDealt += dealt;
+    st.fightSlashes = (st.fightSlashes || 0) + 1;
+    pushEv(bv, { type: 'hero_slash', idx: n + 1, dmg, esc, slotIdx: slotIdx == null ? 1 : slotIdx, firstOfFight: st.fightSlashes === 1, bladeAfter: 0, bladeCountAfter: st.bladeCount || 0 });
+    const prev = bv.strike;
+    bv.strike = { hero: { uid: '__hero_slash', atk: dmg }, slotIdx: slotIdx == null ? 1 : slotIdx, isHeroSlash: true, isKnife: false, isRetrigger: false, hitIndex: bv.hitIndex || 0, phase: 'hit', add() {}, addPct() {} };
+    FX().fire(bv, '任意命中', { dealt });
+    bv.strike = prev;
+    return dealt;
   }
 
   // 「行动后」类时机需要一个只读的出手上下文（提供 striker 等变量）

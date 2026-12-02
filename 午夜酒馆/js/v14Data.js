@@ -672,6 +672,7 @@
     const customTheme = overrides.customTheme || null;
     const inst = {
       ...rest,
+      ...(tpl.kind === 'starter' ? { baseLv: 1 } : {}),
       uid: 'u14_' + (_uidSeq++) + '_' + Math.random().toString(36).slice(2, 6),
       tplId: tpl.id,
       baseAtk,
@@ -1067,15 +1068,30 @@
     };
   }
 
-  function createStarterRoster() {
-    const ids = [
-      'st_blade', 'st_blade', 'st_blade',
-      'st_guard', 'st_guard',
-      'st_scout',
-      'st_drummer',
-      'st_waiter'
-    ];
+  // 初始牌组（体系重做 · 基础卡，docs/设计-基础卡.md）：5 张通用基础卡 + 本局 3 个流派各 1 张学徒
+  const BASE_CARD_IDS = ['st_blade', 'st_guard', 'st_scout', 'st_drummer', 'st_waiter'];
+  function createStarterRoster(activeThemes = []) {
+    const ids = BASE_CARD_IDS.slice();
+    for (const th of (activeThemes || []).slice(0, 3)) {
+      const id = 'st_app_' + th;
+      if (ALL_HERO_MAP[id]) ids.push(id);
+    }
+    while (ids.length < MIN_DECK) ids.push('st_blade');
     return ids.map((id) => makeHeroInstance(id));
+  }
+
+  // 每打赢一个首领，所有基础卡升 1 级（最多 8 级）；返回升级了的卡
+  const BASE_MAX_LV = 8;
+  function levelUpBaseCards(roster = []) {
+    const up = [];
+    for (const h of roster || []) {
+      if (!h || h.kind !== 'starter') continue;
+      const lv = h.baseLv || 1;
+      if (lv >= BASE_MAX_LV) continue;
+      h.baseLv = lv + 1;
+      up.push(h);
+    }
+    return up;
   }
 
   function weightedPick(pool, count, excludeIds = new Set()) {
@@ -1214,6 +1230,8 @@
     cloneHeroInstance,
     makeRelicInstance,
     createStarterRoster,
+    levelUpBaseCards,
+    BASE_MAX_LV,
     heroHasGrown,
     refreshHeroFromTpl,
     weightedPick,

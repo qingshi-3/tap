@@ -73,7 +73,7 @@ class SimRun {
       chaptersCleared: 0,
       phase: 'battle',
       gold: hero.startGold || 6,
-      roster: D.createStarterRoster(),
+      roster: D.createStarterRoster(themes),
       relics: startRelics,
       maxRelicSlots: 5 + (hero.extraRelicSlots || 0),
       slotLevels: { slot1: 1, slot2: 1, slot3: 1, hand: 1 },
@@ -241,6 +241,13 @@ class SimRun {
     // 离场区（镜像 v14Main 换牌）：弃掉的牌一律进离场区；换牌补牌不能触发洗牌
     b.exhaustPile.push(...discarded);
     this.drawToHandSize({ noReshuffle: true });
+    if (b.extraDrawPending > 0) {
+      const lim0 = b.handLimit;
+      b.handLimit = Math.max(lim0, b.hand.length) + b.extraDrawPending;
+      b.extraDrawPending = 0;
+      this.drawToHandSize({ noReshuffle: true });
+      b.handLimit = lim0;
+    }
     if (evoFx.extraDrawPerDiscard > 0) {
       const origLimit = b.handLimit;
       b.handLimit = Math.max(origLimit, b.hand.length) + evoFx.extraDrawPerDiscard;
@@ -323,7 +330,7 @@ class SimRun {
     if (won) {
       const isOutpost = Boolean(b.isOutpost);
       this.run.totalKills += 1;
-      if (!isOutpost) this.run.chaptersCleared = (this.run.chaptersCleared || 0) + 1;
+      if (!isOutpost) { this.run.chaptersCleared = (this.run.chaptersCleared || 0) + 1; if (D.levelUpBaseCards) D.levelUpBaseCards(this.run.roster); }
       const fxWaveGold = E.onWaveClear(this.run.relics, b, this.run.roster);
       const baseReward = Math.max(1, b.bossCfg.reward + (this.run.hero.rewardDelta || 0));
       const maxInt = (this.run.hero.maxInterest || 5) + (this.hasContract('c_compound_ledger') ? 2 : 0);

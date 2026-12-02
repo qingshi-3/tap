@@ -2708,7 +2708,7 @@
         chaptersCleared: 0,
         phase: 'battle',
         gold: hero.startGold || 6,
-        roster: D.createStarterRoster(),
+        roster: D.createStarterRoster(themeSetup.themes),
         relics: startRelics,
         maxRelicSlots: 5 + (hero.extraRelicSlots || 0),
         slotLevels: { slot1: 1, slot2: 1, slot3: 1, hand: 1 },
@@ -3960,6 +3960,13 @@
           // 离场区：换牌弃掉的牌（含被改成退场的）一律进离场区，到下一次洗牌回来
           b.exhaustPile.push(...discarded);
           this.drawToHandSize({ noReshuffle: true });
+          if (b.extraDrawPending > 0) {
+            const lim0 = b.handLimit;
+            b.handLimit = Math.max(lim0, b.hand.length) + b.extraDrawPending;
+            b.extraDrawPending = 0;
+            this.drawToHandSize({ noReshuffle: true });
+            b.handLimit = lim0;
+          }
           if (evoFx.extraDrawPerDiscard > 0) {
             const origLimit = b.handLimit;
             b.handLimit = Math.max(origLimit, b.hand.length) + evoFx.extraDrawPerDiscard;
@@ -4701,6 +4708,9 @@
         this.run.totalKills += 1;
         if (!isOutpost) {
           this.run.chaptersCleared = (this.run.chaptersCleared || 0) + 1;
+          // 基础卡：每打赢一个首领全部升 1 级
+          const lvUp = D.levelUpBaseCards ? D.levelUpBaseCards(this.run.roster) : [];
+          if (lvUp.length) this.run.pendingBaseLevelUp = { lv: lvUp[0].baseLv, uids: lvUp.map((h) => h.uid) };
           if (b.wave === 1) this.tryUnlockAch('ach_first_w1');
           if (b.wave >= 4) this.tryUnlockAch('ach_clear_w4');
           if (b.wave >= 8) this.tryUnlockAch('ach_clear_w8');
@@ -5056,6 +5066,7 @@
       let lethalCutInPlayed = false;
       return {
         onBeforeBossDamage: async (ev, dmg, ignoreShield = false) => {
+          if (ev && ev.bladeAfter !== undefined && ev.type === 'strike') this._setBladeGauge(ev.bladeAfter, ev.bladeCountAfter || 0);
           if (!snap || lethalCutInPlayed || snap.bossHp <= 0) return;
           const effHp = ignoreShield ? snap.bossHp : (snap.bossHp + (snap.bossShield || 0));
           if ((Number(dmg) || 0) < effHp) return;
@@ -5117,15 +5128,43 @@
           this.syncBattleHudOnly(snap);
         },
         onSyncHud: () => this.syncBattleHudOnly(snap),
+        // 露西娅·剑舞连段：第一刀配立绘切入；剑势槽跟着每一段刷新
+        onHeroSlash: async (ev) => {
+          this._setBladeGauge(0, ev.bladeCountAfter || 0, true);
+          if (ev.firstOfFight && !(this.battle && this.battle.bladeCutInShown)) {
+            if (this.battle) this.battle.bladeCutInShown = true;
+            this.triggerHeroCutIn('剑舞连段', '一斩', { color: '#ff5c8a', color2: '#b8323f' });
+          }
+        },
         onRelicPulse: (uid, lbl, meta) => this.pulseRelicChip(uid, lbl, meta),
         onHeatChange: (lv) => this.setBattleHeatLevel(lv),
         onToast: (t) => this.toast(t)
       };
     }
 
+    // 剑势槽（露西娅·剑舞连段）：剑形槽里的绯红随连段计数流向剑尖，金色数字是当前剑势
+    _setBladeGauge(power, count, slashed = false) {
+      const el = $('bt-blade-gauge');
+      if (!el) return;
+      const fx = this.battle && this.battle.heroPassive && this.battle.heroPassive.evoFx;
+      if (!fx || !fx.bladeDance) { el.classList.add('hidden'); return; }
+      el.classList.remove('hidden');
+      const every = fx.bladeEvery || 3;
+      const marks = el.querySelector('.bbg-marks');
+      if (marks && marks.children.length !== every) marks.innerHTML = '<i></i>'.repeat(every);
+      Array.from(marks ? marks.children : []).forEach((m, i) => m.classList.toggle('lit', i < count));
+      const ink = el.querySelector('.bbg-ink');
+      if (ink) ink.style.width = `${Math.min(100, Math.round((count / every) * 100))}%`;
+      const num = el.querySelector('.bbg-num');
+      if (num) num.textContent = Math.round(power || 0).toLocaleString();
+      el.classList.toggle('ready', count >= every - 1 && count > 0);
+      if (slashed) { el.classList.remove('slash'); void el.offsetWidth; el.classList.add('slash'); }
+    }
+
     syncBattleHudOnly(overrideState = null) {
       const b = overrideState || this.battle;
       if (!b) return;
+      if (!overrideState) this._setBladeGauge(b.bladePower || 0, b.bladeCount || 0); // 播放中用快照同步时，剑势槽由出手事件逐段刷新
       const heroLabel = (this.run && this.run.hero && this.run.hero.name)
         ? this._shortHeroLabel(this.run.hero.name)
         : '小队';
@@ -6312,6 +6351,16 @@
     }
 
     openShop() {
+      // 基础卡升级提示（每打赢一个首领全部升 1 级；5 级有里程碑）
+      if (this.run && this.run.pendingBaseLevelUp) {
+        const lu = this.run.pendingBaseLevelUp;
+        this.run.pendingBaseLevelUp = null;
+        const milestone = lu.lv === 5;
+        setTimeout(() => {
+          this.toast(milestone ? `✦ 基础卡全部升到 5 级：解锁里程碑效果！` : `基础卡全部升到 ${lu.lv} 级`);
+          if (milestone && this.audio && this.audio.playPickup) this.audio.playPickup();
+        }, 400);
+      }
       this.battleStage.stop();
       if (this.heroMusterStage) this.heroMusterStage.stop();
       if (this.titleRain && this.titleRain.stop) this.titleRain.stop();
@@ -7067,7 +7116,7 @@
             ${renderCardTierOrnament(h.tier)}
             ${extraTop}
             <div class="v14-card-top">
-              <span class="v14-tier tier-${h.tier}">${h.tier}</span>
+              ${h.kind === 'starter' ? `<span class="v14-tier tier-base" title="基础卡：每打赢一个首领升 1 级">Lv${h.baseLv || 1}</span>` : `<span class="v14-tier tier-${h.tier}">${h.tier}</span>`}
               <span class="v14-theme-pill" data-theme-id="${esc(h.theme || 'core')}" style="background:${theme.bg};color:${theme.color}">${theme.short}</span>
               <span class="v14-card-atk ${grown ? 'grown' : ''}">${pxIcon('atk')}${h.atk}</span>
             </div>
@@ -8620,7 +8669,8 @@
       };
       const used = new Set();
       // drawToHandSize pops from the end, so the first hand is the last six
-      const firstHand = ['st_waiter', 'st_drummer', 'st_scout', 'st_guard', 'st_blade', 'st_blade'].map(take).filter(Boolean);
+      const firstApp = (roster.find((h) => /^st_app_/.test(h.id)) || {}).id || 'st_blade';
+      const firstHand = ['st_waiter', 'st_drummer', 'st_scout', 'st_guard', 'st_blade', firstApp].map(take).filter(Boolean);
       const rest = roster.filter((h) => !used.has(h.uid));
       return [...rest, ...firstHand];
     }

@@ -4847,6 +4847,222 @@
           "anchorY": 62
         }
       }
+    },
+    "neutral_mercneedler": {
+      "name": "Thorn Needler",
+      "grade": 2,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_mercneedler_idle.png",
+          "width": 44,
+          "height": 53,
+          "count": 11,
+          "ms": 100,
+          "cols": 11,
+          "anchorX": 22,
+          "anchorY": 53
+        },
+        "attack": {
+          "path": "assets/units/neutral_mercneedler_attack.png",
+          "width": 68,
+          "height": 53,
+          "count": 11,
+          "ms": 100,
+          "cols": 11,
+          "anchorX": 34,
+          "anchorY": 53
+        }
+      }
+    },
+    "neutral_jaxtruesight": {
+      "name": "Jax Truesight",
+      "grade": 3,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_jaxtruesight_idle.png",
+          "width": 54,
+          "height": 74,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 27,
+          "anchorY": 74
+        },
+        "attack": {
+          "path": "assets/units/neutral_jaxtruesight_attack.png",
+          "width": 82,
+          "height": 74,
+          "count": 21,
+          "ms": 100,
+          "cols": 21,
+          "anchorX": 41,
+          "anchorY": 74
+        }
+      }
+    },
+    "neutral_serpenti": {
+      "name": "Serpenti",
+      "grade": 2,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_serpenti_idle.png",
+          "width": 58,
+          "height": 66,
+          "count": 17,
+          "ms": 100,
+          "cols": 17,
+          "anchorX": 29,
+          "anchorY": 66
+        },
+        "attack": {
+          "path": "assets/units/neutral_serpenti_attack.png",
+          "width": 69,
+          "height": 66,
+          "count": 19,
+          "ms": 100,
+          "cols": 19,
+          "anchorX": 35,
+          "anchorY": 66
+        }
+      }
+    },
+    "neutral_mercsworndefender": {
+      "name": "Sworn Defender",
+      "grade": 2,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_mercsworndefender_idle.png",
+          "width": 42,
+          "height": 70,
+          "count": 11,
+          "ms": 100,
+          "cols": 11,
+          "anchorX": 21,
+          "anchorY": 70
+        },
+        "attack": {
+          "path": "assets/units/neutral_mercsworndefender_attack.png",
+          "width": 80,
+          "height": 70,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 40,
+          "anchorY": 70
+        }
+      }
+    },
+    "neutral_monsterredsynja": {
+      "name": "Red Synja",
+      "grade": 2,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_monsterredsynja_idle.png",
+          "width": 42,
+          "height": 69,
+          "count": 16,
+          "ms": 100,
+          "cols": 16,
+          "anchorX": 21,
+          "anchorY": 69
+        },
+        "attack": {
+          "path": "assets/units/neutral_monsterredsynja_attack.png",
+          "width": 58,
+          "height": 69,
+          "count": 36,
+          "ms": 100,
+          "cols": 36,
+          "anchorX": 29,
+          "anchorY": 69
+        }
+      }
+    },
+    "neutral_darknemesis": {
+      "name": "Dark Nemesis",
+      "grade": 3,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_darknemesis_idle.png",
+          "width": 51,
+          "height": 67,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 26,
+          "anchorY": 67
+        },
+        "attack": {
+          "path": "assets/units/neutral_darknemesis_attack.png",
+          "width": 65,
+          "height": 67,
+          "count": 16,
+          "ms": 100,
+          "cols": 16,
+          "anchorX": 33,
+          "anchorY": 67
+        }
+      }
+    },
+    "neutral_mercfrostbonenaga": {
+      "name": "Frostbone Naga",
+      "grade": 3,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_mercfrostbonenaga_idle.png",
+          "width": 50,
+          "height": 71,
+          "count": 15,
+          "ms": 100,
+          "cols": 15,
+          "anchorX": 25,
+          "anchorY": 71
+        },
+        "attack": {
+          "path": "assets/units/neutral_mercfrostbonenaga_attack.png",
+          "width": 58,
+          "height": 71,
+          "count": 18,
+          "ms": 100,
+          "cols": 18,
+          "anchorX": 29,
+          "anchorY": 71
+        }
+      }
+    },
+    "neutral_highhand": {
+      "name": "The High Hand",
+      "grade": 3,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_highhand_idle.png",
+          "width": 48,
+          "height": 99,
+          "count": 22,
+          "ms": 100,
+          "cols": 22,
+          "anchorX": 24,
+          "anchorY": 99
+        },
+        "attack": {
+          "path": "assets/units/neutral_highhand_attack.png",
+          "width": 94,
+          "height": 99,
+          "count": 21,
+          "ms": 100,
+          "cols": 21,
+          "anchorX": 47,
+          "anchorY": 99
+        }
+      }
     }
   },
   "effects": {

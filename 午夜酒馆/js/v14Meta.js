@@ -7,7 +7,7 @@
   const LEGACY_KEY = 'mt_v14_1_meta_v1';
 
   const HEROES_META = [
-    { id: 'hero_01', code: '01', codename: 'CRIMSON BLADE', group: '主力主将', accent: '#ffd966', accent2: '#ff5c8a', uiAccent: '#b8323f', portrait: './assets/heroes/hero_01.webp?v=252', cutout: './assets/heroes/cutout/hero_01.webp?v=278', slicePos: '50% 20%', artScale: 0.98, artY: -30, avatarPos: '50% 22%', title: '绯红之刃', name: '露西娅', cost: 0,  unitId: 'f1_spellbladeadept', skillType: '主动', skillName: '整备一击', desc: '每场可蓄势 1 次：下一手所有出手效果（伤害、护盾、剧毒）×1.4。', handBurstMult: 1.4, burstPerWave: 1 },
+    { id: 'hero_01', code: '01', codename: 'CRIMSON BLADE', group: '主力主将', accent: '#ffd966', accent2: '#ff5c8a', uiAccent: '#b8323f', portrait: './assets/heroes/hero_01.webp?v=252', cutout: './assets/heroes/cutout/hero_01.webp?v=278', slicePos: '50% 20%', artScale: 0.98, artY: -30, avatarPos: '50% 22%', title: '绯红之刃', name: '露西娅', cost: 0,  unitId: 'f1_spellbladeadept', skillType: '被动', skillName: '剑舞连段', desc: '每 3 次出手，露西娅亲自冲上场追斩一刀：伤害 = 剑势（每一段出手把实际伤害的 30% 存进剑里）；同一手里第 2 刀 ×1.5、第 3 刀 ×2，依次递增。', baseFx: { bladeDance: true, bladePct: 0.3, bladeEvery: 3, bladeEscStep: 0.5 } },
     { id: 'hero_02', code: '02', codename: 'AEGIS MAIDEN',  group: '主力主将', accent: '#6be5ff', accent2: '#3a88ff', uiAccent: '#5fb6d6', portrait: './assets/heroes/hero_02.webp?v=263', cutout: './assets/heroes/cutout/hero_02.webp?v=281', slicePos: '50% 22%', artScale: 0.99, artY: -34, avatarPos: '50% 22%', title: '霜晶壁垒', name: '克莱尔', cost: 12, unitId: 'f1_3rdgeneral',      skillType: '被动', skillName: '圣盾庇护', desc: '每场开局 +15 护盾，小队血量上限 +15。', startShield: 15, maxHpBonus: 15 },
     { id: 'hero_03', code: '03', codename: 'PHANTOM DEAL',  group: '主力主将', accent: '#4ef0c4', accent2: '#38a6e8', uiAccent: '#2f8a64', portrait: './assets/heroes/hero_03.webp?v=263', cutout: './assets/heroes/cutout/hero_03.webp?v=281', slicePos: '50% 22%', artScale: 0.98, artY: -34, avatarPos: '50% 24%', title: '诡影牌师', name: '莱拉',   cost: 20, unitId: 'f2_altgeneral',      skillType: '被动', skillName: '灵手洗牌', desc: '每场换牌次数 +1。', extraDiscards: 1 },
     { id: 'hero_05', code: '04', codename: 'LONE ECLIPSE',  group: '主力主将', accent: '#ff7a52', accent2: '#ffd24c', uiAccent: '#d0782a', portrait: './assets/heroes/hero_05.webp?v=252', cutout: './assets/heroes/cutout/hero_05.webp?v=278', slicePos: '52% 20%', artScale: 0.98, artY: -18, avatarPos: '55% 26%', title: '孤狼日蚀', name: '琳恩',   cost: 28, unitId: 'f5_rancour',         skillType: '被动', skillName: '孤锋掠影', desc: '每空 1 个出战位：全队伤害 ×1.05，手牌最高攻队员从场下追打 1 次。', emptySlotExtraMult: 1.05, emptySlotHandStrikes: 1 },
@@ -512,8 +512,8 @@
       quoteW3: '「节奏稳了，接下来每一手都要更利落。」',
       quoteW6: '「终局就在眼前，手里的牌就是全部底气。」',
       excludeGen: [],
-      w3: { id: 'evo_h01_w3', kind: 'exclusive', tier: 2, name: '连环整备', shortTag: '整备·Ⅱ', desc: '【整备一击】每波可用次数 1 → 2。', fx: { burstExtraCharges: 1 } },
-      w6: { id: 'evo_h01_w6', kind: 'exclusive', tier: 3, name: '全力一击', shortTag: '全力·Ⅲ', desc: '【整备一击】倍率 ×1.4 → ×2.0，且每波可用次数再 +1。', fx: { burstMultOverride: 2.0, burstExtraCharges: 1 } }
+      w3: { id: 'evo_h01_w3', kind: 'exclusive', tier: 2, name: '剑势', shortTag: '剑势·Ⅱ', desc: '每段存进剑里的比例 30% → 40%；连斩递增加快：二斩 ×2、三斩 ×3。', fx: { bladePctOverride: 0.4, bladeEscStepOverride: 1.0 } },
+      w6: { id: 'evo_h01_w6', kind: 'exclusive', tier: 3, name: '疾风', shortTag: '疾风·Ⅲ', desc: '每 2 段出手就追斩一刀（原为每 3 段）。', fx: { bladeEveryOverride: 2 } }
     },
     hero_02: {
       quoteW3: '「阵线已经筑牢，盾面所向即是锋芒。」',
@@ -658,6 +658,11 @@
       if (f.roundStartShield) fx.roundStartShield = (fx.roundStartShield || 0) + f.roundStartShield;
       if (f.soloExtraStrikes) fx.soloExtraStrikes = Math.max(fx.soloExtraStrikes || 1, f.soloExtraStrikes);
       if (f.teamDmgPct) fx.teamDmgPct = (fx.teamDmgPct || 0) + f.teamDmgPct;
+      // 露西娅·剑舞连段的进化
+      if (f.bladePctOverride) fx.bladePct = Math.max(fx.bladePct || 0, f.bladePctOverride);
+      if (f.bladeEscStepOverride) fx.bladeEscStep = Math.max(fx.bladeEscStep || 0, f.bladeEscStepOverride);
+      if (f.bladeEveryOverride) fx.bladeEvery = Math.min(fx.bladeEvery || 3, f.bladeEveryOverride);
+      if (f.bladeHandEnd) fx.bladeHandEnd = true;
     }
     h.evoFx = fx;
     h.evoList = evos;

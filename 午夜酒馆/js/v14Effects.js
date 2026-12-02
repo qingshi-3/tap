@@ -198,7 +198,7 @@
     victim_atk: '[退场 / 自身退场] 退场队员的攻击',
     bad_luck: '本场厄运层数（每次奇运判定输了 +1，满阈值下一次必中并清零）',
     is_outpost: '本场是前哨战=1（首领战=0）',
-    fortune: '拥有者本回合的运势 1~6（掷运势后才有）', fight_strikes: '本场已出手段数（连段计数）', frost_ready: 'Boss 冰霜达到冻结阈值=1',
+    fortune: '拥有者本回合的运势 1~6（掷运势后才有）', lv: '基础卡等级 1~8（每打赢一个首领升 1 级）', hand_dealt: '本手到目前为止造成的伤害', intent_dmg: 'Boss 本回合意图的伤害', freeze_at: '当前冻结阈值', fight_strikes: '本场已出手段数（连段计数）', frost_ready: 'Boss 冰霜达到冻结阈值=1',
     dmg: '[受击] Boss 原始伤害', blocked: '[受击] 护盾挡下的伤害', lost: '[受击/掉血] 实际掉血',
     dealt: '[命中] 本次造成的伤害', spend: '[商店花费] 金额', stacks: '[获得护盾/施毒/叠冰] 数量', tick: '[毒结算] 实际扣血',
     cards: '[换牌] 本次弃牌数', win: '[抛币/掷骰之后] 是否正面 1/0', roll: '[掷骰之后] 点数 1~6',
@@ -366,6 +366,10 @@
         case 'max_hp': return st.squadMaxHp || 0;
         case 'hp_pct': return st.squadMaxHp ? (st.squadHp || 0) / st.squadMaxHp : 0;
         case 'fortune': return owner && owner.ref ? (owner.ref.fortune || 0) : 0;
+        case 'lv': return owner && owner.ref ? (owner.ref.baseLv || 1) : 1;
+        case 'hand_dealt': return bv.totalDealt || 0;
+        case 'intent_dmg': return st.intent && st.intent.dmg ? st.intent.dmg : 0;
+        case 'freeze_at': return bv.api && bv.api.freezeAtNow ? bv.api.freezeAtNow() : 8;
         case 'fight_strikes': return st.fightStrikes || 0;
         case 'frost_ready': return bv.api && bv.api.frostReady ? (bv.api.frostReady() ? 1 : 0) : 0;
         case 'lost_pct': return st.squadMaxHp ? Math.max(0, Math.round(((st.squadMaxHp - st.squadHp) / st.squadMaxHp) * 100)) : 0;
@@ -464,8 +468,20 @@
       if (!bv.api.freezeBoss) return 0;
       return bv.api.freezeBoss(v > 0 ? v : 1) ? 1 : 0;
     } },
-    '易伤': { desc: '给 Boss 挂易伤（本回合，伤害 ×1.4）', run(bv) {
-      const st = bv.state; if (!st.bossVuln) { st.bossVuln = true; pushEv(bv, { type: 'boss_vuln' }); } return 1;
+    '易伤': { desc: '给 Boss 挂易伤（本回合，伤害 ×1.4）。参数「持续」：易伤多留一回合', run(bv, o, v, p) {
+      const st = bv.state; if (!st.bossVuln) { st.bossVuln = true; pushEv(bv, { type: 'boss_vuln' }); }
+      if (String(p || '').includes('持续')) st.vulnHold = Math.max(st.vulnHold || 0, 1);
+      return 1;
+    } },
+    '下手加攻': { desc: '下一手全队每次出手 +数值 攻击（回合开始时兑现）', run(bv, o, v) {
+      const n = Math.max(0, Math.round(v)); if (!n) return 0;
+      bv.state.nextRoundTeamAtk = (bv.state.nextRoundTeamAtk || 0) + n;
+      pushEv(bv, { type: 'toast', text: `${ownerName(o)}：下一手全队 +${n} 攻` });
+      return n;
+    } },
+    '多抽': { desc: '（被弃 等换牌时机）换牌补牌后额外再抽 数值 张（不触发洗牌）', run(bv, o, v) {
+      const n = Math.max(0, Math.round(v)); if (!n) return 0;
+      bv.state.extraDrawPending = (bv.state.extraDrawPending || 0) + n; return n;
     } },
     '金币': { desc: '获得金币（过波时机里计入过波收入）', run(bv, o, v) {
       const n = Math.round(v); if (!n) return 0;

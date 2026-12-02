@@ -12414,3 +12414,54 @@ button, input, select, textarea, optgroup, option {
 .v14-card .v14-fortune-tag.f1, .v14-card .v14-fortune-tag.f2 { background: linear-gradient(180deg, #c9c4d6, #8d86a3); color: #1a1626; }
 .v14-card .v14-disarm-tag { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) rotate(-12deg); padding: 1px 6px; white-space: nowrap; filter: none; font-size: 13px; color: #fff; background: rgba(120, 20, 40, 0.9); box-shadow: 0 0 0 1px #ff9aa8; pointer-events: none; z-index: 5; }
 .v14-card.is-curse { filter: hue-rotate(220deg) saturate(0.6); }
+
+/* ───────── 露西娅·剑舞连段：剑势槽（绯红主题，体系重做 阶段 3） ─────────
+   银灰剑身 + 绯红墨色从剑柄流向剑尖 + 三道刀痕计数 + 金色剑势数字；满前一格时刀光呼吸，追斩时一闪 */
+.bt-blade-gauge {
+  position: absolute; left: 6px; top: calc(100% + 80px); z-index: 6;
+  display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 6px;
+  background: linear-gradient(90deg, rgba(20, 16, 24, 0.92), rgba(20, 16, 24, 0.55) 80%, rgba(20, 16, 24, 0));
+  pointer-events: none;
+}
+.bt-blade-gauge.hidden { display: none; }
+.bt-blade-gauge .bbg-blade {
+  position: relative; width: 148px; height: 15px;
+  background: linear-gradient(180deg, #d8dbe4, #8f94a3 55%, #5d6170);
+  clip-path: polygon(0 30%, 10% 30%, 10% 0, 14% 0, 14% 30%, 92% 30%, 100% 50%, 92% 70%, 14% 70%, 14% 100%, 10% 100%, 10% 70%, 0 70%);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
+}
+.bt-blade-gauge .bbg-ink {
+  position: absolute; left: 14%; top: 0; bottom: 0; width: 0;
+  max-width: 86%;
+  background:
+    radial-gradient(circle at 92% 50%, rgba(255, 122, 160, 0.95), rgba(255, 122, 160, 0) 60%),
+    linear-gradient(90deg, #5a0f1a, #b8323f 55%, #ff5c8a);
+  transition: width 0.22s cubic-bezier(.2, .9, .3, 1.2);
+}
+.bt-blade-gauge .bbg-edge {
+  position: absolute; left: 14%; right: 8%; top: 46%; height: 1px;
+  background: linear-gradient(90deg, rgba(255, 236, 200, 0), rgba(255, 236, 200, 0.85), rgba(255, 236, 200, 0));
+}
+.bt-blade-gauge .bbg-marks { display: flex; gap: 5px; }
+.bt-blade-gauge .bbg-marks i {
+  width: 5px; height: 17px; background: #3a3440; transform: skewX(-24deg);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+  transition: background 0.15s, box-shadow 0.15s;
+}
+.bt-blade-gauge .bbg-marks i.lit {
+  background: linear-gradient(180deg, #ff9ab4, #b8323f);
+  box-shadow: 0 0 6px rgba(255, 92, 138, 0.85), 0 0 0 1px #5a0f1a;
+}
+.bt-blade-gauge .bbg-num {
+  min-width: 40px; font-size: 18px; font-weight: 700; color: #ffd966;
+  text-shadow: -1px -1px 0 #3a0a14, 1px -1px 0 #3a0a14, -1px 1px 0 #3a0a14, 1px 1px 0 #3a0a14, 0 0 8px rgba(255, 92, 138, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+.bt-blade-gauge.ready .bbg-blade { animation: bbgBreath 0.9s ease-in-out infinite; }
+@keyframes bbgBreath { 0%, 100% { filter: drop-shadow(0 1px 2px rgba(0,0,0,0.8)); } 50% { filter: drop-shadow(0 0 6px rgba(255, 92, 138, 0.9)); } }
+.bt-blade-gauge.slash .bbg-blade { animation: bbgSlash 0.42s ease-out; }
+@keyframes bbgSlash { 0% { filter: brightness(2.2) drop-shadow(0 0 10px #ff5c8a); transform: translateX(6px); } 100% { filter: none; transform: none; } }
+#battle-top-bar .bt-squad-box { position: relative; }
+
+/* 基础卡等级角标（体系重做：基础卡每打赢一个首领升 1 级） */
+.v14-tier.tier-base { background: linear-gradient(180deg, #e9e3d2, #a89c7c) !important; color: #2a2010 !important; font-size: 11px !important; letter-spacing: 0 !important; padding: 0 4px !important; box-shadow: 0 0 0 1px #5e5338 !important; }
