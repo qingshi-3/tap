@@ -299,17 +299,30 @@
   const ENEMY_TRAITS = {
     armor:    { id: 'armor',    name: '铁皮', color: '#c9d3e6', desc: '每段攻击伤害 −{armor}' },
     dodge:    { id: 'dodge',    name: '灵巧', color: '#9cf4ff', desc: '每回合第一段攻击落空' },
-    purity:   { id: 'purity',   name: '净体', color: '#7ef28a', desc: '中毒伤害 ×0.7' },
-    icy:      { id: 'icy',      name: '冰心', color: '#9cf4ff', desc: '首次冻结需要 11 层冰霜' },
+    purity:   { id: 'purity',   name: '净体', color: '#7ef28a', theme: 'poison', desc: '中毒伤害 ×0.7' },
+    icy:      { id: 'icy',      name: '冰心', color: '#9cf4ff', theme: 'frost', desc: '首次冻结需要 11 层冰霜' },
     regen:    { id: 'regen',    name: '再生', color: '#7ef28a', desc: '回合结束回复 4% 最大血量' },
     bulwark:  { id: 'bulwark',  name: '壁垒', color: '#78b7ff', desc: '每回合最多承受 {capPct}% 最大血量的伤害' },
     enrage:   { id: 'enrage',   name: '激怒', color: '#ff667d', desc: '血量低于一半后伤害 +40%' },
     thick:    { id: 'thick',    name: '厚皮', color: '#f0b85b', desc: '血量 ×1.25，伤害 ×0.75' },
     fragile:  { id: 'fragile',  name: '易碎', color: '#ff9a2e', desc: '血量 ×0.7，伤害 ×1.3' },
     thief:    { id: 'thief',    name: '偷金', color: '#ffd966', desc: '每次攻击偷走当前金币的 10%（至少 1G）' },
-    house:    { id: 'house',    name: '庄家', color: '#ffe066', desc: '每回合第一次奇运正面判为反面（照常 +1 厄运）' },
-    soulward: { id: 'soulward', name: '镇魂', color: '#e288ff', desc: '每回合第一次退场不计入献祭数（退场时效果照常触发）' }
+    house:    { id: 'house',    name: '庄家', color: '#ffe066', theme: 'dice', desc: '每回合第一次奇运正面判为反面（照常 +1 厄运）' },
+    soulward: { id: 'soulward', name: '镇魂', color: '#e288ff', theme: 'summon', desc: '每回合第一次退场既不计入退场次数，也不触发退场时效果' },
+    // —— 体系重做新增（docs/设计-敌人重写.md 第 3 节）——
+    oppress:  { id: 'oppress',  name: '威压', color: '#b89cff', desc: '回合末每张留在手里的牌，本场攻击 −{oppressAtk}' },
+    siege:    { id: 'siege',    name: '围攻', color: '#ff8a5c', desc: '我方每少派 1 人，Boss 本回合伤害 +25%' },
+    timid:    { id: 'timid',    name: '畏战', color: '#c9d3e6', desc: '每两回合才攻击一次（单数回合不出手），出手伤害 ×1.8' },
+    execute:  { id: 'execute',  name: '处决', color: '#ff4d6a', desc: '小队血量 ≤ 30% 时，Boss 伤害翻倍' },
+    austerity:{ id: 'austerity',name: '紧缩', color: '#d9b56e', desc: '本场基础赏金减半' },
+    shatter:  { id: 'shatter',  name: '碎盾', color: '#78b7ff', theme: 'shield', desc: '每回合开始清掉小队 50% 护盾' },
+    noheal:   { id: 'noheal',   name: '禁疗', color: '#ff667d', theme: 'blood', desc: '我方回血效果减半' },
+    thaw:     { id: 'thaw',     name: '融冰', color: '#9cf4ff', theme: 'frost', desc: '回合末 Boss 身上的冰霜全部清空' },
+    cheat:    { id: 'cheat',    name: '出千', color: '#ffe066', theme: 'dice', desc: '厄运满 4 层才必中（原 3 层）' },
+    cloudy:   { id: 'cloudy',   name: '阴天', color: '#a8b8ff', theme: 'dice', desc: '回合开始掷出的运势全部 −1' }
   };
+  // 通用特性（主问题只用这些；流派特性没带对应流派时用来顶替）
+  const UNIVERSAL_TRAITS = Object.keys(ENEMY_TRAITS).filter((k) => !ENEMY_TRAITS[k].theme);
   const TRAIT_NUM = {
     armorPctOfChapterHp: 0.008, // 铁皮：每段减伤 = 本章 Boss 基础血量 × 0.8%（前哨、Boss 同值）
     dodgeHits: 1,
@@ -325,15 +338,29 @@
     enrageMult: 1.4,
     thickHp: 1.25, thickDmg: 0.75,
     fragileHp: 0.7, fragileDmg: 1.3,
-    thiefPct: 0.10
+    thiefPct: 0.10,
+    oppressAtk: 8,       // 威压：回合末每张手牌本场 −8 攻
+    siegePct: 0.25,      // 围攻：每少派 1 人 Boss 伤害 +25%
+    timidMult: 1.8,      // 畏战：出手伤害 ×1.8
+    executeBelow: 0.3, executeMult: 2,
+    shatterPct: 0.5,
+    nohealMult: 0.5,
+    cheatExtra: 1
   };
   // 词缀：第 4–6 章 Boss +1，第 7–8 章 +2；第 5 章起前哨 +1（不和自带重复，厚皮/易碎互斥）
   const AFFIX_RULES = {
     bossByChapter: { 4: 1, 5: 1, 6: 1, 7: 2, 8: 2 },
     outpostFromChapter: 5,
-    pool: ['armor', 'dodge', 'purity', 'icy', 'regen', 'bulwark', 'enrage', 'thick', 'fragile', 'thief'],
-    exclusive: [['thick', 'fragile'], ['armor', 'dodge']]
+    pool: ['armor', 'dodge', 'purity', 'icy', 'regen', 'bulwark', 'enrage', 'thick', 'fragile', 'thief',
+      'oppress', 'siege', 'timid', 'execute', 'austerity', 'shatter', 'noheal', 'thaw', 'cheat', 'cloudy'],
+    // 互斥：同一个敌人不叠两个考验同一种玩法的特性
+    exclusive: [['thick', 'fragile'], ['armor', 'dodge'], ['house', 'cheat'], ['icy', 'thaw'], ['execute', 'enrage'], ['oppress', 'siege'], ['timid', 'bulwark']]
   };
+  // 流派特性只在本局带了对应流派时出现（docs/设计-敌人重写.md 1.1 节第 6 条）
+  function traitAllowed(id, themes) {
+    const t = ENEMY_TRAITS[id];
+    return !t || !t.theme || !themes || themes.includes(t.theme);
+  }
 
   // 招式：倍率相对本场 heavyDmg
   const INTENT_NUM = {
@@ -399,29 +426,29 @@
 
   const BOSS_POOL = [
     // —— 第 1–3 章 ——
-    { id: 'b_antiswarm',  band: 1, unitId: 'boss_antiswarm',       name: '噬群巨魔',   title: '先锋',     vfx: 'pfx_acid_splash',     pattern: ['heavy', 'charge', 'heavy', 'heavy'] },
+    { id: 'b_antiswarm',  band: 1, unitId: 'boss_antiswarm',       name: '噬群巨魔',   title: '先锋',     vfx: 'pfx_acid_splash',     traits: ['siege'], pattern: ['heavy', 'charge', 'heavy', 'heavy'] },
     { id: 'b_decepticle', band: 1, unitId: 'boss_decepticleprime', name: '幻影构装',   title: '机械卫兵', vfx: 'pfx_zap_hit',         traits: ['house'], pattern: ['shield', 'charge', 'heavy', 'shield'] },
-    { id: 'b_solfist',    band: 1, unitId: 'boss_solfist',         name: '烈阳铁拳',   title: '熔火守门', vfx: 'pfx_flame_pillar',    pattern: ['heavy', 'charge', 'thorns', 'heavy'] },
+    { id: 'b_solfist',    band: 1, unitId: 'boss_solfist',         name: '烈阳铁拳',   title: '熔火守门', vfx: 'pfx_flame_pillar',    traits: ['shatter'], pattern: ['heavy', 'charge', 'thorns', 'heavy'] },
     { id: 'b_wolfpunch',  band: 1, unitId: 'boss_wolfpunch',  stand: 'f1_3rdgeneral', name: '碎甲拳手', title: '破阵者', vfx: 'pfx_heavy_cleave', dmgMult: 0.6, pattern: ['pierce', 'charge', 'heavy', 'pierce'] },
     { id: 'b_protector',  band: 1, unitId: 'boss_protector',  stand: 'f3_nimbus',     name: '铜壁守卫', title: '铁律机兵', vfx: 'pfx_zap_hit', traits: ['armor'], hpMult: 0.9, pattern: ['heavy', 'shield', 'heavy', 'charge'] },
     { id: 'b_skurge',     band: 1, unitId: 'boss_skurge',     stand: 'f2_grandmasterzendo', name: '朱刃游侠', title: '影步刺客', vfx: 'pfx_blood_claws', traits: ['dodge'], pattern: ['heavy', 'charge', 'heavy', 'heavy'] },
     { id: 'b_umbra',      band: 1, unitId: 'boss_umbra',      stand: 'f3_grandmasternoshrak', name: '双首蝎兽', title: '沙穴毒王', vfx: 'pfx_acid_splash', traits: ['purity'], pattern: ['heavy', 'cleanse', 'heavy', 'charge'] },
     { id: 'b_kane',       band: 1, unitId: 'boss_kane',       stand: 'f6_grandmasterembla', name: '霜枪骑士', title: '寒霜先锋', vfx: 'pfx_ice_spikes', traits: ['icy'], pattern: ['lock3', 'charge', 'heavy', 'heavy'] },
     // —— 第 4–6 章 ——
-    { id: 'b_vampire',    band: 2, unitId: 'boss_vampire',         name: '猩红伯爵',   title: '血月领主', vfx: 'pfx_blood_claws',     pattern: ['charge', 'drain', 'heavy', 'heavy'] },
-    { id: 'b_boreal',     band: 2, unitId: 'boss_borealjuggernaut',name: '极北冰巨兽', title: '永冬霸主', vfx: 'pfx_ice_spikes',      pattern: ['heavy', 'charge', 'shield', 'heavy'] },
+    { id: 'b_vampire',    band: 2, unitId: 'boss_vampire',         name: '猩红伯爵',   title: '血月领主', vfx: 'pfx_blood_claws',     traits: ['execute'], pattern: ['charge', 'drain', 'heavy', 'heavy'] },
+    { id: 'b_boreal',     band: 2, unitId: 'boss_borealjuggernaut',name: '极北冰巨兽', title: '永冬霸主', vfx: 'pfx_ice_spikes',      traits: ['thick', 'thaw'], pattern: ['heavy', 'charge', 'shield', 'heavy'] },
     { id: 'b_cindera',    band: 2, unitId: 'boss_cindera',         name: '灰烬女皇',   title: '焚城妖姬', vfx: 'pfx_heavy_cleave',    hpMult: 1.1, pattern: ['thorns', 'charge', 'heavy', 'heavy'] },
     { id: 'b_malyk',      band: 2, unitId: 'boss_malyk',      stand: 'f4_3rdgeneral', name: '裂角咒术师', title: '黑焰巫首', vfx: 'pfx_shadow_tendrils', traits: ['soulward'], hpMult: 0.85, pattern: ['curse', 'charge', 'heavy', 'lock3'] },
     { id: 'b_sandpanther',band: 2, unitId: 'boss_sandpanther', stand: 'f3_sister',     name: '砂金猎豹', title: '荒丘猎首', vfx: 'pfx_flame_pillar', traits: ['enrage'], hpMult: 0.9, pattern: ['burn', 'heavy', 'charge', 'burn'] },
     { id: 'b_taskmaster', band: 2, unitId: 'boss_taskmaster', stand: 'f5_rancour',    name: '鞭笞监工', title: '苦役之主', vfx: 'pfx_blood_claws', pattern: ['seal', 'heavy', 'charge', 'seal'] },
-    { id: 'b_wraith',     band: 2, unitId: 'boss_wraith',     stand: 'f5_sister',     name: '牵颚怨灵', title: '噬魂者', vfx: 'pfx_shadow_tendrils', traits: ['regen'], hpMult: 0.82, pattern: ['drain', 'charge', 'heavy', 'drain'] },
+    { id: 'b_wraith',     band: 2, unitId: 'boss_wraith',     stand: 'f5_sister',     name: '牵颚怨灵', title: '噬魂者', vfx: 'pfx_shadow_tendrils', traits: ['regen', 'noheal'], hpMult: 0.82, pattern: ['drain', 'charge', 'heavy', 'drain'] },
     { id: 'b_emp',        band: 2, unitId: 'boss_emp',        stand: 'f3_allomancer', name: '电弧拳魔', title: '雷甲斗士', vfx: 'pfx_zap_hit', traits: ['armor'], hpMult: 0.8, pattern: ['disarm', 'heavy', 'charge', 'heavy'] },
     // —— 第 7–8 章 ——
-    { id: 'b_chaosknight',band: 3, unitId: 'boss_chaosknight',     name: '混沌黑骑',   title: '裂隙统帅', vfx: 'pfx_shadow_tendrils', traits: ['house'], pattern: ['shield', 'charge', 'heavy', 'heavy'] },
-    { id: 'b_skyfall',    band: 3, unitId: 'boss_skyfalltyrant',   name: '天陨暴君',   title: '终末之影', vfx: 'pfx_dark_explosion',  pattern: ['charge', 'thorns', 'lock3', 'heavy'] },
+    { id: 'b_chaosknight',band: 3, unitId: 'boss_chaosknight',     name: '混沌黑骑',   title: '裂隙统帅', vfx: 'pfx_shadow_tendrils', traits: ['siege', 'cheat'], pattern: ['shield', 'charge', 'heavy', 'heavy'] },
+    { id: 'b_skyfall',    band: 3, unitId: 'boss_skyfalltyrant',   name: '天陨暴君',   title: '终末之影', vfx: 'pfx_dark_explosion',  traits: ['oppress'], pattern: ['charge', 'thorns', 'lock3', 'heavy'] },
     { id: 'b_invader',    band: 3, unitId: 'boss_invader',         name: '裂空侵略者', title: '星门先驱', vfx: 'pfx_zap_hit',  traits: ['bulwark'], hpMult: 0.85, pattern: ['heavy', 'charge', 'pierce', 'heavy'] },
     { id: 'b_shinkage',   band: 3, unitId: 'boss_shinkagezendo',   name: '影流剑圣',   title: '无明之刃', vfx: 'pfx_heavy_cleave', traits: ['dodge'], dmgMult: 0.8, pattern: ['pierce', 'disarm', 'charge', 'heavy'] },
-    { id: 'b_wujin',      band: 3, unitId: 'boss_wujin',           name: '赤甲武尊',   title: '不动明王', vfx: 'pfx_flame_pillar', traits: ['enrage', 'armor'], hpMult: 0.8, dmgMult: 0.9, pattern: ['heavy', 'charge', 'seal', 'heavy'] },
+    { id: 'b_wujin',      band: 3, unitId: 'boss_wujin',           name: '赤甲武尊',   title: '不动明王', vfx: 'pfx_flame_pillar', traits: ['timid', 'armor'], hpMult: 0.8, dmgMult: 0.9, pattern: ['heavy', 'charge', 'seal', 'heavy'] },
     { id: 'b_manaman',    band: 3, unitId: 'boss_manaman',         name: '金角秘法师', title: '万法归一', vfx: 'pfx_zap_hit',  traits: ['purity'], hpMult: 0.9, pattern: ['cleanse', 'shield', 'charge', 'curse'] },
     { id: 'b_gol',        band: 3, unitId: 'boss_gol',        stand: 'f6_3rdgeneral', name: '蓝焰判官', title: '冥火审判', vfx: 'pfx_ice_spikes', traits: ['icy'], hpMult: 0.9, pattern: ['curse', 'lock3', 'charge', 'drain'] },
     { id: 'b_unhallowed', band: 3, unitId: 'boss_unhallowed', stand: 'f6_ghostseraphim', name: '白首亡主', title: '不洁之冠', vfx: 'pfx_dark_explosion', traits: ['regen', 'soulward'], hpMult: 0.9, pattern: ['burn', 'drain', 'charge', 'heavy'] }
@@ -455,10 +482,10 @@
     return a;
   }
 
-  function rollAffixes(n, existing, rnd) {
+  function rollAffixes(n, existing, rnd, themes = null) {
     const out = [];
     const taken = new Set(existing);
-    const blocked = (id) => taken.has(id) || AFFIX_RULES.exclusive.some((grp) => grp.includes(id) && grp.some((x) => x !== id && taken.has(x)));
+    const blocked = (id) => taken.has(id) || !traitAllowed(id, themes) || AFFIX_RULES.exclusive.some((grp) => grp.includes(id) && grp.some((x) => x !== id && taken.has(x)));
     for (const id of shuffled(AFFIX_RULES.pool, rnd)) {
       if (out.length >= n) break;
       if (blocked(id)) continue;
@@ -468,8 +495,24 @@
     return out;
   }
 
-  // 开局抽好整局：每章 Boss、前哨敌人和词缀。同一段不重复。
+  // 自带特性按本局流派过滤：Boss 的流派特性没带就去掉（主问题本来就是通用的）；
+  // 前哨只有一个特性，流派特性没带就换成一个通用特性
+  function filterBaseTraits(traits, themes, isOutpost, rnd) {
+    const out = [];
+    for (const id of traits || []) {
+      if (traitAllowed(id, themes)) { out.push(id); continue; }
+      if (!isOutpost) continue;
+      const cand = shuffled(UNIVERSAL_TRAITS.filter((u) => !out.includes(u) && !(traits || []).includes(u) && AFFIX_RULES.pool.includes(u)), rnd);
+      if (cand[0]) out.push(cand[0]);
+    }
+    return out;
+  }
+
+  // 开局抽好整局：每章 Boss、前哨敌人和词缀。同一段不重复。opts.themes = 本局流派（流派特性过滤、净化替换）
   function rollEncounterSeq(chapters = 8, rnd = Math.random, opts = {}) {
+    const themes = Array.isArray(opts.themes) && opts.themes.length ? opts.themes : null;
+    const bossTraits = [];
+    const outpostTraits = [];
     const boss = [];
     const outpost = [];
     const bossAffix = [];
@@ -484,12 +527,18 @@
       const oId = bagOut[band].pop();
       boss.push(bId);
       outpost.push(oId);
+      const bT = filterBaseTraits((BOSS_MAP[bId] && BOSS_MAP[bId].traits) || [], themes, false, rnd);
+      const oT = filterBaseTraits((OUTPOST_MAP[oId] && OUTPOST_MAP[oId].traits) || [], themes, true, rnd);
+      bossTraits.push(bT);
+      outpostTraits.push(oT);
       const nB = opts.noAffix ? 0 : (AFFIX_RULES.bossByChapter[Math.min(ch, 8)] || 0);
-      bossAffix.push(rollAffixes(nB, (BOSS_MAP[bId] && BOSS_MAP[bId].traits) || [], rnd));
+      bossAffix.push(rollAffixes(nB, bT, rnd, themes));
       const nO = (!opts.noAffix && ch >= AFFIX_RULES.outpostFromChapter) ? 1 : 0;
-      outpostAffix.push(rollAffixes(nO, (OUTPOST_MAP[oId] && OUTPOST_MAP[oId].traits) || [], rnd));
+      outpostAffix.push(rollAffixes(nO, oT, rnd, themes));
     }
-    return { v: 1, boss, outpost, bossAffix, outpostAffix, bossRerolls: 0 };
+    // 净化只影响毒和冰：两个都没带时，净化回合改成魔盾（docs/设计-敌人重写.md 3.1 节）
+    const noCleanse = Boolean(themes) && !themes.includes('poison') && !themes.includes('frost');
+    return { v: 2, boss, outpost, bossAffix, outpostAffix, bossTraits, outpostTraits, themes, noCleanse, bossRerolls: 0 };
   }
 
   // 广告换 Boss：同段重抽一个本局还没出现过且形象不同的，词缀一并重抽
@@ -507,7 +556,9 @@
     const pick = cands[Math.floor(rnd() * cands.length)];
     seq.boss[i] = pick.id;
     const nB = (seq.bossAffix[i] || []).length;
-    seq.bossAffix[i] = rollAffixes(nB, pick.traits || [], rnd);
+    const bT = filterBaseTraits(pick.traits || [], seq.themes || null, false, rnd);
+    if (seq.bossTraits) seq.bossTraits[i] = bT;
+    seq.bossAffix[i] = rollAffixes(nB, bT, rnd, seq.themes || null);
     seq.bossRerolls = (seq.bossRerolls || 0) + 1;
     return pick;
   }
@@ -515,7 +566,7 @@
   function traitText(id, enc) {
     const t = ENEMY_TRAITS[id];
     if (!t) return id;
-    return t.desc.replace('{armor}', enc && enc.armor ? enc.armor : '?').replace('{capPct}', enc && enc.bulwarkPct ? Math.round(enc.bulwarkPct * 100) : '?');
+    return t.desc.replace('{oppressAtk}', TRAIT_NUM.oppressAtk).replace('{armor}', enc && enc.armor ? enc.armor : '?').replace('{capPct}', enc && enc.bulwarkPct ? Math.round(enc.bulwarkPct * 100) : '?');
   }
 
   // 8 Chapters × (Outpost -> Boss) = 16 Fights & 16 Shops
@@ -556,8 +607,10 @@
       tpl = (id && BOSS_MAP[id]) || BOSS_MAP[LEGACY_BOSS_SEQ[idx]];
       if (id && seq.bossAffix) affixes = seq.bossAffix[si] || [];
     }
-    const baseTraits = tpl.traits || [];
+    const seqTraits = seq && (isOutpost ? seq.outpostTraits : seq.bossTraits);
+    const baseTraits = (seqTraits && seqTraits[si]) || tpl.traits || [];
     const traits = baseTraits.concat(affixes.filter((a) => !baseTraits.includes(a)));
+    const pattern = (seq && seq.noCleanse && tpl.pattern) ? tpl.pattern.map((k) => (k === 'cleanse' ? 'shield' : k)) : tpl.pattern;
     const has = (t) => traits.includes(t);
     let hpMult = (tpl.hpMult || 1) * (has('thick') ? TRAIT_NUM.thickHp : 1) * (has('fragile') ? TRAIT_NUM.fragileHp : 1);
     let dmgMult = (tpl.dmgMult || 1) * (has('thick') ? TRAIT_NUM.thickDmg : 1) * (has('fragile') ? TRAIT_NUM.fragileDmg : 1);
@@ -579,7 +632,8 @@
       ultDmg: ult,
       breakThreshold: Math.round(maxHp * (isOutpost ? 0.35 : 0.28)),
       shieldGain: isOutpost ? 0 : Math.round(maxHp * 0.20),
-      reward: (isOutpost ? cfg.outpost.baseReward : cfg.baseReward) + (chapter > 8 ? (isOutpost ? 1 : 2) : 0),
+      reward: Math.max(1, Math.ceil(((isOutpost ? cfg.outpost.baseReward : cfg.baseReward) + (chapter > 8 ? (isOutpost ? 1 : 2) : 0)) * (has('austerity') ? 0.5 : 1))),
+      pattern,
       traits,
       baseTraits,
       affixes,
@@ -1229,6 +1283,8 @@
     ENEMY_TRAITS,
     TRAIT_NUM,
     AFFIX_RULES,
+    UNIVERSAL_TRAITS,
+    traitAllowed,
     INTENT_NUM,
     INTENT_LABELS,
     CURSE_TPL,

@@ -90,7 +90,7 @@ class SimRun {
       adPackRerollLeft: 0,
       adFilterLeft: 0,
       adBossRerollLeft: 0,
-      encounterSeq: D.rollEncounterSeq ? D.rollEncounterSeq(8, Math.random, { forceBoss: cfg.forceBoss, noAffix: cfg.noAffix }) : null
+      encounterSeq: D.rollEncounterSeq ? D.rollEncounterSeq(8, Math.random, { forceBoss: cfg.forceBoss, noAffix: cfg.noAffix, themes }) : null
     };
     // —— 模拟器专用：强制带卡 / 带秘宝（A/B 测试用）——
     for (const id of cfg.forceCards || []) {

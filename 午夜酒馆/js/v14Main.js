@@ -2729,7 +2729,7 @@
         adPackRerollLeft: 1,
         adFilterLeft: 1,
         adBossRerollLeft: 1,
-        encounterSeq: D.rollEncounterSeq ? D.rollEncounterSeq(8) : null
+        encounterSeq: D.rollEncounterSeq ? D.rollEncounterSeq(8, Math.random, { themes: themeSetup.themes }) : null
       };
       if (this._pendingTutorial) {
         // Tutorial level: standard difficulty, never saved, ends at the first 出战.
@@ -3341,7 +3341,7 @@
       if (typeof this.run.adShopRerollTier !== 'number') this.run.adShopRerollTier = this.run.chapter >= 5 ? 2 : 1;
       // 敌人池更新前的存档：已打过和当前这一章保持旧顺序，之后的章节随机
       if (!this.run.encounterSeq && !this.run.isTutorial && D.rollEncounterSeq) {
-        const seq = D.rollEncounterSeq(this.run.maxWaves || 8);
+        const seq = D.rollEncounterSeq(this.run.maxWaves || 8, Math.random, { themes: this.run.activeThemes || null });
         const legacyB = ['b_antiswarm', 'b_decepticle', 'b_solfist', 'b_vampire', 'b_boreal', 'b_cindera', 'b_chaosknight', 'b_skyfall'];
         const legacyO = ['o_spellblade', 'o_sparrow', 'o_allomancer', 'o_reaper', 'o_rancour', 'o_seraphim', 'o_solus', 'o_crusader'];
         const cur = Math.max(1, this.run.chapter || 1);

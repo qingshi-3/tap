@@ -1417,9 +1417,11 @@
   function triggerExhaustInBV(bv, victim, lastWords = 1) {
     const st = bv.state;
     // 镇魂（Boss 特性）：每回合第一次退场不计入献祭数，退场时效果照常触发
+    // 新版镇魂：每回合第一次退场既不计数，也不触发退场时效果
     if (bossHasTrait(st, 'soulward') && !st.roundSoulwardUsed) {
       st.roundSoulwardUsed = true;
       pushEv(bv, { type: 'soulward' });
+      return false;
     } else {
       st.waveExhaustCount = (st.waveExhaustCount || 0) + 1;
     }
