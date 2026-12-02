@@ -20,7 +20,8 @@
     { key: '剧毒', cls: 'kw-poison', note: '回合末每层扣 10 血（无视护盾，结算后保留 60% 层数）' },
     { key: '冰霜', cls: 'kw-frost',  note: '每层降敌攻 5%（回合末保留 50%）；满 8 层冻结：Boss 跳过本回合行动（打断蓄力）、受伤 ×1.3，回合末碎冰清零，下次冻结所需层数 +4' },
     { key: '厄运', cls: 'kw-luck',   note: '抛币/掷骰每输 1 次 +1 层；满 3 层时下一次判定必定正面，然后清零' },
-    { key: '退场', cls: 'kw-exhaust', note: '本场移出牌组（触发遗言），下一场自动回来' },
+    { key: '退场', cls: 'kw-exhaust', note: '进入离场区，到下一次洗牌回来（触发退场时效果）' },
+    { key: '离场区', cls: 'kw-exhaust', note: '换牌弃掉的牌和退场的牌都进这里；抽牌堆空、补牌洗牌时一起洗回。换牌时不会洗牌' },
     { key: '眩晕', cls: 'kw-stun',   note: 'Boss 跳过本回合行动，本回合受伤 ×1.5' }
   ];
 
@@ -3624,17 +3625,30 @@
       if (enraged && b.intent) b.intent.label = `😡 激怒 · ${b.intent.label}`;
     }
 
-    drawToHandSize() {
+    // 补牌（体系重做 · 离场区，docs/设计-流派重写-换牌.md 1.2 节）：
+    // - 抽牌堆空时，把弃牌堆和离场区一起洗回（离场区的牌「到下一次洗牌回来」）；临时卡离场后直接消失。
+    // - opts.noReshuffle：换牌时补牌不能触发洗牌，抽牌堆空了就补不上，这一手手牌少于上限。
+    // 返回本次新抽到的牌（给「被抽到时」时机用）。
+    drawToHandSize(opts = {}) {
       const b = this.battle;
       const lim = b.handLimit || D.HAND_SIZE;
+      const drawn = [];
       while (b.hand.length < lim) {
         if (b.drawPile.length === 0) {
-          if (b.discardPile.length === 0) break;
-          b.drawPile = shuffle(b.discardPile);
+          if (opts.noReshuffle) break;
+          const back = (b.exhaustPile || []).filter((h) => h && !h.isTemporary);
+          if (b.discardPile.length === 0 && back.length === 0) break;
+          b.drawPile = shuffle(b.discardPile.concat(back));
           b.discardPile = [];
+          b.exhaustPile = [];
+          b.reshuffleCount = (b.reshuffleCount || 0) + 1;
         }
-        b.hand.push(b.drawPile.pop());
+        const c = b.drawPile.pop();
+        b.hand.push(c);
+        drawn.push(c);
       }
+      if (drawn.length && E.onCardsDrawn) E.onCardsDrawn(b, drawn, this.run && this.run.roster);
+      return drawn;
     }
 
     beginRound() {
@@ -3833,6 +3847,11 @@
         this.toast('🚫 Boss 施放了禁换：本回合不能换牌');
         return;
       }
+      // 离场区：换牌不能触发洗牌。抽牌堆空了，这一轮就换不了（下次补牌洗牌后恢复）
+      if ((b.drawPile || []).length === 0) {
+        this.toast('抽牌堆已空：弃掉的牌在离场区，下次洗牌前不能换牌');
+        return;
+      }
 
       // Ad #7: Emergency Pure Filter (when discardsLeft === 0 and adFilterLeft > 0)
       if (b.discardsLeft <= 0 && !this.pureFilterMode) {
@@ -3871,11 +3890,8 @@
             movedCount = moved.length;
             b.hand = b.hand.filter((h) => !pickedUids.has(h.uid));
             b.slots = b.slots.map((s) => (s && pickedUids.has(s.uid) ? null : s));
-            this.drawToHandSize();
-            b.discardPile.push(...moved);
-            if (b.hand.length < origHandLen) {
-              this.drawToHandSize();
-            }
+            b.exhaustPile.push(...moved);
+            this.drawToHandSize({ noReshuffle: true });
             if (L) L.onDiscard(this.run, b, moved, { pure: true, isAdFilter: true });
             this.pureFilterMode = false;
             this.discardPicks.clear();
@@ -3935,14 +3951,13 @@
           const preDiscSnap = this.snapshotBattleHud();
           const res = E.onDiscard(b, discarded, remainingHand, this.run.roster);
           if (L) L.onDiscard(this.run, b, discarded, { pure: false });
-          const exhaustedSet = new Set(res.exhaustedUids || []);
-          b.discardPile.push(...discarded.filter((h) => !exhaustedSet.has(h.uid)));
-          b.exhaustPile.push(...discarded.filter((h) => exhaustedSet.has(h.uid)));
-          this.drawToHandSize();
+          // 离场区：换牌弃掉的牌（含被改成退场的）一律进离场区，到下一次洗牌回来
+          b.exhaustPile.push(...discarded);
+          this.drawToHandSize({ noReshuffle: true });
           if (evoFx.extraDrawPerDiscard > 0) {
             const origLimit = b.handLimit;
             b.handLimit = Math.max(origLimit, b.hand.length) + evoFx.extraDrawPerDiscard;
-            this.drawToHandSize();
+            this.drawToHandSize({ noReshuffle: true });
             b.handLimit = origLimit;
             this.flashHeroEvoProc(`洗牌·Ⅱ +${evoFx.extraDrawPerDiscard}抽`);
           }
@@ -5204,7 +5219,7 @@
       const drawIco = `<svg class="v15-pile-ico" viewBox="0 0 10 12" shape-rendering="crispEdges"><rect x="2" y="0" width="7" height="9" fill="#5e78a8"/><rect x="1" y="1" width="7" height="9" fill="#223054"/><rect x="2" y="2" width="5" height="7" fill="#8fd4ff"/><rect x="3" y="4" width="3" height="3" fill="#ffe89e"/></svg>`;
       const discIco = `<svg class="v15-pile-ico" viewBox="0 0 10 12" shape-rendering="crispEdges"><rect x="2" y="1" width="7" height="9" fill="#524668"/><rect x="1" y="2" width="7" height="9" fill="#1e182e"/><rect x="2" y="3" width="5" height="7" fill="#8b7fa6"/><rect x="3" y="5" width="3" height="1" fill="#ffd966"/></svg>`;
       $('btn-draw-pile').innerHTML = `${drawIco}<span>抽</span><b>${b.drawPile.length}</b>`;
-      $('btn-discard-pile').innerHTML = `${discIco}<span>弃</span><b>${b.discardPile.length}</b>`;
+      $('btn-discard-pile').innerHTML = `${discIco}<span>弃</span><b>${b.discardPile.length}</b>${(b.exhaustPile || []).length ? `<span class="v15-pile-exile">离</span><b>${b.exhaustPile.length}</b>` : ''}`;
 
       const rBar = $('bt-relic-chain');
       rBar.className = 'steel-panel v14-relic-bar';
@@ -7324,7 +7339,7 @@
         // 1) Multi-select Scrolls: sc_drill (1~2 units +INS_NUM.drillAtk) & sc_dismiss (1~2 units -> +4G each)
         if (ins.id === 'sc_drill' || ins.id === 'sc_dismiss') {
           const isDismiss = ins.id === 'sc_dismiss';
-          const maxPick = isDismiss ? Math.max(1, Math.min(2, roster.length - 4)) : Math.min(2, roster.length);
+          const maxPick = isDismiss ? Math.max(1, Math.min(2, roster.length - (D.MIN_DECK || 8))) : Math.min(2, roster.length);
           tTitle.innerHTML = `
             <div class="pack-target-head-row">${icoHtml}<span>选择 1~${maxPick} 名队员施展 <b style="color:${ins.color}">【${esc(ins.short)}】</b></span></div>
             <div class="pack-target-sub">${esc(ins.desc)}</div>

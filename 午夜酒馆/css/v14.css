@@ -1285,6 +1285,14 @@
   color: #ffe266 !important;
   font-size: 14.5px !important;
 }
+/* 离场区计数（体系重做：换牌弃掉、退场的牌到下一次洗牌回来） */
+#bt-forecast-bar .pile-btn .v15-pile-exile {
+  margin-left: 6px;
+  color: #c9b8ff !important;
+}
+#bt-forecast-bar .pile-btn .v15-pile-exile + b {
+  color: #c9b8ff !important;
+}
 .v15-pile-ico {
   width: 14px;
   height: 16px;

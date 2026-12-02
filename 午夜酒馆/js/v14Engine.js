@@ -337,6 +337,8 @@
     }
 
     bv.hitIndex = (bv.hitIndex || 0) + 1;
+    // 本场连段计数（体系重做：露西娅剑舞连段、全局多段连击反馈）：计的是「出手」（落空也算），飞刀和英雄追斩不计
+    if (!isKnife && !ctx.isHeroSlash) state.fightStrikes = (state.fightStrikes || 0) + 1;
     const lv1 = ((state.slotLevels && state.slotLevels.slot1) || 1) - 1;
     const lv2 = ((state.slotLevels && state.slotLevels.slot2) || 1) - 1;
     const lv3 = ((state.slotLevels && state.slotLevels.slot3) || 1) - 1;
@@ -450,7 +452,22 @@
       hero, slotIdx: ctx.slotIdx, leftHero: ctx.leftHero || null,
       isRetrigger: Boolean(ctx.isRetrigger), isKnife, isGhost: Boolean(ctx.isGhost), main: Boolean(ctx.main),
       hitIndex: bv.hitIndex, cancelled: false, phase: 'self',
-      selfAdd: 0, selfMult: 1, dmg: 0, mult: 1, steps: [], copyFrom: null,
+      selfAdd: 0, selfMult: 1, selfPct: 0, dmg: 0, mult: 1, pct: 0, steps: [], copyFrom: null,
+      // 加法倍率（规则 4）：所有「+X%」累加到 pct，结算时 ×(1 + pct)
+      addPct(owner, p) {
+        if (this.phase === 'self') { this.selfPct += p; return; }
+        this.pct += p;
+        if (owner && owner.kind === 'relic') {
+          const shown = this.copyFrom || owner;
+          const t = FX().tplOf(owner.ref);
+          this.steps.push({
+            relicUid: shown.ref.uid,
+            label: `${this.copyFrom ? '复制:' : ''}+${Math.round(p * 100)}% ${t.short || t.name || ''}`,
+            fx: t.vfx || null, addAtk: 0, mult: 1 + p, isMult: true, isPct: true,
+            afterBase: Math.round(this.dmg), afterMult: Number((this.mult * (1 + this.pct)).toFixed(2))
+          });
+        }
+      },
       add(owner, a, m) {
         if (this.phase === 'self') { this.selfAdd += a; this.selfMult *= m; return; }
         this.dmg += a; this.mult *= m;
@@ -479,6 +496,7 @@
     sk.phase = 'any';
     sk.dmg = (hero.atk || 0) + sk.selfAdd + extraHeroAtk + (state.roundTeamAtkBonus || 0);
     sk.mult = heroMult * sk.selfMult;
+    sk.pct = sk.selfPct;
     const initBaseAtk = Math.round(sk.dmg);
     const initBaseMult = Number(sk.mult.toFixed(2));
 
@@ -491,7 +509,7 @@
     else if (state.bossVuln) { sk.mult *= 1.4; statusMultLabel = '易伤×1.4'; }
     if (state.bossFrozen) { sk.mult *= 1.3; statusMultLabel = statusMultLabel ? `${statusMultLabel} 冻结×1.3` : '冻结×1.3'; }
 
-    let finalDmg = Math.max(1, Math.round(sk.dmg * sk.mult));
+    let finalDmg = Math.max(1, Math.round(sk.dmg * sk.mult * (1 + (sk.pct || 0))));
     // 灵巧：每回合第一段攻击落空；铁皮：每段减伤
     state.roundStrikesTaken = (state.roundStrikesTaken || 0) + 1;
     const dodged = bossHasTrait(state, 'dodge') && state.roundStrikesTaken <= (((window.MT.V14_DATA.TRAIT_NUM || {}).dodgeHits) || 1);
@@ -518,7 +536,7 @@
       baseAtk: initBaseAtk,
       baseMult: initBaseMult,
       finalBaseAtk: Math.round(sk.dmg),
-      finalMult: Number(sk.mult.toFixed(2)),
+      finalMult: Number((sk.mult * (1 + (sk.pct || 0))).toFixed(2)),
       statusMultLabel,
       vfx: hero.vfx,
       relicSteps: sk.steps,
@@ -580,6 +598,18 @@
   // ---------------------------------------------------------------------------
   // 换牌
   // ---------------------------------------------------------------------------
+  // 「被抽到时」时机（体系重做：补牌节点，docs/设计-体系框架.md 0.5.4 节）
+  function onCardsDrawn(state, drawnHeroes, roster = null) {
+    const events = [];
+    if (!drawnHeroes || drawnHeroes.length === 0) return { events };
+    const bv = makeBV(state, state.slots || [null, null, null], state.hand || [], roster, events, false);
+    for (const hero of drawnHeroes) {
+      if (!hero) continue;
+      FX().fireOwner(bv, '被抽到', { kind: 'unit', ref: hero, slotIdx: -1, handIdx: (state.hand || []).indexOf(hero) }, {});
+    }
+    return { events };
+  }
+
   function onDiscard(state, discardedHeroes, remainingHand, roster = null) {
     const events = [];
     if (!discardedHeroes || discardedHeroes.length === 0) return { totalDmg: 0, events, exhaustedUids: [] };
@@ -872,7 +902,7 @@
     }
     FX().fire(bv, '手末', {});
 
-    // 玻璃刃退场统一在我方手末结算（早于 Boss 行动与胜负返回，确保击杀时遗言成长/产金不丢，护盾遗言可挡当回合 Boss 攻击）
+    // 玻璃刃退场统一在我方手末结算（早于 Boss 行动与胜负返回，确保击杀时退场时效果不丢，退场时的护盾可挡当回合 Boss 攻击）
     for (let i = 0; i < 3; i++) {
       const h = workSlots[i];
       if (!h) continue;
@@ -1067,7 +1097,7 @@
   // ---------------------------------------------------------------------------
   function triggerExhaustInBV(bv, victim, lastWords = 1) {
     const st = bv.state;
-    // 镇魂（Boss 特性）：每回合第一次退场不计入献祭数，遗言照常触发
+    // 镇魂（Boss 特性）：每回合第一次退场不计入献祭数，退场时效果照常触发
     if (bossHasTrait(st, 'soulward') && !st.roundSoulwardUsed) {
       st.roundSoulwardUsed = true;
       pushEv(bv, { type: 'soulward' });
@@ -1155,6 +1185,7 @@
     relicMod,
     onRoundStart,
     onDiscard,
+    onCardsDrawn,
     forecast: (state, slots, remainingHand) => simulateOrExecuteStrike(state, slots, remainingHand, true, null),
     executeStrike: (state, slots, remainingHand, roster) => simulateOrExecuteStrike(state, slots, remainingHand, false, roster),
     onBossActAndRoundEnd,

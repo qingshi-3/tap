@@ -214,6 +214,7 @@ class HeuristicAI {
       const q = this.quickScore(sim, b, slots, rem);
       scored.push({ slots, q });
     }
+    if (!scored.length) return { slots: [null, null, null], score: -1e9, kill: false, dmg: 0 }; // 手里没有能上场的牌
     scored.sort((x, y) => y.q.score - x.q.score);
     if (!useFull) return { slots: scored[0].slots, score: scored[0].q.score, kill: scored[0].q.kill, dmg: scored[0].q.fc.directDmg };
     this._lastQuickBest = scored[0].q.score;
@@ -284,7 +285,7 @@ class HeuristicAI {
     const best = this.bestPlay(sim, b, true);
     const quickNow = this._lastQuickBest;
     // 现在这手已经预计「不掉血打完本波」就不换牌
-    if (b.discardsLeft > 0 && !b.discardSealed && !best.kill && quickNow < b.squadHp - 2) {
+    if (b.discardsLeft > 0 && !b.discardSealed && (b.drawPile || []).length > 0 && !best.kill && quickNow < b.squadHp - 2) {
       const usedSet = new Set(best.slots.filter(Boolean));
       const spare = b.hand.filter((h) => !usedSet.has(h)).sort((x, y) => this.discardWorth(sim, x) - this.discardWorth(sim, y));
       const options = [];

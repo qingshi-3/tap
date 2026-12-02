@@ -146,16 +146,17 @@
     '自身出手':   { id: 'self_strike',  scope: 'self', calc: true, desc: '拥有者自己出手、算伤害前。可用 加攻/倍率 改本次伤害，也可加盾、扣血等。飞刀不触发自身效果。' },
     '自身命中':   { id: 'self_hit',     scope: 'self', desc: '拥有者自己出手、伤害结算后。挂毒、叠冰、易伤、成长等。变量 dealt=本次伤害。' },
     '自身行动后': { id: 'self_after',   scope: 'self', desc: '拥有者在出战位完成一次「行动」后（含其跟打链）。再动左侧、召灵、耗金等。' },
-    '上阵':       { id: 'deploy',       scope: 'self', desc: '本手开始结算前，对每个出战单位触发一次。吞噬在这里。' },
+    '上阵':       { id: 'deploy',       scope: 'self', cat: '开打时', desc: '本手开始结算前，对每个出战单位触发一次。吞噬在这里。' },
     '出手次数':   { id: 'acts',         scope: 'self+relic', desc: '决定出战位本手行动几次。单位只对自己生效；秘宝用 act_slot 判断位置。动作：额外出手。' },
-    '被弃':       { id: 'discarded',    scope: 'self', desc: '拥有者被换牌弃掉时（每张、每次触发）。' },
-    '自身退场':   { id: 'self_exhaust', scope: 'self', desc: '拥有者被吞噬或玻璃刃退场时。' },
+    '被弃':       { id: 'discarded',    scope: 'self', cat: '被弃时', desc: '拥有者被换牌弃掉时（每张、每次触发）。' },
+    '被抽到':     { id: 'drawn',        scope: 'self', desc: '拥有者被抽到手里时（补牌、换牌补牌都算）。' },
+    '自身退场':   { id: 'self_exhaust', scope: 'self', cat: '退场时', desc: '拥有者退场时（被吞噬、玻璃刃、献祭等）。退场 = 进入离场区，到下一次洗牌回来。' },
     '任意出手':   { id: 'any_strike',   scope: 'all', calc: true, desc: '任何一次出手算伤害时（不含拥有者自己）。秘宝的加攻/倍率基本都挂这里。变量 striker=出手者位置。' },
     '任意命中':   { id: 'any_hit',      scope: 'all', desc: '任何一次出手伤害结算后（不含拥有者自己）。' },
     '任意出手后': { id: 'any_after_strike', scope: 'all', desc: '出战位任意一次出手（含再动）结束后。影步跟打：条件 striker==slot-1。' },
     '任意行动后': { id: 'any_after_act', scope: 'all', desc: '出战位每次「行动」结束后（主循环）。手牌援护：条件 in_hand && hand_pos==1 && striker==3。' },
     '主循环后':   { id: 'loop_end',     scope: 'all', desc: '三个出战位都行动完、手末结算前。' },
-    '手末':       { id: 'hand_end',     scope: 'all', desc: '本手出手全部结束后。留手成长、留手产金。' },
+    '手末':       { id: 'hand_end',     scope: 'all', cat: '回合末', desc: '本手出手全部结束后。留手成长、留手产金。' },
     '换牌':       { id: 'discard_card', scope: 'all', desc: '每弃掉一张牌触发一次（不含被弃者自己）。变量 cards=本次弃牌数。' },
     '换牌动作':   { id: 'discard_act',  scope: 'all', desc: '每按一次换牌触发一次。变量 cards=本次弃牌数。' },
     '回合开始':   { id: 'round_start',  scope: 'all', desc: '每回合开始。' },
@@ -167,7 +168,7 @@
     '施毒':       { id: 'gain_poison',  scope: 'all', desc: '每次给 Boss 挂毒。变量 stacks=层数。不会被自己再次触发。' },
     '叠冰':       { id: 'gain_frost',   scope: 'all', desc: '每次给 Boss 挂冰霜。变量 stacks=层数。不会被自己再次触发。' },
     '冻结':       { id: 'freeze',       scope: 'all', desc: 'Boss 冰霜叠满 10 层被冻结的瞬间。' },
-    '退场':       { id: 'exhaust',      scope: 'all', desc: '任意队员被吞噬或玻璃刃退场时。' },
+    '退场':       { id: 'exhaust',      scope: 'all', cat: '退场时', desc: '任意队员退场时（被吞噬、玻璃刃、献祭等）。' },
     '掉血':       { id: 'hp_loss',      scope: 'all', desc: '小队掉血（含自扣与挨打）。变量 lost=掉血量。' },
     '奇运':       { id: 'gamble',       scope: 'all', desc: '每次抛币/掷骰判定后。变量 win=1/0。' },
     '再动':       { id: 'retrigger',    scope: 'all', desc: '每次发生再动/跟打/追打/召灵。' },
@@ -214,7 +215,7 @@
     '换牌触发': { mode: 'add', def: 0, desc: '弃牌触发的效果额外再触发几次' },
     '厄运阈值': { mode: 'add', def: 0, desc: '厄运满多少层必中：3 + 本修正（最低 1）' },
     '开局厄运': { mode: 'add', def: 0, desc: '每场开局的厄运层数' },
-    '弃牌改退场': { mode: 'flag', def: 0, desc: '每回合第一次换牌时，弃掉的牌里攻击最低的一张改为本场退场（触发遗言）' },
+    '弃牌改退场': { mode: 'flag', def: 0, desc: '每回合第一次换牌时，弃掉的牌里攻击最低的一张改为退场（触发退场时效果）' },
     '换牌次数': { mode: 'add', def: 0, desc: '每波换牌次数上限加成（开波时读取）' },
     '不攻击':   { mode: 'flag', def: 0, desc: '拥有者出手时不造成伤害（只放效果）' },
     '复制右侧': { mode: 'flag', def: 0, desc: '秘宝：复制右侧相邻秘宝的出手加成' }
@@ -442,6 +443,12 @@
       const sk = bv.strike; if (!sk || !v || v === 1) return 0;
       sk.add(o, 0, +Number(v).toFixed(3)); return v;
     } },
+    // 体系重做 · 规则 4（docs/设计-体系框架.md 1.5 节）：「+X%」类加成先相加、再乘进去；「×」之间才相乘
+    '增伤': { calc: true, desc: '本次出手伤害 +数值（小数：0.25 = +25%）。同一次出手的所有「增伤」先相加再乘', run(bv, o, v) {
+      const sk = bv.strike; if (!sk || !v) return 0;
+      if (sk.addPct) sk.addPct(o, +Number(v).toFixed(3)); else sk.add(o, 0, 1 + Number(v));
+      return v;
+    } },
     '不攻击': { desc: '本次出手不造成伤害（用于纯辅助单位，配合 自身出手）', run(bv) {
       if (bv.strike) bv.strike.cancelled = true; return 1;
     } },
@@ -551,17 +558,17 @@
       const n = Math.round(v); if (!n || o.kind !== 'unit' || !bv.api.queueKnives) return 0;
       bv.api.queueKnives(o.ref, n); return n;
     } },
-    '吞噬': { desc: '（上阵）吞掉左侧队友使其本波退场，永久继承其 数值 比例攻击，返回继承量。参数：单次上限，可加「遗言×2」让被吞者遗言多触发（如 30 遗言×2）', run(bv, o, v, p) {
+    '吞噬': { desc: '（上阵）吞掉左侧队友使其本波退场，永久继承其 数值 比例攻击，返回继承量。参数：单次上限，可加「退场时×2」（旧写法「遗言×2」也认）让被吞者的退场时效果多触发（如 30 退场时×2）', run(bv, o, v, p) {
       if (!bv.api.devourLeft || o.kind !== 'unit') return 0;
       const ps = String(p || '');
-      const m = /遗言\s*[×xX*]?\s*(\d+)/.exec(ps);
+      const m = /(?:遗言|退场时)\s*[×xX*]?\s*(\d+)/.exec(ps);
       return bv.api.devourLeft(o, v, parseFloat(ps) || 0, m ? Math.max(1, Number(m[1])) : 1);
     } },
-    '退场': { desc: '（出手时）拥有者在本手结束时本波退场（触发遗言）。参数：自身', run(bv, o) {
+    '退场': { desc: '（出手时）拥有者在本手结束时退场（触发退场时效果）。参数：自身', run(bv, o) {
       if (!bv.api.exitSelf || o.kind !== 'unit') return 0;
       return bv.api.exitSelf(o) ? 1 : 0;
     } },
-    '献祭': { desc: '让一名队员本波退场（触发遗言）。参数：手牌最低攻 / 牌堆最低攻（抽牌堆）。可用队员不足 4 名时不献祭。返回被献祭者攻击（至少 1，没献祭到返回 0）', run(bv, o, v, p) {
+    '献祭': { desc: '让一名队员退场（触发退场时效果）。参数：手牌最低攻 / 牌堆最低攻（抽牌堆）。可用队员不足 4 名时不献祭。返回被献祭者攻击（至少 1，没献祭到返回 0）', run(bv, o, v, p) {
       if (!bv.api.sacrifice) return 0;
       return bv.api.sacrifice(o, String(p || '手牌最低攻').trim());
     } },
@@ -607,8 +614,8 @@
       bv.state.gold -= n; return n;
     } },
     '锁血': { desc: '（致命 时机）血量锁定为 1', run(bv) { bv.state.squadHp = 1; if (bv.lethal) bv.lethal.saved = true; return 1; } },
-    '免退场': { desc: '（退场 时机）本次退场的队员改为回到弃牌堆（遗言照常触发）', run(bv, o, v, p, ev) {
-      if (ev) ev.saved = true; pushEv(bv, { type: 'toast', text: `${ownerName(o)}：队员触发遗言后回到弃牌堆！` }); return 1;
+    '免退场': { desc: '（退场 时机）本次退场的队员改为回到弃牌堆（退场时效果照常触发）', run(bv, o, v, p, ev) {
+      if (ev) ev.saved = true; pushEv(bv, { type: 'toast', text: `${ownerName(o)}：队员触发退场时效果后回到弃牌堆！` }); return 1;
     } },
     '修正': { desc: '（常驻 时机）声明一个被引擎查询的修正。参数=修正键，见字典', run() { return 0; } },
     '提示': { desc: '飘一条提示文字（参数=文字）', run(bv, o, v, param) { pushEv(bv, { type: 'toast', text: String(param || '') }); return 0; } }

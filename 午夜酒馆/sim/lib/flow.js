@@ -220,6 +220,7 @@ class SimRun {
   discard(uids) {
     const b = this.battle;
     if (b.discardsLeft <= 0 || b.discardSealed || !uids.length) return 'continue';
+    if ((b.drawPile || []).length === 0) return 'continue'; // 离场区：抽牌堆空时不能换牌（镜像 v14Main）
     const picked = new Set(uids);
     const discarded = b.hand.filter((h) => picked.has(h.uid));
     b.hand = b.hand.filter((h) => !picked.has(h.uid));
@@ -236,14 +237,13 @@ class SimRun {
     }
     const hpBefore = b.bossHp;
     const discRes = this.E.onDiscard(b, discarded, remainingHand, this.run.roster);
-    const exhaustedSet = new Set(discRes.exhaustedUids || []);
-    b.discardPile.push(...discarded.filter((h) => !exhaustedSet.has(h.uid)));
-    b.exhaustPile.push(...discarded.filter((h) => exhaustedSet.has(h.uid)));
-    this.drawToHandSize();
+    // 离场区（镜像 v14Main 换牌）：弃掉的牌一律进离场区；换牌补牌不能触发洗牌
+    b.exhaustPile.push(...discarded);
+    this.drawToHandSize({ noReshuffle: true });
     if (evoFx.extraDrawPerDiscard > 0) {
       const origLimit = b.handLimit;
       b.handLimit = Math.max(origLimit, b.hand.length) + evoFx.extraDrawPerDiscard;
-      this.drawToHandSize();
+      this.drawToHandSize({ noReshuffle: true });
       b.handLimit = origLimit;
     }
     this.run.gold = b.gold;
@@ -632,7 +632,7 @@ class SimRun {
     }
     if (ins.id === 'sc_banish' || ins.id === 'm_banish') {
       const idx = roster.indexOf(target);
-      if (idx < 0 || roster.length <= 4) return false;
+      if (idx < 0 || roster.length <= (D.MIN_DECK || 8)) return false;
       roster.splice(idx, 1);
       return true;
     }
@@ -655,7 +655,7 @@ class SimRun {
       return true;
     }
     if (ins.id === 'sc_dismiss') {
-      const maxRem = Math.max(0, Math.min(2, roster.length - 4));
+      const maxRem = Math.max(0, Math.min(2, roster.length - (D.MIN_DECK || 8)));
       const list = Array.isArray(target) ? target : [target, extra].filter(Boolean);
       const uniq = Array.from(new Set(list)).filter((h) => roster.includes(h)).slice(0, maxRem);
       if (!uniq.length) return false;
@@ -674,7 +674,7 @@ class SimRun {
     if (ins.id === 'sc_inherit') {
       const src = target;
       const dst = extra;
-      if (!src || !dst || src === dst || roster.length <= 4) return false;
+      if (!src || !dst || src === dst || roster.length <= (D.MIN_DECK || 8)) return false;
       const sIdx = roster.indexOf(src);
       if (sIdx < 0 || !roster.includes(dst)) return false;
       dst.atk = (dst.atk || 0) + Math.ceil((src.atk || 0) * D.INS_NUM.inheritPct);

@@ -106,17 +106,17 @@
       desc: '刻入魂印槽：每场战斗前 3 次上阵后，各在下回合生成 1 张临时【残影】卡（复制攻击与兵纹，无魂印）入手。' },
 
     // ── 三、秘卷（8 种：一次性即时牌组手术，不占槽位）──
-    { id: 'sc_banish',  slot: 'scroll', tier: 'B',   short: '驱逐卷', chip: '驱逐1人',   name: '秘卷 B · 驱逐卷',   color: '#ffb84d', shade: '#9e5414', needsHero: true, minRoster: 4,
-      desc: '一次性秘卷：永久移除 1 名队员（牌组至少保留 4 人）。' },
+    { id: 'sc_banish',  slot: 'scroll', tier: 'B',   short: '驱逐卷', chip: '驱逐1人',   name: '秘卷 B · 驱逐卷',   color: '#ffb84d', shade: '#9e5414', needsHero: true, minRoster: 8,
+      desc: '一次性秘卷：永久移除 1 名队员（牌组至少保留 8 人）。' },
     { id: 'sc_drill',   slot: 'scroll', tier: 'B',   short: '操练卷', chip: '操练+20攻', name: '秘卷 B · 操练卷',   color: '#79d2ff', shade: '#24669e', needsHero: true,
       desc: '一次性秘卷：任选 1~2 名不同队员，使其各自永久 +20 攻击。' },
     { id: 'sc_convert', slot: 'scroll', tier: 'A',   short: '转职卷', chip: '定向转职',  name: '秘卷 A · 转职卷',   color: '#c98bff', shade: '#692ca3', needsHero: true,
       desc: '一次性秘卷：指定本局 1 个激活流派，将 1 名其他流派队员转职为该流派同品阶随机队员（C 阶转为 B 阶，保留永久攻击成长与双槽铭文）。' },
     { id: 'sc_rubbing', slot: 'scroll', tier: 'A',   short: '拓印卷', chip: '拓印词条',  name: '秘卷 A · 拓印卷',   color: '#6be5ff', shade: '#1e789c', needsHero: true,
       desc: '一次性秘卷：将 1 名队员已有的兵纹/魂印拓印到另 1 名队员对应的空槽中。' },
-    { id: 'sc_dismiss', slot: 'scroll', tier: 'S',   short: '遣散卷', chip: '遣散换金',  name: '秘卷 S · 遣散卷',   color: '#ffd966', shade: '#a86b12', needsHero: true, minRoster: 4,
-      desc: '一次性秘卷：移除最多 2 名队员（至少保留 4 人），每移除 1 人立即获得 +4G。' },
-    { id: 'sc_inherit', slot: 'scroll', tier: 'S',   short: '传功卷', chip: '传功继承',  name: '秘卷 S · 传功卷',   color: '#7ef28a', shade: '#1f7d35', needsHero: true, minRoster: 4,
+    { id: 'sc_dismiss', slot: 'scroll', tier: 'S',   short: '遣散卷', chip: '遣散换金',  name: '秘卷 S · 遣散卷',   color: '#ffd966', shade: '#a86b12', needsHero: true, minRoster: 8,
+      desc: '一次性秘卷：移除最多 2 名队员（至少保留 8 人），每移除 1 人立即获得 +4G。' },
+    { id: 'sc_inherit', slot: 'scroll', tier: 'S',   short: '传功卷', chip: '传功继承',  name: '秘卷 S · 传功卷',   color: '#7ef28a', shade: '#1f7d35', needsHero: true, minRoster: 8,
       desc: '一次性秘卷：销毁 1 名队员，将其当前攻击力全部永久加给另 1 名队员。' },
     { id: 'sc_mirror',  slot: 'scroll', tier: 'S',   short: '镜像卷', chip: '镜像克隆',  name: '秘卷 S · 镜像卷', color: '#ff7ce6', shade: '#a3248a', needsHero: true,
       desc: '一次性秘卷：完整克隆 1 名队员（保留全部成长、流派、兵纹与魂印）加入牌组，克隆体额外永久 +20 攻击。' },
@@ -288,7 +288,7 @@
     fragile:  { id: 'fragile',  name: '易碎', color: '#ff9a2e', desc: '血量 ×0.7，伤害 ×1.3' },
     thief:    { id: 'thief',    name: '偷金', color: '#ffd966', desc: '每次攻击偷走当前金币的 10%（至少 1G）' },
     house:    { id: 'house',    name: '庄家', color: '#ffe066', desc: '每回合第一次奇运正面判为反面（照常 +1 厄运）' },
-    soulward: { id: 'soulward', name: '镇魂', color: '#e288ff', desc: '每回合第一次退场不计入献祭数（遗言照常触发）' }
+    soulward: { id: 'soulward', name: '镇魂', color: '#e288ff', desc: '每回合第一次退场不计入献祭数（退场时效果照常触发）' }
   };
   const TRAIT_NUM = {
     armorPctOfChapterHp: 0.008, // 铁皮：每段减伤 = 本章 Boss 基础血量 × 0.8%（前哨、Boss 同值）
@@ -824,12 +824,15 @@
     return (roster || []).filter((src) => getRubbingTargets(roster, src).length > 0);
   }
 
+  const MIN_DECK = 8; // 牌组下限（删卡类秘卷不能删到 8 张以下）
+
   function isInscriptionUsable(insOrId, roster = [], activeThemes = []) {
     const ins = typeof insOrId === 'string' ? getInscription(insOrId) : insOrId;
     if (!ins || !Array.isArray(roster) || roster.length === 0) return false;
     if (ins.slot === 'weapon' || ins.slot === 'soul') return true;
+    // 牌组下限 8 张（docs/设计-铭文重写.md 4.1 节）：牌组接近手牌上限时每手都是同样的牌
     if (ins.id === 'sc_banish' || ins.id === 'sc_dismiss' || ins.id === 'sc_inherit') {
-      return roster.length >= 5;
+      return roster.length >= MIN_DECK + 1;
     }
     if (ins.id === 'sc_convert') {
       const ths = Array.isArray(activeThemes) && activeThemes.length > 0 ? activeThemes : ['discard', 'shield', 'poison'];
@@ -1128,6 +1131,7 @@
     WAVE_CLEAR_HEAL_PCT: 0.30,// 血条跨波继承：Boss 战过关回复最大血量 30%（前哨战不回血）
     REVIVE_HP_PCT: 0.50,      // 广告复活时血量回到 50%
     BASE_DISCARDS: 2,
+    MIN_DECK,
     HAND_SIZE: 6,
     BASE_POISON_PER_STACK: 10,
     getInscription,
