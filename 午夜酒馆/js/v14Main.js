@@ -3074,7 +3074,7 @@
         ? this.run.pendingHeroEvoPack
         : null;
       if (!pack) {
-        pack = { ...M.pickHeroEvolutionOptions(baseHero.id, stage, pickedIds), stage };
+        pack = { ...M.pickHeroEvolutionOptions(baseHero.id, stage, pickedIds, this.run), stage };
         this.run.pendingHeroEvoPack = pack;
       }
       this.run.pendingHeroEvoStage = stage;
@@ -3426,6 +3426,7 @@
       const evoFx = hero.evoFx || {};
       this.applyBattleHeroVisuals(hero);
       const extraDiscards = Math.round(E.relicMod(this.run.relics, '换牌次数')) + (hero.extraDiscards || 0) + (asc.discardDelta || 0);
+      for (const h of this.run.roster) if (h) { h.heldRounds = 0; } // 本场在手回合数清零
       const drawPile = (this.run.isTutorial && chapter === 1) ? this._tutorialDrawPile(this.run.roster) : shuffle(this.run.roster);
       const maxHp = Math.max(40, D.SQUAD_MAX_HP + (hero.maxHpBonus || 0));
       // 血条跨波继承：首波满血，之后沿用上一场结束时的血量
@@ -7634,6 +7635,10 @@
             tag = `<span class="pack-slot-tag is-replace">驱逐离队</span>`;
           } else if (ins.id === 'sc_mirror' || ins.id === 'm_clone') {
             tag = `<span class="pack-slot-tag is-open">完整克隆</span>`;
+          } else if (ins.id === 'sc_fuse') {
+            const mate = D.getFusePartner && D.getFusePartner(roster, h);
+            if (mate) tag = `<span class="pack-slot-tag is-open">熔铸：${h.atk || 0}+${mate.atk || 0} 攻 · 升一档</span>`;
+            else { disabled = true; tag = `<span class="pack-slot-tag is-same">没有同名队员</span>`; }
           }
           return `
             <button type="button" class="v14-card v14-card-tier-${h.tier} pr-hero-card pack-target-card ${disabled ? 'is-disabled' : ''}" data-hidx="${i}" ${disabled ? 'disabled' : ''} style="--card-glow:${theme.bg}">
@@ -7658,6 +7663,10 @@
               mc.atk = (mc.atk || 0) + D.INS_NUM.mirrorBonusAtk;
               roster.push(mc);
               this._finishInscriptionApply(ins, `已镜像克隆【${hName}】加入牌组（克隆体 +${D.INS_NUM.mirrorBonusAtk} 攻）！`, targetId);
+            } else if (ins.id === 'sc_fuse') {
+              const mate = D.fuseHeroes(roster, h);
+              if (!mate) return;
+              this._finishInscriptionApply(ins, `🔥 熔铸成功：两名【${hName}】合成一名，攻击 ${h.atk}，升为 ${h.tier} 阶！`, targetId);
             } else if (ins.id === 'sc_banish' || ins.id === 'm_banish') {
               roster.splice(idx, 1);
               this._finishInscriptionApply(ins, `已将【${hName}】驱逐离队！`, targetId);

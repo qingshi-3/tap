@@ -42,10 +42,10 @@ const RELIC_COLS = [
   ['ID', 'id', 18], ['启用', 'enabled', 6], ['流派', 'theme', 7], ['品阶', 'tier', 6], ['名称', 'shortName', 12],
   ['价格', 'cost', 6], ['类别', 'cat', 7], ['短描述', 'short', 14], ['描述', 'desc', 44],
   ['状态显示', 'status', 16], ['初始计数', 'init', 12], ['需要来源', 'requiresSource', 8], ['联动', 'isBridge', 6],
-  ['图标', 'icon', 18], ['特效', 'vfx', 18]
+  ['图标', 'icon', 18], ['特效', 'vfx', 18], ['类别要求', 'requiresCat', 10]
 ];
 const EFF_FIELDS = [['时机', 'trigger', 10], ['条件', 'cond', 22], ['动作', 'action', 9], ['数值', 'value', 16], ['参数', 'param', 9], ['限次', 'limit', 7]];
-const KIND_CN = { starter: '初始', shop: '商店' };
+const KIND_CN = { starter: '初始', shop: '商店', token: '衍生' };
 const CAT_CN = { scale: '成长', mult: '倍率', retrig: '再动', rule: '规则', econ: '经济', def: '防御', status: '状态' };
 
 function headerRow(cols) {
@@ -92,6 +92,14 @@ function build({ write }) {
   const { FX, D } = loadRuntime();
   const themeByCn = {};
   Object.values(D.THEMES).forEach((t) => { themeByCn[t.name] = t.id; themeByCn[t.id] = t.id; });
+  // 双流派秘宝：流派写成「换牌+献祭」，两个都选了才出现（docs/设计-体系框架.md 6.4 节）
+  const parseTheme = (cell) => {
+    const v = str(cell);
+    if (!v.includes('+')) return themeByCn[v];
+    const parts = v.split('+').map((x) => themeByCn[x.trim()]);
+    return parts.every(Boolean) ? parts.join('+') : undefined;
+  };
+  const themeNameOf = (id) => String(id || '').split('+').map((x) => (D.THEMES[x] || {}).name || '').join('+');
   const tiers = new Set(Object.keys(D.TIERS));
   const errs = [];
   const warns = [];
@@ -108,17 +116,17 @@ function build({ write }) {
     if (!id) return;
     if (ids.has(id)) errs.push(`${where}：ID「${id}」重复`);
     ids.add(id);
-    const theme = themeByCn[str(g('流派'))];
+    const theme = parseTheme(g('流派'));
     if (!theme) errs.push(`${where}：未知流派「${str(g('流派'))}」`);
     const tier = str(g('品阶')).toUpperCase();
     if (!tiers.has(tier)) errs.push(`${where}：未知品阶「${tier}」`);
-    const kind = str(g('类型')) === '初始' ? 'starter' : 'shop';
+    const kind = str(g('类型')) === '初始' ? 'starter' : (str(g('类型')) === '衍生' ? 'token' : 'shop');
     const shortName = str(g('名称'));
     const enabledCell = g('启用');
     const u = {
       id, kind, enabled: enabledCell === '' || enabledCell === undefined ? true : yes(enabledCell),
       theme, tier, shortName,
-      name: `${(D.THEMES[theme] || {}).name || ''} ${tier} · ${shortName}`,
+      name: `${themeNameOf(theme)} ${tier} · ${shortName}`,
       atk: num(g('攻击')) || 0, cost: num(g('价格')) || 3,
       tag: str(g('标签')), short: str(g('短描述')), desc: str(g('描述')),
       isBridge: yes(g('联动')), unitId: str(g('素材')), vfx: str(g('特效')) || 'pfx_sword_slash',
@@ -144,7 +152,7 @@ function build({ write }) {
     if (!id) return;
     if (ids.has(id)) errs.push(`${where}：ID「${id}」重复`);
     ids.add(id);
-    const theme = themeByCn[str(g('流派'))];
+    const theme = parseTheme(g('流派'));
     if (!theme) errs.push(`${where}：未知流派「${str(g('流派'))}」`);
     const tier = str(g('品阶')).toUpperCase();
     if (!tiers.has(tier)) errs.push(`${where}：未知品阶「${tier}」`);
@@ -154,11 +162,11 @@ function build({ write }) {
     const r = {
       id, enabled: enabledCell === '' || enabledCell === undefined ? true : yes(enabledCell),
       theme, tier, shortName,
-      name: `${(D.THEMES[theme] || {}).name || ''} ${tier} · ${shortName}`,
+      name: `${themeNameOf(theme)} ${tier} · ${shortName}`,
       cost: num(g('价格')) || 5, cat: catByCn[str(g('类别'))] || 'rule',
       short: str(g('短描述')), desc: str(g('描述')), status: str(g('状态显示')),
       init: FX.initCounters(g('初始计数')), requiresSource: req || undefined, isBridge: yes(g('联动')),
-      icon: str(g('图标')), vfx: str(g('特效')),
+      icon: str(g('图标')), vfx: str(g('特效')), requiresCat: str(g('类别要求')) || undefined,
       effects: parseEffects(R.header, row, errs, `${where}（${shortName}）`, FX),
       note: str(g('备注'))
     };
@@ -286,7 +294,7 @@ function exportSheets() {
   }
   const { FX, D } = loadRuntime();
   const C = loadGen();
-  const themeCn = (id) => (D.THEMES[id] || {}).name || id;
+  const themeCn = (id) => String(id || '').split('+').map((x) => (D.THEMES[x] || {}).name || x).join('+');
   const themeNames = Object.values(D.THEMES).map((t) => t.name);
   const tierList = Object.keys(D.TIERS);
 
@@ -296,7 +304,7 @@ function exportSheets() {
     ...effectCells(u.effects || []), u.note || ''
   ]);
   const uSheet = baseSheet('单位', UNIT_COLS, unitRows, FX, [
-    { col: 1, list: ['初始', '商店'] }, { col: 2, list: ['是', '否'] }, { col: 3, list: themeNames }, { col: 4, list: tierList }, { col: 14, list: ['是', ''] }
+    { col: 1, list: ['初始', '商店', '衍生'] }, { col: 2, list: ['是', '否'] }, { col: 3, list: themeNames }, { col: 4, list: tierList }, { col: 14, list: ['是', ''] }
   ]);
   fs.mkdirSync(SHEET_DIR, { recursive: true });
   fs.writeFileSync(UNIT_XLSX, X.writeWorkbook([uSheet, dictSheet(FX, D)]));
@@ -305,7 +313,7 @@ function exportSheets() {
     r.id, r.enabled === false ? '否' : '是', themeCn(r.theme), r.tier, r.shortName, r.cost, CAT_CN[r.cat] || r.cat || '',
     r.short || '', r.desc || '', r.status || '',
     Object.entries(r.init || {}).map(([k, v]) => `${k}=${v}`).join('; '),
-    r.requiresSource ? themeCn(r.requiresSource) : '', r.isBridge ? '是' : '', r.icon || '', r.vfx || '',
+    r.requiresSource ? themeCn(r.requiresSource) : '', r.isBridge ? '是' : '', r.icon || '', r.vfx || '', r.requiresCat || '',
     ...effectCells(r.effects || []), r.note || ''
   ]);
   const rSheet = baseSheet('秘宝', RELIC_COLS, relicRows, FX, [

@@ -36,16 +36,19 @@
   }
 
   const STARTER_TEMPLATES = {};
+  const TOKEN_TEMPLATES = {};
   const SHOP_HEROES = [];
   for (const u of CONTENT.units) {
     if (u.enabled === false) continue;
     const t = finishUnitTpl(u);
     if (u.kind === 'starter') STARTER_TEMPLATES[t.id] = t;
+    else if (u.kind === 'token') TOKEN_TEMPLATES[t.id] = t; // 衍生卡（临时祭品、影子牌等）：不进商店
     else SHOP_HEROES.push(t);
   }
 
   const ALL_HERO_MAP = {};
   Object.values(STARTER_TEMPLATES).forEach((h) => { ALL_HERO_MAP[h.id] = h; });
+  Object.values(TOKEN_TEMPLATES).forEach((h) => { ALL_HERO_MAP[h.id] = h; });
   SHOP_HEROES.forEach((h) => { ALL_HERO_MAP[h.id] = h; });
 
   const RELICS = CONTENT.relics.filter((r) => r.enabled !== false).map((r) => {
@@ -124,6 +127,8 @@
       desc: '一次性秘卷：指定本局 1 个激活流派，将 1 名其他流派队员转职为该流派同品阶随机队员（C 阶转为 B 阶，保留永久攻击成长与双槽铭文）。' },
     { id: 'sc_rubbing', slot: 'scroll', tier: 'A',   short: '拓印卷', chip: '拓印词条',  name: '秘卷 A · 拓印卷',   color: '#6be5ff', shade: '#1e789c', needsHero: true,
       desc: '一次性秘卷：将 1 名队员已有的兵纹/魂印拓印到另 1 名队员对应的空槽中。' },
+    { id: 'sc_fuse',    slot: 'scroll', tier: 'A',   short: '熔铸卷', chip: '同名合成',  name: '秘卷 A · 熔铸卷',   color: '#ff9a5c', shade: '#a3441a', needsHero: true, minRoster: 9,
+      desc: '一次性秘卷：两名同名队员合成一名——攻击相加、铭文合并，并升一档（牌组至少保留 8 人）。' },
     { legacy: true, id: 'sc_dismiss', slot: 'scroll', tier: 'S',   short: '遣散卷', chip: '遣散换金',  name: '秘卷 S · 遣散卷',   color: '#ffd966', shade: '#a86b12', needsHero: true, minRoster: 8,
       desc: '（已移出：删卡和驱逐卷重复，产金归经济层）移除最多 2 名队员（至少保留 8 人），每移除 1 人 +4G。' },
     { id: 'sc_inherit', slot: 'scroll', tier: 'S',   short: '传功卷', chip: '传功继承',  name: '秘卷 S · 传功卷',   color: '#7ef28a', shade: '#1f7d35', needsHero: true, minRoster: 8,
@@ -763,6 +768,27 @@
     return sameTheme.length > 0 ? sameTheme : SHOP_HEROES.filter((t) => t.tier === nextTier && t.id !== h.tplId);
   }
 
+  // 熔铸卷（docs/设计-铭文重写.md 第 7 节）：两张同名队员合成一张，攻击相加、铭文合并、升一档
+  const FUSE_NEXT_TIER = { C: 'B', B: 'A', A: 'S', S: 'SSS', SSS: 'SSS' };
+  function getFusePartner(roster, h) {
+    if (!h || !Array.isArray(roster)) return null;
+    const key = h.tplId || h.id;
+    return roster.find((x) => x && x !== h && (x.tplId || x.id) === key && !x.isTemporary) || null;
+  }
+  function fuseHeroes(roster, h) {
+    const partner = getFusePartner(roster, h);
+    if (!partner) return null;
+    h.atk = (h.atk || 0) + (partner.atk || 0);
+    if (!h.weaponRune && partner.weaponRune) h.weaponRune = partner.weaponRune;
+    if (!h.soulSeal && partner.soulSeal) h.soulSeal = partner.soulSeal;
+    if (partner.baseLv && (!h.baseLv || partner.baseLv > h.baseLv)) h.baseLv = partner.baseLv;
+    h.tier = FUSE_NEXT_TIER[h.tier] || h.tier;
+    h.fused = (h.fused || 0) + 1 + (partner.fused || 0);
+    const i = roster.indexOf(partner);
+    if (i >= 0) roster.splice(i, 1);
+    return partner;
+  }
+
   function canPromoteHero(h) {
     return getPromoteCandidates(h).length > 0;
   }
@@ -859,6 +885,9 @@
     }
     if (ins.id === 'sc_promote') {
       return roster.some((h) => canPromoteHero(h));
+    }
+    if (ins.id === 'sc_fuse') {
+      return roster.length >= MIN_DECK + 1 && roster.some((h) => getFusePartner(roster, h));
     }
     return true;
   }
@@ -1030,7 +1059,8 @@
     sc_dismiss: ['..2222..', '.211113.', '21122113', '11122113', '.311113.', '...22...', '..2112..', '...22...'],
     sc_inherit: ['...22...', '..2112..', '..2222..', '...11...', '..1221..', '.112213.', '.111113.', '..3333..'],
     sc_mirror:  ['221..122', '211..113', '212..213', '211..113', '211..113', '212..213', '111..113', '331..133'],
-    sc_promote: ['...22...', '..2112..', '.212212.', '211..113', '...22...', '..2112..', '.211113.', '111..113']
+    sc_promote: ['...22...', '..2112..', '.212212.', '211..113', '...22...', '..2112..', '.211113.', '111..113'],
+    sc_fuse:    ['2......2', '12....21', '.12..21.', '..1221..', '...22...', '..2112..', '.211113.', '..3333..']
   };
 
   const _insSvgBodyCache = {};
@@ -1177,6 +1207,7 @@
     TIERS,
     ACTIVE_THEMES: ['discard', 'shield', 'poison'],
     STARTER_TEMPLATES,
+    TOKEN_TEMPLATES,
     SHOP_HEROES,
     ALL_HERO_MAP,
     RELICS,
@@ -1222,6 +1253,8 @@
     makePhantomInstance,
     getPromoteCandidates,
     canPromoteHero,
+    getFusePartner,
+    fuseHeroes,
     promoteHeroInstance,
     getConvertCandidates,
     canConvertHeroToTheme,

@@ -86,6 +86,7 @@
       if (state.bossBreakProgress >= state.bossBreakThreshold) {
         state.bossStunned = true;
         state.bossCharging = false;
+        state.pendingBreak = true; // 「破招」时机由出手 / 伤害结算之后统一触发
         if (!isDryRun) events.push({ type: 'boss_break' });
       }
     }
@@ -102,6 +103,7 @@
       addShield(n, label) {
         if (!(n > 0)) return;
         if (bv.burst > 1) n = Math.round(n * bv.burst);
+        if (FX().queryMod(bv, '护盾翻倍') > 0) n *= 2; // 第 2 层·坚壁
         st.squadShield = (st.squadShield || 0) + n;
         pushEv(bv, { type: 'shield_gain', amount: n, total: st.squadShield, label: label || '' });
         FX().fire(bv, '获得护盾', { stacks: n });
@@ -109,12 +111,14 @@
       addPoison(n) {
         if (!(n > 0)) return;
         if (bv.burst > 1) n = Math.round(n * bv.burst);
+        if (FX().queryMod(bv, '负面翻倍') > 0) n *= 2; // 第 2 层·深寒剧毒
         st.bossPoison = (st.bossPoison || 0) + n;
         FX().fire(bv, '施毒', { stacks: n });
         pushEv(bv, { type: 'poison_apply', stacks: n, total: st.bossPoison });
       },
       addFrost(n) {
         if (!(n > 0)) return;
+        if (FX().queryMod(bv, '负面翻倍') > 0) n *= 2; // 第 2 层·深寒剧毒
         st.bossFrost = (st.bossFrost || 0) + n;
         FX().fire(bv, '叠冰', { stacks: n });
         pushEv(bv, { type: 'toast', text: `❄ Boss 冰霜 +${n}（共 ${st.bossFrost} 层）` });
@@ -163,7 +167,8 @@
           win = true;
           pushEv(bv, { type: 'pity' });
         } else {
-          win = !bv.isDryRun && Math.random() < rate;
+          const r2 = FX().queryMod(bv, '概率翻倍') > 0 ? Math.min(0.9, rate * 2) : rate; // 第 2 层·天命
+          win = !bv.isDryRun && Math.random() < r2;
         }
         if (win && bossHasTrait(st, 'house') && !st.roundHouseUsed) {
           st.roundHouseUsed = true;
@@ -369,17 +374,18 @@
     // --- 系统规则：兵纹 / 魂印 / 出战位升级 / 蓄能 ---
     const IN = window.MT.V14_DATA.INS_NUM;
     let insPct = 0; // 铭文、通用进化的「+X%」（规则 4：先相加再乘），出手上下文建好后并入 sk.pct
-    if (wRune === 'w_iron') bv.api.addShield(IN.ironShield, '铁壁纹');
-    if (wRune === 'w_poison') bv.api.addPoison(IN.poison);
-    if (wRune === 'w_frost') bv.api.addFrost(IN.frost);
-    if (wRune === 'w_vuln' && preVuln) insPct += (IN.vulnPct || 0.6);
+    const insK = FX().queryMod(bv, '铭文增幅') > 0 ? 1.5 : 1; // 第 2 层·刻骨：铭文数值效果 ×1.5
+    if (wRune === 'w_iron') bv.api.addShield(Math.round(IN.ironShield * insK), '铁壁纹');
+    if (wRune === 'w_poison') bv.api.addPoison(Math.round(IN.poison * insK));
+    if (wRune === 'w_frost') bv.api.addFrost(Math.round(IN.frost * insK));
+    if (wRune === 'w_vuln' && preVuln) insPct += (IN.vulnPct || 0.6) * insK;
     if (wRune === 'w_lucky') {
       // 体系重做：一次判定（计入奇运、走厄运保底），正面本次 +80%；去掉产金（经济层规则）
       if (isDryRun && bv.forecastFlags) bv.forecastFlags.gamble = true;
       const win = bv.api.rollWin(0.5);
       bv.api.gamble(win);
       if (win) {
-        insPct += (IN.luckyPct || 0.8);
+        insPct += (IN.luckyPct || 0.8) * insK;
         pushEv(bv, { type: 'toast', text: `🎲 幸运纹：【${hero.shortName || hero.name}】本次 +80%！` });
       }
     }
@@ -388,7 +394,7 @@
       const before = state.squadHp || 0;
       state.squadHp = Math.max(1, before - cost);
       if (before - state.squadHp > 0) bv.api.hpLoss(before - state.squadHp);
-      insPct += (IN.bloodPct || 0.5);
+      insPct += (IN.bloodPct || 0.5) * insK;
     }
     if (!isKnife) {
       if (ctx.slotIdx === 0 && lv1 > 0) { bv.api.addShield(lv1 * 12, '1号位强化'); extraHeroAtk += lv1 * 15; }
@@ -524,6 +530,8 @@
     else if (state.bossVuln) { sk.mult *= 1.4; statusMultLabel = '易伤×1.4'; }
     // 冰封时间：冻结期间不再有全局 ×1.3（进攻收益交给「攻击冻结的 Boss」类卡）
 
+    if (state.bossVuln && FX().queryMod(bv, '负面翻倍') > 0) sk.pct = (sk.pct || 0) + 0.2; // 第 2 层·深寒剧毒：易伤额外 +20%
+    if (sk.bloodOath) sk.mult *= 2; // 第 2 层·血誓：自扣血的出手收益翻倍
     let finalDmg = Math.max(1, Math.round(sk.dmg * sk.mult * (1 + (sk.pct || 0))));
     // 灵巧：每回合第一段攻击落空；铁皮：每段减伤
     state.roundStrikesTaken = (state.roundStrikesTaken || 0) + 1;
@@ -602,6 +610,7 @@
       pushEv(bv, { type: 'thorns_hit', dmg: 4 });
     }
 
+    if (state.pendingBreak) { state.pendingBreak = false; FX().fire(bv, '破招', {}); }
     // 5) 命中后效果
     sk.phase = 'hit';
     if (!isKnife) FX().fireOwner(bv, '自身命中', ownerOf(bv, hero), { dealt: finalDmg });
@@ -675,7 +684,8 @@
       state.waveDiscardsCount = (state.waveDiscardsCount || 0) + 1;
       state.roundDiscardsCount = (state.roundDiscardsCount || 0) + 1;
       FX().fire(bv, '换牌', { cards }, { excludeUid: hero.uid });
-      for (let t = 0; t < triggersPerCard; t++) {
+      const heldExtra = (hero.heldRounds || 0) >= 1 ? Math.max(0, Math.round(FX().queryMod(bv, '留手弃置再触发'))) : 0; // 旧物新用
+      for (let t = 0; t < triggersPerCard + heldExtra; t++) {
         if (hero.soulSeal === 's_tactic') {
           state.roundTeamAtkBonus = (state.roundTeamAtkBonus || 0) + 15;
           pushEv(bv, { type: 'toast', text: `📜 弃策印：【${hero.shortName || hero.name}】被弃，本回合全队 +15 攻！` });
@@ -720,7 +730,13 @@
     const fireRetrig = () => FX().fire(bv, '再动', {});
 
     // 出手阶段专用 API
-    bv.api.strikeSlot = (idx, opts = {}) => { fireRetrig(); runSlotStrike(idx, opts); };
+    bv.api.strikeSlot = (idx, opts = {}) => {
+      fireRetrig(); runSlotStrike(idx, opts);
+      // 第 2 层·连环：每手第一次额外出手之后，再追加 1 次同样的额外出手（只翻一层）
+      if (opts.isRetrigger && !opts.fromLayer2 && !bv.chainUsed && FX().queryMod(bv, '连环') > 0) {
+        bv.chainUsed = true; fireRetrig(); runSlotStrike(idx, { ...opts, fromLayer2: true });
+      }
+    };
     bv.api.ghostStrike = (unit, slotIdx) => {
       fireRetrig();
       if (safetyCap++ > 48) return;
@@ -740,7 +756,7 @@
       const i = owner.slotIdx;
       const victim = i > 0 ? workSlots[i - 1] : null;
       if (!victim) return 0;
-      const rawGain = Math.round((victim.atk || 0) * ratio);
+      const rawGain = Math.round((victim.atk || 0) * (ratio + FX().queryMod(bv, '吞噬加成')));
       const gain = cap > 0 ? Math.min(cap, rawGain) : rawGain;
       owner.ref.atk += gain;
       workSlots[i - 1] = null;
@@ -763,7 +779,10 @@
     // --- 上阵 ---
     const initialSlotted = workSlots.filter(Boolean);
     for (let i = 0; i < 3; i++) {
-      if (workSlots[i]) FX().fireOwner(bv, '上阵', { kind: 'unit', ref: workSlots[i], slotIdx: i, handIdx: -1 }, {});
+      if (workSlots[i]) {
+        const times = 1 + Math.min(1, Math.round(FX().queryMod(bv, '开打时触发'))); // 第 2 层·鸣响
+        for (let t = 0; t < times; t++) FX().fireOwner(bv, '上阵', { kind: 'unit', ref: workSlots[i], slotIdx: i, handIdx: -1 }, {});
+      }
     }
 
     const activeCount = workSlots.filter(Boolean).length;
@@ -949,6 +968,7 @@
       }
     }
     FX().fire(bv, '手末', {});
+    if (FX().queryMod(bv, '回合末触发') > 0) FX().fire(bv, '手末', {}); // 第 2 层·长夜
 
     // 玻璃刃退场统一在我方手末结算（早于 Boss 行动与胜负返回，确保击杀时退场时效果不丢，退场时的护盾可挡当回合 Boss 攻击）
     for (let i = 0; i < 3; i++) {
@@ -1036,6 +1056,8 @@
   function onBossActAndRoundEnd(state, slots, remainingHand, intent, roster) {
     const events = [];
     const bv = makeBV(state, slots, remainingHand, roster, events, false);
+    // 「在手里留过几回合」（厚积者）
+    for (const h of remainingHand || []) if (h) h.heldRounds = (h.heldRounds || 0) + 1;
 
     // 冰封时间：冻结那一回合 Boss 跳过行动；冰封持续到玩家下一手结束，Boss 下一次行动前解冻
     if (state.bossFrozen && !state.frozenSkip) {
@@ -1048,7 +1070,8 @@
     if (state.bossHp > 0 && !state.bossStunned && !frozenSkip && intent) {
       let incoming = intent.dmg || 0;
       if (incoming > 0 && (state.bossFrost || 0) > 0) {
-        const mult = state.bossFrozen ? 0.5 : Math.max(0.55, 1 - state.bossFrost * 0.05);
+        const extraFr = FX().queryMod(bv, '冰霜减伤'); // 寒甲：每层额外减伤
+        const mult = state.bossFrozen ? 0.5 : Math.max(extraFr > 0 ? 0.4 : 0.55, 1 - state.bossFrost * (0.05 + extraFr));
         incoming = Math.max(1, Math.round(incoming * mult));
       }
       if (intent.kind === 'shield' && intent.shieldGain) {
@@ -1094,6 +1117,7 @@
         }
         events.push({ type: 'boss_attack', rawDmg: rawIncoming, blocked, hpLost: incoming, pierce: Boolean(intent.pierce) });
         FX().fire(bv, '受击', { dmg: rawIncoming, blocked, lost: incoming });
+        if (blocked > 0 && FX().queryMod(bv, '挡伤算掉血') > 0) FX().fire(bv, '掉血', { lost: blocked, virtual: 1 }); // 痛盾：挡下的也算掉血
         // 吸血：按未被护盾挡住的比例回血
         if (intent.kind === 'drain' && incoming > 0) {
           healBoss(state, state.bossMaxHp * (IN.drainHealPct || 0.1) * (incoming / rawIncoming), '吸血', events, false);
@@ -1113,7 +1137,9 @@
       state.squadShield = keep > 0 ? Math.floor(state.squadShield * Math.min(1, keep)) : 0;
     }
 
-    // 回合末剧毒
+    // 回合末剧毒（第 2 层·长夜：回合末效果触发 2 次，毒结算也算）
+    const poisonTicks = 1 + (FX().queryMod(bv, '回合末触发') > 0 ? 1 : 0);
+    for (let pt = 0; pt < poisonTicks; pt++)
     if (state.bossHp > 0 && state.squadHp > 0 && state.bossPoison > 0) {
       const pDmg = calcEndPoison(bv);
       const actual = Math.min(state.bossHp, pDmg);
@@ -1153,6 +1179,7 @@
     } else {
       st.waveExhaustCount = (st.waveExhaustCount || 0) + 1;
     }
+    lastWords = Math.max(1, lastWords) + Math.min(1, Math.round(FX().queryMod(bv, '退场时触发'))); // 第 2 层·安魂
     const ev = { saved: false, victim_atk: victim.atk || 0 };
     // 退场印：退场时全队本场 +20 攻（随退场时效果一起触发、一起翻倍）
     if (victim.soulSeal === 's_exit') {

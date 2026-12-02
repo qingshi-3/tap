@@ -1,7 +1,7 @@
 // 由 tools/content.cjs 从 数据表/*.xlsx 生成，请勿手改（改表后运行 node tools/content.cjs build）
 window.MT = window.MT || {};
 window.MT.CONTENT = {
- "version": 1796232186880,
+ "version": 1796233067953,
  "units": [
   {
    "id": "st_blade",
@@ -4431,6 +4431,431 @@ window.MT.CONTENT = {
    ],
    "note": "2026-12-02 体系重做：流派学徒（docs/设计-基础卡.md 第 4 节）",
    "isStarter": true
+  },
+  {
+   "id": "tok_soul",
+   "kind": "token",
+   "enabled": true,
+   "theme": "summon",
+   "tier": "B",
+   "shortName": "残魂",
+   "name": "献祭 B · 残魂",
+   "atk": 10,
+   "cost": 3,
+   "tag": "衍生/祭品",
+   "short": "退场时 全队本回合+10",
+   "desc": "临时卡（本场有效，离场即消失）。被吞噬或退场时：本回合全队 +10 攻。",
+   "isBridge": false,
+   "unitId": "neutral_shadow1",
+   "vfx": "pfx_void_scythe",
+   "placeholder": false,
+   "effects": [
+    {
+     "trigger": "自身退场",
+     "cond": "",
+     "action": "本回合加攻",
+     "value": "10",
+     "param": "",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "u_core_echo",
+   "kind": "shop",
+   "enabled": true,
+   "theme": "core",
+   "tier": "B",
+   "shortName": "回声鼓手",
+   "name": "通用 B · 回声鼓手",
+   "atk": 24,
+   "cost": 4,
+   "tag": "连携/再动",
+   "short": "右侧再动",
+   "desc": "行动后：让右侧队员再出手 1 次。",
+   "isBridge": false,
+   "unitId": "neutral_mercsongweaver",
+   "vfx": "pfx_magic_circle",
+   "placeholder": false,
+   "effects": [
+    {
+     "trigger": "自身行动后",
+     "cond": "",
+     "action": "再动",
+     "value": "",
+     "param": "右",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "u_core_heart",
+   "kind": "shop",
+   "enabled": true,
+   "theme": "core",
+   "tier": "A",
+   "shortName": "阵心骑士",
+   "name": "通用 A · 阵心骑士",
+   "atk": 44,
+   "cost": 5,
+   "tag": "王牌/站位",
+   "short": "每个相邻队员 +30%",
+   "desc": "出手时：相邻每有 1 名队员，本次 +30%。",
+   "isBridge": false,
+   "unitId": "f1_tank",
+   "vfx": "pfx_holy_pillar",
+   "placeholder": false,
+   "effects": [
+    {
+     "trigger": "自身出手",
+     "cond": "adj>0",
+     "action": "增伤",
+     "value": "adj*0.3",
+     "param": "",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "u_core_marker",
+   "kind": "shop",
+   "enabled": true,
+   "theme": "core",
+   "tier": "B",
+   "shortName": "标记猎手",
+   "name": "通用 B · 标记猎手",
+   "atk": 34,
+   "cost": 4,
+   "tag": "易伤/铺垫",
+   "short": "挂易伤 已易伤+40%",
+   "desc": "命中后：Boss 获得易伤；Boss 已经易伤时，本次 +40%。",
+   "isBridge": false,
+   "unitId": "neutral_tribalranged1",
+   "vfx": "pfx_thrust",
+   "placeholder": false,
+   "effects": [
+    {
+     "trigger": "自身出手",
+     "cond": "vuln",
+     "action": "增伤",
+     "value": "0.4",
+     "param": "",
+     "limit": ""
+    },
+    {
+     "trigger": "自身命中",
+     "cond": "",
+     "action": "易伤",
+     "value": "",
+     "param": "",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "u_core_executioner",
+   "kind": "shop",
+   "enabled": true,
+   "theme": "core",
+   "tier": "A",
+   "shortName": "处刑者",
+   "name": "通用 A · 处刑者",
+   "atk": 42,
+   "cost": 5,
+   "tag": "易伤/收割",
+   "short": "3号位 易伤+60% 每段+15%",
+   "desc": "站 3 号位出手时：Boss 易伤时本次 +60%；本手每已出手 1 次，再 +15%。",
+   "isBridge": false,
+   "unitId": "neutral_swordofakrane",
+   "vfx": "pfx_thrust",
+   "placeholder": false,
+   "effects": [
+    {
+     "trigger": "自身出手",
+     "cond": "slot==3 && vuln",
+     "action": "增伤",
+     "value": "0.6",
+     "param": "",
+     "limit": ""
+    },
+    {
+     "trigger": "自身出手",
+     "cond": "slot==3 && hit>1",
+     "action": "增伤",
+     "value": "(hit-1)*0.15",
+     "param": "",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "u_hnd_conductor",
+   "kind": "shop",
+   "enabled": true,
+   "theme": "hand",
+   "tier": "A",
+   "shortName": "军乐长",
+   "name": "留手 A · 军乐长",
+   "atk": 30,
+   "cost": 5,
+   "tag": "在手/指挥",
+   "short": "在手 全队+10% 每张在手卡+10%",
+   "desc": "在手时：场上队员每次出手 +10%；手牌中每有 1 张其他「在手时」卡，再 +10%。",
+   "isBridge": false,
+   "unitId": "neutral_mercazurehorn",
+   "vfx": "pfx_magic_circle",
+   "placeholder": false,
+   "effects": [
+    {
+     "trigger": "任意出手",
+     "cond": "in_hand",
+     "action": "增伤",
+     "value": "0.1+aura_cards*0.1",
+     "param": "",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "u_hnd_hoard",
+   "kind": "shop",
+   "enabled": true,
+   "theme": "hand",
+   "tier": "A",
+   "shortName": "厚积者",
+   "name": "留手 A · 厚积者",
+   "atk": 38,
+   "cost": 5,
+   "tag": "蓄养/兑现",
+   "short": "每留1回合 +30%",
+   "desc": "出手时：本场它每在手里留过 1 回合，本次 +30%。",
+   "isBridge": false,
+   "unitId": "neutral_golemstone",
+   "vfx": "pfx_holy_pillar",
+   "placeholder": false,
+   "effects": [
+    {
+     "trigger": "自身出手",
+     "cond": "held>0",
+     "action": "增伤",
+     "value": "held*0.3",
+     "param": "",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "u_disc_mirror",
+   "kind": "shop",
+   "enabled": true,
+   "theme": "discard",
+   "tier": "A",
+   "shortName": "镜影",
+   "name": "换牌 A · 镜影",
+   "atk": 30,
+   "cost": 5,
+   "tag": "影子牌",
+   "short": "开打 复制手牌最高攻",
+   "desc": "开打时：把手牌中攻击最高的 1 张复制成临时卡（本场有效，离场即消失；被弃时触发原卡的被弃效果）。",
+   "isBridge": false,
+   "unitId": "neutral_prismaticillusionist",
+   "vfx": "pfx_magic_circle",
+   "placeholder": false,
+   "effects": [
+    {
+     "trigger": "上阵",
+     "cond": "",
+     "action": "复制手牌",
+     "value": "1",
+     "param": "",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "u_sac_lantern",
+   "kind": "shop",
+   "enabled": true,
+   "theme": "summon",
+   "tier": "B",
+   "shortName": "招魂灯",
+   "name": "献祭 B · 招魂灯",
+   "atk": 26,
+   "cost": 4,
+   "tag": "吞噬/祭品",
+   "short": "开打 生成残魂",
+   "desc": "开打时：手里生成 1 张临时「残魂」（攻击 10；被吞噬或退场时，本回合全队 +10 攻；离场即消失）。",
+   "isBridge": false,
+   "unitId": "neutral_tribalcaster",
+   "vfx": "pfx_void_scythe",
+   "placeholder": false,
+   "effects": [
+    {
+     "trigger": "上阵",
+     "cond": "",
+     "action": "生成",
+     "value": "1",
+     "param": "tok_soul",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "u_poi_burst",
+   "kind": "shop",
+   "enabled": true,
+   "theme": "poison",
+   "tier": "A",
+   "shortName": "毒爆刺客",
+   "name": "剧毒 A · 毒爆刺客",
+   "atk": 40,
+   "cost": 5,
+   "tag": "毒转攻",
+   "short": "毒≥30 本次×2",
+   "desc": "出手时：Boss 剧毒 ≥ 30 层时，本次 ×2。",
+   "isBridge": false,
+   "unitId": "f2_melee",
+   "vfx": "pfx_dagger_flurry",
+   "placeholder": false,
+   "effects": [
+    {
+     "trigger": "自身出手",
+     "cond": "poison>=30",
+     "action": "倍率",
+     "value": "2",
+     "param": "",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "u_dic_bitter",
+   "kind": "shop",
+   "enabled": true,
+   "theme": "dice",
+   "tier": "B",
+   "shortName": "苦尽者",
+   "name": "奇运 B · 苦尽者",
+   "atk": 40,
+   "cost": 4,
+   "tag": "厄运",
+   "short": "每层厄运 +15攻",
+   "desc": "出手时：每有 1 层厄运，本次 +15 攻（不清空）。",
+   "isBridge": false,
+   "unitId": "neutral_tribalmelee2",
+   "vfx": "pfx_star_fall",
+   "placeholder": false,
+   "effects": [
+    {
+     "trigger": "自身出手",
+     "cond": "bad_luck>0",
+     "action": "加攻",
+     "value": "bad_luck*15",
+     "param": "",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "u_dic_astro",
+   "kind": "shop",
+   "enabled": true,
+   "theme": "dice",
+   "tier": "A",
+   "shortName": "星盘学者",
+   "name": "奇运 A · 星盘学者",
+   "atk": 34,
+   "cost": 5,
+   "tag": "运势/站位",
+   "short": "运势≥5 右侧+50%",
+   "desc": "回合开始：掷出运势。运势 ≥ 5 时，紧邻右侧队友本回合 +50%。",
+   "isBridge": false,
+   "unitId": "neutral_xyle03",
+   "vfx": "pfx_star_fall",
+   "placeholder": false,
+   "effects": [
+    {
+     "trigger": "回合开始",
+     "cond": "in_hand",
+     "action": "掷运势",
+     "value": "1",
+     "param": "",
+     "limit": ""
+    },
+    {
+     "trigger": "被抽到",
+     "cond": "",
+     "action": "掷运势",
+     "value": "1",
+     "param": "",
+     "limit": ""
+    },
+    {
+     "trigger": "任意出手",
+     "cond": "fortune>=5 && slot>0 && striker==slot+1",
+     "action": "增伤",
+     "value": "0.5",
+     "param": "",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "u_dic_stargazer",
+   "kind": "shop",
+   "enabled": true,
+   "theme": "dice",
+   "tier": "B",
+   "shortName": "观星者",
+   "name": "奇运 B · 观星者",
+   "atk": 28,
+   "cost": 4,
+   "tag": "运势/在手",
+   "short": "在手运势+1 运势×15攻",
+   "desc": "在手时：自身的运势不重掷，每回合 +1（最多 6）。出手时：本次 + 运势 × 15 攻。",
+   "isBridge": false,
+   "unitId": "neutral_xyle01",
+   "vfx": "pfx_star_fall",
+   "placeholder": false,
+   "effects": [
+    {
+     "trigger": "回合开始",
+     "cond": "in_hand",
+     "action": "掷运势",
+     "value": "1",
+     "param": "hold",
+     "limit": ""
+    },
+    {
+     "trigger": "被抽到",
+     "cond": "",
+     "action": "掷运势",
+     "value": "1",
+     "param": "",
+     "limit": ""
+    },
+    {
+     "trigger": "自身出手",
+     "cond": "fortune>0",
+     "action": "加攻",
+     "value": "fortune*15",
+     "param": "",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
   }
  ],
  "relics": [
@@ -4931,19 +5356,20 @@ window.MT.CONTENT = {
   {
    "id": "r_disc_double",
    "enabled": true,
-   "theme": "discard",
+   "theme": "core",
    "tier": "SSS",
-   "shortName": "弃牌再触发",
-   "name": "换牌 SSS · 弃牌再触发",
+   "shortName": "余音",
+   "name": "通用 SSS · 余音",
    "cost": 7,
    "cat": "retrig",
-   "short": "弃牌×2次",
-   "desc": "队员自身的换牌弃置技能与【弃策印】，额外再触发 1 次。",
+   "short": "被弃时效果×2",
+   "desc": "所有「被弃时」效果再触发 1 次。",
    "status": "",
    "init": {},
    "isBridge": false,
    "icon": "icon-07e4557e022e78a2dde68434",
    "vfx": "fx_crossslash",
+   "requiresCat": "被弃时",
    "effects": [
     {
      "trigger": "常驻",
@@ -4954,7 +5380,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
   },
   {
    "id": "r_disc_mult",
@@ -6061,6 +6487,905 @@ window.MT.CONTENT = {
     }
    ],
    "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_frz_armor",
+   "enabled": true,
+   "theme": "frost",
+   "tier": "A",
+   "shortName": "寒甲",
+   "name": "极寒 A · 寒甲",
+   "cost": 5,
+   "cat": "rule",
+   "short": "每层冰 Boss伤害-2%",
+   "desc": "Boss 每有 1 层冰霜，它对小队的伤害额外 −2%（和原有每层 −5% 叠加，最低打到 40%）。",
+   "status": "",
+   "init": {},
+   "requiresSource": "frost",
+   "isBridge": false,
+   "icon": "icon-a0b7aea084dc9ed413b1abd6",
+   "vfx": "fxFrozenIceBlock",
+   "effects": [
+    {
+     "trigger": "常驻",
+     "cond": "",
+     "action": "修正",
+     "value": "0.02",
+     "param": "冰霜减伤",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_core_crown",
+   "enabled": true,
+   "theme": "core",
+   "tier": "S",
+   "shortName": "王者之证",
+   "name": "通用 S · 王者之证",
+   "cost": 6,
+   "cat": "mult",
+   "short": "攻击最高的队员 +40%",
+   "desc": "全队攻击最高的队员，每次出手 +40%。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-20f207666182d15e5dafa811",
+   "vfx": "fx_f1_holyimmolation",
+   "effects": [
+    {
+     "trigger": "任意出手",
+     "cond": "striker_atk>=max_atk",
+     "action": "增伤",
+     "value": "0.4",
+     "param": "",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_hnd_horn",
+   "enabled": true,
+   "theme": "hand",
+   "tier": "A",
+   "shortName": "伏击号角",
+   "name": "留手 A · 伏击号角",
+   "cost": 5,
+   "cat": "rule",
+   "short": "从手牌出手 +50%",
+   "desc": "从手牌出手的那一段 +50%。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-a25e63a0ce8d432d9024b951",
+   "vfx": "fx_f1_holyimmolation",
+   "effects": [
+    {
+     "trigger": "任意出手",
+     "cond": "ghost",
+     "action": "增伤",
+     "value": "0.5",
+     "param": "",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_sac_stomach",
+   "enabled": true,
+   "theme": "summon",
+   "tier": "A",
+   "shortName": "饕餮之胃",
+   "name": "献祭 A · 饕餮之胃",
+   "cost": 5,
+   "cat": "rule",
+   "short": "吞噬继承+10%",
+   "desc": "吞噬继承的比例 +10%。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-f4767c4065ec5a27484f02e6",
+   "vfx": "fx_f4_shadownova",
+   "effects": [
+    {
+     "trigger": "常驻",
+     "cond": "",
+     "action": "修正",
+     "value": "0.1",
+     "param": "吞噬加成",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_shd_break",
+   "enabled": true,
+   "theme": "shield",
+   "tier": "S",
+   "shortName": "破招反震",
+   "name": "盾反 S · 破招反震",
+   "cost": 6,
+   "cat": "rule",
+   "short": "破招 打8%最大血",
+   "desc": "破招成功时，对 Boss 造成它最大血量 8% 的伤害。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-5b259d77f8eb2a13a3e620fb",
+   "vfx": "fx_f3_cataclysmicfault",
+   "effects": [
+    {
+     "trigger": "破招",
+     "cond": "",
+     "action": "伤害",
+     "value": "boss_max_hp*0.08",
+     "param": "真伤 不破招",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_bld_beat",
+   "enabled": true,
+   "theme": "blood",
+   "tier": "A",
+   "shortName": "血之节拍",
+   "name": "燃血 A · 血之节拍",
+   "cost": 5,
+   "cat": "scale",
+   "short": "本手每扣血1次 +15%",
+   "desc": "本手每扣 1 次血，之后的出手 +15%（本手）。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-c4f8e5f2138f76ed2cd8b08a",
+   "vfx": "fx_slashfrenzy",
+   "effects": [
+    {
+     "trigger": "掉血",
+     "cond": "",
+     "action": "计数",
+     "value": "1",
+     "param": "手.扣",
+     "limit": ""
+    },
+    {
+     "trigger": "任意出手",
+     "cond": "手.扣>0",
+     "action": "增伤",
+     "value": "手.扣*0.15",
+     "param": "",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_bld_pact",
+   "enabled": true,
+   "theme": "blood",
+   "tier": "A",
+   "shortName": "回春契约",
+   "name": "燃血 A · 回春契约",
+   "cost": 5,
+   "cat": "scale",
+   "short": "每回复20血 全队本场+5",
+   "desc": "每回复 20 血，全队本场 +5 攻。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-8fe3811fcb33e8c9981eb990",
+   "vfx": "fxBuffSimpleGold",
+   "effects": [
+    {
+     "trigger": "回血",
+     "cond": "",
+     "action": "计数",
+     "value": "heal",
+     "param": "波.回",
+     "limit": ""
+    },
+    {
+     "trigger": "回血",
+     "cond": "floor(波.回/20)>波.发",
+     "action": "本场加攻",
+     "value": "5*(floor(波.回/20)-波.发)",
+     "param": "",
+     "limit": ""
+    },
+    {
+     "trigger": "回血",
+     "cond": "",
+     "action": "设定",
+     "value": "floor(波.回/20)",
+     "param": "波.发",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_poi_fuse",
+   "enabled": true,
+   "theme": "poison",
+   "tier": "A",
+   "shortName": "引信",
+   "name": "剧毒 A · 引信",
+   "cost": 5,
+   "cat": "rule",
+   "short": "引爆 +30% 可破招",
+   "desc": "引爆类效果（立刻结算剧毒）的伤害算作本回合伤害，可以破招，并且 +30%。",
+   "status": "",
+   "init": {},
+   "requiresSource": "poison",
+   "isBridge": false,
+   "icon": "icon-16f0f826e0e3c127a6048f4f",
+   "vfx": "fxImpactGreenBig",
+   "effects": [
+    {
+     "trigger": "常驻",
+     "cond": "",
+     "action": "修正",
+     "value": "0.3",
+     "param": "引爆加成",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_dic_astrolabe",
+   "enabled": true,
+   "theme": "dice",
+   "tier": "A",
+   "shortName": "转运星盘",
+   "name": "奇运 A · 转运星盘",
+   "cost": 5,
+   "cat": "rule",
+   "short": "回合开始 重掷最低运势",
+   "desc": "每回合开始：手牌中运势最低的 1 张重掷运势。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-0fb84a38631da949be569ce5",
+   "vfx": "fxBuffSimpleGold",
+   "effects": [
+    {
+     "trigger": "回合开始",
+     "cond": "",
+     "action": "重掷运势",
+     "value": "1",
+     "param": "最低",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_duo_soulpact",
+   "enabled": true,
+   "theme": "discard+summon",
+   "tier": "A",
+   "shortName": "招魂契",
+   "name": "换牌+献祭 A · 招魂契",
+   "cost": 5,
+   "cat": "rule",
+   "short": "首次换牌 最弱弃牌改退场",
+   "desc": "每回合第一次换牌：弃掉的牌里攻击最低的 1 张改为退场（触发退场时效果）。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-585d48d205e145d530bfa722",
+   "vfx": "fx_f2_teleportsmoke",
+   "effects": [
+    {
+     "trigger": "常驻",
+     "cond": "",
+     "action": "修正",
+     "value": "1",
+     "param": "弃牌改退场",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_duo_ambushsoul",
+   "enabled": true,
+   "theme": "hand+summon",
+   "tier": "A",
+   "shortName": "伏魂",
+   "name": "留手+献祭 A · 伏魂",
+   "cost": 5,
+   "cat": "rule",
+   "short": "退场后 手牌最高攻追打",
+   "desc": "本手每有队员退场（吞噬、献祭等），手牌中攻击最高的队员在本手最后从场下出手 1 次（每手最多 2 次）。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-585d48d205e145d530bfa722",
+   "vfx": "fx_f4_shadownova",
+   "effects": [
+    {
+     "trigger": "退场",
+     "cond": "",
+     "action": "手末追打",
+     "value": "1",
+     "param": "手牌最高攻",
+     "limit": "每手 2 次"
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_duo_painshield",
+   "enabled": true,
+   "theme": "shield+blood",
+   "tier": "A",
+   "shortName": "痛盾",
+   "name": "盾反+燃血 A · 痛盾",
+   "cost": 5,
+   "cat": "rule",
+   "short": "挡下的伤害也算掉血",
+   "desc": "护盾挡下的伤害也算作「掉血」（触发掉血效果），但不真的扣血。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-585d48d205e145d530bfa722",
+   "vfx": "fxDistortionHexShield",
+   "effects": [
+    {
+     "trigger": "常驻",
+     "cond": "",
+     "action": "修正",
+     "value": "1",
+     "param": "挡伤算掉血",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_duo_vanwall",
+   "enabled": true,
+   "theme": "core+shield",
+   "tier": "A",
+   "shortName": "先锋之壁",
+   "name": "通用+盾反 A · 先锋之壁",
+   "cost": 5,
+   "cat": "rule",
+   "short": "1号位获盾 3号位等量加攻",
+   "desc": "1 号位每次出手获得的护盾，同时加给 3 号位等量的攻击（本手）。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-585d48d205e145d530bfa722",
+   "vfx": "fxDistortionHexShield",
+   "effects": [
+    {
+     "trigger": "获得护盾",
+     "cond": "striker==1",
+     "action": "计数",
+     "value": "stacks",
+     "param": "手.壁",
+     "limit": ""
+    },
+    {
+     "trigger": "任意出手",
+     "cond": "striker==3 && 手.壁>0",
+     "action": "加攻",
+     "value": "手.壁",
+     "param": "",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_duo_oldnew",
+   "enabled": true,
+   "theme": "discard+hand",
+   "tier": "A",
+   "shortName": "旧物新用",
+   "name": "换牌+留手 A · 旧物新用",
+   "cost": 5,
+   "cat": "rule",
+   "short": "留过手的牌 被弃触发2次",
+   "desc": "在手里留过 1 回合以上的队员，被弃时效果触发 2 次。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-585d48d205e145d530bfa722",
+   "vfx": "fx_f2_teleportsmoke",
+   "effects": [
+    {
+     "trigger": "常驻",
+     "cond": "",
+     "action": "修正",
+     "value": "1",
+     "param": "留手弃置再触发",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_duo_venomknife",
+   "enabled": true,
+   "theme": "discard+poison",
+   "tier": "A",
+   "shortName": "淬毒飞刀",
+   "name": "换牌+剧毒 A · 淬毒飞刀",
+   "cost": 5,
+   "cat": "rule",
+   "short": "飞刀命中 +2毒",
+   "desc": "飞刀命中时，Boss +2 层剧毒。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-585d48d205e145d530bfa722",
+   "vfx": "fxImpactGreenBig",
+   "effects": [
+    {
+     "trigger": "任意命中",
+     "cond": "knife",
+     "action": "挂毒",
+     "value": "2",
+     "param": "",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_duo_iceknife",
+   "enabled": true,
+   "theme": "discard+frost",
+   "tier": "A",
+   "shortName": "冰刃飞刀",
+   "name": "换牌+极寒 A · 冰刃飞刀",
+   "cost": 5,
+   "cat": "rule",
+   "short": "飞刀命中 +1冰",
+   "desc": "飞刀命中时，Boss +1 层冰霜。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-585d48d205e145d530bfa722",
+   "vfx": "fxImpactBlueBig",
+   "effects": [
+    {
+     "trigger": "任意命中",
+     "cond": "knife",
+     "action": "叠冰",
+     "value": "1",
+     "param": "",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_duo_frostvenom",
+   "enabled": true,
+   "theme": "poison+frost",
+   "tier": "A",
+   "shortName": "冻毒",
+   "name": "剧毒+极寒 A · 冻毒",
+   "cost": 5,
+   "cat": "rule",
+   "short": "冻结时 结算1次毒",
+   "desc": "Boss 被冻结时，立刻结算 1 次剧毒伤害。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-585d48d205e145d530bfa722",
+   "vfx": "fxImpactGreenBig",
+   "effects": [
+    {
+     "trigger": "冻结",
+     "cond": "poison>0",
+     "action": "毒爆",
+     "value": "1",
+     "param": "",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_duo_coldiron",
+   "enabled": true,
+   "theme": "shield+frost",
+   "tier": "A",
+   "shortName": "寒铁",
+   "name": "盾反+极寒 A · 寒铁",
+   "cost": 5,
+   "cat": "rule",
+   "short": "每获得20盾 +1冰",
+   "desc": "小队每获得 20 护盾，Boss +1 层冰霜。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-585d48d205e145d530bfa722",
+   "vfx": "fxFrozenIceBlock",
+   "effects": [
+    {
+     "trigger": "获得护盾",
+     "cond": "",
+     "action": "计数",
+     "value": "stacks",
+     "param": "波.铁",
+     "limit": ""
+    },
+    {
+     "trigger": "获得护盾",
+     "cond": "floor(波.铁/20)>波.冰",
+     "action": "叠冰",
+     "value": "floor(波.铁/20)-波.冰",
+     "param": "",
+     "limit": ""
+    },
+    {
+     "trigger": "获得护盾",
+     "cond": "",
+     "action": "设定",
+     "value": "floor(波.铁/20)",
+     "param": "波.冰",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_duo_gamblershield",
+   "enabled": true,
+   "theme": "dice+shield",
+   "tier": "A",
+   "shortName": "赌徒之盾",
+   "name": "奇运+盾反 A · 赌徒之盾",
+   "cost": 5,
+   "cat": "rule",
+   "short": "反面 +15盾",
+   "desc": "判定为反面时，获得 15 护盾。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-585d48d205e145d530bfa722",
+   "vfx": "fxDistortionHexShield",
+   "effects": [
+    {
+     "trigger": "奇运",
+     "cond": "!win",
+     "action": "护盾",
+     "value": "15",
+     "param": "",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_duo_starstay",
+   "enabled": true,
+   "theme": "dice+hand",
+   "tier": "A",
+   "shortName": "星辰留驻",
+   "name": "奇运+留手 A · 星辰留驻",
+   "cost": 5,
+   "cat": "rule",
+   "short": "在手运势不重掷 每回合+1",
+   "desc": "在手里的牌运势不重掷，每回合 +1（最高 6）。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-585d48d205e145d530bfa722",
+   "vfx": "fxBuffSimpleGold",
+   "effects": [
+    {
+     "trigger": "常驻",
+     "cond": "",
+     "action": "修正",
+     "value": "1",
+     "param": "运势留驻",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_duo_echodice",
+   "enabled": true,
+   "theme": "dice+core",
+   "tier": "A",
+   "shortName": "回响之骰",
+   "name": "奇运+通用 A · 回响之骰",
+   "cost": 5,
+   "cat": "rule",
+   "short": "再动那段判定 +25%",
+   "desc": "再动的那一段如果有判定，正面概率 +25%。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-585d48d205e145d530bfa722",
+   "vfx": "fx_f2_twilightreiki",
+   "effects": [
+    {
+     "trigger": "常驻",
+     "cond": "",
+     "action": "修正",
+     "value": "0.25",
+     "param": "再动幸运",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_l2_chime",
+   "enabled": true,
+   "theme": "core",
+   "tier": "SSS",
+   "shortName": "鸣响",
+   "name": "通用 SSS · 鸣响",
+   "cost": 7,
+   "cat": "retrig",
+   "short": "开打时效果×2",
+   "desc": "所有「开打时」效果触发 2 次。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-07e4557e022e78a2dde68434",
+   "vfx": "fx_crossslash",
+   "requiresCat": "开打时",
+   "effects": [
+    {
+     "trigger": "常驻",
+     "cond": "",
+     "action": "修正",
+     "value": "1",
+     "param": "开打时触发",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_l2_night",
+   "enabled": true,
+   "theme": "core",
+   "tier": "SSS",
+   "shortName": "长夜",
+   "name": "通用 SSS · 长夜",
+   "cost": 7,
+   "cat": "retrig",
+   "short": "回合末效果×2",
+   "desc": "所有「回合末」效果触发 2 次（含剧毒结算）。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-07e4557e022e78a2dde68434",
+   "vfx": "fx_crossslash",
+   "requiresCat": "回合末",
+   "effects": [
+    {
+     "trigger": "常驻",
+     "cond": "",
+     "action": "修正",
+     "value": "1",
+     "param": "回合末触发",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_l2_requiem",
+   "enabled": true,
+   "theme": "core",
+   "tier": "SSS",
+   "shortName": "安魂",
+   "name": "通用 SSS · 安魂",
+   "cost": 7,
+   "cat": "retrig",
+   "short": "退场时效果×2",
+   "desc": "所有「退场时」效果触发 2 次。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-07e4557e022e78a2dde68434",
+   "vfx": "fx_crossslash",
+   "requiresCat": "退场时",
+   "effects": [
+    {
+     "trigger": "常驻",
+     "cond": "",
+     "action": "修正",
+     "value": "1",
+     "param": "退场时触发",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_l2_deepchill",
+   "enabled": true,
+   "theme": "core",
+   "tier": "SSS",
+   "shortName": "深寒剧毒",
+   "name": "通用 SSS · 深寒剧毒",
+   "cost": 7,
+   "cat": "retrig",
+   "short": "剧毒冰霜翻倍 易伤+20%",
+   "desc": "给 Boss 施加的剧毒、冰霜翻倍；Boss 易伤时额外 +20%。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-07e4557e022e78a2dde68434",
+   "vfx": "fx_crossslash",
+   "requiresCat": "Boss负面",
+   "effects": [
+    {
+     "trigger": "常驻",
+     "cond": "",
+     "action": "修正",
+     "value": "1",
+     "param": "负面翻倍",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_l2_bulwark",
+   "enabled": true,
+   "theme": "core",
+   "tier": "SSS",
+   "shortName": "坚壁",
+   "name": "通用 SSS · 坚壁",
+   "cost": 7,
+   "cat": "retrig",
+   "short": "护盾翻倍",
+   "desc": "获得的护盾翻倍。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-07e4557e022e78a2dde68434",
+   "vfx": "fx_crossslash",
+   "requiresCat": "护盾",
+   "effects": [
+    {
+     "trigger": "常驻",
+     "cond": "",
+     "action": "修正",
+     "value": "1",
+     "param": "护盾翻倍",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_l2_bloodoath",
+   "enabled": true,
+   "theme": "core",
+   "tier": "SSS",
+   "shortName": "血誓",
+   "name": "通用 SSS · 血誓",
+   "cost": 7,
+   "cat": "retrig",
+   "short": "自扣血翻倍 收益翻倍",
+   "desc": "自扣血的效果：扣血翻倍，那次出手的伤害也翻倍。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-07e4557e022e78a2dde68434",
+   "vfx": "fx_crossslash",
+   "requiresCat": "自扣血",
+   "effects": [
+    {
+     "trigger": "常驻",
+     "cond": "",
+     "action": "修正",
+     "value": "1",
+     "param": "血誓",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_l2_destiny",
+   "enabled": true,
+   "theme": "core",
+   "tier": "SSS",
+   "shortName": "天命",
+   "name": "通用 SSS · 天命",
+   "cost": 7,
+   "cat": "retrig",
+   "short": "正面概率翻倍",
+   "desc": "所有判定的正面概率翻倍（上限不变）；掷骰和运势取两次较高。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-07e4557e022e78a2dde68434",
+   "vfx": "fx_crossslash",
+   "requiresCat": "判定",
+   "effects": [
+    {
+     "trigger": "常驻",
+     "cond": "",
+     "action": "修正",
+     "value": "1",
+     "param": "概率翻倍",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_l2_chain",
+   "enabled": true,
+   "theme": "core",
+   "tier": "SSS",
+   "shortName": "连环",
+   "name": "通用 SSS · 连环",
+   "cost": 7,
+   "cat": "retrig",
+   "short": "首次额外出手再追加1次",
+   "desc": "每手第一次额外出手之后，再追加 1 次同样的额外出手。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-07e4557e022e78a2dde68434",
+   "vfx": "fx_crossslash",
+   "requiresCat": "额外出手",
+   "effects": [
+    {
+     "trigger": "常驻",
+     "cond": "",
+     "action": "修正",
+     "value": "1",
+     "param": "连环",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+  },
+  {
+   "id": "r_l2_engrave",
+   "enabled": true,
+   "theme": "core",
+   "tier": "SSS",
+   "shortName": "刻骨",
+   "name": "通用 SSS · 刻骨",
+   "cost": 7,
+   "cat": "retrig",
+   "short": "铭文数值×1.5",
+   "desc": "所有铭文的数值效果 ×1.5。",
+   "status": "",
+   "init": {},
+   "isBridge": false,
+   "icon": "icon-07e4557e022e78a2dde68434",
+   "vfx": "fx_crossslash",
+   "requiresCat": "铭文",
+   "effects": [
+    {
+     "trigger": "常驻",
+     "cond": "",
+     "action": "修正",
+     "value": "1",
+     "param": "铭文增幅",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
   }
  ]
 };

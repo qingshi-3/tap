@@ -593,7 +593,33 @@
     { id: 'gen_wave_bounty',     kind: 'general', name: '战利', shortTag: '战利', desc: '此后每场胜利赏金 +1G。', fx: { rewardDeltaBonus: 1 } }
   ];
 
-  function pickHeroEvolutionOptions(heroId, stage, pickedIds = []) {
+  // Ⅲ 阶通用 = 第 2 层元机制（docs/设计-第二层与通用进化.md 4.4）：只抽牌组里用得上的（该类别至少 2 件）
+  const LAYER2_EVOLUTIONS = [
+    { id: 'gen3_chime',    kind: 'general', tier3: true, cat: '开打时',  name: '鸣响', shortTag: '鸣响', desc: '所有「开打时」效果触发 2 次。', fx: { mods: { '开打时触发': 1 } } },
+    { id: 'gen3_echo',     kind: 'general', tier3: true, cat: '被弃时',  name: '余音', shortTag: '余音', desc: '所有「被弃时」效果再触发 1 次。', fx: { mods: { '换牌触发': 1 } } },
+    { id: 'gen3_night',    kind: 'general', tier3: true, cat: '回合末',  name: '长夜', shortTag: '长夜', desc: '所有「回合末」效果触发 2 次（含剧毒结算）。', fx: { mods: { '回合末触发': 1 } } },
+    { id: 'gen3_requiem',  kind: 'general', tier3: true, cat: '退场时',  name: '安魂', shortTag: '安魂', desc: '所有「退场时」效果触发 2 次。', fx: { mods: { '退场时触发': 1 } } },
+    { id: 'gen3_deep',     kind: 'general', tier3: true, cat: 'Boss负面', name: '深寒剧毒', shortTag: '深寒', desc: '给 Boss 施加的剧毒、冰霜翻倍；Boss 易伤时额外 +20%。', fx: { mods: { '负面翻倍': 1 } } },
+    { id: 'gen3_bulwark',  kind: 'general', tier3: true, cat: '护盾',    name: '坚壁', shortTag: '坚壁', desc: '获得的护盾翻倍。', fx: { mods: { '护盾翻倍': 1 } } },
+    { id: 'gen3_oath',     kind: 'general', tier3: true, cat: '自扣血',  name: '血誓', shortTag: '血誓', desc: '自扣血的效果：扣血翻倍，那次出手的伤害也翻倍。', fx: { mods: { '血誓': 1 } } },
+    { id: 'gen3_destiny',  kind: 'general', tier3: true, cat: '判定',    name: '天命', shortTag: '天命', desc: '所有判定的正面概率翻倍（上限不变）。', fx: { mods: { '概率翻倍': 1 } } },
+    { id: 'gen3_chain',    kind: 'general', tier3: true, cat: '额外出手', name: '连环', shortTag: '连环', desc: '每手第一次额外出手之后，再追加 1 次同样的额外出手。', fx: { mods: { '连环': 1 } } },
+    { id: 'gen3_engrave',  kind: 'general', tier3: true, cat: '铭文',    name: '刻骨', shortTag: '刻骨', desc: '所有铭文的数值效果 ×1.5。', fx: { mods: { '铭文增幅': 1 } } }
+  ];
+  // 同一类别的第 2 层秘宝已经拿了，就不再给同效果的进化（第 2 层不叠第二次）
+  const LAYER2_RELIC_OF = { '开打时': 'r_l2_chime', '被弃时': 'r_disc_double', '回合末': 'r_l2_night', '退场时': 'r_l2_requiem', 'Boss负面': 'r_l2_deepchill',
+    '护盾': 'r_l2_bulwark', '自扣血': 'r_l2_bloodoath', '判定': 'r_l2_destiny', '额外出手': 'r_l2_chain', '铭文': 'r_l2_engrave' };
+
+  function pickLayer2General(run, picked) {
+    const D = window.MT && window.MT.V14_DATA;
+    if (!run || !D || !D.countCategory) return null;
+    const ownedRelics = new Set((run.relics || []).map((r) => r && (r.id || r.tplId)));
+    const usable = LAYER2_EVOLUTIONS.filter((g) => !picked.has(g.id) && !ownedRelics.has(LAYER2_RELIC_OF[g.cat])
+      && D.countCategory(g.cat, run.roster || [], run.relics || []) >= 2);
+    return usable.length ? usable[Math.floor(Math.random() * usable.length)] : null;
+  }
+
+  function pickHeroEvolutionOptions(heroId, stage, pickedIds = [], run = null) {
     const cfg = HERO_EVOLUTIONS[heroId] || HERO_EVOLUTIONS.hero_01;
     const exclusive = stage === 2 ? cfg.w3 : cfg.w6;
     const picked = new Set(pickedIds || []);
@@ -602,6 +628,8 @@
     if (candidates.length < 2) candidates = GENERAL_EVOLUTIONS.filter((g) => !picked.has(g.id));
     const pool = candidates.slice();
     const generals = [];
+    // Ⅲ 阶：一个通用位换成第 2 层（抽不到用得上的，就退回 Ⅱ 阶通用）
+    if (stage !== 2) { const l2 = pickLayer2General(run, picked); if (l2) generals.push(l2); }
     while (generals.length < 2 && pool.length > 0) generals.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
     return {
       stage,
@@ -667,6 +695,8 @@
       if (f.bladeEscStepOverride) fx.bladeEscStep = Math.max(fx.bladeEscStep || 0, f.bladeEscStepOverride);
       if (f.bladeEveryOverride) fx.bladeEvery = Math.min(fx.bladeEvery || 3, f.bladeEveryOverride);
       if (f.bladeHandEnd) fx.bladeHandEnd = true;
+      // Ⅲ 阶通用（第 2 层）：修正键并入 evoFx.mods，由 queryMod 读取
+      if (f.mods) { fx.mods = { ...(fx.mods || {}) }; for (const [k, v] of Object.entries(f.mods)) fx.mods[k] = (fx.mods[k] || 0) + v; }
     }
     h.evoFx = fx;
     h.evoList = evos;
@@ -683,6 +713,7 @@
     ASCENSIONS,
     HERO_EVOLUTIONS,
     GENERAL_EVOLUTIONS,
+    LAYER2_EVOLUTIONS,
     HERO_EVO_AFTER_WAVE,
     pickHeroEvolutionOptions,
     buildEffectiveHero,

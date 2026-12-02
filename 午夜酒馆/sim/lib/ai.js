@@ -432,6 +432,9 @@ class HeuristicAI {
         if (ins.id === 'sc_mirror') {
           const t = byWorth[0];
           if (t) moves.push({ ins, t, v: 8.5 + (this.p.tierValue[t.tier] || 0) * 0.35 });
+        } else if (ins.id === 'sc_fuse') {
+          const t = byWorth.find((h) => D.getFusePartner(roster, h));
+          if (t && roster.length >= D.MIN_DECK + 1) moves.push({ ins, t, v: 7.2 });
         } else if (ins.id === 'sc_promote') {
           const t = byWorth.find((h) => D.canPromoteHero(h));
           if (t) moves.push({ ins, t, v: t.tier === 'A' ? 9.4 : t.tier === 'B' ? 7.6 : 6.2 });

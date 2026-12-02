@@ -160,6 +160,8 @@
     '换牌':       { id: 'discard_card', scope: 'all', desc: '每弃掉一张牌触发一次（不含被弃者自己）。变量 cards=本次弃牌数。' },
     '换牌动作':   { id: 'discard_act',  scope: 'all', desc: '每按一次换牌触发一次。变量 cards=本次弃牌数。' },
     '回合开始':   { id: 'round_start',  scope: 'all', desc: '每回合开始。' },
+    '破招':       { id: 'boss_break',   scope: 'all', desc: '打断 Boss 蓄力（破招成功）时。' },
+    '回血':       { id: 'heal',         scope: 'all', desc: '小队回血后。变量 heal=实际回复量。' },
     '受击':       { id: 'squad_hit',    scope: 'all', desc: 'Boss 攻击我方后。变量 dmg=原始伤害，blocked=护盾挡下，lost=实际掉血。' },
     '致命':       { id: 'lethal',       scope: 'all', desc: '小队血量将归零时。动作：锁血。' },
     '毒结算':     { id: 'poison_tick',  scope: 'all', desc: '回合末剧毒扣血后。变量 tick=实际扣血。' },
@@ -198,7 +200,7 @@
     victim_atk: '[退场 / 自身退场] 退场队员的攻击',
     bad_luck: '本场厄运层数（每次奇运判定输了 +1，满阈值下一次必中并清零）',
     is_outpost: '本场是前哨战=1（首领战=0）',
-    fortune: '拥有者本回合的运势 1~6（掷运势后才有）', exile: '离场区张数', climax: '本回合换牌把抽牌堆换空了（洗牌高潮）=1', lv: '基础卡等级 1~8（每打赢一个首领升 1 级）', hand_dealt: '本手到目前为止造成的伤害', intent_dmg: 'Boss 本回合意图的伤害', freeze_at: '当前冻结阈值', fight_strikes: '本场已出手段数（连段计数）', frost_ready: 'Boss 冰霜达到冻结阈值=1',
+    fortune: '拥有者本回合的运势 1~6（掷运势后才有）', adj: '拥有者相邻出战位上的队员数 0~2', max_atk: '场上和手牌中最高的攻击', aura_cards: '手牌中其他「在手时」卡的张数', held: '拥有者本场在手里留过的回合数', heal: '[回血] 实际回复量', exile: '离场区张数', climax: '本回合换牌把抽牌堆换空了（洗牌高潮）=1', lv: '基础卡等级 1~8（每打赢一个首领升 1 级）', hand_dealt: '本手到目前为止造成的伤害', intent_dmg: 'Boss 本回合意图的伤害', freeze_at: '当前冻结阈值', fight_strikes: '本场已出手段数（连段计数）', frost_ready: 'Boss 冰霜达到冻结阈值=1',
     dmg: '[受击] Boss 原始伤害', blocked: '[受击] 护盾挡下的伤害', lost: '[受击/掉血] 实际掉血',
     dealt: '[命中] 本次造成的伤害', spend: '[商店花费] 金额', stacks: '[获得护盾/施毒/叠冰] 数量', tick: '[毒结算] 实际扣血',
     cards: '[换牌] 本次弃牌数', win: '[抛币/掷骰之后] 是否正面 1/0', roll: '[掷骰之后] 点数 1~6',
@@ -213,8 +215,24 @@
     '单层毒伤': { mode: 'add', def: 0, desc: '每层剧毒额外伤害（基础 10）' },
     '毒伤倍率': { mode: 'mult', def: 1, desc: '回合末毒伤与毒爆的倍率' },
     '幸运概率': { mode: 'add', def: 0, desc: '抛币正面概率加成（基础 0.5，上限 0.9）；掷骰 ≥0.25 时取两次较高' },
+    '冰霜减伤': { mode: 'add', def: 0, desc: 'Boss 每层冰霜额外降低它的伤害（寒甲）' },
+    '吞噬加成': { mode: 'add', def: 0, desc: '吞噬继承比例额外增加' },
+    '引爆加成': { mode: 'add', def: 0, desc: '立刻结算剧毒（毒爆）的伤害 +X' },
+    '开打时触发': { mode: 'add', def: 0, desc: '第 2 层·鸣响：所有开打时效果多触发 1 次' },
+    '回合末触发': { mode: 'add', def: 0, desc: '第 2 层·长夜：所有回合末效果（含毒结算）多触发 1 次' },
+    '退场时触发': { mode: 'add', def: 0, desc: '第 2 层·安魂：所有退场时效果多触发 1 次' },
+    '负面翻倍': { mode: 'add', def: 0, desc: '第 2 层·深寒剧毒：施加的剧毒、冰霜翻倍，易伤额外 +20%' },
+    '护盾翻倍': { mode: 'add', def: 0, desc: '第 2 层·坚壁：获得的护盾翻倍' },
+    '血誓': { mode: 'add', def: 0, desc: '第 2 层·血誓：自扣血翻倍，那次出手伤害也翻倍' },
+    '概率翻倍': { mode: 'add', def: 0, desc: '第 2 层·天命：判定正面概率翻倍（上限 0.9），掷骰取两次较高' },
+    '连环': { mode: 'add', def: 0, desc: '第 2 层·连环：每手第一次额外出手之后再追加 1 次' },
+    '铭文增幅': { mode: 'add', def: 0, desc: '第 2 层·刻骨：铭文的数值效果 ×1.5' },
     '运势加成': { mode: 'add', def: 0, desc: '掷运势的结果 +数值（最高 6；敌人特性「阴天」用负数）' },
     '换牌触发': { mode: 'add', def: 0, desc: '弃牌触发的效果额外再触发几次' },
+    '留手弃置再触发': { mode: 'add', def: 0, desc: '双流派·旧物新用：在手里留过 1 回合以上的队员，被弃时效果多触发几次' },
+    '挡伤算掉血': { mode: 'flag', def: 0, desc: '双流派·痛盾：护盾挡下的 Boss 伤害也触发「掉血」（不真的扣血）' },
+    '运势留驻': { mode: 'flag', def: 0, desc: '双流派·星辰留驻：在手里的牌运势不重掷，每回合 +1（最高 6）' },
+    '再动幸运': { mode: 'add', def: 0, desc: '双流派·回响之骰：再动那一段的判定正面概率 +X' },
     '厄运阈值': { mode: 'add', def: 0, desc: '厄运满多少层必中：3 + 本修正（最低 1）' },
     '开局厄运': { mode: 'add', def: 0, desc: '每场开局的厄运层数' },
     '弃牌改退场': { mode: 'flag', def: 0, desc: '每回合第一次换牌时，弃掉的牌里攻击最低的一张改为退场（触发退场时效果）' },
@@ -368,6 +386,11 @@
         case 'fortune': return owner && owner.ref ? (owner.ref.fortune || 0) : 0;
         case 'lv': return owner && owner.ref ? (owner.ref.baseLv || 1) : 1;
         case 'exile': return Array.isArray(st.exhaustPile) ? st.exhaustPile.length : 0;
+        case 'adj': { const si = owner ? owner.slotIdx : -1; if (si < 0) return 0; return (slots[si - 1] ? 1 : 0) + (slots[si + 1] ? 1 : 0); }
+        case 'max_atk': return [...slots.filter(Boolean), ...hand].reduce((m, x) => Math.max(m, x.atk || 0), 0);
+        case 'aura_cards': return hand.filter((x) => x && (!owner || x !== owner.ref) && effectsOf(x).some((e) => /in_hand/.test(e.cond || ''))).length;
+        case 'held': return owner && owner.ref ? (owner.ref.heldRounds || 0) : 0;
+        case 'heal': return ev && ev.heal ? ev.heal : 0;
         case 'climax': return st.roundClimax ? 1 : 0;
         case 'hand_dealt': return bv.totalDealt || 0;
         case 'intent_dmg': return st.intent && st.intent.dmg ? st.intent.dmg : 0;
@@ -442,7 +465,8 @@
   function pushEv(bv, e) { if (!bv.isDryRun && bv.events) bv.events.push(e); }
 
   function gambleRate(bv) {
-    return Math.min(0.9, 0.5 + queryMod(bv, '幸运概率'));
+    const echo = bv.strike && bv.strike.isRetrigger ? queryMod(bv, '再动幸运') : 0; // 回响之骰
+    return Math.min(0.9, 0.5 + queryMod(bv, '幸运概率') + echo);
   }
 
   const ACTIONS = {
@@ -510,13 +534,49 @@
       pushEv(bv, { type: 'gold_gain', amount: n, heroUid: o.kind === 'unit' ? o.ref.uid : undefined, label: ownerName(o) });
       return n;
     } },
-    '回血': { desc: '小队回血', run(bv, o, v) {
+    '回血': { desc: '小队回血（触发「回血」时机）', run(bv, o, v) {
       const st = bv.state; const before = st.squadHp;
-      st.squadHp = Math.min(st.squadMaxHp, st.squadHp + Math.round(v)); return st.squadHp - before;
+      st.squadHp = Math.min(st.squadMaxHp, st.squadHp + Math.round(v));
+      const healed = st.squadHp - before;
+      if (healed > 0) fire(bv, '回血', { heal: healed });
+      return healed;
     } },
     '扣血': { desc: '小队扣血（至少留 1 血），会触发「掉血」', run(bv, o, v) {
-      const st = bv.state; const cost = Math.min(Math.max(0, st.squadHp - 1), Math.round(v));
+      const st = bv.state;
+      let want = Math.round(v);
+      if (queryMod(bv, '血誓') > 0) { want *= 2; if (bv.strike) bv.strike.bloodOath = true; } // 第 2 层·血誓
+      const cost = Math.min(Math.max(0, st.squadHp - 1), want);
       if (cost > 0) { st.squadHp -= cost; bv.api.hpLoss(cost); } return cost;
+    } },
+    '生成': { desc: '在手牌里生成 数值 张临时卡（参数 = 衍生卡模板 ID）。临时卡本场有效，离场即消失', run(bv, o, v, p) {
+      const st = bv.state; const D = window.MT.V14_DATA;
+      if (bv.isDryRun || !Array.isArray(st.hand) || !D || !D.ALL_HERO_MAP || !D.ALL_HERO_MAP[String(p || '').trim()]) return 0;
+      const n = Math.max(1, Math.round(v || 1));
+      for (let k = 0; k < n; k++) { const c = D.makeHeroInstance(String(p).trim()); c.isTemporary = true; st.hand.push(c); }
+      pushEv(bv, { type: 'toast', text: `${ownerName(o)}：生成 ${n} 张【${D.ALL_HERO_MAP[String(p).trim()].shortName}】` });
+      return n;
+    } },
+    '复制手牌': { desc: '把手牌中攻击最高的 1 张复制成临时卡（本场有效，离场即消失；保留攻击和兵纹）', run(bv, o, v) {
+      const st = bv.state; const D = window.MT.V14_DATA;
+      if (bv.isDryRun || !Array.isArray(st.hand) || !D) return 0;
+      let best = null;
+      for (const h of st.hand) if (h && !h.isTemporary && h !== o.ref && (!best || (h.atk || 0) > (best.atk || 0))) best = h;
+      if (!best) return 0;
+      const c = D.makeHeroInstance(best.tplId || best.id, { weaponRune: best.weaponRune || null });
+      c.atk = best.atk; c.isTemporary = true; c.shortName = (best.shortName || best.name) + '·影';
+      st.hand.push(c);
+      pushEv(bv, { type: 'toast', text: `${ownerName(o)}：复制【${best.shortName || best.name}】的影子` });
+      return 1;
+    } },
+    '重掷运势': { desc: '手牌中运势最低的 1 张重掷运势（参数「最低」）', run(bv, o) {
+      if (bv.isDryRun) return 0;
+      const hand = bv.state.hand || [];
+      let low = null;
+      for (const h of hand) if (h && h.fortune > 0 && (!low || h.fortune < low.fortune)) low = h;
+      if (!low) return 0;
+      low.fortune = 1 + Math.floor(Math.random() * 6);
+      pushEv(bv, { type: 'fortune', heroUid: low.uid, value: low.fortune });
+      return low.fortune;
     } },
     '伤害': { desc: '直接对 Boss 造成伤害。参数：真伤（无视护盾）/ 不破招（不计入打断蓄力），可用空格同时写', run(bv, o, v, param) {
       const p = String(param || '');
@@ -524,7 +584,7 @@
     } },
     '毒爆': { desc: '立刻结算 数值×当前剧毒伤害（无视护盾，默认不减层）。参数 消耗 = 结算后清空剧毒', run(bv, o, v, param) {
       const st = bv.state; if (!(st.bossPoison > 0)) return 0;
-      const dmg = Math.round(st.bossPoison * bv.api.poisonPerStack() * (v || 1) * queryMod(bv, '毒伤倍率'));
+      const dmg = Math.round(st.bossPoison * bv.api.poisonPerStack() * (v || 1) * queryMod(bv, '毒伤倍率') * (1 + queryMod(bv, '引爆加成')));
       bv.api.damage(dmg, { ignoreShield: true, label: '毒爆' });
       pushEv(bv, { type: 'poison_detonate', dmg, stacks: st.bossPoison });
       if (String(param || '').includes('消耗')) st.bossPoison = 0;
@@ -640,7 +700,7 @@
     } },
     '掷骰': { desc: '掷 1~6 点（幸运概率修正 ≥0.25 时掷两次取高），5~6 点算幸运正面。之后的行用 roll 判断', run(bv, o, v, p, ev, chain) {
       let roll = bv.isDryRun ? 1 : 1 + Math.floor(Math.random() * 6);
-      if (!bv.isDryRun && queryMod(bv, '幸运概率') >= 0.25) roll = Math.max(roll, 1 + Math.floor(Math.random() * 6));
+      if (!bv.isDryRun && (queryMod(bv, '幸运概率') >= 0.25 || queryMod(bv, '概率翻倍') > 0)) roll = Math.max(roll, 1 + Math.floor(Math.random() * 6));
       // 厄运满了：必定 6 点（预估也算）
       const pityAt = bv.api.badLuckThreshold ? bv.api.badLuckThreshold() : 99;
       if ((bv.state.waveBadLuck || 0) >= pityAt) { bv.state.waveBadLuck = 0; roll = 6; pushEv(bv, { type: 'pity', dice: true }); }
@@ -651,13 +711,13 @@
     // 运势（体系重做 · 奇运，docs/设计-流派重写-奇运.md）：回合开始（或被抽到时）给拥有者掷 1~6，显示在卡上，玩家看着运势决定派谁
     '掷运势': { desc: '给拥有者掷运势 1~6（幸运概率修正 ≥0.25 时掷两次取高；参数 hold = 留在手里时不重掷、改为 +1），结果记在卡上，变量 fortune 读取', run(bv, o, v, p) {
       if (bv.isDryRun || !o || o.kind !== 'unit' || !o.ref) return o && o.ref ? (o.ref.fortune || 0) : 0;
-      const keep = String(p || '').includes('hold') && o.ref.fortune > 0 && o.handIdx >= 0;
+      const keep = (String(p || '').includes('hold') || queryMod(bv, '运势留驻') > 0) && o.ref.fortune > 0 && o.handIdx >= 0;
       let f;
       if (keep) f = Math.min(6, o.ref.fortune + 1);
       else {
         f = 1 + Math.floor(Math.random() * 6);
         if (queryMod(bv, '幸运概率') >= 0.25) f = Math.max(f, 1 + Math.floor(Math.random() * 6));
-        if (queryMod(bv, '运势加成') > 0) f = Math.min(6, f + Math.round(queryMod(bv, '运势加成')));
+        const fb = Math.round(queryMod(bv, '运势加成')); if (fb) f = Math.max(1, Math.min(6, f + fb));
       }
       o.ref.fortune = f;
       pushEv(bv, { type: 'fortune', heroUid: o.ref.uid, value: f });
@@ -725,7 +785,7 @@
   function fire(bv, trigLabel, ev, opts = {}) {
     const trig = TRIGGERS[trigLabel];
     if (!trig) return ev;
-    if (_firing.has(trigLabel) && trigLabel.match(/^(获得护盾|施毒|叠冰|掉血|奇运|再动|退场|任意行动后)$/)) return ev;
+    if (_firing.has(trigLabel) && trigLabel.match(/^(获得护盾|施毒|叠冰|掉血|奇运|再动|退场|任意行动后|回血|破招)$/)) return ev;
     _firing.add(trigLabel);
     try {
       let owners = listOwners(bv, trig.scope === 'deck' ? 'deck' : 'all');
@@ -786,6 +846,12 @@
         else if (def.mode === 'max') acc = Math.max(acc, v);
         else if (def.mode === 'flag') acc = acc || (v ? 1 : 0);
       }
+    }
+    // 英雄进化授予的修正（Ⅲ 阶通用进化接第 2 层：evoFx.mods）
+    const hm = bv.state && bv.state.heroPassive && bv.state.heroPassive.evoFx && bv.state.heroPassive.evoFx.mods;
+    if (hm && hm[key] != null) {
+      if (def.mode === 'add') { acc = (found ? acc : def.def) + hm[key]; found = true; }
+      else if (def.mode === 'max') { acc = Math.max(found ? acc : def.def, hm[key]); found = true; }
     }
     return found ? acc : def.def;
   }

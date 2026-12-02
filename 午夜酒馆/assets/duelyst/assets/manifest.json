@@ -5063,6 +5063,357 @@
           "anchorY": 99
         }
       }
+    },
+    "neutral_shadow1": {
+      "name": "Wraithling",
+      "grade": 1,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_shadow1_idle.png",
+          "width": 30,
+          "height": 35,
+          "count": 8,
+          "ms": 100,
+          "cols": 8,
+          "anchorX": 15,
+          "anchorY": 35
+        },
+        "attack": {
+          "path": "assets/units/neutral_shadow1_attack.png",
+          "width": 54,
+          "height": 35,
+          "count": 11,
+          "ms": 100,
+          "cols": 11,
+          "anchorX": 27,
+          "anchorY": 35
+        }
+      }
+    },
+    "neutral_mercsongweaver": {
+      "name": "Songweaver",
+      "grade": 3,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_mercsongweaver_idle.png",
+          "width": 48,
+          "height": 60,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 24,
+          "anchorY": 60
+        },
+        "attack": {
+          "path": "assets/units/neutral_mercsongweaver_attack.png",
+          "width": 68,
+          "height": 60,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 34,
+          "anchorY": 60
+        }
+      }
+    },
+    "f1_tank": {
+      "name": "Silverguard Knight",
+      "grade": 3,
+      "group": "f1",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f1_tank_idle.png",
+          "width": 51,
+          "height": 47,
+          "count": 11,
+          "ms": 100,
+          "cols": 11,
+          "anchorX": 26,
+          "anchorY": 47
+        },
+        "attack": {
+          "path": "assets/units/f1_tank_attack.png",
+          "width": 78,
+          "height": 47,
+          "count": 19,
+          "ms": 100,
+          "cols": 19,
+          "anchorX": 39,
+          "anchorY": 47
+        }
+      }
+    },
+    "neutral_tribalranged1": {
+      "name": "Vale Hunter",
+      "grade": 1,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_tribalranged1_idle.png",
+          "width": 51,
+          "height": 30,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 26,
+          "anchorY": 30
+        },
+        "attack": {
+          "path": "assets/units/neutral_tribalranged1_attack.png",
+          "width": 60,
+          "height": 30,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 30,
+          "anchorY": 30
+        }
+      }
+    },
+    "neutral_swordofakrane": {
+      "name": "First Sword of Akrane",
+      "grade": 5,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_swordofakrane_idle.png",
+          "width": 39,
+          "height": 100,
+          "count": 15,
+          "ms": 100,
+          "cols": 15,
+          "anchorX": 20,
+          "anchorY": 100
+        },
+        "attack": {
+          "path": "assets/units/neutral_swordofakrane_attack.png",
+          "width": 100,
+          "height": 100,
+          "count": 26,
+          "ms": 100,
+          "cols": 26,
+          "anchorX": 50,
+          "anchorY": 100
+        }
+      }
+    },
+    "neutral_mercazurehorn": {
+      "name": "Azure Horn Shaman",
+      "grade": 1,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_mercazurehorn_idle.png",
+          "width": 47,
+          "height": 52,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 24,
+          "anchorY": 52
+        },
+        "attack": {
+          "path": "assets/units/neutral_mercazurehorn_attack.png",
+          "width": 57,
+          "height": 52,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 29,
+          "anchorY": 52
+        }
+      }
+    },
+    "neutral_golemstone": {
+      "name": "Golem Vanquisher",
+      "grade": 1,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_golemstone_idle.png",
+          "width": 42,
+          "height": 54,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 21,
+          "anchorY": 54
+        },
+        "attack": {
+          "path": "assets/units/neutral_golemstone_attack.png",
+          "width": 59,
+          "height": 54,
+          "count": 13,
+          "ms": 100,
+          "cols": 13,
+          "anchorX": 30,
+          "anchorY": 54
+        }
+      }
+    },
+    "neutral_prismaticillusionist": {
+      "name": "Prismatic Illusionist",
+      "grade": 3,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_prismaticillusionist_idle.png",
+          "width": 30,
+          "height": 74,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 15,
+          "anchorY": 74
+        },
+        "attack": {
+          "path": "assets/units/neutral_prismaticillusionist_attack.png",
+          "width": 60,
+          "height": 74,
+          "count": 13,
+          "ms": 100,
+          "cols": 13,
+          "anchorX": 30,
+          "anchorY": 74
+        }
+      }
+    },
+    "neutral_tribalcaster": {
+      "name": "Necroseer",
+      "grade": 1,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_tribalcaster_idle.png",
+          "width": 20,
+          "height": 40,
+          "count": 11,
+          "ms": 100,
+          "cols": 11,
+          "anchorX": 10,
+          "anchorY": 40
+        },
+        "attack": {
+          "path": "assets/units/neutral_tribalcaster_attack.png",
+          "width": 44,
+          "height": 40,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 22,
+          "anchorY": 40
+        }
+      }
+    },
+    "f2_melee": {
+      "name": "Kaido Assassin",
+      "grade": 1,
+      "group": "f2",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f2_melee_idle.png",
+          "width": 49,
+          "height": 75,
+          "count": 8,
+          "ms": 100,
+          "cols": 8,
+          "anchorX": 25,
+          "anchorY": 75
+        },
+        "attack": {
+          "path": "assets/units/f2_melee_attack.png",
+          "width": 75,
+          "height": 75,
+          "count": 10,
+          "ms": 100,
+          "cols": 10,
+          "anchorX": 38,
+          "anchorY": 75
+        }
+      }
+    },
+    "neutral_tribalmelee2": {
+      "name": "Broken Captive",
+      "grade": 1,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_tribalmelee2_idle.png",
+          "width": 38,
+          "height": 56,
+          "count": 9,
+          "ms": 100,
+          "cols": 9,
+          "anchorX": 19,
+          "anchorY": 56
+        },
+        "attack": {
+          "path": "assets/units/neutral_tribalmelee2_attack.png",
+          "width": 53,
+          "height": 56,
+          "count": 9,
+          "ms": 100,
+          "cols": 9,
+          "anchorX": 27,
+          "anchorY": 56
+        }
+      }
+    },
+    "neutral_xyle03": {
+      "name": "Fortuneshaper",
+      "grade": 2,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_xyle03_idle.png",
+          "width": 38,
+          "height": 69,
+          "count": 8,
+          "ms": 100,
+          "cols": 8,
+          "anchorX": 19,
+          "anchorY": 69
+        },
+        "attack": {
+          "path": "assets/units/neutral_xyle03_attack.png",
+          "width": 68,
+          "height": 69,
+          "count": 10,
+          "ms": 100,
+          "cols": 10,
+          "anchorX": 34,
+          "anchorY": 69
+        }
+      }
+    },
+    "neutral_xyle01": {
+      "name": "Fatesealer",
+      "grade": 2,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_xyle01_idle.png",
+          "width": 38,
+          "height": 69,
+          "count": 8,
+          "ms": 100,
+          "cols": 8,
+          "anchorX": 19,
+          "anchorY": 69
+        },
+        "attack": {
+          "path": "assets/units/neutral_xyle01_attack.png",
+          "width": 68,
+          "height": 69,
+          "count": 10,
+          "ms": 100,
+          "cols": 10,
+          "anchorX": 34,
+          "anchorY": 69
+        }
+      }
     }
   },
   "effects": {

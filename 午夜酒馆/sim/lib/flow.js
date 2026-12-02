@@ -125,6 +125,7 @@ class SimRun {
     const hero = this.refreshEffectiveHero();
     const evoFx = hero.evoFx || {};
     const extraDiscards = Math.round(this.E.relicMod(this.run.relics, '换牌次数')) + (hero.extraDiscards || 0) + (asc.discardDelta || 0);
+    for (const h of this.run.roster) if (h) { h.heldRounds = 0; } // 本场在手回合数清零
     const drawPile = this.G.shuffle(this.run.roster);
     const maxHp = Math.max(40, D.SQUAD_MAX_HP + (hero.maxHpBonus || 0));
     if (typeof this.run.squadHp !== 'number' || this.run.squadHp <= 0) this.run.squadHp = maxHp;
@@ -645,6 +646,10 @@ class SimRun {
       roster.splice(idx, 1);
       return true;
     }
+    if (ins.id === 'sc_fuse') {
+      if (!target || !roster.includes(target)) return false;
+      return Boolean(D.fuseHeroes(roster, target));
+    }
     if (ins.id === 'sc_mirror' || ins.id === 'm_clone') {
       if (!target || !roster.includes(target)) return false;
       const mc = D.cloneHeroInstance(target);
@@ -707,14 +712,14 @@ class SimRun {
   heroEvolutionStep(stage, ai) {
     const M = this.G.META;
     const pickedIds = (this.run.heroEvolutions || []).map((e) => e.id);
-    const pack = M.pickHeroEvolutionOptions(this.run.hero.id, stage, pickedIds);
+    const pack = M.pickHeroEvolutionOptions(this.run.hero.id, stage, pickedIds, this.run);
     const forced = this.cfg.forceEvo && this.cfg.forceEvo[stage];
     let chosen;
     if (forced === 'none') chosen = null;
     else if (forced === 'exclusive') chosen = pack.options.find((o) => o.kind === 'exclusive');
     else if (forced === 'general') chosen = pack.options.find((o) => o.kind === 'general');
     else if (forced) {
-      chosen = pack.options.find((o) => o.id === forced) || M.GENERAL_EVOLUTIONS.find((g) => g.id === forced);
+      chosen = pack.options.find((o) => o.id === forced) || M.GENERAL_EVOLUTIONS.find((g) => g.id === forced) || (M.LAYER2_EVOLUTIONS || []).find((g) => g.id === forced);
       if (!chosen) {
         for (const h of Object.values(M.HERO_EVOLUTIONS)) if (h.w3.id === forced) chosen = h.w3; else if (h.w6.id === forced) chosen = h.w6;
       }
