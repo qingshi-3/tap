@@ -1,0 +1,114 @@
+{
+ "cfg": {
+  "heroId": "hero_01",
+  "ascension": 0,
+  "themes": [
+   "discard",
+   "shield",
+   "poison"
+  ],
+  "ads": false,
+  "forceCards": [],
+  "forceRelics": [],
+  "banCards": [],
+  "noEvo": false,
+  "overrides": null,
+  "aiParams": {
+   "topK": 3,
+   "discardSamples": 1
+  }
+ },
+ "runs": 300,
+ "rows": [
+  {
+   "id": "r_dic_mult",
+   "name": "奇运 S · 命运硬币",
+   "tier": "S",
+   "theme": "dice",
+   "cost": 6,
+   "clearA": 0.6833333333333333,
+   "clearB": 0.32,
+   "delta": 0.36333333333333334,
+   "se": 0.03289658318405094,
+   "dWaves": 1.4966666666666666,
+   "pts": 5.022741722924991,
+   "ptsSe": 0.4128745261817702,
+   "budget": 3
+  },
+  {
+   "id": "r_wave_scale",
+   "name": "通用 A · 每波增倍",
+   "tier": "A",
+   "theme": "core",
+   "cost": 5,
+   "clearA": 0.43,
+   "clearB": 0.25333333333333335,
+   "delta": 0.17666666666666667,
+   "se": 0.03795269960631789,
+   "dWaves": 1.2,
+   "pts": 4.265059284619732,
+   "ptsSe": 0.3821242868031384,
+   "budget": 2.5
+  },
+  {
+   "id": "r_gold_chip",
+   "name": "通用 B · 持币加攻",
+   "tier": "B",
+   "theme": "core",
+   "cost": 4,
+   "clearA": 0.30333333333333334,
+   "clearB": 0.25333333333333335,
+   "delta": 0.05,
+   "se": 0.03337497399083462,
+   "dWaves": 0.5066666666666667,
+   "pts": 1.8050978533476534,
+   "ptsSe": 0.37150918713081665,
+   "budget": 2
+  },
+  {
+   "id": "r_hnd_mult",
+   "name": "留手 SSS · 满手×2.4",
+   "tier": "SSS",
+   "theme": "hand",
+   "cost": 7,
+   "clearA": 0.28,
+   "clearB": 0.29,
+   "delta": -0.01,
+   "se": 0.033494609848285915,
+   "dWaves": 0.32666666666666666,
+   "pts": 1.370809860864999,
+   "ptsSe": 0.4018878638597832,
+   "budget": 3.5
+  },
+  {
+   "id": "r_shd_revenge",
+   "name": "盾反 S · 受击×4反震",
+   "tier": "S",
+   "theme": "shield",
+   "cost": 6,
+   "clearA": 0.25333333333333335,
+   "clearB": 0.25333333333333335,
+   "delta": 0,
+   "se": 0.03126943839882286,
+   "dWaves": 0.31,
+   "pts": 1.1641294150621546,
+   "ptsSe": 0.3594986562340659,
+   "budget": 3
+  },
+  {
+   "id": "r_frz_nova",
+   "name": "极寒 SSS · 极冬新星",
+   "tier": "SSS",
+   "theme": "frost",
+   "cost": 7,
+   "clearA": 0.31666666666666665,
+   "clearB": 0.3433333333333333,
+   "delta": -0.02666666666666667,
+   "se": 0.03648236509552203,
+   "dWaves": -0.023333333333333334,
+   "pts": -0.02634885277338796,
+   "ptsSe": 0.4595329851581846,
+   "budget": 3.5
+  }
+ ]
+}

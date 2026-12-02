@@ -194,6 +194,9 @@
     gold: '当前金币', round: '第几回合', wave: '第几波', relics: '秘宝数量', deck: '牌组人数',
     wave_discards: '本波已弃牌数', round_discards: '本回合已弃牌数', used_discard: '本回合换过牌=1',
     wave_exhaust: '本波退场人数', summons: '本波召灵次数', gamble_wins: '本波幸运正面次数',
+    victim_atk: '[退场 / 自身退场] 退场队员的攻击',
+    bad_luck: '本场厄运层数（每次奇运判定输了 +1，满阈值下一次必中并清零）',
+    is_outpost: '本场是前哨战=1（首领战=0）',
     dmg: '[受击] Boss 原始伤害', blocked: '[受击] 护盾挡下的伤害', lost: '[受击/掉血] 实际掉血',
     dealt: '[命中] 本次造成的伤害', spend: '[商店花费] 金额', stacks: '[获得护盾/施毒/叠冰] 数量', tick: '[毒结算] 实际扣血',
     cards: '[换牌] 本次弃牌数', win: '[抛币/掷骰之后] 是否正面 1/0', roll: '[掷骰之后] 点数 1~6',
@@ -209,12 +212,15 @@
     '毒伤倍率': { mode: 'mult', def: 1, desc: '回合末毒伤与毒爆的倍率' },
     '幸运概率': { mode: 'add', def: 0, desc: '抛币正面概率加成（基础 0.5，上限 0.9）；掷骰 ≥0.25 时取两次较高' },
     '换牌触发': { mode: 'add', def: 0, desc: '弃牌触发的效果额外再触发几次' },
+    '厄运阈值': { mode: 'add', def: 0, desc: '厄运满多少层必中：3 + 本修正（最低 1）' },
+    '开局厄运': { mode: 'add', def: 0, desc: '每场开局的厄运层数' },
+    '弃牌改退场': { mode: 'flag', def: 0, desc: '每回合第一次换牌时，弃掉的牌里攻击最低的一张改为本场退场（触发遗言）' },
     '换牌次数': { mode: 'add', def: 0, desc: '每波换牌次数上限加成（开波时读取）' },
     '不攻击':   { mode: 'flag', def: 0, desc: '拥有者出手时不造成伤害（只放效果）' },
     '复制右侧': { mode: 'flag', def: 0, desc: '秘宝：复制右侧相邻秘宝的出手加成' }
   };
 
-  const TARGET_WORDS = ['自身', '左', '右', '1号', '2号', '3号', '全队', '手牌', '手牌最左', '随机手牌', '出战', '首张弃牌'];
+  const TARGET_WORDS = ['自身', '左', '右', '1号', '2号', '3号', '全队', '手牌', '手牌最左', '手牌最高攻', '随机手牌', '出战', '首张弃牌'];
 
   // ---------------------------------------------------------------------------
   // 3. 计数器与限次（惰性按时间戳归零）
@@ -368,6 +374,8 @@
         case 'wave_exhaust': return st.waveExhaustCount || 0;
         case 'summons': return st.waveSummonCount || 0;
         case 'gamble_wins': return st.waveGambleWins || 0;
+        case 'bad_luck': return st.waveBadLuck || 0;
+        case 'is_outpost': return st.isOutpost ? 1 : 0;
         default:
           if (VARS[name]) return 0; // 事件变量在别的时机里读，视为 0
           return getCounter(owner, name, st);
@@ -399,6 +407,11 @@
       case '出战': return slots.filter(Boolean);
       case '手牌': return hand.slice();
       case '手牌最左': return hand[0] ? [hand[0]] : [];
+      case '手牌最高攻': {
+        let best = null;
+        for (const h of hand) if (h && !h.isCurse && !(owner.kind === 'unit' && h.uid === owner.ref.uid) && (!best || (h.atk || 0) > (best.atk || 0))) best = h;
+        return best ? [best] : [];
+      }
       case '随机手牌': return hand.length ? [hand[Math.floor(Math.random() * hand.length)]] : [];
       case '全队': return (bv.roster && bv.roster.length) ? bv.roster.slice() : slots.filter(Boolean).concat(hand);
       default: return [];
@@ -538,16 +551,26 @@
       const n = Math.round(v); if (!n || o.kind !== 'unit' || !bv.api.queueKnives) return 0;
       bv.api.queueKnives(o.ref, n); return n;
     } },
-    '吞噬': { desc: '（上阵）吞掉左侧队友使其本波退场，永久继承其 数值 比例攻击（参数为单次上限），返回继承量', run(bv, o, v, p) {
+    '吞噬': { desc: '（上阵）吞掉左侧队友使其本波退场，永久继承其 数值 比例攻击，返回继承量。参数：单次上限，可加「遗言×2」让被吞者遗言多触发（如 30 遗言×2）', run(bv, o, v, p) {
       if (!bv.api.devourLeft || o.kind !== 'unit') return 0;
-      return bv.api.devourLeft(o, v, Number(p) || 0);
+      const ps = String(p || '');
+      const m = /遗言\s*[×xX*]?\s*(\d+)/.exec(ps);
+      return bv.api.devourLeft(o, v, parseFloat(ps) || 0, m ? Math.max(1, Number(m[1])) : 1);
+    } },
+    '退场': { desc: '（出手时）拥有者在本手结束时本波退场（触发遗言）。参数：自身', run(bv, o) {
+      if (!bv.api.exitSelf || o.kind !== 'unit') return 0;
+      return bv.api.exitSelf(o) ? 1 : 0;
+    } },
+    '献祭': { desc: '让一名队员本波退场（触发遗言）。参数：手牌最低攻 / 牌堆最低攻（抽牌堆）。可用队员不足 4 名时不献祭。返回被献祭者攻击（至少 1，没献祭到返回 0）', run(bv, o, v, p) {
+      if (!bv.api.sacrifice) return 0;
+      return bv.api.sacrifice(o, String(p || '手牌最低攻').trim());
     } },
     '召灵': { desc: '召唤剑灵补砍 1 刀（攻击 = 拥有者攻击×数值，吃秘宝加成）', run(bv, o, v) {
       if (!bv.api.summon || o.kind !== 'unit') return 0;
       bv.api.summon(o, v); return 1;
     } },
-    '抛币': { desc: '奇运判定（正面概率 0.5 + 修正 幸运概率）。之后的行用 win 判断。模拟预估时按反面算', run(bv, o, v, p, ev, chain) {
-      const win = !bv.isDryRun && Math.random() < gambleRate(bv);
+    '抛币': { desc: '奇运判定（正面概率 0.5 + 修正 幸运概率；厄运满了必中）。之后的行用 win 判断。模拟预估时除必中外按反面算', run(bv, o, v, p, ev, chain) {
+      const win = bv.api.rollWin ? bv.api.rollWin(gambleRate(bv)) : (!bv.isDryRun && Math.random() < gambleRate(bv));
       chain.win = win ? 1 : 0; bv.api.gamble(win);
       if (bv.isDryRun && bv.forecastFlags) bv.forecastFlags.gamble = true;
       return chain.win;
@@ -555,7 +578,7 @@
     '连抛': { desc: '连续抛币直到反面，最多 数值 次，返回正面次数（last）', run(bv, o, v, p, ev, chain) {
       let wins = 0; const max = Math.max(1, Math.round(v || 3));
       for (let i = 0; i < max; i++) {
-        const win = !bv.isDryRun && Math.random() < gambleRate(bv);
+        const win = bv.api.rollWin ? bv.api.rollWin(gambleRate(bv)) : (!bv.isDryRun && Math.random() < gambleRate(bv));
         bv.api.gamble(win); if (!win) break; wins++;
       }
       chain.win = wins > 0 ? 1 : 0;
@@ -565,9 +588,19 @@
     '掷骰': { desc: '掷 1~6 点（幸运概率修正 ≥0.25 时掷两次取高），5~6 点算幸运正面。之后的行用 roll 判断', run(bv, o, v, p, ev, chain) {
       let roll = bv.isDryRun ? 1 : 1 + Math.floor(Math.random() * 6);
       if (!bv.isDryRun && queryMod(bv, '幸运概率') >= 0.25) roll = Math.max(roll, 1 + Math.floor(Math.random() * 6));
+      // 厄运满了：必定 6 点（预估也算）
+      const pityAt = bv.api.badLuckThreshold ? bv.api.badLuckThreshold() : 99;
+      if ((bv.state.waveBadLuck || 0) >= pityAt) { bv.state.waveBadLuck = 0; roll = 6; pushEv(bv, { type: 'pity', dice: true }); }
       chain.roll = roll; chain.win = roll >= 5 ? 1 : 0; bv.api.gamble(roll >= 5);
       if (bv.isDryRun && bv.forecastFlags) bv.forecastFlags.gamble = true;
       return roll;
+    } },
+    '厄运': { desc: '厄运层数 +数值（输了以外的额外加层）', run(bv, o, v) {
+      const n = Math.round(v); if (!n) return 0;
+      bv.state.waveBadLuck = Math.max(0, (bv.state.waveBadLuck || 0) + n); return n;
+    } },
+    '清厄运': { desc: '清空厄运，返回清掉的层数（给下一行用 last）', run(bv) {
+      const n = bv.state.waveBadLuck || 0; bv.state.waveBadLuck = 0; return n;
     } },
     '耗金': { desc: '花 数值 金币；钱不够则本拥有者本次后续动作全部跳过', run(bv, o, v) {
       const n = Math.round(v); if ((bv.state.gold || 0) < n) return HALT;
@@ -772,6 +805,8 @@
     if (e.action === '修正' && !MODS[String(e.param).trim()]) errs.push(`未知修正键「${e.param}」`);
     if (e.action === '修正' && e.trigger !== '常驻') errs.push('修正 只能写在 常驻 时机');
     if (e.action === '额外出手' && e.trigger !== '出手次数') errs.push('额外出手 只能写在 出手次数 时机');
+    if (e.action === '献祭' && e.param && !['手牌最低攻', '牌堆最低攻'].includes(String(e.param).trim())) errs.push(`献祭 的参数只能是 手牌最低攻 / 牌堆最低攻`);
+    if (e.action === '退场' && e.param && String(e.param).trim() !== '自身') errs.push('退场 的参数只能是 自身');
     for (const [field, src] of [['条件', e.cond], ['数值', e.value]]) {
       if (src === '' || src == null) continue;
       try { compile(src); } catch (err) { errs.push(`${field}「${src}」写法有误：${err.message}`); }

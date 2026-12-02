@@ -848,6 +848,7 @@
       this.shockwaves = [];
       this.afterimages = [];
       this.activeVfx = [];
+      this.frozenLoop = null;
       this.projectiles = [];
       this.synergyLinks = [];
       this.cutIn = null;
@@ -958,6 +959,7 @@
       this.shockwaves = [];
       this.afterimages = [];
       this.activeVfx = [];
+      this.frozenLoop = null;
       this.projectiles = [];
       this.synergyLinks = [];
       this.cutIn = null;
@@ -1045,23 +1047,24 @@
       const D = window.MT.V14_DATA;
       const ui = h.ui || ((D.ALL_HERO_MAP[h.tplId || h.id] || {}).ui) || {};
       const wRune = h.weaponRune || (h.glassBlade ? 'w_glass' : h.ironPlated ? 'w_iron' : null);
+      const IN = window.MT.V14_DATA.INS_NUM;
       const sSeal = h.soulSeal || (h.redSeal ? 's_double' : h.greedBadge ? 's_bounty' : null);
       const multTag =
         (sSeal === 's_double' ? '×2' : '') +
-        (wRune === 'w_glass' ? '×2' : '') +
-        (sSeal === 's_solar' ? '×1.8' : '');
+        (wRune === 'w_glass' ? `×${IN.glassMult}` : '') +
+        (sSeal === 's_solar' ? `×${IN.solarMult}` : '');
       if (h.atk > 0) chips.push({ icon: 'atk', text: `${h.atk}${multTag}`, color: '#ffe266' });
-      const shd = (ui.shield || 0) + (wRune === 'w_iron' ? 24 : 0);
+      const shd = (ui.shield || 0) + (wRune === 'w_iron' ? IN.ironShield : 0);
       if (shd > 0) chips.push({ icon: 'shield', text: `+${shd}`, color: '#7be8ff' });
-      const psn = (ui.poison || 0) + (wRune === 'w_poison' ? 4 : 0);
+      const psn = (ui.poison || 0) + (wRune === 'w_poison' ? IN.poison : 0);
       if (psn > 0) chips.push({ icon: 'poison', text: `+${psn}`, color: '#7ef28a' });
-      const frs = (ui.frost || 0) + (wRune === 'w_frost' ? 2 : 0);
+      const frs = (ui.frost || 0) + (wRune === 'w_frost' ? IN.frost : 0);
       if (frs > 0) chips.push({ icon: 'frost', text: `+${frs}`, color: '#9ef2ff' });
       const gold = (ui.gold || 0) + (sSeal === 's_bounty' ? 2 : 0);
       if (gold > 0) chips.push({ icon: 'gold', text: `+${gold}`, color: '#ffd966' });
       if (ui.vuln || wRune === 'w_vuln') chips.push({ icon: 'vuln', text: '易伤', color: '#ff9ce6' });
-      if (sSeal === 's_vanguard') chips.push({ text: '先锋+16', color: '#79d2ff' });
-      if (sSeal === 's_frenzy') chips.push({ text: '命中+5', color: '#ff785a' });
+      if (sSeal === 's_vanguard') chips.push({ text: `先锋+${IN.vanguardAtk}`, color: '#79d2ff' });
+      if (sSeal === 's_frenzy') chips.push({ text: `命中+${IN.frenzyAtk}`, color: '#ff785a' });
       if (wRune === 'w_lucky') chips.push({ text: '奇运', color: '#ffe066' });
       if (ui.retrigLeft) chips.push({ text: '再动←', color: '#ffe89e' });
       if (ui.ampRight) chips.push({ text: `→×${ui.ampRight}`, color: '#ff9666' });
@@ -1334,6 +1337,17 @@
       if (!fn) return;
       const inst = fn.call(vfx, vfxId, x, y, Object.assign({ scale }, opts));
       if (inst) this.activeVfx.push(inst);
+      return inst;
+    }
+
+    // 冻住期间 Boss 身上的循环冰壳：freeze 时开、碎冰 / 换场时关
+    startFrozenLoop() {
+      if (this.frozenLoop && !this.frozenLoop.done) return;
+      this.frozenLoop = this.spawnVfx('pfx_ace_frozen', BOSS_X, BRIDGE_Y, 1.65);
+    }
+    stopFrozenLoop(fade = 0.12) {
+      if (this.frozenLoop && window.MT.vfx && window.MT.vfx.stop) window.MT.vfx.stop(this.frozenLoop, fade);
+      this.frozenLoop = null;
     }
 
     spawnProjectile(fromX, fromY, toX, toY, color = '#6be5ff', opts = {}) {
@@ -2526,6 +2540,87 @@
           this.spawnPopup(BOSS_X, BRIDGE_Y - 150, '闪避', '#9cf4ff', 22);
           if (this.boss) this.boss.squashX = 0.9;
           await this.waitSec(0.12);
+        } else if (ev.type === 'freeze') {
+          // 冻结：寒气收拢 → 冰壳封住 Boss → 闪白，之后接冻住循环
+          this.spawnVfx('pfx_ace_freeze', BOSS_X, BRIDGE_Y, 1.65);
+          await this.waitSec(0.28);
+          if (!this.running) break;
+          if (this.boss) { this.boss.flash = 0.2; this.boss.squashX = 0.94; this.boss.squashY = 1.04; }
+          this.triggerHitImpact({ hitstop: 0.08, shakeAmp: 6, shakeDur: 0.18, dirX: 1, target: 'boss', flashColor: '#9cf4ff', flashAlpha: 0.22, flashDur: 0.18 });
+          this.triggerZoomPunch(1.04, BOSS_X, BRIDGE_Y - 110, 0.28);
+          this.spawnPopup(BOSS_X, BRIDGE_Y - 190, ev.brokeCharge ? '冻结！打断蓄力' : '冻结！', '#9cf4ff', 34, { big: true });
+          if (audio) {
+            if (audio.playFreeze) audio.playFreeze();
+            else { audio.tone(1320, 0.12, 'triangle', 0.08, 0, 1980); audio.tone(880, 0.22, 'sine', 0.06, 0.05, 660); }
+          }
+          if (hooks.onBossStatus) hooks.onBossStatus({ frozen: true });
+          else if (hooks.onSyncHud) hooks.onSyncHud();
+          await this.waitSec(0.32);
+          this.startFrozenLoop();
+        } else if (ev.type === 'frozen_skip') {
+          this.startFrozenLoop();
+          this.spawnPopup(BOSS_X, BRIDGE_Y - 175, `冻住了 · 跳过「${ev.skillName}」`, '#9cf4ff', 26);
+          if (this.boss) { this.boss.squashX = 1.03; this.boss.squashY = 0.98; }
+          if (audio) audio.tone(1560, 0.06, 'triangle', 0.05, 0, 1760);
+          await this.waitSec(0.45);
+        } else if (ev.type === 'shatter') {
+          this.stopFrozenLoop(0.05);
+          this.spawnVfx('pfx_ace_shatter', BOSS_X, BRIDGE_Y, 1.65);
+          this.triggerHitImpact({ hitstop: 0.05, shakeAmp: 5, shakeDur: 0.16, dirX: 1, target: 'boss', flashColor: '#d8f4ff', flashAlpha: 0.16 });
+          this.spawnPopup(BOSS_X, BRIDGE_Y - 170, `碎冰 · 下次 ${ev.nextAt} 层`, '#9cf4ff', 22);
+          if (audio) {
+            if (audio.playShatter) audio.playShatter();
+            else { audio.tone(2200, 0.05, 'square', 0.05, 0, 900); audio.tone(1500, 0.08, 'triangle', 0.05, 0.03, 600); }
+          }
+          await this.waitSec(0.3);
+        } else if (ev.type === 'pity') {
+          const u = this.slotUnits[lastHeroSlotIdx] || this.slotUnits.find(Boolean);
+          const px = u ? u.homeX : SLOT_X[1];
+          this.spawnVfx('pfx_ace_pity', px, BRIDGE_Y - 175, 1.65);
+          this.spawnPopup(px, BRIDGE_Y - 118, ev.dice ? '厄运满 · 必定 6 点！' : '厄运满 · 必中！', '#ffe066', 28, { big: true });
+          if (audio) {
+            if (audio.playCoin) audio.playCoin();
+            audio.tone(1046, 0.08, 'triangle', 0.07, 0.04, 1568);
+          }
+          if (hooks.onSyncHud) hooks.onSyncHud();
+          await this.waitSec(0.22);
+        } else if (ev.type === 'house') {
+          this.spawnVfx('pfx_ace_house', BOSS_X - 90, BRIDGE_Y - 170, 1.65);
+          this.spawnPopup(BOSS_X, BRIDGE_Y - 175, '庄家：正面被吞', '#c684ff', 24);
+          if (audio) audio.tone(330, 0.12, 'sawtooth', 0.05, 0, 220, { filterFreq: 900 });
+          if (hooks.onSyncHud) hooks.onSyncHud();
+          await this.waitSec(0.25);
+        } else if (ev.type === 'soulward') {
+          this.spawnVfx('pfx_ace_soulward', BOSS_X - 90, BRIDGE_Y - 190, 1.65);
+          this.spawnPopup(BOSS_X, BRIDGE_Y - 175, '镇魂：这次不算献祭', '#c684ff', 22);
+          if (audio) { audio.tone(523, 0.3, 'sine', 0.06, 0, 520); audio.tone(784, 0.25, 'sine', 0.04, 0.02, 780); }
+          await this.waitSec(0.25);
+        } else if (ev.type === 'breach') {
+          this.spawnVfx('pfx_ace_breach', SLOT_X[1], BRIDGE_Y - 80, 1.65);
+          this.spawnPopup(SLOT_X[1], BRIDGE_Y - 150, '残血破绽 · 护盾只挡一半', '#ff5c72', 24);
+          this.triggerHitImpact({ hitstop: 0.04, shakeAmp: 4, shakeDur: 0.12, dirX: -1, target: 'squad', flashColor: '#ff2244', flashAlpha: 0.14 });
+          if (audio) audio.tone(180, 0.14, 'square', 0.07, 0, 90);
+          await this.waitSec(0.2);
+        } else if (ev.type === 'sacrifice' || ev.type === 'self_exit') {
+          // 献祭：在被献祭者的位置播；不在出战位的（手牌 / 抽牌堆 / 换牌）放在左侧牌堆附近
+          let u = this.slotUnits.find((x) => x && x.uid === ev.heroUid);
+          const onField = Boolean(u);
+          const sx = onField ? u.homeX : 110;
+          const sy = onField ? BRIDGE_Y : BRIDGE_Y + 30;
+          if (ev.type === 'self_exit') this.spawnVfx('pfx_implosion', sx, BRIDGE_Y - 60, 1.65);
+          this.spawnVfx('pfx_ace_sacrifice', sx, sy, onField ? 1.65 : 1.25);
+          if (u) { u.flash = 0.18; u.squashX = 1.1; u.squashY = 0.9; }
+          this.spawnPopup(sx, sy - 150, `🕯 献祭【${ev.name || ''}】${ev.saved ? ' · 回到弃牌堆' : ''}`, '#e288ff', 22);
+          if (audio) { audio.tone(392, 0.18, 'sine', 0.06, 0, 196); audio.tone(784, 0.25, 'triangle', 0.04, 0.08, 1568); }
+          if (hooks.onSyncHud) hooks.onSyncHud();
+          await this.waitSec(0.3);
+        } else if (ev.type === 'spirit_summon') {
+          const u = this.slotUnits[ev.slotIdx];
+          const sx = u ? u.homeX : SLOT_X[Math.max(0, Math.min(2, ev.slotIdx || 0))];
+          this.spawnVfx('pfx_ace_spirit', sx, BRIDGE_Y, 1.65);
+          this.spawnPopup(sx, BRIDGE_Y - 150, '剑灵', '#c684ff', 20);
+          if (audio) audio.tone(660, 0.1, 'triangle', 0.05, 0, 990);
+          await this.waitSec(0.35);
         } else if (ev.type === 'toast' && hooks.onToast) {
           hooks.onToast(ev.text);
         }
@@ -3267,17 +3362,21 @@
             : (inspectActive && bossRelated && this.relatedMeta.bossColor) ? this.relatedMeta.bossColor
             : this.bossStunned ? '#ffd966' : isCharging ? '#ff477e' : '#f2f6ff';
           const isBossAtk = this.boss.anim === 'attack';
+          // 冻住：Boss 停在当前帧（冰雕）、整体泛白、冰蓝描边
+          const iced = Boolean(this.frozenLoop && !this.frozenLoop.done);
+          if (iced && this._frozenT == null) this._frozenT = this.idleTime + this.boss.phase;
+          if (!iced) this._frozenT = null;
           sprites.drawUnit(ctx, this.boss.unitId, this.boss.anim, this.idleTime + this.boss.phase, Math.round(this.boss.x + this.boss.knockX + bossJitter), Math.round(this.boss.y + bossLiftY), {
             scale: this.boss.scale,
             flipX: true,
             alpha: bossAlpha,
             loop: !isBossAtk,
-            elapsedOverride: isBossAtk ? (this.boss.animElapsed || 0) : null,
+            elapsedOverride: isBossAtk ? (this.boss.animElapsed || 0) : (iced ? this._frozenT : null),
             speedMult: isBossAtk ? (this.boss.animSpeedMult || 1) : 1,
             squashX: deathSquashX,
             squashY: deathSquashY,
-            flashWhite: deathFlash,
-            outlineColor: bossOutline
+            flashWhite: iced ? Math.max(deathFlash, 0.34) : deathFlash,
+            outlineColor: iced ? '#9cf4ff' : bossOutline
           });
           ctx.restore();
         };

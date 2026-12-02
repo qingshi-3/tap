@@ -76,7 +76,19 @@
     pfx_spawn_portal:   { id: 'spawn/spawn-portal',      scale: 1.70, speed: 1.60, palette: RAMPS.void,    yOff: 62 },
     pfx_collect_burst:  { id: 'pickups/collect-burst',   scale: 2.00, speed: 1.25, palette: RAMPS.gold,    yOff: 52 },
     pfx_plasma_death:   { id: 'explosions/plasma-explosion', scale: 2.05, speed: 1.25, palette: RAMPS.gold, yOff: 36 },
-    pfx_flame_pillar:   { id: 'fire/flame-pillar',       scale: 1.55, speed: 1.75, palette: RAMPS.ember,   yOff: 72 }
+    pfx_flame_pillar:   { id: 'fire/flame-pillar',       scale: 1.55, speed: 1.75, palette: RAMPS.ember,   yOff: 72 },
+
+    // --- 王牌小队自制效果（源码 tools/pixelfx-fx/ace/，原点：Boss/队员脚下或效果中心，调用方直接给落点）---
+    pfx_ace_freeze:     { id: 'ace/freeze-encase',       scale: 2.55, speed: 1.15, yOff: 0 },
+    pfx_ace_frozen:     { id: 'ace/frozen-loop',         scale: 2.55, speed: 1.0,  yOff: 0 },
+    pfx_ace_shatter:    { id: 'ace/ice-break',           scale: 2.55, speed: 1.1,  yOff: 0 },
+    pfx_ace_sacrifice:  { id: 'ace/sacrifice',           scale: 2.05, speed: 1.2,  yOff: 0 },
+    pfx_ace_spirit:     { id: 'ace/spirit-rise',         scale: 2.05, speed: 1.25, yOff: 0 },
+    pfx_ace_pity:       { id: 'ace/pity-burst',          scale: 2.2,  speed: 1.1,  yOff: 0 },
+    pfx_ace_breach:     { id: 'ace/shield-crack',        scale: 2.2,  speed: 1.1,  yOff: 0 },
+    pfx_ace_house:      { id: 'ace/house-coin',          scale: 2.3,  speed: 1.15, yOff: 0 },
+    pfx_ace_soulward:   { id: 'ace/soul-bell',           scale: 2.2,  speed: 1.15, yOff: 0 },
+    pfx_implosion:      { id: 'explosions/implosion',    scale: 1.6,  speed: 1.7,  palette: RAMPS.void, yOff: 0 }
   };
 
   // Legacy Duelyst semantic aliases (kept as fallback for any unmigrated key)
@@ -254,6 +266,9 @@
           speedMult,
           elapsed: 0,
           duration: rawDur / speedMult,
+          // 循环效果（如冻住）一直播，直到调用 stop()
+          loop: opts.loop !== undefined ? Boolean(opts.loop) : Boolean(mod.meta.loop),
+          fadeOut: 0,
           done: false
         };
       }
@@ -294,7 +309,13 @@
       inst.elapsed += dt;
       if (inst.engine === 'pixelfx_live') {
         inst.fx.update(dt * inst.speedMult);
-        if (inst.fx.done() || inst.elapsed >= inst.duration + 0.08) {
+        if (inst.fadeOut > 0) {
+          inst.fadeOut -= dt;
+          inst.alpha = Math.max(0, (inst.alphaBase || 1) * (inst.fadeOut / (inst.fadeDur || 0.25)));
+          if (inst.fadeOut <= 0) inst.done = true;
+          return;
+        }
+        if (!inst.loop && (inst.fx.done() || inst.elapsed >= inst.duration + 0.08)) {
           inst.done = true;
         }
         return;
@@ -345,6 +366,15 @@
         ctx.restore();
         if (!active && !inst.loop) inst.done = true;
       }
+    }
+
+    // 停掉一个循环效果：fade 秒内淡出（0 = 立刻）
+    stop(inst, fade = 0.25) {
+      if (!inst || inst.done) return;
+      if (!(fade > 0)) { inst.done = true; return; }
+      inst.alphaBase = inst.alpha;
+      inst.fadeDur = fade;
+      inst.fadeOut = fade;
     }
 
     getIconUrl(iconId, fallback = './assets/gear/eq_dragon_heart.png') {

@@ -6140,6 +6140,16 @@ button, input, select, textarea, optgroup, option {
   background: #33250b;
   border: 1px solid #d9b043;
 }
+.kw-badge.kw-luck {
+  color: #ffe066;
+  background: #3a2e0c;
+  border: 1px solid #c9a93a;
+}
+.kw-badge.kw-exhaust {
+  color: #e9a3ff;
+  background: #2e1238;
+  border: 1px solid #b06ad0;
+}
 #pr-root .pr-front .v14-card.pr-hero-card .kw-badge {
   padding: 0 3px;
   margin: 0 1px;

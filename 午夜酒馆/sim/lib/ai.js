@@ -202,7 +202,9 @@ class HeuristicAI {
 
   bestPlay(sim, b, useFull = true) {
     const maxSlot = b.slot3Locked ? 2 : 3;
-    const partial = b.hand.some((h) => h.ui && (h.ui.emptyScale || h.ui.devour)) || (b.heroPassive && b.heroPassive.emptySlotExtraMult) || b.relics.some((r) => sim.G.FX.effectsOf(r).some((e) => /empty/.test(e.cond + e.value)));
+    // 只有空位有收益时才枚举派不满 3 人：手牌里的卡、秘宝的条件或数值里出现 empty（空位）就算
+    const usesEmpty = (o) => sim.G.FX.effectsOf(o).some((e) => /empty/.test(e.cond + e.value));
+    const partial = b.hand.some((h) => (h.ui && (h.ui.emptyScale || h.ui.devour)) || usesEmpty(h)) || (b.heroPassive && b.heroPassive.emptySlotExtraMult) || b.relics.some(usesEmpty);
     const playable = b.disarmedUid ? b.hand.filter((h) => h.uid !== b.disarmedUid) : b.hand; // 缴械的牌不能上场
     const cands = arrangements(playable, maxSlot, partial);
     const scored = [];
@@ -230,6 +232,13 @@ class HeuristicAI {
     return (h.atk || 0) + ((h.ui && h.ui.shield) || 0) * 0.8 + (this.p.tierValue[h.tier] || 1) * 6 + sBonus + wBonus;
   }
 
+  // 换牌排序用：祭品（有「自身退场」遗言的卡）当消耗品看，更愿意弃它（配招魂师 = 献祭它）
+  discardWorth(sim, h) {
+    const fodder = this._fodderCache || (this._fodderCache = new Map());
+    if (!fodder.has(h.tplId)) fodder.set(h.tplId, sim.G.FX.effectsOf(h).some((e) => e.trigger === '自身退场'));
+    return this.cardWorth(h) - (fodder.get(h.tplId) ? 30 : 0);
+  }
+
   // 抽样评估一个换牌方案（在副本上执行游戏的 onDiscard + 抽牌，牌堆顺序重新洗，不偷看）
   sampleDiscard(sim, uids) {
     let total = 0;
@@ -243,8 +252,10 @@ class HeuristicAI {
       b.hand = b.hand.filter((h) => !picked.has(h.uid));
       const remaining = b.hand.slice();
       b.discardsLeft -= 1;
-      sim.E.onDiscard(b, discarded, remaining);
-      b.discardPile.push(...discarded);
+      const dr = sim.E.onDiscard(b, discarded, remaining, box.roster);
+      const exh = new Set((dr && dr.exhaustedUids) || []);
+      b.discardPile.push(...discarded.filter((h) => !exh.has(h.uid)));
+      (b.exhaustPile || (b.exhaustPile = [])).push(...discarded.filter((h) => exh.has(h.uid)));
       sim.drawToHandSize.call({ battle: b }); // 用游戏原版抽牌逻辑
       if (b.bossHp <= 0) { total += b.squadHp; continue; }
       total += this.bestPlay(sim, b, false).score;
@@ -275,13 +286,13 @@ class HeuristicAI {
     // 现在这手已经预计「不掉血打完本波」就不换牌
     if (b.discardsLeft > 0 && !b.discardSealed && !best.kill && quickNow < b.squadHp - 2) {
       const usedSet = new Set(best.slots.filter(Boolean));
-      const spare = b.hand.filter((h) => !usedSet.has(h)).sort((x, y) => this.cardWorth(x) - this.cardWorth(y));
+      const spare = b.hand.filter((h) => !usedSet.has(h)).sort((x, y) => this.discardWorth(sim, x) - this.discardWorth(sim, y));
       const options = [];
       const allSpare = spare.slice(0, 4);
       if (allSpare.length) options.push(allSpare);
       if (spare.length >= 2) options.push(spare.slice(0, 2));
       // 也考虑把最弱的出战牌换掉（手里全是烂牌时）
-      const weakAll = b.hand.slice().sort((x, y) => this.cardWorth(x) - this.cardWorth(y)).slice(0, 4);
+      const weakAll = b.hand.slice().sort((x, y) => this.discardWorth(sim, x) - this.discardWorth(sim, y)).slice(0, 4);
       options.push(weakAll);
       let bestOpt = null;
       for (const opt of options) {

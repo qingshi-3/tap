@@ -9,11 +9,11 @@
     discard: { id: 'discard', name: '换牌', short: '换牌', color: '#6be5ff', bg: '#153447', desc: '通过换牌弃牌触发飞刀、加攻与追打' },
     shield:  { id: 'shield',  name: '盾反', short: '盾反', color: '#78b7ff', bg: '#1a2d4c', desc: '叠护盾抗伤害，并用护盾与受击反击' },
     poison:  { id: 'poison',  name: '剧毒', short: '剧毒', color: '#7ef28a', bg: '#163b22', desc: '叠毒翻倍与回合末无视护盾扣血，还能产金加攻' },
-    frost:   { id: 'frost',   name: '极寒', short: '极寒', color: '#9cf4ff', bg: '#11344a', desc: '叠冰降敌攻（回合末保留 50%），满 10 层冻结脆化（受伤 ×1.3）并碎冰爆发' },
+    frost:   { id: 'frost',   name: '极寒', short: '极寒', color: '#9cf4ff', bg: '#11344a', desc: '叠冰到阈值冻结 Boss：跳过行动、受伤 ×1.3，回合末碎冰清零，下次阈值 +4' },
     hand:    { id: 'hand',    name: '留手', short: '留手', color: '#f0b85b', bg: '#3d2c12', desc: '留在手牌里即可全队增伤、成长与场下追打' },
     summon:  { id: 'summon',  name: '献祭', short: '献祭', color: '#e288ff', bg: '#361547', desc: '吞噬队友继承战力、空位招剑灵与退场爆发' },
     blood:   { id: 'blood',   name: '燃血', short: '燃血', color: '#ff5c72', bg: '#4a1220', desc: '扣血换高倍率伤害、残血再动与锁血反杀' },
-    dice:    { id: 'dice',    name: '奇运', short: '奇运', color: '#ffe066', bg: '#453512', desc: '抛硬币掷骰子触发幸运暴击、加盾与赢金币' }
+    dice:    { id: 'dice',    name: '奇运', short: '奇运', color: '#ffe066', bg: '#453512', desc: '抛硬币掷骰子：输了攒厄运，厄运满了必中，赢了暴击赢金币' }
   };
 
   const TIERS = {
@@ -70,46 +70,46 @@
 
   const INSCRIPTIONS = [
     // ── 一、兵纹槽（8 种：改变出手数值与附加属性）──
-    { id: 'w_hone',   slot: 'weapon', tier: 'B',   short: '磨锋纹', chip: '磨锋+25攻', name: '兵纹 B · 磨锋纹',   color: '#ffd966', shade: '#b87d14', needsHero: true,
-      desc: '刻入兵纹槽：携带期间基础攻击 +25（被新兵纹覆盖时移除该加成）。' },
-    { id: 'w_iron',   slot: 'weapon', tier: 'A',   short: '铁壁纹', chip: '铁壁+24盾', name: '兵纹 A · 铁壁纹',   color: '#78b7ff', shade: '#2c68b8', needsHero: true,
-      desc: '刻入兵纹槽：每次出手额外获得 +24 护盾。' },
+    { id: 'w_hone',   slot: 'weapon', tier: 'B',   short: '磨锋纹', chip: '磨锋+40攻', name: '兵纹 B · 磨锋纹',   color: '#ffd966', shade: '#b87d14', needsHero: true,
+      desc: '刻入兵纹槽：携带期间基础攻击 +40（被新兵纹覆盖时移除该加成）。' },
+    { id: 'w_iron',   slot: 'weapon', tier: 'A',   short: '铁壁纹', chip: '铁壁+36盾', name: '兵纹 A · 铁壁纹',   color: '#78b7ff', shade: '#2c68b8', needsHero: true,
+      desc: '刻入兵纹槽：每次出手额外获得 +36 护盾。' },
     { id: 'w_vuln',   slot: 'weapon', tier: 'A',   short: '破绽纹', chip: '破绽易伤',  name: '兵纹 A · 破绽纹',   color: '#ff85c0', shade: '#ad2b6b', needsHero: true,
-      desc: '刻入兵纹槽：命中时若敌未【易伤】则挂【易伤】；若敌已【易伤】则本刀伤害 ×1.35。' },
+      desc: '刻入兵纹槽：命中时若敌未【易伤】则挂【易伤】；若敌已【易伤】则本刀伤害 ×1.6。' },
     { id: 'w_lucky',  slot: 'weapon', tier: 'A',   short: '幸运纹', chip: '幸运暴击',  name: '兵纹 A · 幸运纹',   color: '#ffe066', shade: '#c48a12', needsHero: true,
-      desc: '刻入兵纹槽：每次出手独立固定判定 35% 概率本刀 ×1.8、20% 概率 +3G（计入奇运触发次数）。' },
-    { id: 'w_poison', slot: 'weapon', tier: 'A',   short: '淬毒纹', chip: '淬毒+4毒',  name: '兵纹 A · 淬毒纹',   color: '#7ef28a', shade: '#1f8f3c', needsHero: true,
-      desc: '刻入兵纹槽：每次出手给敌人挂 +4 层【剧毒】。' },
-    { id: 'w_frost',  slot: 'weapon', tier: 'A',   short: '凝霜纹', chip: '凝霜+2冰',  name: '兵纹 A · 凝霜纹',   color: '#9cf4ff', shade: '#2998b8', needsHero: true,
-      desc: '刻入兵纹槽：每次出手给敌人叠 +2 层【冰霜】。' },
-    { id: 'w_glass',  slot: 'weapon', tier: 'S',   short: '玻璃刃', chip: '玻璃刃×2',  name: '兵纹 S · 玻璃刃',   color: '#7be8ff', shade: '#2c92c9', needsHero: true,
-      desc: '刻入兵纹槽：伤害 ×2.0，本手结算完毕后本场战斗退场。' },
+      desc: '刻入兵纹槽：每次出手独立固定判定 35% 概率本刀 ×1.8、20% 概率 +1G（计入奇运触发次数）。' },
+    { id: 'w_poison', slot: 'weapon', tier: 'A',   short: '淬毒纹', chip: '淬毒+7毒',  name: '兵纹 A · 淬毒纹',   color: '#7ef28a', shade: '#1f8f3c', needsHero: true,
+      desc: '刻入兵纹槽：每次出手给敌人挂 +7 层【剧毒】。' },
+    { id: 'w_frost',  slot: 'weapon', tier: 'A',   short: '凝霜纹', chip: '凝霜+3冰',  name: '兵纹 A · 凝霜纹',   color: '#9cf4ff', shade: '#2998b8', needsHero: true,
+      desc: '刻入兵纹槽：每次出手给敌人叠 +3 层【冰霜】。' },
+    { id: 'w_glass',  slot: 'weapon', tier: 'S',   short: '玻璃刃', chip: '玻璃刃×2.5',  name: '兵纹 S · 玻璃刃',   color: '#7be8ff', shade: '#2c92c9', needsHero: true,
+      desc: '刻入兵纹槽：伤害 ×2.5，本手结算完毕后本场战斗退场。' },
     { id: 'w_volley', slot: 'weapon', tier: 'S',   short: '援护纹', chip: '留手援护',  name: '兵纹 S · 援护纹',   color: '#ffb84d', shade: '#b85c14', needsHero: true,
-      desc: '刻入兵纹槽：回合末若留在手牌区，自动从场下对敌造成 80% 攻击力的直伤。' },
+      desc: '刻入兵纹槽：回合末若留在手牌区，自动从场下对敌造成 120% 攻击力的直伤。' },
 
     // ── 二、魂印槽（8 种：改变行动机制、经济与跨回合成长）──
     { id: 's_vanguard', slot: 'soul', tier: 'B',   short: '先锋印', chip: '先锋号令',  name: '魂印 B · 先锋印',   color: '#79d2ff', shade: '#256ba8', needsHero: true,
-      desc: '刻入魂印槽：在 1 号位首次出手时，给 2 号位、3 号位本回合临时 +16 攻击。' },
-    { id: 's_bounty',   slot: 'soul', tier: 'A',   short: '赏金印', chip: '赏金+2G',   name: '魂印 A · 赏金印',   color: '#ffd966', shade: '#b87a14', needsHero: true,
-      desc: '刻入魂印槽：每次出手额外获得 +2G。' },
+      desc: '刻入魂印槽：在 1 号位首次出手时，给 2 号位、3 号位本回合临时 +25 攻击。' },
+    { id: 's_bounty',   slot: 'soul', tier: 'A',   short: '赏金印', chip: '赏金+1G',   name: '魂印 A · 赏金印',   color: '#ffd966', shade: '#b87a14', needsHero: true,
+      desc: '刻入魂印槽：出手时额外获得 +1G（每场最多 2 次）。' },
     { id: 's_tactic',   slot: 'soul', tier: 'A',   short: '弃策印', chip: '弃置策应',  name: '魂印 A · 弃策印',   color: '#6be5ff', shade: '#1f7ba6', needsHero: true,
-      desc: '刻入魂印槽：战斗中被换牌弃置时，立即 +2G 且本回合全队临时 +15 攻击。' },
-    { id: 's_temper',   slot: 'soul', tier: 'A',   short: '蓄锐印', chip: '留手+8攻',  name: '魂印 A · 蓄锐印',   color: '#7ef28a', shade: '#23853b', needsHero: true,
-      desc: '刻入魂印槽：回合末若留在手牌区，自身永久 +8 攻击。' },
-    { id: 's_frenzy',   slot: 'soul', tier: 'S',   short: '战狂印', chip: '命中+5攻',  name: '魂印 S · 战狂印',   color: '#ff785a', shade: '#ad2b18', needsHero: true,
-      desc: '刻入魂印槽：每次出手命中后，自身永久 +5 攻击（多段/再动独立叠加）。' },
+      desc: '刻入魂印槽：战斗中被换牌弃置时，立即 +1G 且本回合全队临时 +15 攻击。' },
+    { id: 's_temper',   slot: 'soul', tier: 'A',   short: '蓄锐印', chip: '留手+12攻',  name: '魂印 A · 蓄锐印',   color: '#7ef28a', shade: '#23853b', needsHero: true,
+      desc: '刻入魂印槽：回合末若留在手牌区，自身永久 +12 攻击。' },
+    { id: 's_frenzy',   slot: 'soul', tier: 'S',   short: '战狂印', chip: '命中+8攻',  name: '魂印 S · 战狂印',   color: '#ff785a', shade: '#ad2b18', needsHero: true,
+      desc: '刻入魂印槽：每次出手命中后，自身永久 +8 攻击（多段/再动独立叠加）。' },
     { id: 's_double',   slot: 'soul', tier: 'S',   short: '双连印', chip: '双连印',    name: '魂印 S · 双连印',   color: '#ff5c72', shade: '#a81c35', needsHero: true,
       desc: '刻入魂印槽：每次上阵额外多出手 1 次。' },
-    { id: 's_solar',    slot: 'soul', tier: 'SSS', short: '曜金印', chip: '曜金×1.8',  name: '魂印 SSS · 曜金印', color: '#ffe066', shade: '#c97a10', needsHero: true,
-      desc: '刻入魂印槽：伤害 ×1.8；每次用该卡亲手击杀敌人，额外获得 +4G。' },
-    { id: 's_phantom',  slot: 'soul', tier: 'SSS', short: '残影印', chip: '首战残影',  name: '魂印 SSS · 残影印', color: '#d58cff', shade: '#6f28ab', needsHero: true,
-      desc: '刻入魂印槽：每场战斗首次上阵后，下回合生成 1 张临时【残影】卡（复制攻击与兵纹，无魂印）入手。' },
+    { id: 's_solar',    slot: 'soul', tier: 'SSS', short: '曜金印', chip: '曜金×2',  name: '魂印 SSS · 曜金印', color: '#ffe066', shade: '#c97a10', needsHero: true,
+      desc: '刻入魂印槽：伤害 ×2.0；每次用该卡亲手击杀敌人，额外获得 +2G。' },
+    { id: 's_phantom',  slot: 'soul', tier: 'SSS', short: '残影印', chip: '三次残影',  name: '魂印 SSS · 残影印', color: '#d58cff', shade: '#6f28ab', needsHero: true,
+      desc: '刻入魂印槽：每场战斗前 3 次上阵后，各在下回合生成 1 张临时【残影】卡（复制攻击与兵纹，无魂印）入手。' },
 
     // ── 三、秘卷（8 种：一次性即时牌组手术，不占槽位）──
     { id: 'sc_banish',  slot: 'scroll', tier: 'B',   short: '驱逐卷', chip: '驱逐1人',   name: '秘卷 B · 驱逐卷',   color: '#ffb84d', shade: '#9e5414', needsHero: true, minRoster: 4,
       desc: '一次性秘卷：永久移除 1 名队员（牌组至少保留 4 人）。' },
-    { id: 'sc_drill',   slot: 'scroll', tier: 'B',   short: '操练卷', chip: '操练+15攻', name: '秘卷 B · 操练卷',   color: '#79d2ff', shade: '#24669e', needsHero: true,
-      desc: '一次性秘卷：任选 1~2 名不同队员，使其各自永久 +15 攻击。' },
+    { id: 'sc_drill',   slot: 'scroll', tier: 'B',   short: '操练卷', chip: '操练+20攻', name: '秘卷 B · 操练卷',   color: '#79d2ff', shade: '#24669e', needsHero: true,
+      desc: '一次性秘卷：任选 1~2 名不同队员，使其各自永久 +20 攻击。' },
     { id: 'sc_convert', slot: 'scroll', tier: 'A',   short: '转职卷', chip: '定向转职',  name: '秘卷 A · 转职卷',   color: '#c98bff', shade: '#692ca3', needsHero: true,
       desc: '一次性秘卷：指定本局 1 个激活流派，将 1 名其他流派队员转职为该流派同品阶随机队员（C 阶转为 B 阶，保留永久攻击成长与双槽铭文）。' },
     { id: 'sc_rubbing', slot: 'scroll', tier: 'A',   short: '拓印卷', chip: '拓印词条',  name: '秘卷 A · 拓印卷',   color: '#6be5ff', shade: '#1e789c', needsHero: true,
@@ -117,12 +117,31 @@
     { id: 'sc_dismiss', slot: 'scroll', tier: 'S',   short: '遣散卷', chip: '遣散换金',  name: '秘卷 S · 遣散卷',   color: '#ffd966', shade: '#a86b12', needsHero: true, minRoster: 4,
       desc: '一次性秘卷：移除最多 2 名队员（至少保留 4 人），每移除 1 人立即获得 +4G。' },
     { id: 'sc_inherit', slot: 'scroll', tier: 'S',   short: '传功卷', chip: '传功继承',  name: '秘卷 S · 传功卷',   color: '#7ef28a', shade: '#1f7d35', needsHero: true, minRoster: 4,
-      desc: '一次性秘卷：销毁 1 名队员，将其当前攻击力的 60%（向上取整）永久加给另 1 名队员。' },
-    { id: 'sc_mirror',  slot: 'scroll', tier: 'SSS', short: '镜像卷', chip: '镜像克隆',  name: '秘卷 SSS · 镜像卷', color: '#ff7ce6', shade: '#a3248a', needsHero: true,
-      desc: '一次性秘卷：完整克隆 1 名队员（保留全部成长、流派、兵纹与魂印）加入牌组。' },
-    { id: 'sc_promote', slot: 'scroll', tier: 'SSS', short: '晋升卷', chip: '同派晋升',  name: '秘卷 SSS · 晋升卷', color: '#ff6b8b', shade: '#a81e42', needsHero: true,
-      desc: '一次性秘卷：将 1 名 C / B / A 阶队员随机晋升为同流派高一阶队员（保留永久攻击成长与双槽铭文）。' }
+      desc: '一次性秘卷：销毁 1 名队员，将其当前攻击力全部永久加给另 1 名队员。' },
+    { id: 'sc_mirror',  slot: 'scroll', tier: 'S',   short: '镜像卷', chip: '镜像克隆',  name: '秘卷 S · 镜像卷', color: '#ff7ce6', shade: '#a3248a', needsHero: true,
+      desc: '一次性秘卷：完整克隆 1 名队员（保留全部成长、流派、兵纹与魂印）加入牌组，克隆体额外永久 +20 攻击。' },
+    { id: 'sc_promote', slot: 'scroll', tier: 'SSS', short: '晋升卷', chip: '跃升两阶',  name: '秘卷 SSS · 晋升卷', color: '#ff6b8b', shade: '#a81e42', needsHero: true,
+      desc: '一次性秘卷：将 1 名 C / B / A / S 阶队员随机晋升两阶（C→A、B→S、A/S→SSS）为同流派队员（保留永久攻击成长与双槽铭文）。' }
   ];
+
+  // 铭文数值（2026-12-02 平衡第二批，docs/设计-平衡第二批-2026-12-02.md）；引擎、战斗界面、商店界面、模拟器都读这里
+  const INS_NUM = {
+    honeAtk: 40,          // 磨锋纹 基础攻击（原 25）
+    ironShield: 36,       // 铁壁纹 每次出手护盾（原 24）
+    vulnMult: 1.6,        // 破绽纹 敌已易伤时本刀倍率（原 1.35）
+    poison: 7,            // 淬毒纹 每次出手挂毒（原 4）
+    frost: 3,             // 凝霜纹 每次出手叠冰（原 2）
+    glassMult: 2.5,       // 玻璃刃 伤害倍率（原 2.0）
+    volleyPct: 1.2,       // 援护纹 场下直伤 = 攻击 ×（原 0.8）
+    vanguardAtk: 25,      // 先锋印 2/3 号位本回合加攻（原 16）
+    temperAtk: 12,        // 蓄锐印 留手永久加攻（原 8）
+    frenzyAtk: 8,         // 战狂印 每次命中永久加攻（原 5）
+    solarMult: 2.0,       // 曜金印 伤害倍率（原 1.8）
+    phantomPerBattle: 3,  // 残影印 每场最多生成残影次数（原 1：仅首次上阵）
+    drillAtk: 20,         // 操练卷 每人永久加攻（原 15）
+    inheritPct: 1.0,      // 传功卷 传出攻击比例（原 0.6）
+    mirrorBonusAtk: 20    // 镜像卷 克隆体额外永久加攻（原 0；档位 SSS→S）
+  };
 
   const INSCRIPTION_MAP = {};
   INSCRIPTIONS.forEach((ins) => { INSCRIPTION_MAP[ins.id] = ins; });
@@ -260,21 +279,25 @@
   const ENEMY_TRAITS = {
     armor:    { id: 'armor',    name: '铁皮', color: '#c9d3e6', desc: '每段攻击伤害 −{armor}' },
     dodge:    { id: 'dodge',    name: '灵巧', color: '#9cf4ff', desc: '每回合第一段攻击落空' },
-    purity:   { id: 'purity',   name: '净体', color: '#7ef28a', desc: '中毒伤害减半' },
-    icy:      { id: 'icy',      name: '冰心', color: '#9cf4ff', desc: '冻结需要 15 层冰霜' },
+    purity:   { id: 'purity',   name: '净体', color: '#7ef28a', desc: '中毒伤害 ×0.7' },
+    icy:      { id: 'icy',      name: '冰心', color: '#9cf4ff', desc: '首次冻结需要 11 层冰霜' },
     regen:    { id: 'regen',    name: '再生', color: '#7ef28a', desc: '回合结束回复 4% 最大血量' },
     bulwark:  { id: 'bulwark',  name: '壁垒', color: '#78b7ff', desc: '每回合最多承受 {capPct}% 最大血量的伤害' },
     enrage:   { id: 'enrage',   name: '激怒', color: '#ff667d', desc: '血量低于一半后伤害 +40%' },
     thick:    { id: 'thick',    name: '厚皮', color: '#f0b85b', desc: '血量 ×1.25，伤害 ×0.75' },
     fragile:  { id: 'fragile',  name: '易碎', color: '#ff9a2e', desc: '血量 ×0.7，伤害 ×1.3' },
-    thief:    { id: 'thief',    name: '偷金', color: '#ffd966', desc: '每次攻击偷走当前金币的 10%（至少 1G）' }
+    thief:    { id: 'thief',    name: '偷金', color: '#ffd966', desc: '每次攻击偷走当前金币的 10%（至少 1G）' },
+    house:    { id: 'house',    name: '庄家', color: '#ffe066', desc: '每回合第一次奇运正面判为反面（照常 +1 厄运）' },
+    soulward: { id: 'soulward', name: '镇魂', color: '#e288ff', desc: '每回合第一次退场不计入献祭数（遗言照常触发）' }
   };
   const TRAIT_NUM = {
     armorPctOfChapterHp: 0.008, // 铁皮：每段减伤 = 本章 Boss 基础血量 × 0.8%（前哨、Boss 同值）
     dodgeHits: 1,
-    purityMult: 0.5,
-    icyFreezeAt: 15,
-    baseFreezeAt: 10,
+    purityMult: 0.7,
+    icyFreezeAt: 11,   // 2026-12-02 平衡第一批：13 → 11
+    freezeStep: 4,       // 每场每冻结一次，下次冻结阈值 +4（2026-12-02：+5 → +4）
+    breachHpPct: 0.25,   // 残血破绽：小队血量 ≤25% 时护盾只挡一半
+    baseFreezeAt: 8,   // 2026-12-02 平衡第一批：10 → 8（极寒单卡普遍欠模）
     regenPct: 0.04,
     bulwarkPctBoss: 0.30,
     bulwarkPctOutpost: 0.45,
@@ -357,7 +380,7 @@
   const BOSS_POOL = [
     // —— 第 1–3 章 ——
     { id: 'b_antiswarm',  band: 1, unitId: 'boss_antiswarm',       name: '噬群巨魔',   title: '先锋',     vfx: 'pfx_acid_splash',     pattern: ['heavy', 'charge', 'heavy', 'heavy'] },
-    { id: 'b_decepticle', band: 1, unitId: 'boss_decepticleprime', name: '幻影构装',   title: '机械卫兵', vfx: 'pfx_zap_hit',         pattern: ['shield', 'charge', 'heavy', 'shield'] },
+    { id: 'b_decepticle', band: 1, unitId: 'boss_decepticleprime', name: '幻影构装',   title: '机械卫兵', vfx: 'pfx_zap_hit',         traits: ['house'], pattern: ['shield', 'charge', 'heavy', 'shield'] },
     { id: 'b_solfist',    band: 1, unitId: 'boss_solfist',         name: '烈阳铁拳',   title: '熔火守门', vfx: 'pfx_flame_pillar',    pattern: ['heavy', 'charge', 'thorns', 'heavy'] },
     { id: 'b_wolfpunch',  band: 1, unitId: 'boss_wolfpunch',  stand: 'f1_3rdgeneral', name: '碎甲拳手', title: '破阵者', vfx: 'pfx_heavy_cleave', dmgMult: 0.6, pattern: ['pierce', 'charge', 'heavy', 'pierce'] },
     { id: 'b_protector',  band: 1, unitId: 'boss_protector',  stand: 'f3_nimbus',     name: '铜壁守卫', title: '铁律机兵', vfx: 'pfx_zap_hit', traits: ['armor'], hpMult: 0.9, pattern: ['heavy', 'shield', 'heavy', 'charge'] },
@@ -365,23 +388,23 @@
     { id: 'b_umbra',      band: 1, unitId: 'boss_umbra',      stand: 'f3_grandmasternoshrak', name: '双首蝎兽', title: '沙穴毒王', vfx: 'pfx_acid_splash', traits: ['purity'], pattern: ['heavy', 'cleanse', 'heavy', 'charge'] },
     { id: 'b_kane',       band: 1, unitId: 'boss_kane',       stand: 'f6_grandmasterembla', name: '霜枪骑士', title: '寒霜先锋', vfx: 'pfx_ice_spikes', traits: ['icy'], pattern: ['lock3', 'charge', 'heavy', 'heavy'] },
     // —— 第 4–6 章 ——
-    { id: 'b_vampire',    band: 2, unitId: 'boss_vampire',         name: '猩红伯爵',   title: '血月领主', vfx: 'pfx_blood_claws',     pattern: ['charge', 'drain', 'lock3', 'heavy'] },
-    { id: 'b_boreal',     band: 2, unitId: 'boss_borealjuggernaut',name: '极北冰巨兽', title: '永冬霸主', vfx: 'pfx_ice_spikes',      pattern: ['lock3', 'charge', 'shield', 'heavy'] },
+    { id: 'b_vampire',    band: 2, unitId: 'boss_vampire',         name: '猩红伯爵',   title: '血月领主', vfx: 'pfx_blood_claws',     pattern: ['charge', 'drain', 'heavy', 'heavy'] },
+    { id: 'b_boreal',     band: 2, unitId: 'boss_borealjuggernaut',name: '极北冰巨兽', title: '永冬霸主', vfx: 'pfx_ice_spikes',      pattern: ['heavy', 'charge', 'shield', 'heavy'] },
     { id: 'b_cindera',    band: 2, unitId: 'boss_cindera',         name: '灰烬女皇',   title: '焚城妖姬', vfx: 'pfx_heavy_cleave',    hpMult: 1.1, pattern: ['thorns', 'charge', 'heavy', 'heavy'] },
-    { id: 'b_malyk',      band: 2, unitId: 'boss_malyk',      stand: 'f4_3rdgeneral', name: '裂角咒术师', title: '黑焰巫首', vfx: 'pfx_shadow_tendrils', hpMult: 0.85, pattern: ['curse', 'charge', 'heavy', 'lock3'] },
+    { id: 'b_malyk',      band: 2, unitId: 'boss_malyk',      stand: 'f4_3rdgeneral', name: '裂角咒术师', title: '黑焰巫首', vfx: 'pfx_shadow_tendrils', traits: ['soulward'], hpMult: 0.85, pattern: ['curse', 'charge', 'heavy', 'lock3'] },
     { id: 'b_sandpanther',band: 2, unitId: 'boss_sandpanther', stand: 'f3_sister',     name: '砂金猎豹', title: '荒丘猎首', vfx: 'pfx_flame_pillar', traits: ['enrage'], hpMult: 0.9, pattern: ['burn', 'heavy', 'charge', 'burn'] },
     { id: 'b_taskmaster', band: 2, unitId: 'boss_taskmaster', stand: 'f5_rancour',    name: '鞭笞监工', title: '苦役之主', vfx: 'pfx_blood_claws', pattern: ['seal', 'heavy', 'charge', 'seal'] },
     { id: 'b_wraith',     band: 2, unitId: 'boss_wraith',     stand: 'f5_sister',     name: '牵颚怨灵', title: '噬魂者', vfx: 'pfx_shadow_tendrils', traits: ['regen'], hpMult: 0.82, pattern: ['drain', 'charge', 'heavy', 'drain'] },
-    { id: 'b_emp',        band: 2, unitId: 'boss_emp',        stand: 'f3_allomancer', name: '电弧拳魔', title: '雷甲斗士', vfx: 'pfx_zap_hit', traits: ['armor'], hpMult: 0.8, pattern: ['disarm', 'heavy', 'charge', 'pierce'] },
+    { id: 'b_emp',        band: 2, unitId: 'boss_emp',        stand: 'f3_allomancer', name: '电弧拳魔', title: '雷甲斗士', vfx: 'pfx_zap_hit', traits: ['armor'], hpMult: 0.8, pattern: ['disarm', 'heavy', 'charge', 'heavy'] },
     // —— 第 7–8 章 ——
-    { id: 'b_chaosknight',band: 3, unitId: 'boss_chaosknight',     name: '混沌黑骑',   title: '裂隙统帅', vfx: 'pfx_shadow_tendrils', pattern: ['shield', 'charge', 'lock3', 'heavy'] },
+    { id: 'b_chaosknight',band: 3, unitId: 'boss_chaosknight',     name: '混沌黑骑',   title: '裂隙统帅', vfx: 'pfx_shadow_tendrils', traits: ['house'], pattern: ['shield', 'charge', 'heavy', 'heavy'] },
     { id: 'b_skyfall',    band: 3, unitId: 'boss_skyfalltyrant',   name: '天陨暴君',   title: '终末之影', vfx: 'pfx_dark_explosion',  pattern: ['charge', 'thorns', 'lock3', 'heavy'] },
     { id: 'b_invader',    band: 3, unitId: 'boss_invader',         name: '裂空侵略者', title: '星门先驱', vfx: 'pfx_zap_hit',  traits: ['bulwark'], hpMult: 0.85, pattern: ['heavy', 'charge', 'pierce', 'heavy'] },
     { id: 'b_shinkage',   band: 3, unitId: 'boss_shinkagezendo',   name: '影流剑圣',   title: '无明之刃', vfx: 'pfx_heavy_cleave', traits: ['dodge'], dmgMult: 0.8, pattern: ['pierce', 'disarm', 'charge', 'heavy'] },
     { id: 'b_wujin',      band: 3, unitId: 'boss_wujin',           name: '赤甲武尊',   title: '不动明王', vfx: 'pfx_flame_pillar', traits: ['enrage', 'armor'], hpMult: 0.8, dmgMult: 0.9, pattern: ['heavy', 'charge', 'seal', 'heavy'] },
     { id: 'b_manaman',    band: 3, unitId: 'boss_manaman',         name: '金角秘法师', title: '万法归一', vfx: 'pfx_zap_hit',  traits: ['purity'], hpMult: 0.9, pattern: ['cleanse', 'shield', 'charge', 'curse'] },
     { id: 'b_gol',        band: 3, unitId: 'boss_gol',        stand: 'f6_3rdgeneral', name: '蓝焰判官', title: '冥火审判', vfx: 'pfx_ice_spikes', traits: ['icy'], hpMult: 0.9, pattern: ['curse', 'lock3', 'charge', 'drain'] },
-    { id: 'b_unhallowed', band: 3, unitId: 'boss_unhallowed', stand: 'f6_ghostseraphim', name: '白首亡主', title: '不洁之冠', vfx: 'pfx_dark_explosion', traits: ['regen'], hpMult: 0.9, pattern: ['burn', 'drain', 'charge', 'heavy'] }
+    { id: 'b_unhallowed', band: 3, unitId: 'boss_unhallowed', stand: 'f6_ghostseraphim', name: '白首亡主', title: '不洁之冠', vfx: 'pfx_dark_explosion', traits: ['regen', 'soulward'], hpMult: 0.9, pattern: ['burn', 'drain', 'charge', 'heavy'] }
   ];
 
   // 旧版固定顺序（教程关和没有 encounterSeq 的旧存档用）
@@ -599,10 +622,10 @@
     normalizeHeroInscriptions(h);
     const prev = h.weaponRune || null;
     if (prev === 'w_hone' && runeId !== 'w_hone') {
-      h.atk = Math.max(0, (h.atk || 0) - 25);
+      h.atk = Math.max(0, (h.atk || 0) - INS_NUM.honeAtk);
     }
     if (prev !== 'w_hone' && runeId === 'w_hone') {
-      h.atk = (h.atk || 0) + 25;
+      h.atk = (h.atk || 0) + INS_NUM.honeAtk;
     }
     h.weaponRune = runeId || null;
     syncHeroInscriptionFlags(h);
@@ -713,7 +736,8 @@
     return true;
   }
 
-  const PROMOTE_NEXT_TIER = { C: 'B', B: 'A', A: 'S' };
+  // 晋升卷跳两阶（2026-12-02 平衡第二批；原 C→B、B→A、A→S，实测随机换掉好卡后是负收益）
+  const PROMOTE_NEXT_TIER = { C: 'A', B: 'S', A: 'SSS', S: 'SSS' };
   function getPromoteCandidates(h) {
     if (!h) return [];
     const nextTier = PROMOTE_NEXT_TIER[h.tier];
@@ -735,7 +759,7 @@
     const savedWeapon = h.weaponRune || null;
     const savedSoul = h.soulSeal || null;
     const savedCustomTheme = h.customTheme || null;
-    const honeBonus = savedWeapon === 'w_hone' ? 25 : 0;
+    const honeBonus = savedWeapon === 'w_hone' ? INS_NUM.honeAtk : 0;
     const grown = Math.max(0, (h.atk || 0) - (h.baseAtk || 0) - honeBonus);
     const { effects, note, atk, ...rest } = chosen;
     Object.assign(h, rest, {
@@ -769,7 +793,7 @@
     const chosen = cands[Math.floor(Math.random() * cands.length)];
     const savedWeapon = h.weaponRune || null;
     const savedSoul = h.soulSeal || null;
-    const honeBonus = savedWeapon === 'w_hone' ? 25 : 0;
+    const honeBonus = savedWeapon === 'w_hone' ? INS_NUM.honeAtk : 0;
     const grown = Math.max(0, (h.atk || 0) - (h.baseAtk || 0) - honeBonus);
     const { effects, note, atk, ...rest } = chosen;
     Object.assign(h, rest, {
@@ -1080,6 +1104,8 @@
     INSCRIPTION_BIG_FIRST_WEIGHTS,
     INSCRIPTIONS,
     INSCRIPTION_MAP,
+    INS_NUM,
+    PROMOTE_NEXT_TIER,
     SLOT_UPGRADES,
     PACKS,
     CONTRACTS,

@@ -129,6 +129,19 @@ function pairedDelta(A, B) {
   return { delta: m, se: sd / Math.sqrt(Math.max(1, d.length)), dWaves: S.avg(dw) };
 }
 
+// 进度分 = 赢下（含跳过）的战斗数 + 死掉那一场打掉的血量比例；成对差值
+function pairedProg(A, B) {
+  const prog = (r) => (typeof r.progress === 'number' ? r.progress : r.wavesCleared);
+  const d = [];
+  for (let i = 0; i < Math.min(A.length, B.length); i++) if (!A[i].error && !B[i].error) d.push(prog(A[i]) - prog(B[i]));
+  const m = S.avg(d);
+  return { m, se: Math.sqrt(S.avg(d.map((x) => (x - m) ** 2)) / Math.max(1, d.length)) };
+}
+
+// 标尺预算（docs/设计-平衡标尺.md 第 5 节，初值待校准）：单位按档位，秘宝按价格 × 每 G 点数
+const CARD_TIER_BUDGET = { C: 0, B: 1, A: 1.5, S: 2, SSS: 3 };
+const PTS_PER_GOLD = 0.5;
+
 // ========== 命令 ==========
 
 async function cmdRun(args) {
@@ -175,8 +188,11 @@ async function cmdScan(args) {
   const what = args._[1] || 'cards';
   if (what === 'evos') return cmdScanEvos(args);
   const cfg0 = baseCfg(args);
+  // --fast：和 scan evos 一样的快速 AI（topK 3、换牌抽样 1）
+  if (args.fast && !args.ai) cfg0.aiParams = { topK: 3, discardSamples: 1, ...cfg0.aiParams };
   const runs = Number(args.runs || 300);
   const seed = Number(args.seed || 1);
+  const unit = Number(args.unit || 0.5); // 1 点对应的进度分（2026-11-29 实测 ≈ 0.5）
   const pool = makePool(args);
   const G = loadGame({ overrides: cfg0.overrides });
   const only = list(args.only);
@@ -195,10 +211,11 @@ async function cmdScan(args) {
   const rows = [];
   let items;
   if (what === 'cards') items = G.D.SHOP_HEROES.map((h) => ({ id: h.id, name: h.name, tier: h.tier, theme: h.theme }));
-  else if (what === 'relics') items = G.D.RELICS.map((r) => ({ id: r.id, name: r.name, tier: r.tier, theme: r.theme }));
+  else if (what === 'relics') items = G.D.RELICS.map((r) => ({ id: r.id, name: r.name, tier: r.tier, theme: r.theme, cost: r.cost }));
   else if (what === 'heroes') items = G.HEROES.map((h) => ({ id: h.id, name: h.name, tier: '-', theme: 'core' }));
   else if (what === 'bosses') items = G.D.BOSS_POOL.map((b, i) => ({ id: b.id, name: b.name, tier: '-', theme: 'core', idx: i, band: b.band }));
-  else throw new Error('scan 只支持 cards / relics / heroes / bosses');
+  else if (what === 'inscriptions') items = G.D.INSCRIPTIONS.map((x) => ({ id: x.id, name: x.name, tier: x.tier, theme: 'core' }));
+  else throw new Error('scan 只支持 cards / relics / heroes / bosses / inscriptions');
   if (only.length) items = items.filter((x) => only.includes(x.id));
   if (args.theme) items = items.filter((x) => x.theme === args.theme);
 
@@ -208,7 +225,10 @@ async function cmdScan(args) {
     i++;
     process.stderr.write(`\r扫描 ${what} ${i}/${items.length} ${it.id}            `);
     let A, B;
-    if (what === 'cards' || what === 'relics') {
+    if (what === 'inscriptions') {
+      B = await baseline(cfg0);
+      A = await pool.run({ ...cfg0, forceInscriptions: [it.id], forceInscriptionsAt: Number(args['ins-at'] || 1) }, runs, seed);
+    } else if (what === 'cards' || what === 'relics') {
       const cfgB = { ...cfg0, themes: withTheme(it.theme) };
       const cfgA = { ...cfgB, [what === 'cards' ? 'forceCards' : 'forceRelics']: [...(what === 'cards' ? cfg0.forceCards : cfg0.forceRelics), it.id] };
       B = await baseline(cfgB);
@@ -231,7 +251,10 @@ async function cmdScan(args) {
     }
     const SB = S.summarize(B);
     const pd = pairedDelta(A, B);
-    rows.push({ ...it, clearA: SA.clearRate, clearB: SB.clearRate, delta: pd.delta, se: pd.se, dWaves: pd.dWaves });
+    const pp = pairedProg(A, B);
+    const budget = what === 'cards' || what === 'inscriptions' ? CARD_TIER_BUDGET[it.tier] : what === 'relics' ? (it.cost || 0) * PTS_PER_GOLD : undefined;
+    rows.push({ ...it, clearA: SA.clearRate, clearB: SB.clearRate, delta: pd.delta, se: pd.se, dWaves: pd.dWaves, pts: pp.m / unit, ptsSe: pp.se / unit, budget });
+    process.stderr.write(`\r${it.id} 点数 ${(pp.m / unit >= 0 ? '+' : '') + (pp.m / unit).toFixed(1)}${budget !== undefined ? ` / 预算 ${budget}` : ''}                    \n`);
   }
   process.stderr.write('\n');
   pool.close();
@@ -244,30 +267,28 @@ async function cmdScan(args) {
     console.log(S.table(head, body, [12, 14, 14, 8, 6, 6, 6, 5]));
     md = [`# Boss 扫描 · 统一放在第 ${bossWave} 波`, '', cfgLabel(cfg0) + ` · 每个 ${runs} 局`, '', S.mdTable(head, body)].join('\n');
   } else {
-    rows.sort((a, b) => b.delta - a.delta);
-    // 与同档位中位数比较，标出「越档」的
-    const byTier = {};
-    for (const r of rows) (byTier[r.tier] = byTier[r.tier] || []).push(r.delta);
-    const med = {};
-    for (const [t, ds] of Object.entries(byTier)) { const s = ds.slice().sort((a, b) => a - b); med[t] = s[Math.floor(s.length / 2)]; }
+    rows.sort((a, b) => b.pts - a.pts);
+    // 和标尺预算比：差距超过 max(0.5 点, 95% 区间) 才下结论
     const flag = (r) => {
-      const m = med[r.tier];
-      if (r.tier === '-' || m === undefined) return '';
-      if (r.delta - m > Math.max(0.05, 2.5 * r.se)) return '偏强';
-      if (m - r.delta > Math.max(0.05, 2.5 * r.se)) return '偏弱';
-      return '';
+      if (r.budget === undefined) return '';
+      const gap = r.pts - r.budget;
+      const tol = Math.max(0.5, 1.96 * r.ptsSe);
+      return gap > tol ? '超模' : gap < -tol ? '欠模' : '';
     };
-    const head = ['名称', 'id', '档', '带上它通关率', '基线', '提升', '±', '多打波数', '判断'];
-    const body = rows.map((r) => [r.name, r.id, r.tier, S.pct(r.clearA), S.pct(r.clearB), (r.delta >= 0 ? '+' : '') + S.pct(r.delta), S.pct(1.96 * r.se), (r.dWaves >= 0 ? '+' : '') + r.dWaves.toFixed(2), flag(r)]);
-    console.log(S.table(head, body, [22, 16, 3, 12, 6, 7, 6, 8, 4]));
-    const tierLine = Object.entries(med).filter(([t]) => t !== '-').map(([t, m]) => `${t} 档中位提升 ${S.pct(m)}`).join('，');
+    const sgn = (x, d = 1) => (x >= 0 ? '+' : '') + x.toFixed(d);
+    const head = ['名称', 'id', '档', '价', '点数', '±', '预算', '差', '判断', '通关率变化', '多打波数'];
+    const body = rows.map((r) => [r.name, r.id, r.tier, r.cost !== undefined ? r.cost + 'G' : '-', sgn(r.pts), (1.96 * r.ptsSe).toFixed(1),
+      r.budget !== undefined ? r.budget.toFixed(1) : '-', r.budget !== undefined ? sgn(r.pts - r.budget) : '-', flag(r),
+      (r.delta >= 0 ? '+' : '') + S.pct(r.delta), sgn(r.dWaves, 2)]);
+    console.log(S.table(head, body, [22, 16, 3, 3, 6, 5, 5, 6, 4, 10, 8]));
     md = [
-      `# ${what === 'cards' ? '侠客卡' : what === 'relics' ? '秘宝' : '英雄'}强度扫描（A/B）`,
+      `# ${what === 'cards' ? '侠客卡' : what === 'relics' ? '秘宝' : what === 'inscriptions' ? '铭文' : '英雄'}强度扫描（A/B · 标尺点数）`,
       '',
-      `${cfgLabel(cfg0)} · 每项 ${runs} 局，A/B 使用同一批随机种子`,
+      `${cfgLabel(cfg0)}${cfg0.aiParams && cfg0.aiParams.topK ? ` · 快速AI(topK ${cfg0.aiParams.topK})` : ''} · 每项 ${runs} 局 · 种子 ${seed} · A/B 使用同一批随机种子`,
       '',
-      what === 'heroes' ? '「提升」= 用该英雄 − 用英雄01 的通关率。' : '「提升」= 开局强制带上它 − 不带 的通关率（流派卡会自动打开它所属的流派）。「判断」= 与同档位中位数相比明显越档。',
-      tierLine ? '\n' + tierLine : '',
+      what === 'heroes' ? '- 「点数」= 用该英雄 − 用英雄01 的进度分差 ÷ 1 点。' : '- 「点数」= 开局强制带上它 − 不带 的进度分差 ÷ 1 点（流派卡会自动打开它所属的流派）。',
+      `- **1 点 = 进度分 +${unit}**（全程全队伤害 +10%，见 docs/设计-平衡标尺.md）。± 是 95% 区间半宽。`,
+      what === 'heroes' ? '' : `- 预算（初值）：单位 ${Object.entries(CARD_TIER_BUDGET).map(([t, v]) => `${t} ${v}`).join(' / ')}；秘宝 = 价格 × ${PTS_PER_GOLD}。「判断」= 和预算差距超过 max(0.5, ±)。`,
       '',
       S.mdTable(head, body)
     ].join('\n');
@@ -712,7 +733,7 @@ const HELP = `
   node sim/cli.js run   [--runs 500] [--hero hero_01] [--asc 0] [--themes discard,shield,poison|random]
                         [--force-card id,...] [--force-relic id,...] [--ban-card id,...] [--ads]
                         [--override 文件.json] [--level expert|novice] [--ai ai参数.json] [--seed 1] [--workers N] [--name 报告名]
-  node sim/cli.js scan  cards|relics|heroes|bosses [--runs 300] [--only id,...] [--theme shield] [--wave 4]
+  node sim/cli.js scan  cards|relics|heroes|bosses [--runs 300] [--only id,...] [--theme shield] [--wave 4] [--fast] [--unit 0.5]
   node sim/cli.js scan  evos [--runs 400] [--heroes hero_01,...] [--stages 2,3] [--gen-hero hero_01] [--no-gen] [--only id,...] [--unit 0.3]
   node sim/cli.js tune  --target 0.30 [--knob wave.hp] [--metric clear|reach4|waves] [--range lo,hi]
   node sim/cli.js tune  --knob card.c_lone_wolf.atk --force-card c_lone_wolf --target-delta 0.03

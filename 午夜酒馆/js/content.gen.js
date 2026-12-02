@@ -1,7 +1,7 @@
 // 由 tools/content.cjs 从 数据表/*.xlsx 生成，请勿手改（改表后运行 node tools/content.cjs build）
 window.MT = window.MT || {};
 window.MT.CONTENT = {
- "version": 1796102809602,
+ "version": 1796209946229,
  "units": [
   {
    "id": "st_blade",
@@ -222,15 +222,15 @@ window.MT.CONTENT = {
    "id": "c_veteran",
    "kind": "shop",
    "enabled": true,
-   "theme": "core",
+   "theme": "hand",
    "tier": "A",
    "shortName": "留手养成",
-   "name": "通用 A · 留手养成",
+   "name": "留手 A · 留手养成",
    "atk": 40,
    "cost": 4,
    "tag": "留手/养成",
-   "short": "留手每击 +8攻",
-   "desc": "留在手牌时，场上每出手 1 次，自身永久 +8 攻击。",
+   "short": "留手每击 +3攻",
+   "desc": "留在手牌时，场上每出手 1 次，自身永久 +3 攻击。",
    "isBridge": false,
    "unitId": "f1_azuritelion",
    "vfx": "pfx_double_slash",
@@ -240,12 +240,12 @@ window.MT.CONTENT = {
      "trigger": "任意命中",
      "cond": "in_hand",
      "action": "成长",
-     "value": "8",
+     "value": "3",
      "param": "自身",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "c_amp_mage",
@@ -295,21 +295,13 @@ window.MT.CONTENT = {
    "atk": 42,
    "cost": 4,
    "tag": "经济/养成",
-   "short": "出手+2G 消费+攻",
-   "desc": "出手 +2G；商店每花 5G，自身永久 +12 攻击。",
+   "short": "消费+攻",
+   "desc": "商店每花 5G，自身永久 +8 攻击。",
    "isBridge": false,
    "unitId": "f1_elyxstormblade",
    "vfx": "pfx_coin_drop",
    "placeholder": false,
    "effects": [
-    {
-     "trigger": "自身出手",
-     "cond": "",
-     "action": "金币",
-     "value": "2",
-     "param": "",
-     "limit": ""
-    },
     {
      "trigger": "商店花费",
      "cond": "",
@@ -322,7 +314,7 @@ window.MT.CONTENT = {
      "trigger": "商店花费",
      "cond": "花费>=5",
      "action": "成长",
-     "value": "floor(花费/5)*12",
+     "value": "floor(花费/5)*8",
      "param": "自身",
      "limit": ""
     },
@@ -335,7 +327,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "原：每花 3G +12，扫描 +60.5% 全卡第一"
+   "note": "原：每花 3G +12，扫描 +60.5% 全卡第一；2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "c_grand_drummer",
@@ -348,21 +340,13 @@ window.MT.CONTENT = {
    "atk": 35,
    "cost": 7,
    "tag": "复读",
-   "short": "出手继左攻再动",
-   "desc": "继承左侧队员 60% 攻击出手，并让左侧队员立刻再出手 1 次。",
+   "short": "左侧再动 再动×1.5",
+   "desc": "行动后让左侧队员再出手 1 次；左侧队员每次再动时伤害 ×1.5。",
    "isBridge": false,
    "unitId": "f1_altgeneraltier2",
    "vfx": "pfx_spin_slash",
    "placeholder": false,
    "effects": [
-    {
-     "trigger": "自身出手",
-     "cond": "left_atk>0",
-     "action": "加攻",
-     "value": "left_atk*0.6",
-     "param": "",
-     "limit": ""
-    },
     {
      "trigger": "自身行动后",
      "cond": "",
@@ -370,9 +354,17 @@ window.MT.CONTENT = {
      "value": "",
      "param": "左",
      "limit": ""
+    },
+    {
+     "trigger": "任意出手",
+     "cond": "retrig && slot>0 && striker==slot-1",
+     "action": "倍率",
+     "value": "1.5",
+     "param": "",
+     "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "t_disc_knife",
@@ -423,7 +415,7 @@ window.MT.CONTENT = {
    "cost": 4,
    "tag": "弃牌/养成",
    "short": "弃牌养身助全队",
-   "desc": "换牌弃掉时永久 +12 攻击，将自身攻击力的 40%（向上取整）加给本回合全队，并 +1G。",
+   "desc": "换牌弃掉时永久 +12 攻击，并将自身攻击力的 40%（向上取整）加给本回合全队。",
    "isBridge": false,
    "unitId": "f2_keshraifanblade",
    "vfx": "pfx_cyan_slash",
@@ -444,17 +436,9 @@ window.MT.CONTENT = {
      "value": "ceil(atk*0.4)",
      "param": "",
      "limit": ""
-    },
-    {
-     "trigger": "被弃",
-     "cond": "",
-     "action": "金币",
-     "value": "1",
-     "param": "",
-     "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "t_disc_scav",
@@ -496,8 +480,8 @@ window.MT.CONTENT = {
    "atk": 52,
    "cost": 7,
    "tag": "终结",
-   "short": "出手每弃 +0.4×",
-   "desc": "本波换牌每弃掉 1 张牌，自身本次伤害倍率 +0.4×。",
+   "short": "本场每弃1张 +0.3×",
+   "desc": "本场换牌每弃掉 1 张牌，自身本次伤害倍率 +0.3×。",
    "isBridge": false,
    "unitId": "f2_altgeneraltier2",
    "vfx": "pfx_scythe_reap",
@@ -507,12 +491,12 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "wave_discards>0",
      "action": "倍率",
-     "value": "1+wave_discards*0.4",
+     "value": "1+wave_discards*0.3",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）；2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "t_shd_bastion",
@@ -571,7 +555,7 @@ window.MT.CONTENT = {
    "cost": 4,
    "tag": "盾击",
    "short": "出手+25盾 盾转攻",
-   "desc": "出手 +25 护盾，并将当前护盾的 120% 转为本次额外攻击。",
+   "desc": "出手 +25 护盾，并将当前护盾的 55% 转为本次额外攻击。",
    "isBridge": false,
    "unitId": "f1_sunstonemaiden",
    "vfx": "pfx_parry",
@@ -589,12 +573,12 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "shield>0",
      "action": "加攻",
-     "value": "shield*1.2",
+     "value": "shield*0.55",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）"
   },
   {
    "id": "t_shd_borrow",
@@ -607,8 +591,8 @@ window.MT.CONTENT = {
    "atk": 38,
    "cost": 5,
    "tag": "蓄力",
-   "short": "站1号承伤→3号",
-   "desc": "站 1 号位 +28 护盾；本回合 Boss 造成的总伤害，有 60% 转为下回合 3 号位攻击。",
+   "short": "1号受击 下次×1.6",
+   "desc": "站 1 号位 +28 护盾；站 1 号位受击后，自身下一次出手伤害 ×1.6。",
    "isBridge": true,
    "unitId": "neutral_arakiheadhunter",
    "vfx": "pfx_zap_hit",
@@ -625,13 +609,29 @@ window.MT.CONTENT = {
     {
      "trigger": "受击",
      "cond": "slot==1",
-     "action": "下回合位加攻",
-     "value": "dmg*0.6",
-     "param": "3",
+     "action": "设定",
+     "value": "1",
+     "param": "蓄势",
+     "limit": ""
+    },
+    {
+     "trigger": "自身出手",
+     "cond": "蓄势>0",
+     "action": "倍率",
+     "value": "1.6",
+     "param": "",
+     "limit": ""
+    },
+    {
+     "trigger": "自身出手",
+     "cond": "蓄势>0",
+     "action": "设定",
+     "value": "0",
+     "param": "蓄势",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "t_shd_colossus",
@@ -645,7 +645,7 @@ window.MT.CONTENT = {
    "cost": 7,
    "tag": "终结/养成",
    "short": "出手耗半盾重击",
-   "desc": "出手消耗一半护盾，每点追加 +8 攻击；每消耗 20 护盾自身永久 +15 攻击。",
+   "desc": "出手消耗一半护盾，每点追加 +6 攻击；每消耗 20 护盾自身永久 +5 攻击。",
    "isBridge": false,
    "unitId": "f1_tier2general",
    "vfx": "pfx_hammer_smash",
@@ -671,7 +671,7 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "手.耗>0",
      "action": "加攻",
-     "value": "手.耗*8",
+     "value": "手.耗*6",
      "param": "",
      "limit": ""
     },
@@ -679,12 +679,12 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "手.耗>=20",
      "action": "成长",
-     "value": "floor(手.耗/20)*15",
+     "value": "floor(手.耗/20)*5",
      "param": "自身",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）"
   },
   {
    "id": "t_poi_fang",
@@ -697,8 +697,8 @@ window.MT.CONTENT = {
    "atk": 36,
    "cost": 4,
    "tag": "挂毒",
-   "short": "出手挂10毒 1号传染",
-   "desc": "出手挂 10 层【剧毒】；站 1 号位时，本回合后续队友命中额外 +3 层毒。",
+   "short": "出手挂7毒 1号传染",
+   "desc": "出手挂 7 层【剧毒】；站 1 号位时，本回合后续队友命中额外 +3 层毒。",
    "isBridge": false,
    "unitId": "f5_earthwalker",
    "vfx": "pfx_acid_splash",
@@ -708,7 +708,7 @@ window.MT.CONTENT = {
      "trigger": "自身命中",
      "cond": "",
      "action": "挂毒",
-     "value": "10",
+     "value": "7",
      "param": "",
      "limit": ""
     },
@@ -721,7 +721,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）"
   },
   {
    "id": "t_poi_brew",
@@ -734,8 +734,8 @@ window.MT.CONTENT = {
    "atk": 34,
    "cost": 5,
    "tag": "翻毒/养成",
-   "short": "出手挂毒 毒×1.5",
-   "desc": "出手挂 6 层毒并使 Boss 毒层 ×1.5；回合末剧毒击杀 Boss 后，挂毒永久 +4 层。",
+   "short": "出手挂毒 毒×1.25",
+   "desc": "出手挂 4 层毒并使 Boss 毒层 ×1.25；回合末剧毒击杀 Boss 后，挂毒永久 +2 层。",
    "isBridge": false,
    "unitId": "f5_general",
    "vfx": "pfx_spore_burst",
@@ -745,7 +745,7 @@ window.MT.CONTENT = {
      "trigger": "自身命中",
      "cond": "",
      "action": "挂毒",
-     "value": "6+毒",
+     "value": "4+毒",
      "param": "",
      "limit": ""
     },
@@ -753,7 +753,7 @@ window.MT.CONTENT = {
      "trigger": "自身命中",
      "cond": "poison>0",
      "action": "挂毒",
-     "value": "ceil(poison*0.5)",
+     "value": "ceil(poison*0.25)",
      "param": "",
      "limit": ""
     },
@@ -761,12 +761,12 @@ window.MT.CONTENT = {
      "trigger": "毒杀",
      "cond": "",
      "action": "计数",
-     "value": "4",
+     "value": "2",
      "param": "毒",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）"
   },
   {
    "id": "t_poi_blood",
@@ -840,8 +840,8 @@ window.MT.CONTENT = {
    "atk": 48,
    "cost": 7,
    "tag": "终结",
-   "short": "出手结算【剧毒】",
-   "desc": "出手时立刻结算 1 次 Boss 身上的【剧毒】（无视护盾，不减层数）。",
+   "short": "出手结算2次【剧毒】",
+   "desc": "出手时立刻结算 2 次 Boss 身上的【剧毒】（无视护盾，不减层数）。",
    "isBridge": false,
    "unitId": "f5_altgeneral",
    "vfx": "pfx_venom_blast",
@@ -851,12 +851,12 @@ window.MT.CONTENT = {
      "trigger": "自身命中",
      "cond": "poison>0",
      "action": "毒爆",
-     "value": "1",
+     "value": "2",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）"
   },
   {
    "id": "t_frz_shard",
@@ -869,8 +869,8 @@ window.MT.CONTENT = {
    "atk": 38,
    "cost": 4,
    "tag": "叠冰",
-   "short": "出手挂4【冰霜】",
-   "desc": "出手给 Boss 挂 4 层【冰霜】。",
+   "short": "出手挂5【冰霜】",
+   "desc": "出手给 Boss 挂 5 层【冰霜】。",
    "isBridge": false,
    "unitId": "f6_minitreant",
    "vfx": "pfx_ice_spikes",
@@ -880,12 +880,12 @@ window.MT.CONTENT = {
      "trigger": "自身命中",
      "cond": "",
      "action": "叠冰",
-     "value": "4",
+     "value": "5",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡收尾（docs/设计-平衡第二批-2026-12-02.md 第 6 节）；2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）"
   },
   {
    "id": "t_frz_shatter",
@@ -898,8 +898,8 @@ window.MT.CONTENT = {
    "atk": 44,
    "cost": 5,
    "tag": "碎冰/养成",
-   "short": "出手碎冰 ×1.8",
-   "desc": "攻击带【冰霜】的 Boss 时伤害 ×1.8，每次触发自身永久 +8 攻击。",
+   "short": "挂冰 冻结时×2.0",
+   "desc": "命中挂 2 层冰霜；攻击被冻结的 Boss 时伤害 ×2.0，每次触发自身永久 +10 攻击。",
    "isBridge": false,
    "unitId": "f6_arcticrhyno",
    "vfx": "pfx_ice_shatter",
@@ -907,22 +907,30 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "自身出手",
-     "cond": "frost>0",
+     "cond": "frozen",
      "action": "成长",
-     "value": "8",
+     "value": "10",
      "param": "自身",
      "limit": ""
     },
     {
      "trigger": "自身出手",
-     "cond": "frost>0",
+     "cond": "frozen",
      "action": "倍率",
-     "value": "1.8",
+     "value": "2",
+     "param": "",
+     "limit": ""
+    },
+    {
+     "trigger": "自身命中",
+     "cond": "",
+     "action": "叠冰",
+     "value": "2",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）；2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "t_frz_bridge",
@@ -936,7 +944,7 @@ window.MT.CONTENT = {
    "cost": 5,
    "tag": "盾转冰",
    "short": "站1号+盾 盾挂冰",
-   "desc": "站 1 号位 +22 护盾；出手时每有 10 点护盾，额外给 Boss 挂 +1 层【冰霜】。",
+   "desc": "站 1 号位 +22 护盾；出手时每有 8 点护盾，额外给 Boss 挂 +1 层【冰霜】。",
    "isBridge": true,
    "unitId": "f6_altgeneral",
    "vfx": "pfx_snowflake_burst",
@@ -952,14 +960,14 @@ window.MT.CONTENT = {
     },
     {
      "trigger": "自身命中",
-     "cond": "shield>=10",
+     "cond": "shield>=8",
      "action": "叠冰",
-     "value": "floor(shield/10)",
+     "value": "floor(shield/8)",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）"
   },
   {
    "id": "t_frz_lord",
@@ -973,7 +981,7 @@ window.MT.CONTENT = {
    "cost": 7,
    "tag": "终结",
    "short": "挂4冰引爆碎冰",
-   "desc": "出手先给 Boss 挂 4 层【冰霜】，每层冰霜使本刀 +25 攻击与 +20% 伤害（已冻结额外 ×1.4），命中后清空冰霜。",
+   "desc": "出手先给 Boss 挂 4 层【冰霜】，每层冰霜使本刀 +10 攻击与 +8% 伤害（已冻结额外 ×1.4），命中后清空冰霜。",
    "isBridge": false,
    "unitId": "f6_altgeneraltier2",
    "vfx": "pfx_frost_nova",
@@ -999,7 +1007,7 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "frost>0",
      "action": "加攻",
-     "value": "frost*25",
+     "value": "frost*10",
      "param": "",
      "limit": ""
     },
@@ -1007,7 +1015,7 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "frost>0",
      "action": "倍率",
-     "value": "1+frost*0.2",
+     "value": "1+frost*0.08",
      "param": "",
      "limit": ""
     },
@@ -1020,7 +1028,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡收尾（docs/设计-平衡第二批-2026-12-02.md 第 6 节）；2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）"
   },
   {
    "id": "t_hnd_steel",
@@ -1062,8 +1070,8 @@ window.MT.CONTENT = {
    "atk": 38,
    "cost": 5,
    "tag": "留手/养成",
-   "short": "留手 +2G +12攻",
-   "desc": "留在手牌时，每回合结束 +2G 且自身永久 +12 攻击。",
+   "short": "留手 +1G +8攻",
+   "desc": "留在手牌时，每回合结束自身永久 +8 攻击；第一次还 +1G（每场 1 次）。",
    "isBridge": false,
    "unitId": "f3_general",
    "vfx": "pfx_coin_drop",
@@ -1073,20 +1081,20 @@ window.MT.CONTENT = {
      "trigger": "手末",
      "cond": "in_hand",
      "action": "金币",
-     "value": "2",
+     "value": "1",
      "param": "",
-     "limit": ""
+     "limit": "每波1"
     },
     {
      "trigger": "手末",
      "cond": "in_hand",
      "action": "成长",
-     "value": "12",
+     "value": "8",
      "param": "自身",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）；2026-12-01 经济调整（每场 +1G ≈ 3 点，docs/设计-全局规则.md 第 1.4 节）"
   },
   {
    "id": "t_hnd_bridge",
@@ -1099,23 +1107,23 @@ window.MT.CONTENT = {
    "atk": 42,
    "cost": 5,
    "tag": "追打",
-   "short": "最左随3号追打",
-   "desc": "留在手牌最左侧时，3 号位每次出手后，自身从手牌免费追打 1 次。",
+   "short": "留手 随再动追打",
+   "desc": "留在手牌时，本手每发生 1 次再动，自身从手牌追打 1 次（每手最多 2 次）。",
    "isBridge": true,
    "unitId": "f3_anubis",
    "vfx": "pfx_emerald_double",
    "placeholder": false,
    "effects": [
     {
-     "trigger": "任意行动后",
-     "cond": "in_hand && hand_pos==1 && striker==3",
+     "trigger": "再动",
+     "cond": "in_hand",
      "action": "再动",
      "value": "",
      "param": "自身",
-     "limit": ""
+     "limit": "每手2"
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "t_hnd_lord",
@@ -1157,8 +1165,8 @@ window.MT.CONTENT = {
    "atk": 42,
    "cost": 4,
    "tag": "吞噬/养成",
-   "short": "上阵吞左 ×1.4",
-   "desc": "上阵时吞掉左侧队友（本波退场），永久继承其 25% 攻击（单次上限 +20），本次伤害 ×1.4。",
+   "short": "上阵吞左 继承攻击",
+   "desc": "上阵时吞掉左侧队友（本波退场），永久继承其 15% 攻击（单次上限 +12）。",
    "isBridge": false,
    "unitId": "f4_bloodmoon",
    "vfx": "pfx_void_scythe",
@@ -1176,20 +1184,12 @@ window.MT.CONTENT = {
      "trigger": "上阵",
      "cond": "has_left",
      "action": "吞噬",
-     "value": "0.25",
-     "param": "20",
-     "limit": ""
-    },
-    {
-     "trigger": "自身出手",
-     "cond": "手.吞噬>0",
-     "action": "倍率",
-     "value": "1.4",
-     "param": "",
+     "value": "0.15",
+     "param": "12",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）"
   },
   {
    "id": "t_sac_legacy",
@@ -1202,8 +1202,8 @@ window.MT.CONTENT = {
    "atk": 48,
    "cost": 5,
    "tag": "遗言",
-   "short": "退场全队 +15攻",
-   "desc": "被吞噬或玻璃刃退场时，全牌组永久 +15 攻击并 +3G。",
+   "short": "退场 全队+10",
+   "desc": "退场时全队永久 +10 攻击，并 +1G（每场 1 次）。",
    "isBridge": false,
    "unitId": "f4_daemongate",
    "vfx": "pfx_hex_sigil",
@@ -1213,7 +1213,7 @@ window.MT.CONTENT = {
      "trigger": "自身退场",
      "cond": "",
      "action": "成长",
-     "value": "15",
+     "value": "10",
      "param": "全队",
      "limit": ""
     },
@@ -1221,12 +1221,12 @@ window.MT.CONTENT = {
      "trigger": "自身退场",
      "cond": "",
      "action": "金币",
-     "value": "3",
+     "value": "1",
      "param": "",
-     "limit": ""
+     "limit": "每波1"
     }
    ],
-   "note": ""
+   "note": "2026-12-01 经济调整（每场 +1G ≈ 3 点，docs/设计-全局规则.md 第 1.4 节）"
   },
   {
    "id": "t_sac_bridge",
@@ -1268,23 +1268,23 @@ window.MT.CONTENT = {
    "atk": 55,
    "cost": 7,
    "tag": "终结",
-   "short": "出手每退场 ×1.8",
-   "desc": "本波每有 1 名队员退场，自身本次伤害 ×1.8。",
+   "short": "每退场 多出手1次",
+   "desc": "本场每有 1 名队员退场，自身本手额外出手 1 次（最多 4 次）。",
    "isBridge": false,
    "unitId": "f4_altgeneral",
    "vfx": "pfx_dark_explosion",
    "placeholder": false,
    "effects": [
     {
-     "trigger": "自身出手",
+     "trigger": "出手次数",
      "cond": "wave_exhaust>0",
-     "action": "倍率",
-     "value": "1.8^wave_exhaust",
+     "action": "额外出手",
+     "value": "min(4,wave_exhaust)",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 献祭流改造（docs/设计-献祭流改造.md）"
   },
   {
    "id": "t_bld_slash",
@@ -1297,8 +1297,8 @@ window.MT.CONTENT = {
    "atk": 46,
    "cost": 4,
    "tag": "扣血/养成",
-   "short": "出手扣8血 ×1.75",
-   "desc": "出手扣小队 8 血（至少留 1 血），本次伤害 ×1.75 且自身永久 +8 攻击。",
+   "short": "出手扣8血 ×1.5",
+   "desc": "出手扣小队 8 血（至少留 1 血），本次伤害 ×1.5 且自身永久 +6 攻击。",
    "isBridge": false,
    "unitId": "f4_daemondeep",
    "vfx": "pfx_blood_claws",
@@ -1316,7 +1316,7 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "",
      "action": "倍率",
-     "value": "1.75",
+     "value": "1.5",
      "param": "",
      "limit": ""
     },
@@ -1324,12 +1324,12 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "",
      "action": "成长",
-     "value": "8",
+     "value": "6",
      "param": "自身",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "t_bld_leech",
@@ -1342,8 +1342,8 @@ window.MT.CONTENT = {
    "atk": 42,
    "cost": 5,
    "tag": "吸血/残血",
-   "short": "出手回12血 残血×",
-   "desc": "出手回复小队 12 血；当前血量 ≤60% 时，本次伤害 ×1.8。",
+   "short": "出手回16血 残血×",
+   "desc": "出手回复小队 16 血；当前血量 ≤80% 时，本次伤害 ×1.8。",
    "isBridge": false,
    "unitId": "f4_daemonvoid",
    "vfx": "pfx_blood_drain",
@@ -1351,7 +1351,7 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "自身出手",
-     "cond": "hp_pct<=0.6",
+     "cond": "hp_pct<=0.8",
      "action": "倍率",
      "value": "1.8",
      "param": "",
@@ -1361,12 +1361,12 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "",
      "action": "回血",
-     "value": "12",
+     "value": "16",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）"
   },
   {
    "id": "t_bld_bridge",
@@ -1379,8 +1379,8 @@ window.MT.CONTENT = {
    "atk": 44,
    "cost": 5,
    "tag": "转盾",
-   "short": "出手扣血+盾【易伤】",
-   "desc": "出手扣小队 10 血，获得 +35 护盾并给 Boss 挂【易伤】。",
+   "short": "扣血×1.6 +盾【易伤】",
+   "desc": "出手扣小队 6 血，本次伤害 ×1.6，获得 +50 护盾并给 Boss 挂【易伤】。",
    "isBridge": true,
    "unitId": "f2_ogremonk02",
    "vfx": "pfx_blood_smite",
@@ -1390,7 +1390,7 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "",
      "action": "扣血",
-     "value": "10",
+     "value": "6",
      "param": "",
      "limit": ""
     },
@@ -1398,7 +1398,7 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "",
      "action": "护盾",
-     "value": "35",
+     "value": "50",
      "param": "",
      "limit": ""
     },
@@ -1409,9 +1409,17 @@ window.MT.CONTENT = {
      "value": "",
      "param": "",
      "limit": ""
+    },
+    {
+     "trigger": "自身出手",
+     "cond": "",
+     "action": "倍率",
+     "value": "1.6",
+     "param": "",
+     "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）"
   },
   {
    "id": "t_bld_lord",
@@ -1424,8 +1432,8 @@ window.MT.CONTENT = {
    "atk": 54,
    "cost": 7,
    "tag": "终结",
-   "short": "出手损1%血+3%",
-   "desc": "小队每损失 1% 血量，自身伤害 +3%（10% 血时 ×3.7）。",
+   "short": "损血增伤 命中吸血",
+   "desc": "小队每损失 1% 血量，自身伤害 +3%；命中后回复伤害的 1%（每次最多 20）。",
    "isBridge": false,
    "unitId": "f4_altgeneraltier2",
    "vfx": "pfx_blood_cleave",
@@ -1438,9 +1446,17 @@ window.MT.CONTENT = {
      "value": "1+lost_pct*0.03",
      "param": "",
      "limit": ""
+    },
+    {
+     "trigger": "自身命中",
+     "cond": "dealt>=100",
+     "action": "回血",
+     "value": "min(20,floor(dealt*0.01))",
+     "param": "",
+     "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "t_dic_coin",
@@ -1453,8 +1469,8 @@ window.MT.CONTENT = {
    "atk": 45,
    "cost": 4,
    "tag": "抛币",
-   "short": "出手抛币 ×2.2/+2G",
-   "desc": "出手抛硬币（50% 正面）：正面伤害 ×2.2，反面 +2G。",
+   "short": "抛币 ×2.2/反面厄运+1",
+   "desc": "出手抛硬币：正面伤害 ×2.2；反面厄运额外 +1（共 +2）。",
    "isBridge": false,
    "unitId": "f3_obelyskduskwind",
    "vfx": "pfx_coin_drop",
@@ -1479,13 +1495,13 @@ window.MT.CONTENT = {
     {
      "trigger": "自身出手",
      "cond": "!win",
-     "action": "金币",
-     "value": "2",
+     "action": "厄运",
+     "value": "1",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "t_dic_dice",
@@ -1605,7 +1621,7 @@ window.MT.CONTENT = {
    "cost": 7,
    "tag": "终结",
    "short": "出手每正面 ×1.45",
-   "desc": "本波每触发 1 次幸运正面/高点，自身本次伤害 ×1.45。",
+   "desc": "本场每触发 1 次幸运正面/高点，自身本次伤害 ×1.45（最多按 6 次计）。",
    "isBridge": false,
    "unitId": "f3_altgeneraltier2",
    "vfx": "pfx_royal_crit",
@@ -1615,12 +1631,12 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "gamble_wins>0",
      "action": "倍率",
-     "value": "1.45^gamble_wins",
+     "value": "1.45^min(6,gamble_wins)",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "u_core_pikeman",
@@ -1662,8 +1678,8 @@ window.MT.CONTENT = {
    "atk": 38,
    "cost": 4,
    "tag": "站位",
-   "short": "左有队友 +22攻",
-   "desc": "左侧有队友时，出手 +22 攻击。",
+   "short": "加左侧50%攻",
+   "desc": "出手时，加上左侧队员 50% 的攻击。",
    "isBridge": false,
    "unitId": "neutral_beastrepulsion",
    "vfx": "pfx_double_slash",
@@ -1671,14 +1687,14 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "自身出手",
-     "cond": "has_left",
+     "cond": "left_atk>0",
      "action": "加攻",
-     "value": "22",
+     "value": "round(left_atk*0.5)",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "u_core_squire",
@@ -1691,8 +1707,8 @@ window.MT.CONTENT = {
    "atk": 30,
    "cost": 4,
    "tag": "辅助",
-   "short": "右侧队友 +24攻",
-   "desc": "紧邻右侧的队友每次出手 +24 攻击。",
+   "short": "右侧队友 ×1.25",
+   "desc": "紧邻右侧的队友每次出手伤害 ×1.25。",
    "isBridge": false,
    "unitId": "neutral_bloodstonealchemist",
    "vfx": "pfx_magic_circle",
@@ -1701,13 +1717,13 @@ window.MT.CONTENT = {
     {
      "trigger": "任意出手",
      "cond": "slot>0 && striker==slot+1 && main",
-     "action": "加攻",
-     "value": "24",
+     "action": "倍率",
+     "value": "1.25",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "u_core_peddler",
@@ -1720,8 +1736,8 @@ window.MT.CONTENT = {
    "atk": 32,
    "cost": 4,
    "tag": "经济",
-   "short": "出手/留手 +1G",
-   "desc": "出手 +1G；留在手牌时，每回合结束 +1G。",
+   "short": "出手+1G（每场1次）",
+   "desc": "出手 +1G（每场 1 次）。",
    "isBridge": false,
    "unitId": "neutral_captainhankheart",
    "vfx": "pfx_coin_drop",
@@ -1733,18 +1749,10 @@ window.MT.CONTENT = {
      "action": "金币",
      "value": "1",
      "param": "",
-     "limit": ""
-    },
-    {
-     "trigger": "手末",
-     "cond": "in_hand",
-     "action": "金币",
-     "value": "1",
-     "param": "",
-     "limit": ""
+     "limit": "每波1"
     }
    ],
-   "note": ""
+   "note": "2026-12-01 经济调整（每场 +1G ≈ 3 点，docs/设计-全局规则.md 第 1.4 节）"
   },
   {
    "id": "u_core_recruit",
@@ -1786,8 +1794,8 @@ window.MT.CONTENT = {
    "atk": 40,
    "cost": 5,
    "tag": "站位/辅助",
-   "short": "站1号 后排+14攻",
-   "desc": "站在 1 号位时：出手 +15 护盾，本手 2、3 号位每次出手 +14 攻击。",
+   "short": "站1号 后排×1.25",
+   "desc": "站在 1 号位时：出手 +15 护盾，本手 2、3 号位每次出手伤害 ×1.25。",
    "isBridge": false,
    "unitId": "f1_grandmasterzir",
    "vfx": "pfx_holy_pillar",
@@ -1804,13 +1812,13 @@ window.MT.CONTENT = {
     {
      "trigger": "任意出手",
      "cond": "slot==1 && striker>1",
-     "action": "加攻",
-     "value": "14",
+     "action": "倍率",
+     "value": "1.25",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "u_core_twinblade",
@@ -1852,8 +1860,8 @@ window.MT.CONTENT = {
    "atk": 44,
    "cost": 5,
    "tag": "连击",
-   "short": "每段连击 +30%",
-   "desc": "出手时，本手每已出手 1 次，本次伤害 +30%。排在复读、跟打之后收益最大。",
+   "short": "每段连击 +45%",
+   "desc": "出手时，本手每已出手 1 次，本次伤害 +45%。排在复读、跟打之后收益最大。",
    "isBridge": false,
    "unitId": "neutral_arrowwhistler",
    "vfx": "pfx_double_slash",
@@ -1863,12 +1871,12 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "hit>1",
      "action": "倍率",
-     "value": "1+(hit-1)*0.3",
+     "value": "1+(hit-1)*0.45",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）"
   },
   {
    "id": "u_core_conductor",
@@ -1881,31 +1889,31 @@ window.MT.CONTENT = {
    "atk": 38,
    "cost": 7,
    "tag": "复读",
-   "short": "3号指挥 前排再动",
-   "desc": "站在 3 号位行动后，让 1 号位与 2 号位各再出手 1 次（每手限 1 次）。",
+   "short": "每次再动 全队+35%",
+   "desc": "在场或在手时，本手每发生 1 次再动，全队伤害 +35%（最多 +250%）。",
    "isBridge": false,
    "unitId": "neutral_astralcrusader",
    "vfx": "pfx_holy_pillar",
    "placeholder": false,
    "effects": [
     {
-     "trigger": "自身行动后",
-     "cond": "slot==3",
-     "action": "再动",
-     "value": "",
-     "param": "1号",
-     "limit": "每手1"
+     "trigger": "再动",
+     "cond": "in_hand || slot>0",
+     "action": "计数",
+     "value": "0.35",
+     "param": "手.指挥",
+     "limit": ""
     },
     {
-     "trigger": "自身行动后",
-     "cond": "slot==3",
-     "action": "再动",
-     "value": "",
-     "param": "2号",
-     "limit": "每手1"
+     "trigger": "任意出手",
+     "cond": "手.指挥>0",
+     "action": "倍率",
+     "value": "1+min(2.5,手.指挥)",
+     "param": "",
+     "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）；2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "u_disc_herald",
@@ -2042,8 +2050,8 @@ window.MT.CONTENT = {
    "atk": 36,
    "cost": 5,
    "tag": "弃牌/护盾",
-   "short": "弃牌+25盾 盾转攻",
-   "desc": "被弃时小队 +25 护盾；出手时当前护盾的 50% 转为本次攻击。",
+   "short": "被弃 护盾翻倍",
+   "desc": "被弃时小队护盾翻倍（最多 +60）。",
    "isBridge": true,
    "unitId": "f2_general",
    "vfx": "pfx_parry",
@@ -2051,22 +2059,22 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "被弃",
-     "cond": "",
+     "cond": "shield>0",
      "action": "护盾",
-     "value": "25",
+     "value": "min(shield,60)",
      "param": "",
      "limit": ""
     },
     {
-     "trigger": "自身出手",
-     "cond": "shield>0",
-     "action": "加攻",
-     "value": "shield*0.5",
+     "trigger": "被弃",
+     "cond": "shield<=0",
+     "action": "护盾",
+     "value": "20",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "u_disc_bladestorm",
@@ -2116,8 +2124,8 @@ window.MT.CONTENT = {
    "atk": 44,
    "cost": 7,
    "tag": "弃牌/终结",
-   "short": "每换牌 全队+35%",
-   "desc": "在场或在手时，本回合每换牌 1 次，全队伤害 +35%（可叠加）。",
+   "short": "每次换牌 全队+35%",
+   "desc": "在场或在手时，本回合每换牌 1 次（不论弃几张），全队伤害 +35%（可叠加）。",
    "isBridge": false,
    "unitId": "f2_tier2general",
    "vfx": "pfx_scythe_reap",
@@ -2148,7 +2156,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "u_shd_squire",
@@ -2161,8 +2169,8 @@ window.MT.CONTENT = {
    "atk": 32,
    "cost": 4,
    "tag": "护盾",
-   "short": "出手+30盾 有盾+18",
-   "desc": "出手 +30 护盾；出手时若已有护盾，本次 +18 攻击。",
+   "short": "+20盾 获盾成长",
+   "desc": "出手 +20 护盾。在场或在手时，小队每获得 1 次护盾，自身永久 +2 攻击（每手最多 +6）。",
    "isBridge": false,
    "unitId": "neutral_golemnature",
    "vfx": "pfx_shield_block",
@@ -2170,22 +2178,30 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "自身出手",
-     "cond": "shield>0",
-     "action": "加攻",
-     "value": "18",
+     "cond": "",
+     "action": "护盾",
+     "value": "20",
      "param": "",
      "limit": ""
     },
     {
-     "trigger": "自身出手",
-     "cond": "",
-     "action": "护盾",
-     "value": "30",
-     "param": "",
+     "trigger": "获得护盾",
+     "cond": "(in_hand || slot>0) && 手.学徒<3",
+     "action": "计数",
+     "value": "1",
+     "param": "手.学徒",
+     "limit": ""
+    },
+    {
+     "trigger": "获得护盾",
+     "cond": "(in_hand || slot>0) && 手.学徒<=3 && 手.学徒>0",
+     "action": "成长",
+     "value": "2",
+     "param": "自身",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）；2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "u_shd_tower",
@@ -2272,8 +2288,8 @@ window.MT.CONTENT = {
    "atk": 36,
    "cost": 5,
    "tag": "反击",
-   "short": "挡下伤害 ×2反弹",
-   "desc": "出手 +20 护盾。在出战位时，Boss 攻击被护盾挡下的部分 ×2 反弹给 Boss。",
+   "short": "挡下即反击2%",
+   "desc": "出手 +20 护盾。在出战位时，护盾每挡下一次 Boss 攻击，对 Boss 造成其最大血量 2% 的伤害。",
    "isBridge": false,
    "unitId": "f1_sunriser",
    "vfx": "pfx_parry",
@@ -2291,12 +2307,12 @@ window.MT.CONTENT = {
      "trigger": "受击",
      "cond": "slot>0 && blocked>0",
      "action": "伤害",
-     "value": "blocked*2",
+     "value": "boss_max_hp*0.02",
      "param": "不破招",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "u_shd_hoarder",
@@ -2309,13 +2325,21 @@ window.MT.CONTENT = {
    "atk": 34,
    "cost": 5,
    "tag": "护盾/留手",
-   "short": "留手+18盾 盾转攻",
-   "desc": "留在手牌时，每回合结束 +18 护盾；出手时当前护盾的 80% 转为本次攻击。",
+   "short": "留盾40% 留手+18盾",
+   "desc": "在场或在手时，回合末保留 40% 护盾；留在手牌时，每回合结束 +18 护盾。",
    "isBridge": true,
    "unitId": "f1_sunstonetemplar",
    "vfx": "pfx_hammer_smash",
    "placeholder": false,
    "effects": [
+    {
+     "trigger": "常驻",
+     "cond": "in_hand || slot>0",
+     "action": "修正",
+     "value": "0.4",
+     "param": "护盾保留",
+     "limit": ""
+    },
     {
      "trigger": "手末",
      "cond": "in_hand",
@@ -2323,17 +2347,9 @@ window.MT.CONTENT = {
      "value": "18",
      "param": "",
      "limit": ""
-    },
-    {
-     "trigger": "自身出手",
-     "cond": "shield>0",
-     "action": "加攻",
-     "value": "shield*0.8",
-     "param": "",
-     "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "u_shd_aegis",
@@ -2560,19 +2576,19 @@ window.MT.CONTENT = {
    "atk": 32,
    "cost": 5,
    "tag": "毒爆/站位",
-   "short": "3号位 半毒爆",
-   "desc": "站在 3 号位命中后，立刻结算 50% 剧毒伤害（不减层）；之后挂 5 层毒。",
+   "short": "引爆 1.5次毒伤 清空",
+   "desc": "出手时立即结算 1.5 次剧毒伤害，然后清空毒层；命中后挂 5 层毒。",
    "isBridge": false,
    "unitId": "f5_mankatorwarbeast",
    "vfx": "pfx_spore_burst",
    "placeholder": false,
    "effects": [
     {
-     "trigger": "自身命中",
-     "cond": "slot==3 && poison>0",
+     "trigger": "自身出手",
+     "cond": "poison>0",
      "action": "毒爆",
-     "value": "0.5",
-     "param": "",
+     "value": "1.5",
+     "param": "消耗",
      "limit": ""
     },
     {
@@ -2584,7 +2600,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "u_poi_corroder",
@@ -2679,8 +2695,8 @@ window.MT.CONTENT = {
    "atk": 32,
    "cost": 4,
    "tag": "叠冰",
-   "short": "挂3冰 冻结×1.6",
-   "desc": "出手挂 3 层冰霜；攻击已冻结的 Boss 时伤害 ×1.6。",
+   "short": "挂4冰 冻结×1.6",
+   "desc": "出手挂 4 层冰霜；攻击已冻结的 Boss 时伤害 ×1.6。",
    "isBridge": false,
    "unitId": "f6_snowchaser",
    "vfx": "pfx_snowflake_burst",
@@ -2698,12 +2714,12 @@ window.MT.CONTENT = {
      "trigger": "自身命中",
      "cond": "",
      "action": "叠冰",
-     "value": "3",
+     "value": "4",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）"
   },
   {
    "id": "u_frz_iceguard",
@@ -2716,8 +2732,8 @@ window.MT.CONTENT = {
    "atk": 28,
    "cost": 4,
    "tag": "叠冰/护盾",
-   "short": "+18盾 挂2冰",
-   "desc": "出手 +18 护盾，命中后挂 2 层冰霜。",
+   "short": "+24盾 挂3冰",
+   "desc": "出手 +24 护盾，命中后挂 3 层冰霜。",
    "isBridge": true,
    "unitId": "f6_spiritwolf",
    "vfx": "pfx_ice_spikes",
@@ -2727,7 +2743,7 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "",
      "action": "护盾",
-     "value": "18",
+     "value": "24",
      "param": "",
      "limit": ""
     },
@@ -2735,12 +2751,12 @@ window.MT.CONTENT = {
      "trigger": "自身命中",
      "cond": "",
      "action": "叠冰",
-     "value": "2",
+     "value": "3",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）"
   },
   {
    "id": "u_frz_wisp",
@@ -2782,8 +2798,8 @@ window.MT.CONTENT = {
    "atk": 40,
    "cost": 5,
    "tag": "冰霜转化",
-   "short": "每冰+12攻 冻结×1.5",
-   "desc": "出手时 Boss 每层冰霜 +12 攻击；攻击已冻结的 Boss 时伤害 ×1.5。",
+   "short": "每冰+16攻 冻结×1.5",
+   "desc": "出手时 Boss 每层冰霜 +20 攻击；攻击已冻结的 Boss 时伤害 ×1.5。",
    "isBridge": false,
    "unitId": "f6_draugarlord",
    "vfx": "pfx_ice_spikes",
@@ -2793,7 +2809,7 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "frost>0",
      "action": "加攻",
-     "value": "frost*12",
+     "value": "frost*20",
      "param": "",
      "limit": ""
     },
@@ -2806,7 +2822,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）"
   },
   {
    "id": "u_frz_warden",
@@ -2819,8 +2835,8 @@ window.MT.CONTENT = {
    "atk": 34,
    "cost": 5,
    "tag": "叠冰/弃牌",
-   "short": "被弃挂4冰",
-   "desc": "出手挂 2 层冰霜；被换牌弃掉时挂 4 层。",
+   "short": "被弃挂6冰",
+   "desc": "出手挂 3 层冰霜；被换牌弃掉时挂 6 层。",
    "isBridge": true,
    "unitId": "f6_fenrirwarmaster",
    "vfx": "pfx_frost_nova",
@@ -2830,7 +2846,7 @@ window.MT.CONTENT = {
      "trigger": "自身命中",
      "cond": "",
      "action": "叠冰",
-     "value": "2",
+     "value": "3",
      "param": "",
      "limit": ""
     },
@@ -2838,12 +2854,12 @@ window.MT.CONTENT = {
      "trigger": "被弃",
      "cond": "",
      "action": "叠冰",
-     "value": "4",
+     "value": "6",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）"
   },
   {
    "id": "u_frz_avalanche",
@@ -2856,8 +2872,8 @@ window.MT.CONTENT = {
    "atk": 44,
    "cost": 5,
    "tag": "冻结爆发",
-   "short": "挂3冰 冻结真伤×1.8",
-   "desc": "出手挂 3 层冰霜；在场或在手时，Boss 被冻结瞬间受自身攻击 ×3 真伤；攻击冻结的 Boss 伤害 ×1.8。",
+   "short": "挂3冰 冻结8%真伤",
+   "desc": "出手挂 3 层冰霜；在场或在手时，Boss 被冻结瞬间受其最大血量 8% 真伤；攻击冻结的 Boss 伤害 ×1.8。",
    "isBridge": false,
    "unitId": "f6_justice",
    "vfx": "pfx_ice_shatter",
@@ -2867,7 +2883,7 @@ window.MT.CONTENT = {
      "trigger": "冻结",
      "cond": "in_hand || slot>0",
      "action": "伤害",
-     "value": "atk*3",
+     "value": "boss_max_hp*0.08",
      "param": "真伤",
      "limit": ""
     },
@@ -2888,7 +2904,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）；2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "u_frz_queen",
@@ -2954,8 +2970,8 @@ window.MT.CONTENT = {
    "atk": 24,
    "cost": 4,
    "tag": "留手",
-   "short": "留手 每击+6攻",
-   "desc": "留在手牌时，场上每次出手 +6 攻击。",
+   "short": "留手 每空位+12%",
+   "desc": "留在手牌时，本手每空 1 个出战位，全队伤害 +12%。",
    "isBridge": false,
    "unitId": "f3_obelyskgoldenflame",
    "vfx": "pfx_emerald_double",
@@ -2963,14 +2979,14 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "任意出手",
-     "cond": "in_hand",
-     "action": "加攻",
-     "value": "6",
+     "cond": "in_hand && empty>0",
+     "action": "倍率",
+     "value": "1+empty*0.12",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "u_hnd_reserve",
@@ -3012,31 +3028,23 @@ window.MT.CONTENT = {
    "atk": 20,
    "cost": 4,
    "tag": "留手/经济",
-   "short": "留手+1G 弃+2G",
-   "desc": "留在手牌时，每回合结束 +1G；被换牌弃掉时 +2G。",
+   "short": "被弃+2G（每场1次）",
+   "desc": "换牌弃掉时 +2G（每场 1 次）。",
    "isBridge": false,
    "unitId": "f3_sandhowler",
    "vfx": "pfx_coin_drop",
    "placeholder": false,
    "effects": [
     {
-     "trigger": "手末",
-     "cond": "in_hand",
-     "action": "金币",
-     "value": "1",
-     "param": "",
-     "limit": ""
-    },
-    {
      "trigger": "被弃",
      "cond": "",
      "action": "金币",
      "value": "2",
      "param": "",
-     "limit": ""
+     "limit": "每波1"
     }
    ],
-   "note": ""
+   "note": "2026-12-01 经济调整（每场 +1G ≈ 3 点，docs/设计-全局规则.md 第 1.4 节）"
   },
   {
    "id": "u_hnd_mentor",
@@ -3049,8 +3057,8 @@ window.MT.CONTENT = {
    "atk": 30,
    "cost": 5,
    "tag": "留手/养成",
-   "short": "留手 最左+12攻",
-   "desc": "留在手牌时，每回合结束让手牌最左侧队员永久 +12 攻击。",
+   "short": "留手 最强+12攻",
+   "desc": "留在手牌时，每回合结束让手牌中攻击最高的另一名队员永久 +12 攻击。",
    "isBridge": false,
    "unitId": "f3_pyromancer",
    "vfx": "pfx_emerald_double",
@@ -3061,11 +3069,11 @@ window.MT.CONTENT = {
      "cond": "in_hand",
      "action": "成长",
      "value": "12",
-     "param": "手牌最左",
+     "param": "手牌最高攻",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "u_hnd_ambusher",
@@ -3078,8 +3086,8 @@ window.MT.CONTENT = {
    "atk": 40,
    "cost": 5,
    "tag": "场下追打",
-   "short": "最左随1号追打",
-   "desc": "留在手牌最左侧时，1 号位每次行动后，自身从手牌追打 1 次。",
+   "short": "留手 随1号追打",
+   "desc": "留在手牌时，1 号位行动后，自身从手牌追打 1 次（每手 1 次）。",
    "isBridge": false,
    "unitId": "f3_zodiac",
    "vfx": "pfx_gold_cleave",
@@ -3087,14 +3095,14 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "任意行动后",
-     "cond": "in_hand && hand_pos==1 && striker==1",
+     "cond": "in_hand && striker==1",
      "action": "再动",
      "value": "",
      "param": "自身",
-     "limit": ""
+     "limit": "每手1"
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "u_hnd_borrow",
@@ -3107,8 +3115,8 @@ window.MT.CONTENT = {
    "atk": 34,
    "cost": 5,
    "tag": "留手转化",
-   "short": "借手牌最高 60%攻",
-   "desc": "出手时，借用手牌中最高攻击的 60% 作为本次额外攻击。",
+   "short": "借手牌最高 90%攻",
+   "desc": "出手时，借用手牌中最高攻击的 90% 作为本次额外攻击。",
    "isBridge": false,
    "unitId": "neutral_eclipse",
    "vfx": "pfx_double_slash",
@@ -3118,12 +3126,12 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "hand_max_atk>0",
      "action": "加攻",
-     "value": "round(hand_max_atk*0.6)",
+     "value": "round(hand_max_atk*0.9)",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）"
   },
   {
    "id": "u_hnd_hiddenking",
@@ -3136,8 +3144,8 @@ window.MT.CONTENT = {
    "atk": 45,
    "cost": 7,
    "tag": "留手/终结",
-   "short": "留手 全队×1.4",
-   "desc": "留在手牌时，场上每次出手伤害 ×1.4；手牌 ≥4 张时再 ×1.4。",
+   "short": "留手 ×1.4 每空位再×1.4",
+   "desc": "留在手牌时，场上每次出手伤害 ×1.4；本手每空 1 个出战位再 ×1.4。",
    "isBridge": false,
    "unitId": "f3_tier2general",
    "vfx": "pfx_gold_cleave",
@@ -3153,14 +3161,14 @@ window.MT.CONTENT = {
     },
     {
      "trigger": "任意出手",
-     "cond": "in_hand && hand>=4",
+     "cond": "in_hand && empty>0",
      "action": "倍率",
-     "value": "1.4",
+     "value": "1.4^empty",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "u_sac_fodder",
@@ -3173,8 +3181,8 @@ window.MT.CONTENT = {
    "atk": 30,
    "cost": 4,
    "tag": "遗言",
-   "short": "退场 +3G +25盾",
-   "desc": "被吞噬或退场时，+3G 并获得 25 护盾。",
+   "short": "退场 +1G +25盾",
+   "desc": "退场时 +25 护盾，并 +1G（每场 1 次）。",
    "isBridge": false,
    "unitId": "f4_engulfingshadow",
    "vfx": "pfx_dark_explosion",
@@ -3184,9 +3192,9 @@ window.MT.CONTENT = {
      "trigger": "自身退场",
      "cond": "",
      "action": "金币",
-     "value": "3",
+     "value": "1",
      "param": "",
-     "limit": ""
+     "limit": "每波1"
     },
     {
      "trigger": "自身退场",
@@ -3197,7 +3205,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 经济调整（每场 +1G ≈ 3 点，docs/设计-全局规则.md 第 1.4 节）"
   },
   {
    "id": "u_sac_acolyte",
@@ -3238,9 +3246,9 @@ window.MT.CONTENT = {
    "name": "献祭 B · 小恶魔",
    "atk": 36,
    "cost": 4,
-   "tag": "吞噬/金币",
-   "short": "吞左 +2G 继承15%",
-   "desc": "上阵时吞掉左侧队友（本波退场），立刻 +2G 并永久继承其 15% 攻击（单次上限 +15）。",
+   "tag": "献祭/金币",
+   "short": "献祭手牌最弱",
+   "desc": "上阵时献祭手牌中攻击最低的 1 名队员（本场退场，触发遗言）。",
    "isBridge": false,
    "unitId": "f4_reaperninemoons",
    "vfx": "pfx_void_scythe",
@@ -3248,22 +3256,14 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "上阵",
-     "cond": "has_left",
-     "action": "金币",
-     "value": "2",
-     "param": "",
-     "limit": ""
-    },
-    {
-     "trigger": "上阵",
-     "cond": "has_left",
-     "action": "吞噬",
-     "value": "0.15",
-     "param": "15",
+     "cond": "",
+     "action": "献祭",
+     "value": "",
+     "param": "手牌最低攻",
      "limit": ""
     }
    ],
-   "note": "2026-11-30：转型为献祭产金卡，避免被吞噬剑客全面压制"
+   "note": "2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）；2026-12-01 献祭流改造（docs/设计-献祭流改造.md）；2026-12-01 经济调整（每场 +1G ≈ 3 点，docs/设计-全局规则.md 第 1.4 节）"
   },
   {
    "id": "u_sac_ashes",
@@ -3304,24 +3304,24 @@ window.MT.CONTENT = {
    "name": "献祭 A · 死灵术士",
    "atk": 34,
    "cost": 5,
-   "tag": "退场转化",
-   "short": "每退场 +28攻",
-   "desc": "本波每有 1 名队员退场，出手 +28 攻击。",
+   "tag": "亡者归来",
+   "short": "退场者化剑灵补砍",
+   "desc": "在场或在手时：每有队员退场，召唤 1 只剑灵补砍一刀，剑灵攻击 = 退场队员的攻击。",
    "isBridge": false,
    "unitId": "f4_shadowdancer",
    "vfx": "pfx_spawn_portal",
    "placeholder": false,
    "effects": [
     {
-     "trigger": "自身出手",
-     "cond": "wave_exhaust>0",
-     "action": "加攻",
-     "value": "wave_exhaust*28",
+     "trigger": "退场",
+     "cond": "in_hand || slot>0",
+     "action": "召灵",
+     "value": "victim_atk/max(1,atk)",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 献祭流改造（docs/设计-献祭流改造.md）"
   },
   {
    "id": "u_sac_glutton",
@@ -3334,8 +3334,8 @@ window.MT.CONTENT = {
    "atk": 36,
    "cost": 5,
    "tag": "吞噬",
-   "short": "吞左 继承35%",
-   "desc": "上阵时吞掉左侧队友，永久继承其 35% 攻击（单次上限 +30），本次伤害 ×1.5。",
+   "short": "吞左 遗言×2",
+   "desc": "上阵时吞掉左侧队友（本场退场），永久继承其 25% 攻击（单次上限 +20），被吞者的遗言触发 2 次。",
    "isBridge": false,
    "unitId": "neutral_firestarter",
    "vfx": "pfx_void_scythe",
@@ -3353,20 +3353,12 @@ window.MT.CONTENT = {
      "trigger": "上阵",
      "cond": "has_left",
      "action": "吞噬",
-     "value": "0.35",
-     "param": "30",
-     "limit": ""
-    },
-    {
-     "trigger": "自身出手",
-     "cond": "手.吞噬>0",
-     "action": "倍率",
-     "value": "1.5",
-     "param": "",
+     "value": "0.25",
+     "param": "20 遗言×2",
      "limit": ""
     }
    ],
-   "note": "2026-11-30：由 70% 无上限降为 35%（单次上限 +30）防 16 战互吞失控"
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）；2026-12-01 献祭流改造（docs/设计-献祭流改造.md）"
   },
   {
    "id": "u_sac_lich",
@@ -3379,8 +3371,8 @@ window.MT.CONTENT = {
    "atk": 44,
    "cost": 7,
    "tag": "退场/终结",
-   "short": "每退场 全队×1.25",
-   "desc": "在场或在手时，本波每有 1 名队员退场，全队伤害 ×1.25（叠乘）。",
+   "short": "每退场 全队×1.4",
+   "desc": "在场或在手时，本场每有 1 名队员退场，全队伤害 ×1.4（叠乘，最多按 4 人计）。",
    "isBridge": false,
    "unitId": "f4_blacksolus",
    "vfx": "pfx_hex_sigil",
@@ -3390,7 +3382,7 @@ window.MT.CONTENT = {
      "trigger": "任意出手",
      "cond": "wave_exhaust>0",
      "action": "倍率",
-     "value": "1.25^wave_exhaust",
+     "value": "1.4^min(4,wave_exhaust)",
      "param": "",
      "limit": ""
     },
@@ -3398,12 +3390,78 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "wave_exhaust>0",
      "action": "倍率",
-     "value": "1.25^wave_exhaust",
+     "value": "1.4^min(4,wave_exhaust)",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）；2026-12-01 献祭流改造（docs/设计-献祭流改造.md）"
+  },
+  {
+   "id": "u_sac_bomber",
+   "kind": "shop",
+   "enabled": true,
+   "theme": "summon",
+   "tier": "B",
+   "shortName": "殉爆死士",
+   "name": "献祭 B · 殉爆死士",
+   "atk": 40,
+   "cost": 4,
+   "tag": "自爆/退场",
+   "short": "×1.7 打完退场",
+   "desc": "出手伤害 ×1.7；本手结束后自身本场退场（触发遗言），下一场回到牌组。",
+   "isBridge": false,
+   "unitId": "f2_caster",
+   "vfx": "pfx_dark_explosion",
+   "placeholder": true,
+   "effects": [
+    {
+     "trigger": "自身出手",
+     "cond": "",
+     "action": "倍率",
+     "value": "1.7",
+     "param": "",
+     "limit": ""
+    },
+    {
+     "trigger": "自身出手",
+     "cond": "",
+     "action": "退场",
+     "value": "",
+     "param": "自身",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）；2026-12-01 献祭流改造（docs/设计-献祭流改造.md）；占位素材"
+  },
+  {
+   "id": "u_sac_soulcaller",
+   "kind": "shop",
+   "enabled": true,
+   "theme": "summon",
+   "tier": "A",
+   "shortName": "招魂师",
+   "name": "献祭 A · 招魂师",
+   "atk": 34,
+   "cost": 5,
+   "tag": "招魂/换牌",
+   "short": "换牌时最弱的改退场",
+   "desc": "在场或在手时：每回合第一次换牌，弃掉的牌中攻击最低的 1 张改为本场退场（触发遗言）。",
+   "isBridge": true,
+   "unitId": "f4_3rdgeneral",
+   "vfx": "pfx_spawn_portal",
+   "placeholder": true,
+   "effects": [
+    {
+     "trigger": "常驻",
+     "cond": "in_hand || slot>0",
+     "action": "修正",
+     "value": "1",
+     "param": "弃牌改退场",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-01 献祭流改造（docs/设计-献祭流改造.md）；占位素材"
   },
   {
    "id": "u_bld_berserker",
@@ -3416,8 +3474,8 @@ window.MT.CONTENT = {
    "atk": 44,
    "cost": 4,
    "tag": "燃血",
-   "short": "扣5血 +30攻",
-   "desc": "出手扣小队 5 血（至少留 1 血），本次 +30 攻击。",
+   "short": "扣5血 按损血增伤",
+   "desc": "出手扣小队 5 血（至少留 1 血）；小队每损失 1% 血量，本次伤害 +3%。",
    "isBridge": false,
    "unitId": "neutral_luxignis",
    "vfx": "pfx_blood_cleave",
@@ -3433,14 +3491,14 @@ window.MT.CONTENT = {
     },
     {
      "trigger": "自身出手",
-     "cond": "",
-     "action": "加攻",
-     "value": "30",
+     "cond": "lost_pct>0",
+     "action": "倍率",
+     "value": "1+lost_pct*0.03",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）；2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "u_bld_medic",
@@ -3490,8 +3548,8 @@ window.MT.CONTENT = {
    "atk": 38,
    "cost": 4,
    "tag": "残血",
-   "short": "残血 ×1.6",
-   "desc": "小队血量 ≤50% 时，本次伤害 ×1.6。",
+   "short": "残血 ×1.8",
+   "desc": "小队血量 ≤70% 时，本次伤害 ×1.8。",
    "isBridge": false,
    "unitId": "neutral_mechaz0rhelm",
    "vfx": "pfx_blood_claws",
@@ -3499,14 +3557,14 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "自身出手",
-     "cond": "hp_pct<=0.5",
+     "cond": "hp_pct<=0.7",
      "action": "倍率",
-     "value": "1.6",
+     "value": "1.8",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）"
   },
   {
    "id": "u_bld_painbound",
@@ -3519,8 +3577,8 @@ window.MT.CONTENT = {
    "atk": 36,
    "cost": 5,
    "tag": "燃血/养成",
-   "short": "掉血永久 +5攻",
-   "desc": "在场或在手时，小队每次掉血（含自扣与挨打），自身永久 +5 攻击。",
+   "short": "掉血永久 +12攻",
+   "desc": "在场或在手时，小队每次掉血（含自扣与挨打），自身永久 +12 攻击。",
    "isBridge": false,
    "unitId": "f4_siren",
    "vfx": "pfx_blood_smite",
@@ -3530,12 +3588,12 @@ window.MT.CONTENT = {
      "trigger": "掉血",
      "cond": "in_hand || slot>0",
      "action": "成长",
-     "value": "5",
+     "value": "12",
      "param": "自身",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）"
   },
   {
    "id": "u_bld_pact",
@@ -3548,8 +3606,8 @@ window.MT.CONTENT = {
    "atk": 32,
    "cost": 5,
    "tag": "燃血/辅助",
-   "short": "扣6血 右侧×1.7",
-   "desc": "出手扣小队 6 血；紧邻右侧的队友本次伤害 ×1.7。",
+   "short": "扣6血 右侧×2.0",
+   "desc": "出手扣小队 6 血；紧邻右侧的队友本次伤害 ×2.0。",
    "isBridge": false,
    "unitId": "f2_lanternfox",
    "vfx": "pfx_blood_drain",
@@ -3567,12 +3625,12 @@ window.MT.CONTENT = {
      "trigger": "任意出手",
      "cond": "slot>0 && striker==slot+1 && main",
      "action": "倍率",
-     "value": "1.7",
+     "value": "2",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）"
   },
   {
    "id": "u_bld_count",
@@ -3586,7 +3644,7 @@ window.MT.CONTENT = {
    "cost": 5,
    "tag": "吸血/残血",
    "short": "吸血 残血×2.0",
-   "desc": "血量 ≤60% 时本次伤害 ×2.0；命中后回复 8 + 本次伤害 3% 的血（最多 18）。",
+   "desc": "血量 ≤70% 时本次伤害 ×2.0；命中后回复 8 + 本次伤害 3% 的血（最多 18）。",
    "isBridge": false,
    "unitId": "neutral_hollowgrovekeeper",
    "vfx": "pfx_blood_drain",
@@ -3594,7 +3652,7 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "自身出手",
-     "cond": "hp_pct<=0.6",
+     "cond": "hp_pct<=0.7",
      "action": "倍率",
      "value": "2",
      "param": "",
@@ -3609,7 +3667,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）"
   },
   {
    "id": "u_bld_martyr",
@@ -3667,8 +3725,8 @@ window.MT.CONTENT = {
    "atk": 36,
    "cost": 4,
    "tag": "抛币",
-   "short": "抛币 +3G/+25攻",
-   "desc": "出手抛硬币：正面 +3G，反面本次 +25 攻击。",
+   "short": "抛币 +2G/+25攻",
+   "desc": "出手抛硬币：正面 +2G（每场 1 次），反面本次 +25 攻击。",
    "isBridge": false,
    "unitId": "neutral_mechaz0rsword",
    "vfx": "pfx_coin_drop",
@@ -3686,9 +3744,9 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "win",
      "action": "金币",
-     "value": "3",
+     "value": "2",
      "param": "",
-     "limit": ""
+     "limit": "每波1"
     },
     {
      "trigger": "自身出手",
@@ -3699,7 +3757,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 经济调整（每场 +1G ≈ 3 点，docs/设计-全局规则.md 第 1.4 节）"
   },
   {
    "id": "u_dic_luckycat",
@@ -3712,8 +3770,8 @@ window.MT.CONTENT = {
    "atk": 22,
    "cost": 4,
    "tag": "抛币/留手",
-   "short": "留手抛币 +3G",
-   "desc": "留在手牌时，每回合结束抛硬币，正面 +3G。",
+   "short": "留手抛币 正面+1G",
+   "desc": "留在手牌时，回合结束抛一次硬币，正面 +1G（每场 1 次判定）。",
    "isBridge": false,
    "unitId": "neutral_mechaz0rwing",
    "vfx": "pfx_coin_drop",
@@ -3725,18 +3783,18 @@ window.MT.CONTENT = {
      "action": "抛币",
      "value": "",
      "param": "",
-     "limit": ""
+     "limit": "每波1"
     },
     {
      "trigger": "手末",
      "cond": "in_hand && win",
      "action": "金币",
-     "value": "3",
+     "value": "1",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 经济调整（每场 +1G ≈ 3 点，docs/设计-全局规则.md 第 1.4 节）；实测 +2G 版 2.2 点（预算 1），降为 +1G"
   },
   {
    "id": "u_dic_roulette",
@@ -3895,6 +3953,43 @@ window.MT.CONTENT = {
    "note": ""
   },
   {
+   "id": "u_dic_rebound",
+   "kind": "shop",
+   "enabled": true,
+   "theme": "dice",
+   "tier": "A",
+   "shortName": "否极泰来",
+   "name": "奇运 A · 否极泰来",
+   "atk": 38,
+   "cost": 5,
+   "tag": "厄运",
+   "short": "每层厄运 ×1.6 后清空",
+   "desc": "出手时按当前厄运层数加倍率：每层 ×1.6，然后清空厄运。",
+   "isBridge": false,
+   "unitId": "f1_spellbladeadept",
+   "vfx": "pfx_star_fall",
+   "placeholder": true,
+   "effects": [
+    {
+     "trigger": "自身出手",
+     "cond": "bad_luck>0",
+     "action": "倍率",
+     "value": "1.6^bad_luck",
+     "param": "",
+     "limit": ""
+    },
+    {
+     "trigger": "自身出手",
+     "cond": "bad_luck>0",
+     "action": "清厄运",
+     "value": "",
+     "param": "",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）；占位素材"
+  },
+  {
    "id": "u_dic_wheel",
    "kind": "shop",
    "enabled": true,
@@ -3905,8 +4000,8 @@ window.MT.CONTENT = {
    "atk": 44,
    "cost": 7,
    "tag": "奇运/终结",
-   "short": "正面率+15% 正面加攻",
-   "desc": "在场或在手时，幸运正面率 +15%；每次正面本回合全队 +15 攻击。",
+   "short": "保底更快 正面加攻",
+   "desc": "在场或在手时，厄运满 2 层就必中（原 3 层）；每次正面本回合全队 +40 攻击。",
    "isBridge": false,
    "unitId": "neutral_chaoselemental",
    "vfx": "pfx_royal_crit",
@@ -3916,15 +4011,15 @@ window.MT.CONTENT = {
      "trigger": "常驻",
      "cond": "in_hand || slot>0",
      "action": "修正",
-     "value": "0.15",
-     "param": "幸运概率",
+     "value": "-1",
+     "param": "厄运阈值",
      "limit": ""
     },
     {
      "trigger": "奇运",
      "cond": "win && (in_hand || slot>0)",
      "action": "计数",
-     "value": "15",
+     "value": "40",
      "param": "回合.命运",
      "limit": ""
     },
@@ -3945,7 +4040,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）；2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   }
  ],
  "relics": [
@@ -4010,8 +4105,8 @@ window.MT.CONTENT = {
    "name": "通用 S · 重触发成长",
    "cost": 6,
    "cat": "scale",
-   "short": "再动+0.08×",
-   "desc": "每次触发【再动/补刀】，全队永久 +0.08× 伤害倍率（上限 +2.0×）。",
+   "short": "再动+0.06×",
+   "desc": "每次触发【再动/补刀】，全队永久 +0.06× 伤害倍率（上限 +1.2×）。",
    "status": "当前 ×{1+min(2,倍)}",
    "init": {},
    "isBridge": false,
@@ -4022,7 +4117,7 @@ window.MT.CONTENT = {
      "trigger": "再动",
      "cond": "",
      "action": "计数",
-     "value": "0.08",
+     "value": "0.06",
      "param": "倍",
      "limit": ""
     },
@@ -4030,12 +4125,12 @@ window.MT.CONTENT = {
      "trigger": "任意出手",
      "cond": "倍>0",
      "action": "倍率",
-     "value": "1+min(2,倍)",
+     "value": "1+min(1.2,倍)",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "原：无上限"
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）；原：无上限"
   },
   {
    "id": "r_wave_scale",
@@ -4046,11 +4141,11 @@ window.MT.CONTENT = {
    "name": "通用 A · 每波增倍",
    "cost": 5,
    "cat": "scale",
-   "short": "每波+0.25×",
-   "desc": "每通过 1 波，全队伤害倍率永久 +0.25×（初始 ×1.25）。",
+   "short": "每首领+0.12×",
+   "desc": "每击败 1 名首领，全队伤害倍率永久 +0.12×（初始 ×1.12）。",
    "status": "当前 ×{1+倍}",
    "init": {
-    "倍": 0.25
+    "倍": 0.12
    },
    "isBridge": false,
    "icon": "icon-869de204d8fbc7464e607644",
@@ -4058,9 +4153,9 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "过波",
-     "cond": "",
+     "cond": "!is_outpost",
      "action": "计数",
-     "value": "0.25",
+     "value": "0.12",
      "param": "倍",
      "limit": ""
     },
@@ -4073,7 +4168,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "r_first_encore",
@@ -4232,8 +4327,8 @@ window.MT.CONTENT = {
    "name": "通用 A · 空位赏金",
    "cost": 5,
    "cat": "econ",
-   "short": "空位+2G×1.35",
-   "desc": "本手每空 1 个出战位，全队伤害 ×1.35；主循环行动完后每空 1 位获得 +2G。",
+   "short": "空位×1.35 赏金",
+   "desc": "本手每空 1 个出战位，全队伤害 ×1.35；每场第一次派不满 3 人时，每个空位 +1G。",
    "status": "",
    "init": {},
    "isBridge": false,
@@ -4252,12 +4347,12 @@ window.MT.CONTENT = {
      "trigger": "主循环后",
      "cond": "empty>0",
      "action": "金币",
-     "value": "empty*2",
+     "value": "empty",
      "param": "",
-     "limit": ""
+     "limit": "每波1"
     }
    ],
-   "note": ""
+   "note": "2026-12-01 经济调整（每场 +1G ≈ 3 点，docs/设计-全局规则.md 第 1.4 节）"
   },
   {
    "id": "r_combo_mult",
@@ -4268,8 +4363,8 @@ window.MT.CONTENT = {
    "name": "通用 A · 连星",
    "cost": 5,
    "cat": "mult",
-   "short": "5段起递增",
-   "desc": "本手第 5 次出手起，每次伤害额外 +20%，逐段递增（第 5 段 ×1.2，第 8 段 ×1.8）。",
+   "short": "4段起递增",
+   "desc": "本手第 4 次出手起，每次伤害额外 +20%，逐段递增（第 4 段 ×1.2，第 7 段 ×1.8）。",
    "status": "",
    "init": {},
    "isBridge": false,
@@ -4278,14 +4373,14 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "任意出手",
-     "cond": "hit>=5",
+     "cond": "hit>=4",
      "action": "倍率",
-     "value": "1+(hit-4)*0.2",
+     "value": "1+(hit-3)*0.2",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "原：5段后固定×2.0"
+   "note": "2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）；原：5段后固定×2.0"
   },
   {
    "id": "r_vuln_mult",
@@ -4296,8 +4391,8 @@ window.MT.CONTENT = {
    "name": "通用 A · 易伤×1.6",
    "cost": 5,
    "cat": "mult",
-   "short": "易伤/眩晕×1.6",
-   "desc": "Boss 处于【易伤】或【眩晕】时，全队伤害 ×1.6。",
+   "short": "易伤/眩晕×1.5",
+   "desc": "Boss 处于【易伤】或【眩晕】时，全队伤害 ×1.5。",
    "status": "",
    "init": {},
    "isBridge": false,
@@ -4308,12 +4403,12 @@ window.MT.CONTENT = {
      "trigger": "任意出手",
      "cond": "vuln || stunned",
      "action": "倍率",
-     "value": "1.6",
+     "value": "1.5",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "原 ×1.8；易伤本身已 ×1.4"
+   "note": "2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）；原 ×1.8；易伤本身已 ×1.4；2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "r_finisher_mask",
@@ -4325,7 +4420,7 @@ window.MT.CONTENT = {
    "cost": 6,
    "cat": "mult",
    "short": "3号按连击增伤",
-   "desc": "3 号位出手时，本手每已出手 1 次，伤害 +20%。",
+   "desc": "3 号位出手时，本手每已出手 1 次，伤害 +40%。",
    "status": "",
    "init": {},
    "isBridge": false,
@@ -4336,12 +4431,12 @@ window.MT.CONTENT = {
      "trigger": "任意出手",
      "cond": "striker==3",
      "action": "倍率",
-     "value": "1+(hit-1)*0.2",
+     "value": "1+(hit-1)*0.4",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "原：3号位固定×2.2，与位置升级重叠且无脑"
+   "note": "原：3号位固定×2.2，与位置升级重叠且无脑；2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "r_disc_extra",
@@ -4352,8 +4447,8 @@ window.MT.CONTENT = {
    "name": "换牌 B · 换牌+2次",
    "cost": 4,
    "cat": "rule",
-   "short": "换牌+2次",
-   "desc": "每波换牌次数上限 +2。",
+   "short": "换牌+1次",
+   "desc": "每波换牌次数上限 +1。",
    "status": "",
    "init": {},
    "isBridge": false,
@@ -4364,12 +4459,12 @@ window.MT.CONTENT = {
      "trigger": "常驻",
      "cond": "",
      "action": "修正",
-     "value": "2",
+     "value": "1",
      "param": "换牌次数",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "r_disc_scale",
@@ -4380,8 +4475,8 @@ window.MT.CONTENT = {
    "name": "换牌 A · 弃牌加攻",
    "cost": 5,
    "cat": "scale",
-   "short": "每弃+3攻",
-   "desc": "换牌每弃掉 1 张牌，全队出手与飞刀整局永久 +3 攻击。",
+   "short": "每弃+2攻",
+   "desc": "换牌每弃掉 1 张牌，全队出手与飞刀整局永久 +2 攻击。",
    "status": "当前 +{攻} 攻",
    "init": {},
    "isBridge": false,
@@ -4392,7 +4487,7 @@ window.MT.CONTENT = {
      "trigger": "换牌",
      "cond": "",
      "action": "计数",
-     "value": "3",
+     "value": "2",
      "param": "攻",
      "limit": ""
     },
@@ -4405,7 +4500,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）；2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "r_disc_vuln",
@@ -4488,8 +4583,8 @@ window.MT.CONTENT = {
    "name": "换牌 S · 换牌节拍",
    "cost": 6,
    "cat": "mult",
-   "short": "每弃1张+20%",
-   "desc": "本回合每弃掉 1 张牌，全队伤害 +20%（最多 +100%）。",
+   "short": "每弃1张+25%",
+   "desc": "本回合每弃掉 1 张牌，全队伤害 +25%（最多 +125%）。",
    "status": "",
    "init": {},
    "isBridge": false,
@@ -4500,12 +4595,12 @@ window.MT.CONTENT = {
      "trigger": "任意出手",
      "cond": "round_discards>0",
      "action": "倍率",
-     "value": "1+min(1,round_discards*0.2)",
+     "value": "1+min(1.25,round_discards*0.25)",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "原：换过牌就×1.85"
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；原：换过牌就×1.85"
   },
   {
    "id": "r_shd_keep",
@@ -4544,8 +4639,8 @@ window.MT.CONTENT = {
    "name": "盾反 SSS · 荆棘盾击",
    "cost": 7,
    "cat": "rule",
-   "short": "盾击",
-   "desc": "回合初无盾则 +12 护盾；有盾时，每次出手或换牌追加等于当前护盾值的伤害。",
+   "short": "全队加攻=护盾×0.5",
+   "desc": "回合初无盾则 +12 护盾；有盾时，全队每次出手 + 当前护盾 50% 的攻击（会被倍率放大）。",
    "status": "",
    "init": {},
    "isBridge": true,
@@ -4561,23 +4656,15 @@ window.MT.CONTENT = {
      "limit": ""
     },
     {
-     "trigger": "任意命中",
-     "cond": "shield>0 && !knife",
-     "action": "伤害",
-     "value": "shield",
-     "param": "",
-     "limit": ""
-    },
-    {
-     "trigger": "换牌动作",
+     "trigger": "任意出手",
      "cond": "shield>0",
-     "action": "伤害",
-     "value": "shield",
+     "action": "加攻",
+     "value": "floor(shield*0.5)",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "r_shd_scale",
@@ -4588,8 +4675,8 @@ window.MT.CONTENT = {
    "name": "盾反 B · 获盾加攻",
    "cost": 4,
    "cat": "scale",
-   "short": "获盾+2攻",
-   "desc": "战斗中每次获得护盾，全队出手整局永久 +2 攻击。",
+   "short": "每2次获盾+1攻",
+   "desc": "战斗中每获得 2 次护盾，全队出手整局永久 +1 攻击。",
    "status": "当前 +{攻} 攻",
    "init": {},
    "isBridge": false,
@@ -4600,20 +4687,20 @@ window.MT.CONTENT = {
      "trigger": "获得护盾",
      "cond": "",
      "action": "计数",
-     "value": "2",
+     "value": "0.5",
      "param": "攻",
      "limit": ""
     },
     {
      "trigger": "任意出手",
-     "cond": "攻>0",
+     "cond": "攻>=1",
      "action": "加攻",
-     "value": "攻",
+     "value": "floor(攻)",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）"
   },
   {
    "id": "r_shd_revenge",
@@ -4624,8 +4711,8 @@ window.MT.CONTENT = {
    "name": "盾反 S · 受击×4反震",
    "cost": 6,
    "cat": "rule",
-   "short": "受击×4反震",
-   "desc": "Boss 攻击我方时，将本次总伤害（含护盾抵挡）×4 反弹给 Boss。",
+   "short": "完全挡下 4%真伤",
+   "desc": "护盾完全挡下 Boss 攻击时，对 Boss 造成其最大血量 4% 的真伤。",
    "status": "",
    "init": {},
    "isBridge": false,
@@ -4634,14 +4721,14 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "受击",
-     "cond": "hp>0",
+     "cond": "dmg>0 && lost<=0 && blocked>0",
      "action": "伤害",
-     "value": "dmg*4",
-     "param": "不破招",
+     "value": "boss_max_hp*0.04",
+     "param": "真伤 不破招",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "r_shd_mult",
@@ -4680,8 +4767,8 @@ window.MT.CONTENT = {
    "name": "剧毒 SSS · 毒伤炼金",
    "cost": 7,
    "cat": "econ",
-   "short": "毒产金养牌",
-   "desc": "回合末剧毒每扣 80 血，+1G 且手牌永久 +5 攻（单次最多 +40 攻）。",
+   "short": "毒伤 1% 化全队攻",
+   "desc": "每次回合末剧毒结算，全队永久 + 毒伤的 1% 攻击（每场最多 +60）。",
    "status": "",
    "init": {},
    "requiresSource": "poison",
@@ -4691,22 +4778,30 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "毒结算",
-     "cond": "tick>=80",
-     "action": "金币",
-     "value": "floor(tick/80)",
-     "param": "",
+     "cond": "波.炼金<60",
+     "action": "设定",
+     "value": "min(60-波.炼金,max(1,floor(tick*0.01)))",
+     "param": "手.炼",
      "limit": ""
     },
     {
      "trigger": "毒结算",
-     "cond": "tick>=80",
+     "cond": "手.炼>0",
      "action": "成长",
-     "value": "min(40,floor(tick/80)*5)",
-     "param": "手牌",
+     "value": "手.炼",
+     "param": "全队",
+     "limit": ""
+    },
+    {
+     "trigger": "毒结算",
+     "cond": "手.炼>0",
+     "action": "计数",
+     "value": "手.炼",
+     "param": "波.炼金",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "r_poi_keep",
@@ -4812,8 +4907,8 @@ window.MT.CONTENT = {
    "name": "剧毒 S · 蚀心",
    "cost": 6,
    "cat": "mult",
-   "short": "每10毒+15%",
-   "desc": "Boss 每有 10 层剧毒，全队直伤与毒伤 +15%（最多 +90%）。",
+   "short": "每10毒+20%",
+   "desc": "Boss 每有 10 层剧毒，全队直伤与毒伤 +20%（最多 +90%）。",
    "status": "",
    "init": {},
    "requiresSource": "poison",
@@ -4825,7 +4920,7 @@ window.MT.CONTENT = {
      "trigger": "任意出手",
      "cond": "poison>=10",
      "action": "倍率",
-     "value": "1+min(0.9,floor(poison/10)*0.15)",
+     "value": "1+min(0.9,floor(poison/10)*0.2)",
      "param": "",
      "limit": ""
     },
@@ -4833,12 +4928,12 @@ window.MT.CONTENT = {
      "trigger": "常驻",
      "cond": "poison>=10",
      "action": "修正",
-     "value": "1+min(0.9,floor(poison/10)*0.15)",
+     "value": "1+min(0.9,floor(poison/10)*0.2)",
      "param": "毒伤倍率",
      "limit": ""
     }
    ],
-   "note": "原：≥15毒×1.9"
+   "note": "2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）；原：≥15毒×1.9"
   },
   {
    "id": "r_frz_scale",
@@ -4881,13 +4976,13 @@ window.MT.CONTENT = {
    "id": "r_frz_keep",
    "enabled": true,
    "theme": "frost",
-   "tier": "A",
+   "tier": "B",
    "shortName": "冰霜永驻",
-   "name": "极寒 A · 冰霜永驻",
-   "cost": 5,
+   "name": "极寒 B · 冰霜永驻",
+   "cost": 4,
    "cat": "rule",
    "short": "冰霜不衰减",
-   "desc": "回合末 Boss 的【冰霜】不再衰减，100% 保留到下回合。",
+   "desc": "回合末 Boss 的【冰霜】不再衰减，100% 保留到下回合（碎冰时仍清零）。",
    "status": "",
    "init": {},
    "requiresSource": "frost",
@@ -4904,7 +4999,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）"
   },
   {
    "id": "r_frz_retrig",
@@ -4915,8 +5010,8 @@ window.MT.CONTENT = {
    "name": "极寒 S · 寒气共振",
    "cost": 6,
    "cat": "rule",
-   "short": "再动叠冰",
-   "desc": "Boss 有 ≥6 层冰霜时，每次再动/补刀额外 +2 冰霜且伤害 ×1.35。",
+   "short": "≥3冰 再动叠冰×1.7",
+   "desc": "Boss 有 ≥3 层冰霜时，每次再动/补刀额外 +2 冰霜且伤害 ×1.7。",
    "status": "",
    "init": {},
    "requiresSource": "frost",
@@ -4926,22 +5021,22 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "任意出手",
-     "cond": "retrig && frost>=6",
+     "cond": "retrig && frost>=3",
      "action": "倍率",
-     "value": "1.35",
+     "value": "1.7",
      "param": "",
      "limit": ""
     },
     {
      "trigger": "任意命中",
-     "cond": "retrig && frost>=6",
+     "cond": "retrig && frost>=3",
      "action": "叠冰",
      "value": "2",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）"
   },
   {
    "id": "r_frz_mult",
@@ -4952,8 +5047,8 @@ window.MT.CONTENT = {
    "name": "极寒 S · 碎冰共振",
    "cost": 6,
    "cat": "mult",
-   "short": "每层冰+8%",
-   "desc": "Boss 每层冰霜使全队伤害 +8%；冻结时再 ×1.25。",
+   "short": "每层冰+10%",
+   "desc": "Boss 每层冰霜使全队伤害 +10%；冻结时再 ×1.25。",
    "status": "",
    "init": {},
    "requiresSource": "frost",
@@ -4965,7 +5060,7 @@ window.MT.CONTENT = {
      "trigger": "任意出手",
      "cond": "frost>0",
      "action": "倍率",
-     "value": "1+frost*0.08",
+     "value": "1+frost*0.1",
      "param": "",
      "limit": ""
     },
@@ -4978,7 +5073,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "原：≥8冰或冻结×2.0"
+   "note": "2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）；原：≥8冰或冻结×2.0"
   },
   {
    "id": "r_frz_nova",
@@ -4989,8 +5084,8 @@ window.MT.CONTENT = {
    "name": "极寒 SSS · 极冬新星",
    "cost": 7,
    "cat": "rule",
-   "short": "冻结12%真伤",
-   "desc": "Boss 叠满 10 层冻结时，立刻造成其最大血量 12% 的真伤（每波限 1 次）。",
+   "short": "每次冻结20%真伤",
+   "desc": "Boss 每次被冻结时，立刻造成其最大血量 20% 的真伤。",
    "status": "",
    "init": {},
    "requiresSource": "frost",
@@ -5002,12 +5097,12 @@ window.MT.CONTENT = {
      "trigger": "冻结",
      "cond": "",
      "action": "伤害",
-     "value": "boss_max_hp*0.12",
+     "value": "boss_max_hp*0.2",
      "param": "真伤",
-     "limit": "每波1"
+     "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）；2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "r_hnd_scale",
@@ -5018,8 +5113,8 @@ window.MT.CONTENT = {
    "name": "留手 B · 留手成长",
    "cost": 4,
    "cat": "scale",
-   "short": "每留+2攻",
-   "desc": "回合结束时，每剩 1 张手牌，全队出手整局永久 +2 攻击（每回合最多 +6）。",
+   "short": "每多留2张+1攻",
+   "desc": "回合结束时，每剩 2 张手牌（第 1 张不算），全队出手整局永久 +1 攻击。",
    "status": "当前 +{攻} 攻",
    "init": {},
    "isBridge": false,
@@ -5028,22 +5123,22 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "手末",
-     "cond": "hand>0",
+     "cond": "hand>1",
      "action": "计数",
-     "value": "min(6,hand*2)",
+     "value": "(hand-1)*0.5",
      "param": "攻",
      "limit": ""
     },
     {
      "trigger": "任意出手",
-     "cond": "攻>0",
+     "cond": "攻>=1",
      "action": "加攻",
-     "value": "攻",
+     "value": "floor(攻)",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）；2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "r_hnd_steel",
@@ -5054,8 +5149,8 @@ window.MT.CONTENT = {
    "name": "留手 A · 全员钢牌",
    "cost": 5,
    "cat": "mult",
-   "short": "每留+15%伤",
-   "desc": "本手每留 1 张未出战手牌，全队伤害 +15%。",
+   "short": "每空位 ×1.45",
+   "desc": "本手每空 1 个出战位，全队伤害 ×1.45（叠乘）。",
    "status": "",
    "init": {},
    "isBridge": false,
@@ -5064,14 +5159,14 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "任意出手",
-     "cond": "hand>0",
+     "cond": "empty>0",
      "action": "倍率",
-     "value": "1+hand*0.15",
+     "value": "1.45^empty",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）；2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "r_hnd_bridge",
@@ -5082,8 +5177,8 @@ window.MT.CONTENT = {
    "name": "留手 S · 手牌共享",
    "cost": 6,
    "cat": "rule",
-   "short": "最左攻→1号",
-   "desc": "未出战手牌最左侧队员的 50% 攻击，叠加到 1 号位每次出手上。",
+   "short": "手牌最强攻→1号",
+   "desc": "未出战手牌中攻击最高的队员，其 80% 攻击叠加到 1 号位每次出手上。",
    "status": "",
    "init": {},
    "isBridge": true,
@@ -5092,14 +5187,14 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "任意出手",
-     "cond": "striker==1 && hand1_atk>0",
+     "cond": "striker==1 && hand_max_atk>0",
      "action": "加攻",
-     "value": "round(hand1_atk*0.5)",
+     "value": "round(hand_max_atk*0.8)",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）；2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "r_hnd_grow",
@@ -5138,8 +5233,8 @@ window.MT.CONTENT = {
    "name": "留手 SSS · 满手×2.4",
    "cost": 7,
    "cat": "mult",
-   "short": "留≥4张×2.4",
-   "desc": "本手留有 ≥4 张手牌（仅派 1~2 人）时，全队伤害 ×2.4。",
+   "short": "空位时 ×2.4",
+   "desc": "本手至少空 1 个出战位（派 1~2 人）时，全队伤害 ×2.4。",
    "status": "",
    "init": {},
    "isBridge": false,
@@ -5148,14 +5243,14 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "任意出手",
-     "cond": "hand>=4",
+     "cond": "empty>=1",
      "action": "倍率",
      "value": "2.4",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "r_sac_scale",
@@ -5166,8 +5261,8 @@ window.MT.CONTENT = {
    "name": "献祭 B · 祭品加攻",
    "cost": 4,
    "cat": "scale",
-   "short": "每祭+8攻",
-   "desc": "每有 1 名队员被吞噬或退场，全队出手整局永久 +8 攻击。",
+   "short": "每祭+5攻",
+   "desc": "每有 1 名队员退场，全队出手整局永久 +5 攻击。",
    "status": "当前 +{攻} 攻",
    "init": {},
    "isBridge": false,
@@ -5178,7 +5273,7 @@ window.MT.CONTENT = {
      "trigger": "退场",
      "cond": "",
      "action": "计数",
-     "value": "8",
+     "value": "5",
      "param": "攻",
      "limit": ""
     },
@@ -5191,7 +5286,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "r_sac_gold",
@@ -5202,8 +5297,8 @@ window.MT.CONTENT = {
    "name": "献祭 A · 血契产金",
    "cost": 5,
    "cat": "econ",
-   "short": "退场+4G+20盾",
-   "desc": "每有队员被吞噬或退场，立刻 +4G 且 +20 护盾。",
+   "short": "退场+1G+20盾",
+   "desc": "每有队员退场 +20 护盾，并 +1G（每场最多 2 次）。",
    "status": "",
    "init": {},
    "isBridge": false,
@@ -5214,9 +5309,9 @@ window.MT.CONTENT = {
      "trigger": "退场",
      "cond": "",
      "action": "金币",
-     "value": "4",
+     "value": "1",
      "param": "",
-     "limit": ""
+     "limit": "每波2"
     },
     {
      "trigger": "退场",
@@ -5227,35 +5322,35 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 献祭流改造（docs/设计-献祭流改造.md）；2026-12-01 经济调整（每场 +1G ≈ 3 点，docs/设计-全局规则.md 第 1.4 节）"
   },
   {
    "id": "r_sac_bridge",
    "enabled": true,
    "theme": "summon",
    "tier": "S",
-   "shortName": "替身秘偶",
-   "name": "献祭 S · 替身秘偶",
+   "shortName": "亡者之门",
+   "name": "献祭 S · 亡者之门",
    "cost": 6,
    "cat": "rule",
-   "short": "首退不消失",
-   "desc": "每波首个被吞噬或玻璃刃退场的队员，触发遗言后回到弃牌堆。",
+   "short": "回合初献祭牌堆最弱",
+   "desc": "每回合开始，抽牌堆中攻击最低的 1 名队员本场退场（触发遗言）。可用队员不足 4 名时不触发。",
    "status": "",
    "init": {},
-   "isBridge": true,
+   "isBridge": false,
    "icon": "icon-f4767c4065ec5a27484f02e6",
    "vfx": "fx_f2_teleportsmoke",
    "effects": [
     {
-     "trigger": "退场",
+     "trigger": "回合开始",
      "cond": "",
-     "action": "免退场",
+     "action": "献祭",
      "value": "",
-     "param": "",
-     "limit": "每波1"
+     "param": "牌堆最低攻",
+     "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 献祭流改造（docs/设计-献祭流改造.md）；原「替身秘偶」，id 保留以兼容存档"
   },
   {
    "id": "r_sac_mult",
@@ -5330,8 +5425,8 @@ window.MT.CONTENT = {
    "name": "燃血 B · 痛觉成长",
    "cost": 4,
    "cat": "scale",
-   "short": "掉血+8攻",
-   "desc": "战斗中每次掉血（含自扣与挨打），全队出手永久 +8 攻击。",
+   "short": "掉血+4攻",
+   "desc": "战斗中每次掉血（含自扣与挨打），全队出手永久 +4 攻击。",
    "status": "当前 +{攻} 攻",
    "init": {},
    "isBridge": false,
@@ -5342,7 +5437,7 @@ window.MT.CONTENT = {
      "trigger": "掉血",
      "cond": "",
      "action": "计数",
-     "value": "8",
+     "value": "4",
      "param": "攻",
      "limit": ""
     },
@@ -5355,7 +5450,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "r_bld_heal",
@@ -5366,8 +5461,8 @@ window.MT.CONTENT = {
    "name": "燃血 A · 血瓶续命",
    "cost": 5,
    "cat": "econ",
-   "short": "4段回6血",
-   "desc": "每第 4 次出手回复 6 血；血量 ≤50% 过波额外 +4G。",
+   "short": "续命 首领残血+3G",
+   "desc": "每第 3 次出手回血 10；打赢首领战时若血量 ≤50%，+3G。",
    "status": "",
    "init": {},
    "isBridge": false,
@@ -5376,22 +5471,22 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "任意出手",
-     "cond": "hit%4==0",
+     "cond": "hit%3==0",
      "action": "回血",
-     "value": "6",
+     "value": "10",
      "param": "",
      "limit": ""
     },
     {
      "trigger": "过波",
-     "cond": "hp_pct<=0.5",
+     "cond": "hp_pct<=0.5 && !is_outpost",
      "action": "金币",
-     "value": "4",
+     "value": "3",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）；2026-12-01 经济调整（每场 +1G ≈ 3 点，docs/设计-全局规则.md 第 1.4 节）"
   },
   {
    "id": "r_bld_bridge",
@@ -5402,8 +5497,8 @@ window.MT.CONTENT = {
    "name": "燃血 S · 血怒重击",
    "cost": 6,
    "cat": "retrig",
-   "short": "残血1号再动×1.35",
-   "desc": "小队血量 ≤60% 时，1 号位每手额外再出手 1 次，且 1 号位伤害 ×1.35。",
+   "short": "残血1号再动×1.5",
+   "desc": "小队血量 ≤70% 时，1 号位每手额外再出手 1 次，且 1 号位伤害 ×1.5。",
    "status": "",
    "init": {},
    "isBridge": true,
@@ -5412,7 +5507,7 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "出手次数",
-     "cond": "act_slot==1 && hp_pct<=0.6",
+     "cond": "act_slot==1 && hp_pct<=0.7",
      "action": "额外出手",
      "value": "1",
      "param": "",
@@ -5420,14 +5515,14 @@ window.MT.CONTENT = {
     },
     {
      "trigger": "任意出手",
-     "cond": "striker==1 && hp_pct<=0.6",
+     "cond": "striker==1 && hp_pct<=0.7",
      "action": "倍率",
-     "value": "1.35",
+     "value": "1.5",
      "param": "",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；2026-12-02 平衡第一批（docs/设计-平衡第一批-2026-12-02.md）"
   },
   {
    "id": "r_bld_mult",
@@ -5438,8 +5533,8 @@ window.MT.CONTENT = {
    "name": "燃血 S · 背水",
    "cost": 6,
    "cat": "mult",
-   "short": "每损10%血+15%",
-   "desc": "小队每损失 10% 血量，全队伤害 +15%（剩 10% 血时 ×2.35）。",
+   "short": "每损10%血+18%",
+   "desc": "小队每损失 10% 血量，全队伤害 +18%（剩 10% 血时 ×2.62）。",
    "status": "",
    "init": {},
    "isBridge": false,
@@ -5450,12 +5545,12 @@ window.MT.CONTENT = {
      "trigger": "任意出手",
      "cond": "lost_pct>=10",
      "action": "倍率",
-     "value": "1+floor(lost_pct/10)*0.15",
+     "value": "1+floor(lost_pct/10)*0.18",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "原：≤50%血×2.3"
+   "note": "2026-12-02 平衡第二批（docs/设计-平衡第二批-2026-12-02.md）；原：≤50%血×2.3"
   },
   {
    "id": "r_bld_immortal",
@@ -5510,8 +5605,8 @@ window.MT.CONTENT = {
    "name": "奇运 B · 幸运四叶骰",
    "cost": 4,
    "cat": "rule",
-   "short": "抛币75%·双骰取高",
-   "desc": "抛币正面概率提升至 75%；掷骰改为掷两次取较高点数。",
+   "short": "开局厄运+2",
+   "desc": "每场开局厄运 +2，第一个必中来得更早。",
    "status": "",
    "init": {},
    "isBridge": false,
@@ -5522,12 +5617,12 @@ window.MT.CONTENT = {
      "trigger": "常驻",
      "cond": "",
      "action": "修正",
-     "value": "0.25",
-     "param": "幸运概率",
+     "value": "2",
+     "param": "开局厄运",
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "r_dic_scale",
@@ -5574,8 +5669,8 @@ window.MT.CONTENT = {
    "name": "奇运 S · 幸运连弹",
    "cost": 6,
    "cat": "econ",
-   "short": "正面+2G养牌",
-   "desc": "抛币/掷骰判定为正面/高点时，+2G 并随机让 1 张手牌永久 +15 攻击。",
+   "short": "正面 +1G 养牌",
+   "desc": "每次幸运正面：随机手牌永久 +15 攻击；并 +1G（每场最多 2 次）。",
    "status": "",
    "init": {},
    "isBridge": true,
@@ -5586,9 +5681,9 @@ window.MT.CONTENT = {
      "trigger": "奇运",
      "cond": "win",
      "action": "金币",
-     "value": "2",
+     "value": "1",
      "param": "",
-     "limit": ""
+     "limit": "每波2"
     },
     {
      "trigger": "奇运",
@@ -5599,7 +5694,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 经济调整（每场 +1G ≈ 3 点，docs/设计-全局规则.md 第 1.4 节）"
   },
   {
    "id": "r_dic_mult",
@@ -5610,8 +5705,8 @@ window.MT.CONTENT = {
    "name": "奇运 S · 命运硬币",
    "cost": 6,
    "cat": "mult",
-   "short": "出手抛币×2.2",
-   "desc": "每次出手抛硬币，正面本次伤害 ×2.2（带【幸运四叶骰】正面率 75%）。",
+   "short": "每手首刀抛币 整手×2.2",
+   "desc": "每手第一次出手时抛硬币：正面则本手全队所有出手伤害 ×2.2。",
    "status": "",
    "init": {},
    "isBridge": false,
@@ -5620,7 +5715,7 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "任意出手",
-     "cond": "",
+     "cond": "手.判==0",
      "action": "抛币",
      "value": "",
      "param": "",
@@ -5628,14 +5723,22 @@ window.MT.CONTENT = {
     },
     {
      "trigger": "任意出手",
-     "cond": "win",
+     "cond": "手.判==0",
+     "action": "设定",
+     "value": "win ? 2 : 1",
+     "param": "手.判",
+     "limit": ""
+    },
+    {
+     "trigger": "任意出手",
+     "cond": "手.判==2",
      "action": "倍率",
      "value": "2.2",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "原 ×2.5"
+   "note": "原 ×2.5；2026-12-01 流派改造（docs/设计-流派改造-其余六流派.md / 设计-奇运流改造.md / 设计-全局规则.md）"
   },
   {
    "id": "r_dic_jackpot",
@@ -5647,7 +5750,7 @@ window.MT.CONTENT = {
    "cost": 7,
    "cat": "mult",
    "short": "2正面爆金×2.2",
-   "desc": "本波累计 2 次幸运正面时，+6G 且本波后续伤害 ×2.2。",
+   "desc": "本波累计 2 次幸运正面时，+2G 且本波后续伤害 ×2.2。",
    "status": "",
    "init": {},
    "isBridge": false,
@@ -5658,7 +5761,7 @@ window.MT.CONTENT = {
      "trigger": "奇运",
      "cond": "win && gamble_wins>=2 && 波.鸿运==0",
      "action": "金币",
-     "value": "6",
+     "value": "2",
      "param": "",
      "limit": ""
     },
@@ -5679,7 +5782,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": ""
+   "note": "2026-12-01 经济调整（每场 +1G ≈ 3 点，docs/设计-全局规则.md 第 1.4 节）"
   }
  ]
 };

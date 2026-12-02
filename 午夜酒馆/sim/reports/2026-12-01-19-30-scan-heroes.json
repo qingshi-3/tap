@@ -1,0 +1,154 @@
+{
+ "cfg": {
+  "heroId": "hero_01",
+  "ascension": 0,
+  "themes": [
+   "discard",
+   "shield",
+   "poison"
+  ],
+  "ads": false,
+  "forceCards": [],
+  "forceRelics": [],
+  "banCards": [],
+  "noEvo": false,
+  "overrides": null,
+  "aiParams": {
+   "topK": 3,
+   "discardSamples": 1
+  }
+ },
+ "runs": 200,
+ "rows": [
+  {
+   "id": "hero_05",
+   "name": "琳恩",
+   "tier": "-",
+   "theme": "core",
+   "clearA": 0.495,
+   "clearB": 0.21,
+   "delta": 0.285,
+   "se": 0.04437200694131385,
+   "dWaves": 1.06,
+   "pts": 3.6436513286968086,
+   "ptsSe": 0.5563563594361404
+  },
+  {
+   "id": "hero_10",
+   "name": "卡米拉",
+   "tier": "-",
+   "theme": "core",
+   "clearA": 0.33,
+   "clearB": 0.21,
+   "delta": 0.12,
+   "se": 0.03644173431657721,
+   "dWaves": 0.85,
+   "pts": 3.1900051008061725,
+   "ptsSe": 0.47612640457139727
+  },
+  {
+   "id": "hero_06",
+   "name": "尤莉",
+   "tier": "-",
+   "theme": "core",
+   "clearA": 0.335,
+   "clearB": 0.21,
+   "delta": 0.125,
+   "se": 0.041795633743251216,
+   "dWaves": 0.675,
+   "pts": 2.5219340598935434,
+   "ptsSe": 0.5362341581503776
+  },
+  {
+   "id": "hero_03",
+   "name": "莱拉",
+   "tier": "-",
+   "theme": "core",
+   "clearA": 0.41,
+   "clearB": 0.21,
+   "delta": 0.2,
+   "se": 0.03999999999999997,
+   "dWaves": 0.635,
+   "pts": 2.164559147227614,
+   "ptsSe": 0.5513782999408402
+  },
+  {
+   "id": "hero_09",
+   "name": "艾达",
+   "tier": "-",
+   "theme": "core",
+   "clearA": 0.295,
+   "clearB": 0.21,
+   "delta": 0.085,
+   "se": 0.04229509427817841,
+   "dWaves": 0.27,
+   "pts": 0.9438316122329051,
+   "ptsSe": 0.5702285307449741
+  },
+  {
+   "id": "hero_04",
+   "name": "维奥拉",
+   "tier": "-",
+   "theme": "core",
+   "clearA": 0.21,
+   "clearB": 0.21,
+   "delta": 0,
+   "se": 0.03674234614174767,
+   "dWaves": 0.195,
+   "pts": 0.8821526860617206,
+   "ptsSe": 0.5105268597988615
+  },
+  {
+   "id": "hero_01",
+   "name": "露西娅",
+   "tier": "-",
+   "theme": "core",
+   "clearA": 0.23,
+   "clearB": 0.21,
+   "delta": 0.02,
+   "se": 0.037389838191679806,
+   "dWaves": 0.105,
+   "pts": 0.6359263576514703,
+   "ptsSe": 0.5235851539087263
+  },
+  {
+   "id": "hero_02",
+   "name": "克莱尔",
+   "tier": "-",
+   "theme": "core",
+   "clearA": 0.24,
+   "clearB": 0.21,
+   "delta": 0.03,
+   "se": 0.03668105778191248,
+   "dWaves": 0.045,
+   "pts": 0.31130889064339795,
+   "ptsSe": 0.5080389362254718
+  },
+  {
+   "id": "hero_08",
+   "name": "塞拉",
+   "tier": "-",
+   "theme": "core",
+   "clearA": 0.22,
+   "clearB": 0.21,
+   "delta": 0.01,
+   "se": 0.037409891740019824,
+   "dWaves": 0.045,
+   "pts": 0.262938150180498,
+   "ptsSe": 0.5238004984816867
+  },
+  {
+   "id": "hero_07",
+   "name": "薇洛",
+   "tier": "-",
+   "theme": "core",
+   "clearA": 0.12,
+   "clearB": 0.21,
+   "delta": -0.09,
+   "se": 0.03477786652455835,
+   "dWaves": -0.285,
+   "pts": -0.7687520627736834,
+   "ptsSe": 0.46654227270688237
+  }
+ ]
+}

@@ -1,11 +1,11 @@
 {
   "note": "手动确认同步",
-  "updatedAt": "2026-12-01T05:00:43.705Z",
+  "updatedAt": "2026-12-01T12:48:32.041Z",
   "methods": {
     "startNewRun": "c7e08f0d22ec",
     "startWaveBattle": "7efab7356a9f",
-    "beginRound": "49f8bb2b8a6d",
-    "handleDiscardButton": "fb8fac2c076d",
+    "beginRound": "54201534e735",
+    "handleDiscardButton": "de79c23bde74",
     "handleStrikeButton": "9e64dd8f109a",
     "finishBattle": "dc302275144f",
     "openShop": "90ee9482a0c5",

@@ -41,9 +41,15 @@
     const t = state && state.bossCfg && state.bossCfg.traits;
     return Boolean(t && t.includes(id));
   }
+  // 冻结阈值：基础（冰心 11 / 普通 8）+ 每场每冻结一次 +4（Boss 越来越抗寒）
   function freezeAt(state) {
     const N = window.MT.V14_DATA.TRAIT_NUM || {};
-    return bossHasTrait(state, 'icy') ? (N.icyFreezeAt || 15) : (N.baseFreezeAt || 10);
+    const base = bossHasTrait(state, 'icy') ? (N.icyFreezeAt || 11) : (N.baseFreezeAt || 8);
+    return base + (N.freezeStep || 4) * ((state && state.waveFreezeCount) || 0);
+  }
+  // 厄运阈值：默认 3，修正「厄运阈值」可减（最低 1）
+  function badLuckThreshold(bv) {
+    return Math.max(1, Math.round(3 + FX().queryMod(bv, '厄运阈值')));
   }
   function healBoss(state, amount, label, events, isDryRun) {
     const n = Math.max(0, Math.min(Math.round(amount), state.bossMaxHp - state.bossHp));
@@ -115,6 +121,9 @@
         if (st.bossFrost >= freezeAt(st) && !st.bossFrozen) {
           st.bossFrozen = true;
           pushEv(bv, { type: 'ach_trigger', id: 'ach_freeze_boss' });
+          const brokeCharge = Boolean(st.bossCharging);
+          if (brokeCharge) st.bossCharging = false;
+          pushEv(bv, { type: 'freeze', brokeCharge });
           FX().fire(bv, '冻结', {});
         }
       },
@@ -129,8 +138,28 @@
       },
       gamble(win) {
         if (win) st.waveGambleWins = (st.waveGambleWins || 0) + 1;
+        else st.waveBadLuck = (st.waveBadLuck || 0) + 1;
         FX().fire(bv, '奇运', { win: win ? 1 : 0 });
       },
+      // 一次奇运判定：厄运满阈值 → 必定正面并清零（预估也按必中算）；否则按概率（预估按反面）。
+      // 庄家（Boss 特性）：每回合第一次正面判为反面
+      rollWin(rate) {
+        let win;
+        if ((st.waveBadLuck || 0) >= badLuckThreshold(bv)) {
+          st.waveBadLuck = 0;
+          win = true;
+          pushEv(bv, { type: 'pity' });
+        } else {
+          win = !bv.isDryRun && Math.random() < rate;
+        }
+        if (win && bossHasTrait(st, 'house') && !st.roundHouseUsed) {
+          st.roundHouseUsed = true;
+          win = false;
+          pushEv(bv, { type: 'house' });
+        }
+        return win;
+      },
+      badLuckThreshold() { return badLuckThreshold(bv); },
       poisonPerStack() { return poisonPerStackBV(bv); },
       // 换牌阶段也能排队（飞刀 / 首击后追打 / 手末追打），出手阶段会覆盖为直接执行版本
       queueKnives(unit, n) {
@@ -147,6 +176,46 @@
         st.pendingHandEnd = st.pendingHandEnd || [];
         st.pendingHandEnd.push({ ...unit });
         pushEv(bv, { type: 'toast', text: `${src}：【${unit.shortName}】本手末从场下补打！` });
+      },
+      // 出手阶段以外的召灵（换牌、回合开始时的退场）：剑灵排到下一手末尾补砍。出手阶段会覆盖为立即执行版本
+      summon(owner, ratio) {
+        const h = owner.ref;
+        st.waveSummonCount = (st.waveSummonCount || 0) + 1;
+        st.pendingHandEnd = st.pendingHandEnd || [];
+        st.pendingHandEnd.push({ ...h, uid: `${h.uid}_spirit${st.waveSummonCount}`, shortName: '剑灵', atk: Math.round((h.atk || 0) * ratio), fx: { ...(h.fx || {}) } });
+        pushEv(bv, { type: 'toast', text: `剑灵聚形：本手末补砍一刀！` });
+      },
+      // 献祭：手牌 / 抽牌堆里攻击最低的一名队员本波退场。可用队员（手牌+抽牌堆+弃牌堆+出战）不足 4 名时不献祭
+      sacrifice(owner, where) {
+        const fromDraw = where === '牌堆最低攻';
+        const pool = fromDraw ? st.drawPile : bv.hand;
+        if (!Array.isArray(pool)) return 0;
+        const ownUid = owner && owner.kind === 'unit' ? owner.ref.uid : null;
+        const slottedUids = new Set((bv.slots || []).filter(Boolean).map((h) => h.uid));
+        let victim = null;
+        for (const h of pool) {
+          if (!h || h.isCurse || h.uid === ownUid || slottedUids.has(h.uid)) continue;
+          if (!victim || (h.atk || 0) < (victim.atk || 0)) victim = h;
+        }
+        if (!victim) return 0;
+        if (!bv.isDryRun) {
+          const live = new Set();
+          for (const arr of [st.hand, st.drawPile, st.discardPile, bv.hand, (bv.slots || []).filter(Boolean)]) for (const h of arr || []) if (h && !h.isCurse) live.add(h.uid);
+          if (live.size <= 4) return 0;
+        }
+        pool.splice(pool.indexOf(victim), 1);
+        if (!fromDraw && !bv.isDryRun && Array.isArray(st.hand) && st.hand !== pool) {
+          const k = st.hand.findIndex((h) => h && h.uid === victim.uid);
+          if (k >= 0) st.hand.splice(k, 1);
+        }
+        const saved = triggerExhaustInBV(bv, victim);
+        if (!bv.isDryRun) {
+          if (saved) { if (Array.isArray(st.discardPile)) st.discardPile.push(victim); }
+          else if (Array.isArray(st.exhaustPile)) st.exhaustPile.push(victim);
+          (bv.sacrificedUids || (bv.sacrificedUids = [])).push(victim.uid);
+        }
+        pushEv(bv, { type: 'sacrifice', heroUid: victim.uid, from: fromDraw ? 'draw' : 'hand', name: victim.shortName || victim.name, saved });
+        return Math.max(1, victim.atk || 0);
       }
     };
   }
@@ -177,9 +246,12 @@
   // ---------------------------------------------------------------------------
   // 回合开始
   // ---------------------------------------------------------------------------
-  function onRoundStart(state) {
+  function onRoundStart(state, roster = null) {
     const events = [];
     state.bossVuln = false;
+    state.roundSoulDiscardUsed = false;
+    state.roundHouseUsed = false;
+    state.roundSoulwardUsed = false;
     // 通用进化【破甲先声】：每波前 N 回合 Boss 易伤（必须在重置之后设置，否则会被上一行清掉）
     const vulnFx = state.heroPassive && state.heroPassive.evoFx;
     if (vulnFx && vulnFx.startBossVuln && (state.round || 1) <= (vulnFx.bossVulnRounds || 1)) state.bossVuln = true;
@@ -239,7 +311,12 @@
     state.curSlotAtk.forEach((v, i) => {
       if (v > 0) events.push({ type: 'toast', text: `蓄能：本回合 ${i + 1} 号位战力 +${v}！` });
     });
-    const bv = makeBV(state, state.slots, state.hand, null, events, false);
+    const bv = makeBV(state, state.slots, state.hand, roster, events, false);
+    // 每场第一回合：开局厄运（幸运四叶骰）
+    if (!state.badLuckInit) {
+      state.badLuckInit = true;
+      state.waveBadLuck = Math.max(0, Math.round(FX().queryMod(bv, '开局厄运')));
+    }
     FX().fire(bv, '回合开始', {});
     return events;
   }
@@ -271,28 +348,26 @@
     const preVuln = Boolean(state.bossVuln);
 
     // --- 系统规则：兵纹 / 魂印 / 出战位升级 / 蓄能 ---
-    if (wRune === 'w_iron') bv.api.addShield(24, '铁壁纹');
-    if (wRune === 'w_poison') bv.api.addPoison(4);
-    if (wRune === 'w_frost') bv.api.addFrost(2);
-    if (wRune === 'w_vuln' && preVuln) heroMult *= 1.35;
+    const IN = window.MT.V14_DATA.INS_NUM;
+    if (wRune === 'w_iron') bv.api.addShield(IN.ironShield, '铁壁纹');
+    if (wRune === 'w_poison') bv.api.addPoison(IN.poison);
+    if (wRune === 'w_frost') bv.api.addFrost(IN.frost);
+    if (wRune === 'w_vuln' && preVuln) heroMult *= IN.vulnMult;
     if (wRune === 'w_lucky') {
-      if (isDryRun) {
-        if (bv.forecastFlags) bv.forecastFlags.gamble = true;
-        bv.api.gamble(false);
-        bv.api.gamble(false);
-      } else {
-        const critWin = Math.random() < 0.35;
-        bv.api.gamble(critWin);
-        if (critWin) {
-          heroMult *= 1.8;
-          pushEv(bv, { type: 'toast', text: `🎲 幸运纹暴击：【${hero.shortName || hero.name}】本刀 ×1.8！` });
-        }
-        const goldWin = Math.random() < 0.20;
-        bv.api.gamble(goldWin);
-        if (goldWin) {
-          state.gold += 3;
-          pushEv(bv, { type: 'gold_gain', amount: 3, heroUid: hero.uid });
-        }
+      // 两次独立判定（暴击 35%、产金 20%），都走厄运保底；预估时除必中外按反面
+      if (isDryRun && bv.forecastFlags) bv.forecastFlags.gamble = true;
+      const critWin = bv.api.rollWin(0.35);
+      bv.api.gamble(critWin);
+      if (critWin) {
+        heroMult *= 1.8;
+        pushEv(bv, { type: 'toast', text: `🎲 幸运纹暴击：【${hero.shortName || hero.name}】本刀 ×1.8！` });
+      }
+      const goldWin = bv.api.rollWin(0.20);
+      bv.api.gamble(goldWin);
+      // 产金：每次 +1G（2026-12-01 经济调整，原 +3G）
+      if (goldWin && !isDryRun) {
+        state.gold += 1;
+        pushEv(bv, { type: 'gold_gain', amount: 1, heroUid: hero.uid });
       }
     }
     if (!isKnife) {
@@ -306,18 +381,20 @@
         if (!state.roundVanguardUids[hero.uid]) {
           state.roundVanguardUids[hero.uid] = true;
           state.curSlotAtk = state.curSlotAtk || [0, 0, 0];
-          state.curSlotAtk[1] = (state.curSlotAtk[1] || 0) + 16;
-          state.curSlotAtk[2] = (state.curSlotAtk[2] || 0) + 16;
-          pushEv(bv, { type: 'toast', text: '⚔ 先锋印：2、3 号位本回合 +16 攻击！' });
+          state.curSlotAtk[1] = (state.curSlotAtk[1] || 0) + IN.vanguardAtk;
+          state.curSlotAtk[2] = (state.curSlotAtk[2] || 0) + IN.vanguardAtk;
+          pushEv(bv, { type: 'toast', text: `⚔ 先锋印：2、3 号位本回合 +${IN.vanguardAtk} 攻击！` });
         }
       }
     }
-    if (sSeal === 's_bounty') {
-      state.gold += 2;
-      pushEv(bv, { type: 'gold_gain', amount: 2, heroUid: hero.uid });
+    // 赏金印：出手 +1G，每场最多 2 次（2026-12-01 经济调整，原每次出手 +2G、无上限）
+    if (sSeal === 's_bounty' && (state.bountySealGold || 0) < 2) {
+      state.bountySealGold = (state.bountySealGold || 0) + 1;
+      state.gold += 1;
+      pushEv(bv, { type: 'gold_gain', amount: 1, heroUid: hero.uid });
     }
-    if (wRune === 'w_glass') heroMult *= 2.0;
-    if (sSeal === 's_solar') heroMult *= 1.8;
+    if (wRune === 'w_glass') heroMult *= IN.glassMult;
+    if (sSeal === 's_solar') heroMult *= IN.solarMult;
     if (bv.burst > 1) heroMult *= bv.burst; // 主将01「整备一击」：本手所有出手效果 ×N
 
     // --- 主将被动与进化（主将系统仍是代码规则）---
@@ -459,12 +536,13 @@
       pushEv(bv, { type: 'boss_vuln' });
     }
     if (!isKnife && sSeal === 's_frenzy' && !hero.isCurse) {
-      hero.atk = (hero.atk || 0) + 5;
+      const fz = window.MT.V14_DATA.INS_NUM.frenzyAtk;
+      hero.atk = (hero.atk || 0) + fz;
       if (!isDryRun && !hero.isTemporary && bv.roster) {
         const rHero = bv.roster.find((x) => x.uid === hero.uid);
-        if (rHero && rHero !== hero) rHero.atk = (rHero.atk || 0) + 5;
+        if (rHero && rHero !== hero) rHero.atk = (rHero.atk || 0) + fz;
       }
-      pushEv(bv, { type: 'hero_grow', heroUid: hero.uid, text: '战狂+5永久攻' });
+      pushEv(bv, { type: 'hero_grow', heroUid: hero.uid, text: `战狂+${fz}永久攻` });
     }
 
     // Boss 荆棘（系统规则）
@@ -483,9 +561,9 @@
     sk.phase = 'hit';
     if (!isKnife) FX().fireOwner(bv, '自身命中', ownerOf(bv, hero), { dealt: finalDmg });
     if (sSeal === 's_solar' && bossAliveBefore && state.bossHp <= 0) {
-      state.gold = (state.gold || 0) + 4;
-      pushEv(bv, { type: 'gold_gain', amount: 4, heroUid: hero.uid });
-      pushEv(bv, { type: 'toast', text: `☀ 曜金斩杀：【${hero.shortName || hero.name}】击杀赏金 +4G！` });
+      state.gold = (state.gold || 0) + 2;
+      pushEv(bv, { type: 'gold_gain', amount: 2, heroUid: hero.uid });
+      pushEv(bv, { type: 'toast', text: `☀ 曜金斩杀：【${hero.shortName || hero.name}】击杀赏金 +2G！` });
     }
     FX().fire(bv, '任意命中', { dealt: finalDmg }, { excludeUid: hero.uid });
 
@@ -502,10 +580,10 @@
   // ---------------------------------------------------------------------------
   // 换牌
   // ---------------------------------------------------------------------------
-  function onDiscard(state, discardedHeroes, remainingHand) {
+  function onDiscard(state, discardedHeroes, remainingHand, roster = null) {
     const events = [];
-    if (!discardedHeroes || discardedHeroes.length === 0) return { totalDmg: 0, events };
-    const bv = makeBV(state, state.slots, remainingHand, null, events, false);
+    if (!discardedHeroes || discardedHeroes.length === 0) return { totalDmg: 0, events, exhaustedUids: [] };
+    const bv = makeBV(state, state.slots, remainingHand, roster, events, false);
 
     state.roundUsedDiscard = true;
     const triggersPerCard = 1 + Math.max(0, Math.round(FX().queryMod(bv, '换牌触发')));
@@ -519,15 +597,27 @@
       FX().fire(bv, '换牌', { cards }, { excludeUid: hero.uid });
       for (let t = 0; t < triggersPerCard; t++) {
         if (hero.soulSeal === 's_tactic') {
-          state.gold = (state.gold || 0) + 2;
+          state.gold = (state.gold || 0) + 1;
           state.roundTeamAtkBonus = (state.roundTeamAtkBonus || 0) + 15;
-          pushEv(bv, { type: 'gold_gain', amount: 2, heroUid: hero.uid });
-          pushEv(bv, { type: 'toast', text: `📜 弃策印：【${hero.shortName || hero.name}】弃置 +2G，本回合全队 +15 攻！` });
+          pushEv(bv, { type: 'gold_gain', amount: 1, heroUid: hero.uid });
+          pushEv(bv, { type: 'toast', text: `📜 弃策印：【${hero.shortName || hero.name}】弃置 +1G，本回合全队 +15 攻！` });
         }
         FX().fireOwner(bv, '被弃', { kind: 'unit', ref: hero, slotIdx: -1, handIdx: -1 }, { cards });
       }
     }
-    return { totalDmg: bv.totalDealt, events };
+    // 【弃牌改退场】（招魂师）：每回合第一次换牌，弃掉的牌里攻击最低的一张本波退场。调用方据 exhaustedUids 把它放进退场堆
+    const exhaustedUids = [];
+    if (!state.roundSoulDiscardUsed && FX().queryMod(bv, '弃牌改退场') > 0) {
+      state.roundSoulDiscardUsed = true;
+      let victim = null;
+      for (const h of discardedHeroes) if (h && !h.isCurse && (!victim || (h.atk || 0) < (victim.atk || 0))) victim = h;
+      if (victim) {
+        const saved = triggerExhaustInBV(bv, victim);
+        if (!saved) exhaustedUids.push(victim.uid);
+        pushEv(bv, { type: 'sacrifice', heroUid: victim.uid, from: 'discard', name: victim.shortName || victim.name, saved });
+      }
+    }
+    return { totalDmg: bv.totalDealt, events, exhaustedUids };
   }
 
   // ---------------------------------------------------------------------------
@@ -559,6 +649,7 @@
       executeSingleStrike(bv, unit, { slotIdx: slotIdx == null ? 2 : slotIdx, isRetrigger: true, isGhost: true });
     };
     bv.api.summon = (owner, ratio) => {
+      pushEv(bv, { type: 'spirit_summon', slotIdx: owner.slotIdx >= 0 ? owner.slotIdx : 2 });
       workState.waveSummonCount = (workState.waveSummonCount || 0) + 1;
       workState.waveSummonTriggered = true;
       fireRetrig();
@@ -567,7 +658,7 @@
       const spirit = { ...h, uid: h.uid + '_spirit', shortName: '剑灵', atk: Math.round((h.atk || 0) * ratio), fx: { ...(h.fx || {}) } };
       executeSingleStrike(bv, spirit, { slotIdx: owner.slotIdx >= 0 ? owner.slotIdx : 2, isRetrigger: true });
     };
-    bv.api.devourLeft = (owner, ratio, cap = 0) => {
+    bv.api.devourLeft = (owner, ratio, cap = 0, lastWords = 1) => {
       const i = owner.slotIdx;
       const victim = i > 0 ? workSlots[i - 1] : null;
       if (!victim) return 0;
@@ -575,12 +666,20 @@
       const gain = cap > 0 ? Math.min(cap, rawGain) : rawGain;
       owner.ref.atk += gain;
       workSlots[i - 1] = null;
-      const saved = triggerExhaustInBV(bv, victim);
+      const saved = triggerExhaustInBV(bv, victim, lastWords);
       if (saved) savedBySubUids.push(victim.uid); else devouredUids.push(victim.uid);
       links.push(`${i + 1}号吞噬${i}号 (+${gain}永久攻)`);
       pushEv(bv, { type: 'hero_grow', heroUid: owner.ref.uid, text: `吞噬+${gain}永久攻` });
       pushEv(bv, { type: 'ach_trigger', id: 'ach_sac_eat' });
       return gain;
+    };
+
+    // 【退场 自身】：本手结束时和玻璃刃一起结算
+    const exitAfterHand = new Set();
+    bv.api.exitSelf = (owner) => {
+      if (owner.slotIdx < 0) return false;
+      exitAfterHand.add(owner.ref.uid);
+      return true;
     };
 
     // --- 上阵 ---
@@ -605,7 +704,7 @@
       if (!h) continue;
       const ui = h.ui || FX().deriveUi(FX().tplOf(h));
       if ((ui.vuln || h.weaponRune === 'w_vuln') && i === 0 && (workSlots[1] || workSlots[2])) links.push('1号挂易伤×1.4 → 后续增伤');
-      if (h.soulSeal === 's_vanguard' && i === 0 && (workSlots[1] || workSlots[2])) links.push('1号先锋印 → 2/3号+16攻');
+      if (h.soulSeal === 's_vanguard' && i === 0 && (workSlots[1] || workSlots[2])) links.push(`1号先锋印 → 2/3号+${window.MT.V14_DATA.INS_NUM.vanguardAtk}攻`);
       if (ui.ampRight && i < 2 && workSlots[i + 1]) links.push(`${i + 1}号增幅 → ${i + 2}号伤害×${ui.ampRight}`);
       if (ui.retrigLeft && i > 0 && workSlots[i - 1]) links.push(`${i + 1}号复读 → ${i}号再出手`);
       if (ui.follow && i > 0 && workSlots[i - 1]) links.push(`${i}号出手 → ${i + 1}号跟打`);
@@ -753,7 +852,7 @@
     // --- 手末：手牌区升级（系统规则）+ 铭文（援护纹 / 蓄锐印 / 残影印）+ 数据效果 ---
     for (const h of workHand) {
       if (h && h.weaponRune === 'w_volley' && (workState.bossHp > 0 || isDryRun)) {
-        const vDmg = Math.max(1, Math.round((h.atk || 0) * 0.8));
+        const vDmg = Math.max(1, Math.round((h.atk || 0) * window.MT.V14_DATA.INS_NUM.volleyPct));
         bv.api.damage(vDmg, { label: `${h.shortName || h.name}·援护` });
       }
     }
@@ -766,8 +865,9 @@
     }
     for (const h of workHand) {
       if (h && h.soulSeal === 's_temper' && !h.isCurse) {
-        h.atk = (h.atk || 0) + 8;
-        pushEv(bv, { type: 'hand_grow', heroUid: h.uid, amount: 8 });
+        const ta = window.MT.V14_DATA.INS_NUM.temperAtk;
+        h.atk = (h.atk || 0) + ta;
+        pushEv(bv, { type: 'hand_grow', heroUid: h.uid, amount: ta });
       }
     }
     FX().fire(bv, '手末', {});
@@ -776,14 +876,16 @@
     for (let i = 0; i < 3; i++) {
       const h = workSlots[i];
       if (!h) continue;
-      if (h.weaponRune === 'w_glass' || h.glassBlade) {
+      const isGlass = h.weaponRune === 'w_glass' || h.glassBlade;
+      if (isGlass || exitAfterHand.has(h.uid)) {
         workSlots[i] = null;
         const saved = triggerExhaustInBV(bv, h);
         if (saved) {
           savedBySubUids.push(h.uid);
         } else {
           devouredUids.push(h.uid);
-          pushEv(bv, { type: 'toast', text: `玻璃刃【${h.shortName || h.name}】本波力竭退场` });
+          if (isGlass) pushEv(bv, { type: 'toast', text: `玻璃刃【${h.shortName || h.name}】本波力竭退场` });
+          else pushEv(bv, { type: 'self_exit', heroUid: h.uid, slotIdx: i, name: h.shortName || h.name });
         }
       }
     }
@@ -791,8 +893,9 @@
     workState.phantomSpawnedUids = workState.phantomSpawnedUids || {};
     const D = window.MT.V14_DATA;
     for (const orig of initialSlotted) {
-      if (orig && orig.soulSeal === 's_phantom' && !workState.phantomSpawnedUids[orig.uid]) {
-        workState.phantomSpawnedUids[orig.uid] = true;
+      // 残影印：每场最多 INS_NUM.phantomPerBattle 次（计数存在 phantomSpawnedUids）
+      if (orig && orig.soulSeal === 's_phantom' && (Number(workState.phantomSpawnedUids[orig.uid]) || 0) < D.INS_NUM.phantomPerBattle) {
+        workState.phantomSpawnedUids[orig.uid] = (Number(workState.phantomSpawnedUids[orig.uid]) || 0) + 1;
         if (!isDryRun && workState.bossHp > 0 && D && D.makePhantomInstance) {
           const ph = D.makePhantomInstance(orig);
           workState.pendingPhantoms = workState.pendingPhantoms || [];
@@ -823,6 +926,7 @@
       hasGamble: Boolean(bv.forecastFlags.gamble),
       links,
       devouredUids,
+      sacrificedUids: bv.sacrificedUids || [],
       savedBySubUids,
       evoProcs: Array.from(bv.evoProcs),
       burstMult: bv.burst,
@@ -855,7 +959,9 @@
     const events = [];
     const bv = makeBV(state, slots, remainingHand, roster, events, false);
 
-    if (state.bossHp > 0 && !state.bossStunned && intent) {
+    const frozenSkip = state.bossHp > 0 && Boolean(state.bossFrozen);
+    if (frozenSkip && intent) events.push({ type: 'frozen_skip', skillName: intent.skillName || '行动' });
+    if (state.bossHp > 0 && !state.bossStunned && !frozenSkip && intent) {
       let incoming = intent.dmg || 0;
       if (incoming > 0 && (state.bossFrost || 0) > 0) {
         const mult = state.bossFrozen ? 0.5 : Math.max(0.55, 1 - state.bossFrost * 0.05);
@@ -868,10 +974,11 @@
       const D = window.MT.V14_DATA;
       const IN = D.INTENT_NUM || {};
       if (intent.kind === 'cleanse' && ((state.bossPoison || 0) > 0 || (state.bossFrost || 0) > 0)) {
-        events.push({ type: 'toast', text: `✨ 净化：清除了 ${state.bossPoison || 0} 层毒、${state.bossFrost || 0} 层冰` });
-        state.bossPoison = 0;
-        state.bossFrost = 0;
-        state.bossFrozen = false;
+        // 净化：毒和冰各清一半（轻度克制）
+        const p0 = state.bossPoison || 0, f0 = state.bossFrost || 0;
+        state.bossPoison = Math.floor(p0 / 2);
+        state.bossFrost = Math.floor(f0 / 2);
+        events.push({ type: 'toast', text: `✨ 净化：清除了 ${p0 - state.bossPoison} 层毒、${f0 - state.bossFrost} 层冰` });
       }
       if (intent.kind === 'curse' && Array.isArray(state.drawPile) && D.CURSE_TPL) {
         const n = IN.curseCards || 2;
@@ -885,9 +992,13 @@
         const rawIncoming = incoming;
         let blocked = 0;
         if (state.squadShield > 0 && !intent.pierce) {
-          blocked = Math.min(state.squadShield, incoming);
+          // 残血破绽：小队血量 ≤25% 时，护盾只能挡下一半伤害
+          const breach = state.squadHp <= (state.squadMaxHp || 100) * (((D.TRAIT_NUM || {}).breachHpPct) || 0.25);
+          const blockable = breach ? Math.ceil(incoming / 2) : incoming;
+          blocked = Math.min(state.squadShield, blockable);
           state.squadShield -= blocked;
           incoming -= blocked;
+          if (breach && blocked > 0) events.push({ type: 'breach', blocked });
         }
         if (incoming > 0) {
           state.squadHp = Math.max(0, state.squadHp - incoming);
@@ -932,11 +1043,15 @@
       if (pFloor && state.bossPoison > 0) state.bossPoison = Math.max(state.bossPoison, pFloor);
     }
 
-    // 回合末冰霜
-    if ((state.bossFrost || 0) > 0) {
+    // 回合末冰霜：冻结的回合结束时碎冰（冰霜清零、解冻，本场冻结次数 +1，下次阈值 +5）；否则按保留率衰减
+    if (state.bossFrozen) {
+      state.bossFrozen = false;
+      state.bossFrost = 0;
+      state.waveFreezeCount = (state.waveFreezeCount || 0) + 1;
+      events.push({ type: 'shatter', nextAt: freezeAt(state) });
+    } else if ((state.bossFrost || 0) > 0) {
       const keep = FX().queryMod(bv, '冰保留');
       state.bossFrost = keep > 0 ? Math.floor(state.bossFrost * Math.min(1, keep)) : 0;
-      state.bossFrozen = state.bossFrost >= freezeAt(state);
     }
 
     // 再生
@@ -950,11 +1065,19 @@
   // ---------------------------------------------------------------------------
   // 退场 / 商店 / 过波
   // ---------------------------------------------------------------------------
-  function triggerExhaustInBV(bv, victim) {
+  function triggerExhaustInBV(bv, victim, lastWords = 1) {
     const st = bv.state;
-    st.waveExhaustCount = (st.waveExhaustCount || 0) + 1;
-    const ev = { saved: false };
-    FX().fireOwner(bv, '自身退场', { kind: 'unit', ref: victim, slotIdx: -1, handIdx: -1 }, ev);
+    // 镇魂（Boss 特性）：每回合第一次退场不计入献祭数，遗言照常触发
+    if (bossHasTrait(st, 'soulward') && !st.roundSoulwardUsed) {
+      st.roundSoulwardUsed = true;
+      pushEv(bv, { type: 'soulward' });
+    } else {
+      st.waveExhaustCount = (st.waveExhaustCount || 0) + 1;
+    }
+    const ev = { saved: false, victim_atk: victim.atk || 0 };
+    for (let k = 0; k < Math.max(1, lastWords); k++) {
+      FX().fireOwner(bv, '自身退场', { kind: 'unit', ref: victim, slotIdx: -1, handIdx: -1 }, ev);
+    }
     FX().fire(bv, '退场', ev, { excludeUid: victim.uid });
     return ev.saved;
   }
@@ -1018,7 +1141,14 @@
     return n;
   }
 
+  // 界面用：当前厄运阈值（含命运之轮等修正）
+  function badLuckThresholdOf(state) {
+    return badLuckThreshold(makeBV(state, state.slots, state.hand, null, [], true));
+  }
+
   window.MT.V14_ENGINE = {
+    freezeAt,
+    badLuckThresholdOf,
     bossHasTrait,
     freezeAt,
     getPoisonPerStack,

@@ -18,7 +18,9 @@
   const KEYWORD_DEFS = [
     { key: '易伤', cls: 'kw-vuln',   note: '本回合 Boss 后续受伤 ×1.4' },
     { key: '剧毒', cls: 'kw-poison', note: '回合末每层扣 10 血（无视护盾，结算后保留 60% 层数）' },
-    { key: '冰霜', cls: 'kw-frost',  note: '每层降敌攻 5%（回合末保留 50%），满 10 层冻结脆化（攻降 50% 且受伤 ×1.3）' },
+    { key: '冰霜', cls: 'kw-frost',  note: '每层降敌攻 5%（回合末保留 50%）；满 8 层冻结：Boss 跳过本回合行动（打断蓄力）、受伤 ×1.3，回合末碎冰清零，下次冻结所需层数 +4' },
+    { key: '厄运', cls: 'kw-luck',   note: '抛币/掷骰每输 1 次 +1 层；满 3 层时下一次判定必定正面，然后清零' },
+    { key: '退场', cls: 'kw-exhaust', note: '本场移出牌组（触发遗言），下一场自动回来' },
     { key: '眩晕', cls: 'kw-stun',   note: 'Boss 跳过本回合行动，本回合受伤 ×1.5' }
   ];
 
@@ -3598,7 +3600,7 @@
         b.intent = { kind: 'pierce', pierce: true, dmg: d, skillName: '破甲击', compact: `🗡破甲 ⚔ ${d}`, label: `🗡 破甲击 · 无视护盾 · ${d} 伤`, color: '#ff8a6b' };
       } else if (kind === 'cleanse') {
         const d = dm('cleanse', 0.5);
-        b.intent = { kind: 'cleanse', dmg: d, skillName: '净化', compact: `✨净化 ⚔ ${d}`, label: `✨ 净化 · 回合末前清空毒和冰 · ${d} 伤`, color: '#e8fff0' };
+        b.intent = { kind: 'cleanse', dmg: d, skillName: '净化', compact: `✨净化 ⚔ ${d}`, label: `✨ 净化 · 毒和冰各清一半 · ${d} 伤`, color: '#e8fff0' };
       } else if (kind === 'drain') {
         const d = dm('drain', 0.9);
         const heal = Math.round(b.bossMaxHp * (IN.drainHealPct || 0.1));
@@ -3659,10 +3661,16 @@
         this.flashHeroEvoProc(`顺手 +${extraDraw}抽`);
       }
 
-      const startEvents = E.onRoundStart(b);
+      const startEvents = E.onRoundStart(b, this.run.roster);
+      const stageEvents = [];
       for (const ev of startEvents) {
         if (ev.type === 'toast') this.toast(ev.text);
         if (ev.type === 'shield_gain') this.battleStage.spawnPopup(320, 300, `+${ev.amount} ${ev.label}`, '#78b7ff', 22);
+        // 献祭（亡者之门）等带演出的事件交给战斗舞台播
+        if (['sacrifice', 'pity', 'house', 'soulward', 'spirit_summon'].includes(ev.type)) stageEvents.push(ev);
+      }
+      if (stageEvents.length && this.battleStage && this.battleStage.playEvents) {
+        this.battleStage.playEvents(stageEvents, this.makePlayEventHooks(this.snapshotBattleHud())).catch(() => {});
       }
       if (L) L.onRoundStart(this.run, b);
       this.syncBattleUI();
@@ -3925,9 +3933,11 @@
           this.inspectedCardUid = null;
 
           const preDiscSnap = this.snapshotBattleHud();
-          const res = E.onDiscard(b, discarded, remainingHand);
+          const res = E.onDiscard(b, discarded, remainingHand, this.run.roster);
           if (L) L.onDiscard(this.run, b, discarded, { pure: false });
-          b.discardPile.push(...discarded);
+          const exhaustedSet = new Set(res.exhaustedUids || []);
+          b.discardPile.push(...discarded.filter((h) => !exhaustedSet.has(h.uid)));
+          b.exhaustPile.push(...discarded.filter((h) => exhaustedSet.has(h.uid)));
           this.drawToHandSize();
           if (evoFx.extraDrawPerDiscard > 0) {
             const origLimit = b.handLimit;
@@ -4999,6 +5009,8 @@
         round: b.round,
         maxRounds: b.maxRounds,
         gold: b.gold,
+        waveExhaustCount: b.waveExhaustCount || 0,
+        waveBadLuck: b.waveBadLuck || 0,
         squadHp: b.squadHp,
         squadMaxHp: b.squadMaxHp,
         squadShield: b.squadShield,
@@ -5096,7 +5108,19 @@
       const heroLabel = (this.run && this.run.hero && this.run.hero.name)
         ? this._shortHeroLabel(this.run.hero.name)
         : '小队';
-      $('bt-title').innerHTML = `<span class="v15-hud-tag squad-hero-lbl">${esc(heroLabel)}</span><span class="v15-hud-tag gold">${pxIcon('gold')}${b.gold}G</span>`;
+      // 献祭流：显示本场退场人数（魂火），收益卡都按它算
+      const soulN = b.waveExhaustCount || 0;
+      const showSoul = soulN > 0 || (this.run && (this.run.activeThemes || []).includes('summon'));
+      const soulTag = showSoul ? `<span class="v15-hud-tag soul" style="color:#e288ff;border-color:#e288ff88" title="本场已献祭（退场）的队员数，下一场全部回到牌组">🕯 献祭 ${soulN}</span>` : '';
+      // 奇运流：厄运（抛输 +1，满阈值下一次必中）
+      const luckN = b.waveBadLuck || 0;
+      const showLuck = luckN > 0 || (this.run && (this.run.activeThemes || []).includes('dice'));
+      const luckMax = (E.badLuckThresholdOf && this.battle) ? E.badLuckThresholdOf(this.battle) : 3;
+      const luckFull = luckN >= luckMax;
+      const luckTag = showLuck ? `<span class="v15-hud-tag luck" style="color:${luckFull ? '#fff3a0' : '#ffe066'};border-color:#ffe06688${luckFull ? ';box-shadow:0 0 6px #ffe066' : ''}" title="每次抛币/掷骰输了 +1；满 ${luckMax} 层时下一次判定必定正面">🎲 厄运 ${Math.min(luckN, luckMax)}/${luckMax}${luckFull ? ' · 必中' : ''}</span>` : '';
+      // 残血破绽：血量 ≤25% 时护盾只能挡一半
+      const breach = b.squadHp > 0 && b.squadHp <= (b.squadMaxHp || 100) * (((D.TRAIT_NUM || {}).breachHpPct) || 0.25);
+      $('bt-title').innerHTML = `<span class="v15-hud-tag squad-hero-lbl">${esc(heroLabel)}</span><span class="v15-hud-tag gold">${pxIcon('gold')}${b.gold}G</span>${soulTag}${luckTag}`;
       const waveEl = $('bt-wave-text');
       const roundEl = $('bt-round-text');
       const pipsEl = $('bt-wave-pips');
@@ -5135,7 +5159,12 @@
           }).join('');
         }
       }
-      $('bt-squad-hp-text').textContent = `${b.squadHp}/${b.squadMaxHp}${b.squadShield > 0 ? ` (+${b.squadShield}盾)` : ''}`;
+      const hpTextEl = $('bt-squad-hp-text');
+      hpTextEl.textContent = `${b.squadHp}/${b.squadMaxHp}${b.squadShield > 0 ? ` (+${b.squadShield}盾)` : ''}`;
+      // 样式表里血量颜色带 !important，这里也要用 important 才能覆盖
+      if (breach) { hpTextEl.style.setProperty('color', '#ff5c72', 'important'); hpTextEl.style.setProperty('text-shadow', '0 0 4px #ff2244', 'important'); }
+      else { hpTextEl.style.removeProperty('color'); hpTextEl.style.removeProperty('text-shadow'); }
+      hpTextEl.title = breach ? '残血破绽：小队血量 ≤25%，Boss 攻击时护盾只能挡下一半' : '';
       const sqPct = Math.max(0, Math.min(100, (b.squadHp / b.squadMaxHp) * 100));
       $('bt-squad-hp-fill').style.width = `${sqPct}%`;
       const sqLag = $('bt-squad-hp-lag');
@@ -5897,7 +5926,7 @@
       if (b.bossVuln) statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#ff9ce6;border-color:#ff9ce688">易伤</span><span>本回合受到的直伤 ×1.4</span></div>`);
       if ((b.bossPoison || 0) > 0) statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#7ef28a;border-color:#7ef28a88">中毒 ${b.bossPoison}</span><span>回合结束受到层数对应毒伤后减半</span></div>`);
       if ((b.bossFrost || 0) > 0 || b.bossFrozen) {
-        const need = (cfg.traits || []).includes('icy') ? 15 : 10;
+        const need = E.freezeAt ? E.freezeAt(b) : ((cfg.traits || []).includes('icy') ? 13 : 10);
         statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#9ef2ff;border-color:#9ef2ff88">${b.bossFrozen ? '冻结' : `冰霜 ${b.bossFrost}/${need}`}</span><span>${b.bossFrozen ? '已冻结，跳过本回合行动' : `叠满 ${need} 层立即冻结并打断行动`}</span></div>`);
       }
 
@@ -7292,7 +7321,7 @@
         tGrid.className = 'pack-target-cards';
         const icoHtml = D.renderInscriptionSvg ? D.renderInscriptionSvg(ins, 'pack-target-head-ico') : '';
 
-        // 1) Multi-select Scrolls: sc_drill (1~2 units +15 atk) & sc_dismiss (1~2 units -> +4G each)
+        // 1) Multi-select Scrolls: sc_drill (1~2 units +INS_NUM.drillAtk) & sc_dismiss (1~2 units -> +4G each)
         if (ins.id === 'sc_drill' || ins.id === 'sc_dismiss') {
           const isDismiss = ins.id === 'sc_dismiss';
           const maxPick = isDismiss ? Math.max(1, Math.min(2, roster.length - 4)) : Math.min(2, roster.length);
@@ -7304,7 +7333,7 @@
             const theme = D.THEMES[h.theme] || D.THEMES.core;
             const isSel = selectedSet.has(i);
             const tag = isSel
-              ? `<span class="pack-slot-tag is-selected">${isDismiss ? '已选 · 遣散+4G' : '已选 · +15攻'}</span>`
+              ? `<span class="pack-slot-tag is-selected">${isDismiss ? '已选 · 遣散+4G' : `已选 · +${D.INS_NUM.drillAtk}攻`}</span>`
               : `<span class="pack-slot-tag is-open">${isDismiss ? '点选遣散' : '点选操练'}</span>`;
             return `
               <button type="button" class="v14-card v14-card-tier-${h.tier} pr-hero-card pack-target-card ${isSel ? 'is-picked' : ''}" data-hidx="${i}" style="--card-glow:${theme.bg}">
@@ -7332,7 +7361,7 @@
             cBtn.disabled = selectedSet.size === 0;
             cBtn.textContent = isDismiss
               ? `确认遣散 (${selectedSet.size}/${maxPick}人 · +${selectedSet.size * 4}G)`
-              : `确认操练 (${selectedSet.size}/${maxPick}人 · 各+15攻)`;
+              : `确认操练 (${selectedSet.size}/${maxPick}人 · 各+${D.INS_NUM.drillAtk}攻)`;
             cBtn.onclick = () => {
               if (selectedSet.size === 0) return;
               const idxs = Array.from(selectedSet).sort((a, b) => b - a);
@@ -7344,8 +7373,8 @@
                 this.run.gold += gainGold;
                 this._finishInscriptionApply(ins, `遣散 ${names.join('、')} · 获得 +${gainGold}G！`, firstTargetId);
               } else {
-                for (const k of idxs) if (roster[k]) roster[k].atk = (roster[k].atk || 0) + 15;
-                this._finishInscriptionApply(ins, `操练完成：【${names.join('、')}】永久 +15 攻击！`, firstTargetId);
+                for (const k of idxs) if (roster[k]) roster[k].atk = (roster[k].atk || 0) + D.INS_NUM.drillAtk;
+                this._finishInscriptionApply(ins, `操练完成：【${names.join('、')}】永久 +${D.INS_NUM.drillAtk} 攻击！`, firstTargetId);
               }
             };
           }
@@ -7415,7 +7444,7 @@
               const theme = D.THEMES[h.theme] || D.THEMES.core;
               const ok = isInherit ? true : validRubSrcs.has(h.uid);
               const tag = isInherit
-                ? `<span class="pack-slot-tag is-replace">传出 +${Math.ceil((h.atk || 0) * 0.6)}攻 · 销毁</span>`
+                ? `<span class="pack-slot-tag is-replace">传出 +${Math.ceil((h.atk || 0) * D.INS_NUM.inheritPct)}攻 · 销毁</span>`
                 : ok
                 ? `<span class="pack-slot-tag is-open">可拓印源</span>`
                 : `<span class="pack-slot-tag is-same">无可拓印空槽目标</span>`;
@@ -7438,7 +7467,7 @@
             if (!src) { stepSrcIdx = null; renderView(); return; }
             if (backBtn) backBtn.textContent = '← 重选第 1 步队员';
             this._packTargetStepBack = () => { stepSrcIdx = null; renderView(); return true; };
-            const gain = Math.ceil((src.atk || 0) * 0.6);
+            const gain = Math.ceil((src.atk || 0) * D.INS_NUM.inheritPct);
             tTitle.innerHTML = `
               <div class="pack-target-head-row">${icoHtml}<span>第 2/2 步：${isInherit ? `选择接收 +${gain} 永久攻击的队员` : `选择接收【${esc(src.shortName || src.name)}】铭文空槽的队员`}</span></div>
               <div class="pack-target-sub">点下方按钮可重选第 1 步队员</div>
@@ -7523,8 +7552,7 @@
             else { tag = `<span class="pack-slot-tag is-open">空魂印槽</span>`; }
           } else if (ins.id === 'sc_promote') {
             if (D.canPromoteHero && D.canPromoteHero(h)) {
-              const nextMap = { C: 'B', B: 'A', A: 'S' };
-              tag = `<span class="pack-slot-tag is-open">${h.tier} → ${nextMap[h.tier]}阶 (${esc(theme.short)})</span>`;
+              tag = `<span class="pack-slot-tag is-open">${h.tier} → ${D.PROMOTE_NEXT_TIER[h.tier]}阶 (${esc(theme.short)})</span>`;
             } else {
               disabled = true;
               tag = `<span class="pack-slot-tag is-same">已至高阶</span>`;
@@ -7553,8 +7581,10 @@
               D.equipInscriptionOnHero(h, ins);
               this._finishInscriptionApply(ins, `已为【${hName}】刻入 ${ins.short}！`, targetId);
             } else if (ins.id === 'sc_mirror' || ins.id === 'm_clone') {
-              roster.push(D.cloneHeroInstance(h));
-              this._finishInscriptionApply(ins, `已镜像克隆【${hName}】加入牌组！`, targetId);
+              const mc = D.cloneHeroInstance(h);
+              mc.atk = (mc.atk || 0) + D.INS_NUM.mirrorBonusAtk;
+              roster.push(mc);
+              this._finishInscriptionApply(ins, `已镜像克隆【${hName}】加入牌组（克隆体 +${D.INS_NUM.mirrorBonusAtk} 攻）！`, targetId);
             } else if (ins.id === 'sc_banish' || ins.id === 'm_banish') {
               roster.splice(idx, 1);
               this._finishInscriptionApply(ins, `已将【${hName}】驱逐离队！`, targetId);

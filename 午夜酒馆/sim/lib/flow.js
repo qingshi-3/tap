@@ -212,7 +212,7 @@ class SimRun {
       this.drawToHandSize();
       b.handLimit = origLimit;
     }
-    this.E.onRoundStart(b);
+    this.E.onRoundStart(b, this.run.roster);
   }
 
   // ---- 镜像 v14Main.handleDiscardButton（普通换牌分支）----
@@ -235,8 +235,10 @@ class SimRun {
       this.run.squadHp = b.squadHp;
     }
     const hpBefore = b.bossHp;
-    this.E.onDiscard(b, discarded, remainingHand);
-    b.discardPile.push(...discarded);
+    const discRes = this.E.onDiscard(b, discarded, remainingHand, this.run.roster);
+    const exhaustedSet = new Set(discRes.exhaustedUids || []);
+    b.discardPile.push(...discarded.filter((h) => !exhaustedSet.has(h.uid)));
+    b.exhaustPile.push(...discarded.filter((h) => exhaustedSet.has(h.uid)));
     this.drawToHandSize();
     if (evoFx.extraDrawPerDiscard > 0) {
       const origLimit = b.handLimit;
@@ -636,7 +638,9 @@ class SimRun {
     }
     if (ins.id === 'sc_mirror' || ins.id === 'm_clone') {
       if (!target || !roster.includes(target)) return false;
-      roster.push(D.cloneHeroInstance(target));
+      const mc = D.cloneHeroInstance(target);
+      mc.atk = (mc.atk || 0) + D.INS_NUM.mirrorBonusAtk;
+      roster.push(mc);
       return true;
     }
     if (ins.id === 'sc_promote') {
@@ -647,7 +651,7 @@ class SimRun {
       const list = Array.isArray(target) ? target : [target, extra].filter(Boolean);
       const uniq = Array.from(new Set(list)).filter((h) => roster.includes(h)).slice(0, 2);
       if (!uniq.length) return false;
-      for (const h of uniq) h.atk = (h.atk || 0) + 15;
+      for (const h of uniq) h.atk = (h.atk || 0) + D.INS_NUM.drillAtk;
       return true;
     }
     if (ins.id === 'sc_dismiss') {
@@ -673,7 +677,7 @@ class SimRun {
       if (!src || !dst || src === dst || roster.length <= 4) return false;
       const sIdx = roster.indexOf(src);
       if (sIdx < 0 || !roster.includes(dst)) return false;
-      dst.atk = (dst.atk || 0) + Math.ceil((src.atk || 0) * 0.6);
+      dst.atk = (dst.atk || 0) + Math.ceil((src.atk || 0) * D.INS_NUM.inheritPct);
       roster.splice(sIdx, 1);
       return true;
     }
@@ -787,6 +791,17 @@ class SimRun {
       this.phaseSeed(3);
       this.openShop();
       ai.doShop(this);
+      // 模拟器专用：第 N 次商店（cfg.forceInscriptionsAt，默认 1）买完后强制刻/施放指定铭文（scan inscriptions 用；AI 挑目标）
+      this._shopCount = (this._shopCount || 0) + 1;
+      if (this.cfg.forceInscriptions && this.cfg.forceInscriptions.length && !this._forcedInsDone && this._shopCount >= (this.cfg.forceInscriptionsAt || 1)) {
+        this._forcedInsDone = true;
+        for (const id of this.cfg.forceInscriptions) {
+          const ins = this.D.getInscription(id);
+          if (!ins) throw new Error("未知铭文 " + id);
+          const mv = ai.bestInscriptionMove(this, [ins]);
+          if (mv) this.applyInscription(mv.ins, mv.t, mv.extra);
+        }
+      }
       // 商店里可以选择跳过下一场前哨
       if (this.run.stage === 'outpost' && ai.wantSkipOutpost && ai.wantSkipOutpost(this)) this.skipOutpost();
     }
