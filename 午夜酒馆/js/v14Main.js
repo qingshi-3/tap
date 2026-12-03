@@ -3422,7 +3422,7 @@
       const evoFx = hero.evoFx || {};
       this.applyBattleHeroVisuals(hero);
       const extraDiscards = Math.round(E.relicMod(this.run.relics, '换牌次数')) + (hero.extraDiscards || 0) + (asc.discardDelta || 0);
-      for (const h of this.run.roster) if (h) { h.heldRounds = 0; h.fightAtkPenalty = 0; } // 本场在手回合数、威压减攻清零
+      for (const h of this.run.roster) if (h) { h.heldRounds = 0; h.fightAtkPenalty = 0; h.battleChoice = 0; h.sacTargetUid = null; } // 本场在手回合数、威压减攻清零
       const drawPile = (this.run.isTutorial && chapter === 1) ? this._tutorialDrawPile(this.run.roster) : shuffle(this.run.roster);
       const maxHp = Math.max(40, D.SQUAD_MAX_HP + (hero.maxHpBonus || 0));
       // 血条跨波继承：首波满血，之后沿用上一场结束时的血量
@@ -3976,7 +3976,8 @@
           }
           // 莱拉：洗牌高潮 / 挑牌 / 满堂彩（引擎共用）
           if (E.afterSwap) {
-            const swEv = E.afterSwap(b, discarded, prevHandUids, this.run.roster);
+            const swEv = E.afterSwap(b, discarded, prevHandUids, this.run.roster, { manualPick: true });
+            if (swEv.pickCandidates) this._pendingPickDraw = swEv.pickCandidates;
             swEv.filter((e) => e.type === 'toast').forEach((e) => this.toast(e.text));
             if (swEv.some((e) => e.type === 'hero_skill' && e.kind === 'climax')) this.flashHeroEvoProc('洗牌高潮');
           }
@@ -3992,6 +3993,10 @@
       if (this._battleToken !== token) return;
       this._clearSwapFx();
       this.syncBattleHudOnly();
+      if (this._pendingPickDraw) {
+        const cands = this._pendingPickDraw; this._pendingPickDraw = null;
+        await this._openPickDrawOverlay(cands);
+      }
 
       if (b.bossHp <= 0) {
         this.finishBattle(true);
@@ -5168,6 +5173,17 @@
             this.triggerHeroCutIn('剑舞连段', '一斩', { color: '#ff5c8a', color2: '#b8323f' });
           }
         },
+        // 主将技能：每场第一次用某个技能时配立绘切入（之后只亮头像，避免打断节奏）
+        onHeroSkill: async (ev) => {
+          const b = this.battle; const hp = b && b.heroPassive;
+          this.pulseHeroMedallion();
+          if (!b || !hp) return;
+          b.skillCutInShown = b.skillCutInShown || {};
+          if (b.skillCutInShown[ev.kind]) return;
+          b.skillCutInShown[ev.kind] = true;
+          const sub = ev.kind === 'goldRain' ? `花 ${ev.gold}G` : ev.kind === 'shieldBash' ? `${ev.dmg} 伤害` : '伤害化毒';
+          this.triggerHeroCutIn(hp.skillName || '主将技', sub, { color: hp.accent || '#ffd966', color2: hp.uiAccent || hp.accent2 || '#b8323f' });
+        },
         onRelicPulse: (uid, lbl, meta) => this.pulseRelicChip(uid, lbl, meta),
         onHeatChange: (lv) => this.setBattleHeatLevel(lv),
         onToast: (t) => this.toast(t)
@@ -5359,7 +5375,13 @@
       slotsEl.innerHTML = b.slots.map((h, idx) => {
         if (!h || (idx === 2 && b.slot3Locked)) return '';
         return `<div class="v15-bridge-hitbox" style="left:${slotCenters[idx]}px" data-hit-slot="${idx}"></div>`;
-      }).join('');
+      }).join('') + (b.slotRunes ? b.slotRunes.map((r, idx) => {
+        // 塞拉·刻位：出战位上刻着的铭文
+        const ids = [r && r.w, r && r.s].filter(Boolean);
+        if (!ids.length) return '';
+        const chips = ids.map((id) => { const ins = D.getInscription(id); return ins ? `<span style="--rune-c:${ins.color || '#c97dff'}">${esc(ins.short)}</span>` : ''; }).join('');
+        return `<div class="bt-slot-rune" style="left:${slotCenters[idx]}px">${chips}</div>`;
+      }).join('') : '');
 
       slotsEl.querySelectorAll('[data-hit-slot]').forEach((box) => {
         const fromIdx = Number(box.dataset.hitSlot);
@@ -5421,6 +5443,9 @@
               // Tap on bridge unit -> inspect unit (yellow outline + aura + synergy arrows + info card; drag down to recall!)
               if (b.slots[fromIdx]) {
                 this.inspectedBoss = false;
+                // 已选中的队员再点一下：有选择的卡切换选择（小恶魔换祭品、殉爆死士选不退场）
+                if (this.inspectedSlotIdx === fromIdx && this._cycleSlotChoice(b.slots[fromIdx])) { this.syncBattleUI(); return; }
+                if (this.inspectedSlotIdx !== fromIdx) this._hintSlotChoice(b.slots[fromIdx]);
                 this.inspectedSlotIdx = (this.inspectedSlotIdx === fromIdx) ? -1 : fromIdx;
                 this.inspectedCardUid = null;
                 this.audio.playPickup();
@@ -5537,7 +5562,7 @@
         const inSlot = slottedUids.has(h.uid);
         const isPick = this.discardPicks.has(h.uid);
         const isCappedOut = isPickCapped && !isPick && !inSlot;
-        const theme = D.THEMES[h.theme] || D.THEMES.core;
+        const theme = D.themeOf(h.theme);
         let leftmostBadge = '';
         if (hasScav && !inSlot && !isPick && !firstUnslottedMarked) {
           firstUnslottedMarked = true;
@@ -7030,7 +7055,7 @@
         const instances = st.instances;
         grid.className = 'v14-modal-choices';
         grid.innerHTML = instances.map((h, i) => {
-          const th = D.THEMES[h.theme] || D.THEMES.core;
+          const th = D.themeOf(h.theme);
           return `
             <div class="v14-shop-card v15-shop-3d v152-deal-card tier-border-${h.tier} ${h.tier === 'S' || h.tier === 'SSS' ? 'v15-idle-tilt v15-gentle-tilt' : ''}" data-pidx="${i}" style="--deal-delay:${i * 105}ms">
               ${renderCardTierOrnament(h.tier, 72, 92)}
@@ -7140,7 +7165,7 @@
     // sprite stage, name, perk line and inscription badges. Callers wrap it in
     // <div class="v14-card v14-card-tier-X">.
     _unitCardInner(h, extraTop = '', opts = {}) {
-      const theme = D.THEMES[h.theme] || D.THEMES.core;
+      const theme = D.themeOf(h.theme);
       const grown = D.heroHasGrown(h);
       const isPack = Boolean(opts.packMode);
       const shortPerk = this.getShortPerk(h);
@@ -7204,7 +7229,7 @@
     }
 
     _prHeroFront(h) {
-      const theme = D.THEMES[h.theme] || D.THEMES.core;
+      const theme = D.themeOf(h.theme);
       return `<div class="v14-card v14-card-tier-${h.tier} pr-hero-card" style="--card-glow:${theme.bg}">${this._unitCardInner(h, '', { packMode: true })}</div>`;
     }
 
@@ -7435,7 +7460,7 @@
             <div class="pack-target-sub">${esc(ins.desc)}</div>
           `;
           tGrid.innerHTML = roster.map((h, i) => {
-            const theme = D.THEMES[h.theme] || D.THEMES.core;
+            const theme = D.themeOf(h.theme);
             const isSel = selectedSet.has(i);
             const tag = isSel
               ? `<span class="pack-slot-tag is-selected">${isDismiss ? '已选 · 遣散+4G' : `已选 · +${D.INS_NUM.drillAtk}攻`}</span>`
@@ -7506,7 +7531,7 @@
             };
           });
           tGrid.innerHTML = roster.map((h, i) => {
-            const theme = D.THEMES[h.theme] || D.THEMES.core;
+            const theme = D.themeOf(h.theme);
             const ok = D.canConvertHeroToTheme ? D.canConvertHeroToTheme(h, convertTheme) : (h.theme !== convertTheme);
             const destTier = h.tier === 'C' ? 'B' : h.tier;
             const tag = ok
@@ -7546,7 +7571,7 @@
               <div class="pack-target-sub">${esc(ins.desc)}</div>
             `;
             tGrid.innerHTML = roster.map((h, i) => {
-              const theme = D.THEMES[h.theme] || D.THEMES.core;
+              const theme = D.themeOf(h.theme);
               const ok = isInherit ? true : validRubSrcs.has(h.uid);
               const tag = isInherit
                 ? `<span class="pack-slot-tag is-replace">传出 +${Math.ceil((h.atk || 0) * D.INS_NUM.inheritPct)}攻 · 销毁</span>`
@@ -7578,7 +7603,7 @@
               <div class="pack-target-sub">点下方按钮可重选第 1 步队员</div>
             `;
             tGrid.innerHTML = roster.map((h, i) => {
-              const theme = D.THEMES[h.theme] || D.THEMES.core;
+              const theme = D.themeOf(h.theme);
               const isSrc = i === stepSrcIdx;
               const ok = !isSrc && (isInherit ? true : D.canRubFromTo(src, h));
               let tag = '';
@@ -7638,7 +7663,7 @@
           <div class="pack-target-sub">${esc(ins.desc || '')}</div>
         `;
         tGrid.innerHTML = roster.map((h, i) => {
-          const theme = D.THEMES[h.theme] || D.THEMES.core;
+          const theme = D.themeOf(h.theme);
           const isNoAtk = Boolean(window.MT.V14_FX && window.MT.V14_FX.unitHasMod(h, '不攻击'));
           let disabled = false;
           let tag = '';
@@ -7725,6 +7750,71 @@
       };
 
       renderView();
+    }
+
+    // 莱拉 Ⅱ·挑牌：新摸到的牌里选 1 张烧进离场区
+    _openPickDrawOverlay(cands) {
+      return new Promise((resolve) => {
+        const b = this.battle;
+        if (!b || !cands || cands.length < 2) { resolve(); return; }
+        const ov = document.createElement('div');
+        ov.className = 'v14-pickdraw-overlay';
+        ov.innerHTML = `<div class="v14-pickdraw-box"><div class="v14-pickdraw-title">挑牌 · 选 1 张烧进离场区</div>
+          <div class="v14-pickdraw-sub">烧掉的牌这一手打不出去，但会算进洗牌高潮的离场攻击</div>
+          <div class="v14-pickdraw-grid">${cands.map((h, i) => {
+            const th = D.themeOf(h.theme);
+            return `<button type="button" class="v14-card v14-card-tier-${h.tier} pr-hero-card pack-target-card" data-pick="${i}" style="--card-glow:${th.bg}">${this._unitCardInner(h, `<span class="pack-slot-tag is-replace">烧掉</span>`, { packMode: true })}</button>`;
+          }).join('')}</div></div>`;
+        document.body.appendChild(ov);
+        mountSprites(ov);
+        ov.querySelectorAll('[data-pick]').forEach((el) => {
+          el.onclick = () => {
+            const card = cands[Number(el.dataset.pick)];
+            const evs = E.resolvePickDraw(b, card, this.run.roster) || [];
+            evs.filter((e) => e.type === 'toast').forEach((e) => this.toast(e.text));
+            ov.remove();
+            this.syncBattleUI();
+            resolve();
+          };
+        });
+      });
+    }
+
+    // 出战位上的「可选择」卡：小恶魔（献祭手牌）、殉爆死士（退场 自身）
+    _slotChoiceKind(h) {
+      const effs = (window.MT.V14_FX && window.MT.V14_FX.effectsOf(h)) || [];
+      if (effs.some((e) => e.action === '献祭' && String(e.param || '手牌').startsWith('手牌'))) return 'sac';
+      if (effs.some((e) => e.action === '退场' && String(e.param) === '自身' && /choice/.test(e.cond || ''))) return 'exit';
+      return null;
+    }
+    _hintSlotChoice(h) {
+      const k = this._slotChoiceKind(h);
+      if (k === 'sac') {
+        const t = (this.battle.hand || []).find((x) => x.uid === h.sacTargetUid);
+        this.toast(`祭品：${t ? `【${t.shortName || t.name}】` : '攻击最低的手牌'}（再点一下换祭品）`);
+      } else if (k === 'exit') this.toast(`${h.battleChoice ? '这次不退场' : '出手 ×1.7 后退场'}（再点一下切换）`);
+    }
+    _cycleSlotChoice(h) {
+      const k = this._slotChoiceKind(h);
+      const b = this.battle;
+      if (k === 'exit') {
+        h.battleChoice = h.battleChoice ? 0 : 1;
+        this.toast(h.battleChoice ? `【${h.shortName}】这次不退场（也不 ×1.7）` : `【${h.shortName}】出手 ×1.7 后退场`);
+        if (this.audio && this.audio.playPickup) this.audio.playPickup();
+        return true;
+      }
+      if (k === 'sac') {
+        const slotted = new Set(b.slots.filter(Boolean).map((x) => x.uid));
+        const pool = (b.hand || []).filter((x) => x && !x.isCurse && !slotted.has(x.uid) && x.uid !== h.uid);
+        if (!pool.length) { this.toast('手里没有可献祭的队员'); return true; }
+        const i = pool.findIndex((x) => x.uid === h.sacTargetUid);
+        const next = pool[(i + 1) % pool.length];
+        h.sacTargetUid = next.uid;
+        this.toast(`祭品改为【${next.shortName || next.name}】（攻击 ${next.atk}）`);
+        if (this.audio && this.audio.playPickup) this.audio.playPickup();
+        return true;
+      }
+      return false;
     }
 
     _slotEngraveCap() {
@@ -8440,7 +8530,7 @@
             });
             return;
           }
-          const th = D.THEMES[offer.tpl.theme] || D.THEMES.core;
+          const th = D.themeOf(offer.tpl.theme);
           const rackFull = run.relics.length >= run.maxRelicSlots;
           let extraHtml = '';
           if (offer.halfPrice) {
@@ -9335,7 +9425,7 @@
           </div>
         `;
         body.innerHTML = `<div class="v16-codex-grid">${this.run.roster.map((h) => {
-          const th = D.THEMES[h.theme] || D.THEMES.core;
+          const th = D.themeOf(h.theme);
           const grown = h.atk > h.baseAtk;
           const insList = D.getHeroInscriptions ? D.getHeroInscriptions(h) : [];
           return `
@@ -9413,7 +9503,7 @@
       const heroSectionHtml = shownHeroes.length > 0 ? `
         <div class="v16-codex-sec-title"><span>队员图鉴</span><b>${shownHeroes.length} 名</b></div>
         <div class="v16-codex-grid">${shownHeroes.map((h) => {
-          const th = D.THEMES[h.theme] || D.THEMES.core;
+          const th = D.themeOf(h.theme);
           const shortTitle = (h.name || '').includes('·') ? h.name.split('·').pop().trim() : h.name;
           return `
             <article class="v16-codex-card tier-${h.tier}" style="--th-col:${th.color};--th-bg:${th.bg};">
@@ -9437,7 +9527,7 @@
       const relicSectionHtml = shownRelics.length > 0 ? `
         <div class="v16-codex-sec-title relic"><span>星界秘宝</span><b>${shownRelics.length} 件</b></div>
         <div class="v16-codex-grid">${shownRelics.map((r) => {
-          const th = D.THEMES[r.theme] || D.THEMES.core;
+          const th = D.themeOf(r.theme);
           const shortTitle = (r.name || '').includes('·') ? r.name.split('·').pop().trim() : r.name;
           return `
             <article class="v16-codex-card relic tier-${r.tier}" style="--th-col:${th.color};--th-bg:${th.bg};">

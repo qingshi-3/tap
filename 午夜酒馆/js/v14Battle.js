@@ -1298,6 +1298,7 @@
     }
 
     spawnPopup(x, y, text, color = '#ffd966', size = 28, opts = {}) {
+      if (text === '-0') return; // 催化：这一段伤害化成了毒，不显示 -0
       // Gently nudge vertically if another very fresh popup shares this spot
       let sy = y;
       for (const existing of this.popups) {
@@ -1919,6 +1920,8 @@
         }
 
         if (ev.type === 'strike') {
+          // 薇洛·催化：这一段的伤害化成剧毒
+          if (ev.catalyzed && ev.poisonGain > 0) this.spawnPopup(BOSS_X, BRIDGE_Y - 150, `☣ +${ev.poisonGain} 毒`, '#8cff7a', 24);
           pitchStep += 1;
           const actor = (ev.slotIdx >= 0 && ev.slotIdx < 3) ? this.slotUnits[ev.slotIdx] : null;
           if (actor) lastHeroSlotIdx = ev.slotIdx;
@@ -2025,7 +2028,7 @@
               phase: 0
             };
             this.spawnVfx('pfx_spawn_portal', ghostStartX, BRIDGE_Y - 56, 1.25, { speedMult: 1.35 });
-            this.spawnPopup(ghostStartX, BRIDGE_Y - 126, `影袭 · ${ev.heroName}`, '#d48cff', 20);
+            this.spawnPopup(ghostStartX, BRIDGE_Y - 126, `${ev.isHeroUnit ? "补位" : "影袭"} · ${ev.heroName}`, '#d48cff', 20);
             if (audio) {
               if (audio.playGhostAppear) audio.playGhostAppear();
               else audio.tone(360, 0.09, 'sine', 0.09, 0, 560);
@@ -2624,6 +2627,16 @@
           if (audio) { audio.tone(392, 0.18, 'sine', 0.06, 0, 196); audio.tone(784, 0.25, 'triangle', 0.04, 0.08, 1568); }
           if (hooks.onSyncHud) hooks.onSyncHud();
           await this.waitSec(0.3);
+        } else if (ev.type === 'hero_skill') {
+          // 主将主动技能（盾击 / 金币雨 / 催化）：大字 + 特效，Main 负责立绘切入
+          const SK = { shieldBash: ['盾击', '#6be5ff', 'pfx_holy_pillar'], goldRain: ['金币雨', '#ffd966', 'pfx_star_fall'], catalyze: ['催化', '#8cff7a', 'pfx_acid_splash'] };
+          const k = SK[ev.kind];
+          if (k) {
+            this.spawnVfx(k[2], BOSS_X, BRIDGE_Y - 60, 1.6, { speedMult: 1.1 });
+            this.spawnPopup(BOSS_X, BRIDGE_Y - 190, ev.gold ? `${k[0]} · ${ev.gold}G` : k[0], k[1], 34, { big: true });
+            if (hooks.onHeroSkill) await hooks.onHeroSkill(ev);
+            await this.waitSec(0.28);
+          }
         } else if (ev.type === 'hero_slash') {
           // 露西娅·剑舞连段：绯红残影冲刺 → 一道绯红笔刷刀光 → 「一斩 / 二斩 / 三斩」金字（逐级加重）
           const idx = Math.max(1, ev.idx || 1);

@@ -1256,8 +1256,18 @@
     return n;
   }
 
+  // 双流派秘宝的 theme 写成「a+b」：界面显示两个流派名，颜色取第一个
+  function themeOf(id) {
+    if (id && String(id).includes('+')) {
+      const parts = String(id).split('+').map((t) => THEMES[t.trim()]).filter(Boolean);
+      if (parts.length) return { ...parts[0], id, name: parts.map((t) => t.name).join('+'), short: parts.map((t) => t.short).join('+'), color2: parts[1] ? parts[1].color : parts[0].color };
+    }
+    return THEMES[id] || THEMES.core;
+  }
+
   window.MT.V14_DATA = {
     THEMES,
+    themeOf,
     TIERS,
     ACTIVE_THEMES: ['discard', 'shield', 'poison'],
     STARTER_TEMPLATES,

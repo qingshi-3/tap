@@ -1,7 +1,7 @@
 // 由 tools/content.cjs 从 数据表/*.xlsx 生成，请勿手改（改表后运行 node tools/content.cjs build）
 window.MT = window.MT || {};
 window.MT.CONTENT = {
- "version": 1796234078685,
+ "version": 1796262234199,
  "units": [
   {
    "id": "st_blade",
@@ -3278,7 +3278,7 @@ window.MT.CONTENT = {
    "cost": 4,
    "tag": "献祭/金币",
    "short": "献祭手牌最弱 继承15%",
-   "desc": "开打时：献祭手牌中攻击最低的 1 名队员（退场），永久继承它 15% 的攻击。",
+   "desc": "开打时：献祭手牌中的 1 名队员（退场），永久继承它 15% 的攻击。默认献祭攻击最低的；在出战位上再点它一下可以换祭品。",
    "isBridge": false,
    "unitId": "f4_reaperninemoons",
    "vfx": "pfx_void_scythe",
@@ -3301,7 +3301,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）；「自己选祭品」的交互待引擎支持（docs/设计-流派重写-献祭.md 2.1）"
+   "note": "2026-12-02 体系重做：玩家可以在出战位上点它切换选择"
   },
   {
    "id": "u_sac_ashes",
@@ -3446,8 +3446,8 @@ window.MT.CONTENT = {
    "atk": 40,
    "cost": 4,
    "tag": "自爆/退场",
-   "short": "×1.7 然后退场",
-   "desc": "出手时：本次 ×1.7，本手结束后自身退场（下一次洗牌回来）。",
+   "short": "×1.7 然后退场（可不退）",
+   "desc": "出手时：本次 ×1.7，本手结束后自身退场（下一次洗牌回来）。在出战位上再点它一下可以改成「这次不退场」（也不 ×1.7）。",
    "isBridge": false,
    "unitId": "f2_caster",
    "vfx": "pfx_dark_explosion",
@@ -3455,7 +3455,7 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "自身出手",
-     "cond": "",
+     "cond": "choice==0",
      "action": "倍率",
      "value": "1.7",
      "param": "",
@@ -3463,14 +3463,14 @@ window.MT.CONTENT = {
     },
     {
      "trigger": "自身出手",
-     "cond": "",
+     "cond": "choice==0",
      "action": "退场",
      "value": "",
      "param": "自身",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）；「可以选择不退场」的交互待引擎支持"
+   "note": "2026-12-02 体系重做：玩家可以在出战位上点它切换选择"
   },
   {
    "id": "u_sac_soulcaller",

@@ -221,7 +221,10 @@
         const ownUid = owner && owner.kind === 'unit' ? owner.ref.uid : null;
         const slottedUids = new Set((bv.slots || []).filter(Boolean).map((h) => h.uid));
         let victim = null;
-        for (const h of pool) {
+        // 玩家点选的祭品（小恶魔：在出战位上点它切换），不在手里就退回攻击最低的
+        const chosenUid = !fromDraw && owner && owner.kind === 'unit' ? owner.ref.sacTargetUid : null;
+        if (chosenUid) victim = pool.find((h) => h && h.uid === chosenUid && !h.isCurse && !slottedUids.has(h.uid)) || null;
+        if (!victim) for (const h of pool) {
           if (!h || h.isCurse || h.uid === ownUid || slottedUids.has(h.uid)) continue;
           if (!victim || (h.atk || 0) < (victim.atk || 0)) victim = h;
         }
@@ -593,7 +596,8 @@
       isHeroUnit: Boolean(ctx.isHeroUnit),
       isGhost: Boolean(ctx.isGhost),
       isRetrigger: Boolean(ctx.isRetrigger),
-      dmg: finalDmg,
+      dmg: catalyzed ? 0 : finalDmg,
+      poisonGain: catalyzed ? +(finalDmg / (bv.catalyzeDiv || 15)).toFixed(1) : 0,
       baseAtk: initBaseAtk,
       baseMult: initBaseMult,
       finalBaseAtk: Math.round(sk.dmg),
@@ -1221,7 +1225,32 @@
     }
   }
   // 换牌之后（主游戏和模拟器共用）：莱拉的洗牌高潮、挑牌、满堂彩
-  function afterSwap(state, discarded, prevHandUids, roster = null) {
+  // 莱拉 Ⅱ·挑牌（手动版）：把选中的那张新牌烧进离场区
+  function resolvePickDraw(state, card, roster = null) {
+    const events = [];
+    if (!card || !state.hand.includes(card)) return events;
+    state.hand = state.hand.filter((h) => h !== card);
+    state.exhaustPile.push(card);
+    state.roundExileAtk = (state.roundExileAtk || 0) + (card.isCurse ? 0 : (card.atk || 0));
+    state.roundExiledCards = [...(state.roundExiledCards || []), card];
+    events.push({ type: 'toast', text: `🃏 挑牌：【${card.shortName || card.name}】烧进离场区` });
+    if ((state.drawPile || []).length === 0) state.roundClimax = 1;
+    events.push(...climaxReplay(state, roster));
+    return events;
+  }
+  function climaxReplay(state, roster) {
+    const events = [];
+    const fx = heroFx(state);
+    if (fx.climaxReplay && state.roundClimax && !state.roundClimaxReplayed) {
+      state.roundClimaxReplayed = true;
+      const bv = makeBV(state, state.slots, state.hand, roster, events, false);
+      for (const h of (state.roundExiledCards || [])) if (h && !h.isCurse) FX().fireOwner(bv, '被弃', { kind: 'unit', ref: h, slotIdx: -1, handIdx: -1 }, { cards: 1 });
+      events.push({ type: 'toast', text: '🎴 满堂彩：离场牌的被弃效果再触发一次！' });
+    }
+    return events;
+  }
+  // opts.manualPick：挑牌交给界面（返回 pickCandidates），模拟器不传就自动烧攻击最低的
+  function afterSwap(state, discarded, prevHandUids, roster = null, opts = {}) {
     const events = [];
     const fx = heroFx(state);
     state.roundExileAtk = (state.roundExileAtk || 0) + (discarded || []).reduce((n, h) => n + (h && !h.isCurse ? (h.atk || 0) : 0), 0);
@@ -1231,6 +1260,7 @@
       const extra = state.drawPile.shift();
       state.hand.push(extra);
       const drawn = state.hand.filter((h) => h && !(prevHandUids && prevHandUids.has(h.uid)));
+      if (opts.manualPick && drawn.length > 1) { events.pickCandidates = drawn; return events; }
       let low = null;
       for (const h of drawn) if (!low || (h.atk || 0) < (low.atk || 0)) low = h;
       if (low) {
@@ -1243,12 +1273,7 @@
       if (state.drawPile.length === 0) state.roundClimax = 1;
     }
     // 莱拉 Ⅲ·满堂彩：洗牌高潮时，本回合离场牌的「被弃时」效果再触发 1 次
-    if (fx.climaxReplay && state.roundClimax && !state.roundClimaxReplayed) {
-      state.roundClimaxReplayed = true;
-      const bv = makeBV(state, state.slots, state.hand, roster, events, false);
-      for (const h of state.roundExiledCards) if (h && !h.isCurse) FX().fireOwner(bv, '被弃', { kind: 'unit', ref: h, slotIdx: -1, handIdx: -1 }, { cards: 1 });
-      events.push({ type: 'toast', text: '🎴 满堂彩：离场牌的被弃效果再触发一次！' });
-    }
+    events.push(...climaxReplay(state, roster));
     if (state.roundClimax && fx.climaxPct) events.push({ type: 'hero_skill', kind: 'climax' });
     return events;
   }
@@ -1547,6 +1572,7 @@
     heroSkillInfo,
     heroSkillClick,
     afterSwap,
+    resolvePickDraw,
     applyHeroBattleSetup,
     onHeroBattleWon
   };

@@ -200,7 +200,7 @@
     victim_atk: '[退场 / 自身退场] 退场队员的攻击',
     bad_luck: '本场厄运层数（每次奇运判定输了 +1，满阈值下一次必中并清零）',
     is_outpost: '本场是前哨战=1（首领战=0）',
-    fortune: '拥有者本回合的运势 1~6（掷运势后才有）', adj: '拥有者相邻出战位上的队员数 0~2', max_atk: '场上和手牌中最高的攻击', aura_cards: '手牌中其他「在手时」卡的张数', held: '拥有者本场在手里留过的回合数', heal: '[回血] 实际回复量', exile: '离场区张数', climax: '本回合换牌把抽牌堆换空了（洗牌高潮）=1', lv: '基础卡等级 1~8（每打赢一个首领升 1 级）', hand_dealt: '本手到目前为止造成的伤害', intent_dmg: 'Boss 本回合意图的伤害', freeze_at: '当前冻结阈值', fight_strikes: '本场已出手段数（连段计数）', frost_ready: 'Boss 冰霜达到冻结阈值=1',
+    fortune: '拥有者本回合的运势 1~6（掷运势后才有）', adj: '拥有者相邻出战位上的队员数 0~2', max_atk: '场上和手牌中最高的攻击', aura_cards: '手牌中其他「在手时」卡的张数', held: '拥有者本场在手里留过的回合数', choice: '玩家在出战位上点选的模式（殉爆死士：1 = 这次不退场）', heal: '[回血] 实际回复量', exile: '离场区张数', climax: '本回合换牌把抽牌堆换空了（洗牌高潮）=1', lv: '基础卡等级 1~8（每打赢一个首领升 1 级）', hand_dealt: '本手到目前为止造成的伤害', intent_dmg: 'Boss 本回合意图的伤害', freeze_at: '当前冻结阈值', fight_strikes: '本场已出手段数（连段计数）', frost_ready: 'Boss 冰霜达到冻结阈值=1',
     dmg: '[受击] Boss 原始伤害', blocked: '[受击] 护盾挡下的伤害', lost: '[受击/掉血] 实际掉血',
     dealt: '[命中] 本次造成的伤害', spend: '[商店花费] 金额', stacks: '[获得护盾/施毒/叠冰] 数量', tick: '[毒结算] 实际扣血',
     cards: '[换牌] 本次弃牌数', win: '[抛币/掷骰之后] 是否正面 1/0', roll: '[掷骰之后] 点数 1~6',
@@ -390,6 +390,7 @@
         case 'max_atk': return [...slots.filter(Boolean), ...hand].reduce((m, x) => Math.max(m, x.atk || 0), 0);
         case 'aura_cards': return hand.filter((x) => x && (!owner || x !== owner.ref) && effectsOf(x).some((e) => /in_hand/.test(e.cond || ''))).length;
         case 'held': return owner && owner.ref ? (owner.ref.heldRounds || 0) : 0;
+        case 'choice': return owner && owner.ref ? (owner.ref.battleChoice || 0) : 0;
         case 'heal': return ev && ev.heal ? ev.heal : 0;
         case 'climax': return st.roundClimax ? 1 : 0;
         case 'hand_dealt': return bv.totalDealt || 0;

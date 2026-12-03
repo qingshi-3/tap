@@ -135,7 +135,7 @@ class SimRun {
     const hero = this.refreshEffectiveHero();
     const evoFx = hero.evoFx || {};
     const extraDiscards = Math.round(this.E.relicMod(this.run.relics, '换牌次数')) + (hero.extraDiscards || 0) + (asc.discardDelta || 0);
-    for (const h of this.run.roster) if (h) { h.heldRounds = 0; h.fightAtkPenalty = 0; } // 本场在手回合数、威压减攻清零
+    for (const h of this.run.roster) if (h) { h.heldRounds = 0; h.fightAtkPenalty = 0; h.battleChoice = 0; h.sacTargetUid = null; } // 本场在手回合数、威压减攻清零
     const drawPile = this.G.shuffle(this.run.roster);
     const maxHp = Math.max(40, D.SQUAD_MAX_HP + (hero.maxHpBonus || 0));
     if (typeof this.run.squadHp !== 'number' || this.run.squadHp <= 0) this.run.squadHp = maxHp;
