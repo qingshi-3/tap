@@ -49,7 +49,8 @@
   }
   // 厄运阈值：默认 3，修正「厄运阈值」可减（最低 1）
   function badLuckThreshold(bv) {
-    return Math.max(1, Math.round(3 + FX().queryMod(bv, '厄运阈值')));
+    const cheat = bossHasTrait(bv.state, 'cheat') ? (((window.MT.V14_DATA.TRAIT_NUM || {}).cheatExtra) || 1) : 0; // 出千
+    return Math.max(1, Math.round(3 + cheat + FX().queryMod(bv, '厄运阈值')));
   }
   function healBoss(state, amount, label, events, isDryRun) {
     const n = Math.max(0, Math.min(Math.round(amount), state.bossMaxHp - state.bossHp));
@@ -278,6 +279,12 @@
     // 易伤默认只持续一回合；「持续」类效果（破甲斥候 5 级）让它多留一回合
     if ((state.vulnHold || 0) > 0) { state.vulnHold -= 1; } else { state.bossVuln = false; }
     state.roundSoulDiscardUsed = false;
+    // 碎盾：每回合开始清掉小队一半护盾
+    if (bossHasTrait(state, 'shatter') && (state.squadShield || 0) > 0 && (state.round || 1) > 1) {
+      const lost = Math.ceil(state.squadShield * (((window.MT.V14_DATA.TRAIT_NUM || {}).shatterPct) || 0.5));
+      state.squadShield -= lost;
+      events.push({ type: 'toast', text: `💥 碎盾：护盾被击碎 ${lost}` });
+    }
     state.roundClimax = 0; // 洗牌高潮（本回合换牌把抽牌堆换空）
     // 英雄（体系重做第二版）：每回合重置的技能状态
     state.roundExileAtk = 0; state.roundExiledCards = []; state.roundClimaxReplayed = false;
@@ -377,7 +384,7 @@
     const lv2 = ((state.slotLevels && state.slotLevels.slot2) || 1) - 1;
     const lv3 = ((state.slotLevels && state.slotLevels.slot3) || 1) - 1;
 
-    let extraHeroAtk = 0;
+    let extraHeroAtk = -(hero.fightAtkPenalty || 0); // 威压的本场减攻
     let heroMult = 1;
     // 塞拉·刻位：站在出战位上的队员，自身同类槽空着时享受刻在这个位置上的铭文
     const slotR = (!isKnife && !ctx.isGhost && !ctx.isHeroUnit && ctx.slotIdx >= 0 && state.slotRunes) ? state.slotRunes[ctx.slotIdx] : null;
@@ -819,6 +826,7 @@
     const activeCount = workSlots.filter(Boolean).length;
     const emptySlots = 3 - activeCount;
     bv.emptySlots = emptySlots;
+    if (!isDryRun) workState.lastEmptySlots = emptySlots; // 围攻：本回合少派的人数
     if (activeCount > 0) runHeroSkillAtHandStart(bv);
     if (activeCount === 0) {
       return {
@@ -1293,6 +1301,13 @@
     const bv = makeBV(state, slots, remainingHand, roster, events, false);
     // 「在手里留过几回合」（厚积者）
     for (const h of remainingHand || []) if (h) h.heldRounds = (h.heldRounds || 0) + 1;
+    // 威压：回合末每张留在手里的牌，本场攻击 −X
+    if (bossHasTrait(state, 'oppress') && state.bossHp > 0) {
+      const pen = (window.MT.V14_DATA.TRAIT_NUM || {}).oppressAtk || 8;
+      let n = 0;
+      for (const h of remainingHand || []) if (h && !h.isCurse) { h.fightAtkPenalty = (h.fightAtkPenalty || 0) + pen; n++; }
+      if (n > 0) events.push({ type: 'toast', text: `👁 威压：手里的 ${n} 张牌本场攻击 −${pen}` });
+    }
 
     // 冰封时间：冻结那一回合 Boss 跳过行动；冰封持续到玩家下一手结束，Boss 下一次行动前解冻
     if (state.bossFrozen && !state.frozenSkip) {
@@ -1311,6 +1326,13 @@
       }
       const cfx = state.heroPassive && state.heroPassive.evoFx;
       if (incoming > 0 && cfx && cfx.bossDmgPct) incoming = Math.max(1, Math.round(incoming * (1 + cfx.bossDmgPct))); // 卡米拉的契约代价
+      const TNx = (window.MT.V14_DATA.TRAIT_NUM || {});
+      if (incoming > 0 && bossHasTrait(state, 'siege') && (state.lastEmptySlots || 0) > 0) incoming = Math.round(incoming * (1 + (TNx.siegePct || 0.25) * state.lastEmptySlots)); // 围攻
+      if (incoming > 0 && bossHasTrait(state, 'execute') && (state.squadHp || 0) <= (state.squadMaxHp || 1) * (TNx.executeBelow || 0.3)) incoming = Math.round(incoming * (TNx.executeMult || 2)); // 处决
+      if (incoming > 0 && bossHasTrait(state, 'timid')) { // 畏战：单数回合不出手，双数回合 ×1.8
+        if ((state.round || 1) % 2 === 1) { incoming = 0; events.push({ type: 'toast', text: '🛡 畏战：Boss 这一回合按兵不动' }); }
+        else incoming = Math.round(incoming * (TNx.timidMult || 1.8));
+      }
       if (intent.kind === 'shield' && intent.shieldGain) {
         state.bossShield += intent.shieldGain;
         events.push({ type: 'boss_shield', amount: intent.shieldGain });
@@ -1399,7 +1421,7 @@
 
     // 回合末冰霜：按保留率衰减（冻结只消耗阈值层数，多出来的冰霜留着；解冻在 Boss 下一次行动前）
     if ((state.bossFrost || 0) > 0) {
-      const keep = FX().queryMod(bv, '冰保留');
+      const keep = bossHasTrait(state, 'thaw') ? 0 : FX().queryMod(bv, '冰保留'); // 融冰：回合末冰霜清空
       state.bossFrost = keep > 0 ? Math.floor(state.bossFrost * Math.min(1, keep)) : 0;
     }
 

@@ -3422,7 +3422,7 @@
       const evoFx = hero.evoFx || {};
       this.applyBattleHeroVisuals(hero);
       const extraDiscards = Math.round(E.relicMod(this.run.relics, '换牌次数')) + (hero.extraDiscards || 0) + (asc.discardDelta || 0);
-      for (const h of this.run.roster) if (h) { h.heldRounds = 0; } // 本场在手回合数清零
+      for (const h of this.run.roster) if (h) { h.heldRounds = 0; h.fightAtkPenalty = 0; } // 本场在手回合数、威压减攻清零
       const drawPile = (this.run.isTutorial && chapter === 1) ? this._tutorialDrawPile(this.run.roster) : shuffle(this.run.roster);
       const maxHp = Math.max(40, D.SQUAD_MAX_HP + (hero.maxHpBonus || 0));
       // 血条跨波继承：首波满血，之后沿用上一场结束时的血量

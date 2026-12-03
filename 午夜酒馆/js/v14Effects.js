@@ -536,7 +536,8 @@
     } },
     '回血': { desc: '小队回血（触发「回血」时机）', run(bv, o, v) {
       const st = bv.state; const before = st.squadHp;
-      st.squadHp = Math.min(st.squadMaxHp, st.squadHp + Math.round(v));
+      const noheal = st.bossCfg && st.bossCfg.traits && st.bossCfg.traits.includes('noheal'); // 禁疗：回血减半
+      st.squadHp = Math.min(st.squadMaxHp, st.squadHp + Math.round(v * (noheal ? 0.5 : 1)));
       const healed = st.squadHp - before;
       if (healed > 0) fire(bv, '回血', { heal: healed });
       return healed;
@@ -721,7 +722,8 @@
       else {
         f = 1 + Math.floor(Math.random() * 6);
         if (queryMod(bv, '幸运概率') >= 0.25) f = Math.max(f, 1 + Math.floor(Math.random() * 6));
-        const fb = Math.round(queryMod(bv, '运势加成')); if (fb) f = Math.max(1, Math.min(6, f + fb));
+        const cloudy = bv.state.bossCfg && bv.state.bossCfg.traits && bv.state.bossCfg.traits.includes('cloudy') ? -1 : 0; // 阴天
+        const fb = Math.round(queryMod(bv, '运势加成')) + cloudy; if (fb) f = Math.max(1, Math.min(6, f + fb));
       }
       o.ref.fortune = f;
       pushEv(bv, { type: 'fortune', heroUid: o.ref.uid, value: f });
