@@ -223,17 +223,20 @@
       const gateKey = {};
       const tick = (now) => {
         if (window.MT.perf && !window.MT.perf.gate(gateKey, 'fx')) { requestAnimationFrame(tick); return; }
+        const isLow = Boolean(window.MT.perf && window.MT.perf.low);
         for (let i = this.domCanvases.length - 1; i >= 0; i--) {
           const item = this.domCanvases[i];
           if (!item.canvas.isConnected) {
             this.domCanvases.splice(i, 1);
             continue;
           }
+          // In low-power mobile mode, paint the crisp first frame once and stop re-uploading textures for hand cards
+          if (isLow && item.staticDone) continue;
           const dc = this.getDuelystClip(item.unitId, item.anim);
           if (!dc) continue;
           const { kit, clip, img } = dc;
           const idleRate = (item.anim === 'idle' && window.MT.ANIM_CONFIG) ? window.MT.ANIM_CONFIG.idleRate : 1;
-          const cell = kit.frame(clip, (now - item.t0) * idleRate, { loop: true });
+          const cell = kit.frame(clip, isLow ? 0 : (now - item.t0) * idleRate, { loop: true });
           if (!cell) continue;
           // idle clips run at ~12fps: only redraw when the frame actually changes
           if (item.lastImg === img && item.lastSx === cell.sx && item.lastSy === cell.sy) continue;
@@ -249,6 +252,7 @@
           const dw = Math.round(cell.width * fitScale);
           const dh = Math.round(cell.height * fitScale);
           ctx.drawImage(img, cell.sx, cell.sy, cell.width, cell.height, Math.round((cw - dw) / 2), Math.round(ch - dh - 2), dw, dh);
+          if (isLow) item.staticDone = true;
         }
         requestAnimationFrame(tick);
       };

@@ -244,7 +244,9 @@
   text-align: center;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
 }
-.v14-card:hover { z-index: 32 !important; transform: translateY(-7px); border-color: #ffd966; box-shadow: 0 8px 18px rgba(0, 0, 0, 0.6); }
+@media (hover: hover) and (pointer: fine) {
+  .v14-card:hover { z-index: 32 !important; transform: translateY(-7px); border-color: #ffd966; box-shadow: 0 8px 18px rgba(0, 0, 0, 0.6); }
+}
 .v14-card.in-slot { opacity: 0.4; transform: scale(0.95); border-style: dashed; }
 .v14-card.discard-pick {
   transform: translateY(-10px);
@@ -1745,7 +1747,8 @@
   background:
     repeating-linear-gradient(45deg, rgba(246, 206, 107, 0.055) 0 2px, transparent 2px 10px),
     repeating-linear-gradient(-45deg, rgba(246, 206, 107, 0.045) 0 2px, transparent 2px 10px),
-    radial-gradient(circle at 50% 46%, var(--sb-glow) 0%, rgba(34, 16, 28, 0.94) 52%, #100b18 100%);
+    radial-gradient(circle at 50% 46%, var(--sb-glow) 0%, rgba(34, 16, 28, 0.96) 54%, #100b18 100%),
+    #120e1a;
   border: 2px solid var(--sb-rim);
   border-bottom: 5px solid var(--sb-dark);
   box-shadow:
@@ -2302,12 +2305,14 @@
 .v14-card.v14-card-tier-SSS:not(.dragging-centered):not(.in-slot):not(.selected-card):not(.discard-pick):not(.swap-reflow) {
   transform: perspective(600px) translateY(var(--fan-y, 0px)) rotate(var(--fan-rot, 0deg)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) !important;
 }
-.v14-card.v14-card-tier-B:not(.dragging-centered):not(.in-slot):not(.selected-card):not(.discard-pick):hover,
-.v14-card.v14-card-tier-A:not(.dragging-centered):not(.in-slot):not(.selected-card):not(.discard-pick):hover,
-.v14-card.v14-card-tier-S:not(.dragging-centered):not(.in-slot):not(.selected-card):not(.discard-pick):hover,
-.v14-card.v14-card-tier-SSS:not(.dragging-centered):not(.in-slot):not(.selected-card):not(.discard-pick):hover {
-  z-index: 32 !important;
-  transform: perspective(600px) translateY(calc(var(--fan-y, 0px) - 18px)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.05) !important;
+@media (hover: hover) and (pointer: fine) {
+  .v14-card.v14-card-tier-B:not(.dragging-centered):not(.in-slot):not(.selected-card):not(.discard-pick):hover,
+  .v14-card.v14-card-tier-A:not(.dragging-centered):not(.in-slot):not(.selected-card):not(.discard-pick):hover,
+  .v14-card.v14-card-tier-S:not(.dragging-centered):not(.in-slot):not(.selected-card):not(.discard-pick):hover,
+  .v14-card.v14-card-tier-SSS:not(.dragging-centered):not(.in-slot):not(.selected-card):not(.discard-pick):hover {
+    z-index: 32 !important;
+    transform: perspective(600px) translateY(calc(var(--fan-y, 0px) - 18px)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.05) !important;
+  }
 }
 .v14-card.v14-card-tier-B.selected-card:not(.dragging-centered):not(.in-slot),
 .v14-card.v14-card-tier-A.selected-card:not(.dragging-centered):not(.in-slot),
@@ -6074,22 +6079,34 @@ button, input, select, textarea, optgroup, option {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0 5px;
+  gap: 3px;
+  padding: 0 4px;
   margin: 0 2px;
   border-radius: 0;
-  font-size: 0.92em;
-  line-height: 1.35;
+  font-size: 0.9em;
+  line-height: 1.3;
   font-weight: 700;
-  vertical-align: baseline;
+  vertical-align: -1px;
   white-space: nowrap;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.2px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(0, 0, 0, 0.55), 0 2px 0 rgba(6, 5, 12, 0.85);
 }
+.slot-badge .slot-pos-ico {
+  width: 13px;
+  height: 6px;
+  display: inline-block;
+  flex-shrink: 0;
+}
 .slot-badge.compact {
-  padding: 0 4px;
+  gap: 2px;
+  padding: 0 3px;
   margin: 0 1px;
-  font-size: 0.9em;
+  font-size: 0.88em;
   line-height: 1.2;
+}
+.slot-badge.compact .slot-pos-ico {
+  width: 11px;
+  height: 5px;
 }
 .slot-badge.slot-1 {
   color: #9ad0ff;
@@ -6158,11 +6175,85 @@ button, input, select, textarea, optgroup, option {
   background: #2e1238;
   border: 1px solid #b06ad0;
 }
-#pr-root .pr-front .v14-card.pr-hero-card .kw-badge {
+#pr-root .pr-front .v14-card.pr-hero-card .kw-badge,
+#battle-view .v14-card-perk .kw-badge {
   padding: 0 3px;
   margin: 0 1px;
   border-width: 0.75px;
-  line-height: 1.25;
+  line-height: 1.22;
+}
+
+/* ── 机制百科（图鉴弹层内独立页签） ── */
+.v21-wiki-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 2px 16px;
+}
+.v21-wiki-sec-title {
+  margin: 0 0 8px;
+  padding-left: 8px;
+  border-left: 3px solid #ffd966;
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffe89e;
+  letter-spacing: 0.5px;
+}
+.v21-wiki-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 8px;
+}
+.v21-wiki-card {
+  background: linear-gradient(180deg, rgba(28, 26, 44, 0.92) 0%, rgba(16, 15, 28, 0.96) 100%);
+  border: 1px solid rgba(255, 217, 102, 0.22);
+  border-radius: 6px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.v21-wiki-card.is-theme-jump {
+  cursor: pointer;
+  border-color: color-mix(in srgb, var(--th-col, #ffd966) 45%, rgba(255, 255, 255, 0.14));
+  transition: border-color 0.16s ease, transform 0.14s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .v21-wiki-card.is-theme-jump:hover {
+    border-color: var(--th-col, #ffd966);
+    transform: translateY(-2px);
+  }
+}
+.v21-wc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.v21-wc-term {
+  font-size: 13px;
+  color: #fff6dc;
+  font-weight: 800;
+}
+.v21-wc-badge {
+  font-size: 11px;
+  color: #bfc9e6;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.v21-wc-jump {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--th-col, #ffd966);
+  opacity: 0.9;
+}
+.v21-wc-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #d6ddf2;
 }
 .kw-notes {
   margin-top: 6px;
@@ -7988,9 +8079,10 @@ button, input, select, textarea, optgroup, option {
   height: 100%;
   padding: 0 92px;
   width: max-content;
+  contain: layout style;
 }
 
-/* Edge-to-Edge Tall Slanted Parallelogram Slices with Q弹 Spring Overshoot Expansion! */
+/* Edge-to-Edge Tall Slanted Parallelogram Slices */
 .v17-hero-slice {
   position: relative;
   width: 82px;
@@ -8004,10 +8096,10 @@ button, input, select, textarea, optgroup, option {
   box-shadow: inset 0 0 0 1px rgba(154, 178, 224, 0.16);
   cursor: pointer;
   flex-shrink: 0;
+  contain: layout style paint;
   transition:
-    width 0.48s cubic-bezier(0.34, 1.46, 0.64, 1),
-    min-width 0.48s cubic-bezier(0.34, 1.46, 0.64, 1),
-    box-shadow 0.28s ease;
+    width 0.30s cubic-bezier(0.22, 1, 0.36, 1),
+    min-width 0.30s cubic-bezier(0.22, 1, 0.36, 1);
   --px: 0px;
   --py: 0px;
 }
@@ -8046,7 +8138,12 @@ button, input, select, textarea, optgroup, option {
   min-width: 536px;
   z-index: 5;
   cursor: pointer;
-  animation: v20-active-rim-breathe 3.2s ease-in-out infinite;
+  background:
+    radial-gradient(ellipse 85% 65% at 50% 42%, color-mix(in srgb, var(--h-acc, #ffd966) 20%, #141a30) 0%, #090d1a 68%, #05070e 100%);
+  box-shadow:
+    inset 0 0 0 2px var(--h-acc, #ffd966),
+    inset 0 0 28px color-mix(in srgb, var(--h-acc2, #ff5c8a) 22%, transparent),
+    0 0 28px color-mix(in srgb, var(--h-acc, #ffd966) 36%, transparent);
 }
 
 /* Delicate Luminous Slanted Bevel Edges (accented by organic canvas aurora ribbons) */
@@ -8228,21 +8325,9 @@ button, input, select, textarea, optgroup, option {
 }
 
 /* Unified Sdorica single-layer thick-painted portrait + full-3:4 uncropped active stage */
+/* Bleed blur(18px) disabled: replaced by zero-cost radial-gradient backdrop on .is-active */
 .v17-sl-art-bleed {
-  display: none;
-}
-.v17-hero-slice.is-active .v17-sl-art-bleed {
-  display: block;
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 38%;
-  transform: scale(1.08);
-  filter: blur(18px) brightness(0.42) saturate(0.92);
-  pointer-events: none;
+  display: none !important;
 }
 .v17-sl-art {
   width: 100%;
@@ -8251,8 +8336,8 @@ button, input, select, textarea, optgroup, option {
   object-position: 50% 20%;
   image-rendering: auto;
   transform: scale(1.02);
-  filter: brightness(0.64) saturate(0.88);
-  transition: filter 0.38s ease, transform 0.28s ease-out;
+  opacity: 0.68;
+  transition: opacity 0.24s ease, transform 0.28s ease-out;
   pointer-events: none;
 }
 .v17-hero-slice.is-active .v17-sl-art {
@@ -8262,6 +8347,7 @@ button, input, select, textarea, optgroup, option {
   height: calc(100% * var(--art-scale, 0.98));
   max-width: none;
   object-fit: contain;
+  opacity: 1;
   -webkit-mask-image:
     linear-gradient(90deg, transparent 0%, #000 5.5%, #000 94.5%, transparent 100%),
     linear-gradient(180deg, #000 0%, #000 92%, transparent 100%);
@@ -9911,6 +9997,19 @@ button, input, select, textarea, optgroup, option {
   animation: v20-piano-edge 4.2s ease-in-out infinite;
   animation-delay: calc(var(--slice-idx, 0) * 0.2s);
 }
+/* Mobile/touch GPU optimization: disable 32 simultaneous idle ribbon animations */
+@media (hover: none), (pointer: coarse) {
+  .v17-hero-slice:not(.is-active) .v17-sl-piano-wave,
+  .v17-hero-slice:not(.is-active) .v17-sl-edge.left,
+  .v17-hero-slice.is-active .v17-sl-auto-sheen {
+    animation: none !important;
+  }
+  .v17-sl-piano-wave { display: none !important; }
+  .v17-hero-slice.is-active .v17-sl-art {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
 
 /* ═══ STARTUP ASSET PRELOADER WITH PROGRESS BAR ═══ */
 .boot-preloader {
@@ -10536,14 +10635,16 @@ button, input, select, textarea, optgroup, option {
 }
 
 /* Crisp jewel sheen & hero-tinted focus aura on all battle cards (preserves 3D tilt for B/A/S/SSS!) */
-#battle-view .v14-card:not(.in-slot):not(.dragging-centered):not(.selected-card):not(.discard-pick):hover {
-  z-index: 32 !important;
-  transform: perspective(600px) translateY(calc(var(--fan-y, 0px) - 16px)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.05) !important;
-  border-color: var(--bt-acc) !important;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 250, 228, 0.62),
-    0 0 20px rgba(var(--bt-acc-rgb), 0.52),
-    0 16px 28px rgba(0, 0, 0, 0.78) !important;
+@media (hover: hover) and (pointer: fine) {
+  #battle-view .v14-card:not(.in-slot):not(.dragging-centered):not(.selected-card):not(.discard-pick):hover {
+    z-index: 32 !important;
+    transform: perspective(600px) translateY(calc(var(--fan-y, 0px) - 16px)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.05) !important;
+    border-color: var(--bt-acc) !important;
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 250, 228, 0.62),
+      0 0 20px rgba(var(--bt-acc-rgb), 0.52),
+      0 16px 28px rgba(0, 0, 0, 0.78) !important;
+  }
 }
 #battle-view .v14-card.selected-card:not(.dragging-centered):not(.in-slot) {
   z-index: 35 !important;
@@ -10716,8 +10817,10 @@ button, input, select, textarea, optgroup, option {
 #battle-view .v14-card.pick-capped:not(.dragging-centered):not(.in-slot) {
   filter: saturate(0.55) brightness(0.76);
 }
-#battle-view .v14-card.pick-capped:not(.dragging-centered):not(.in-slot):hover {
-  filter: saturate(0.85) brightness(0.92);
+@media (hover: hover) and (pointer: fine) {
+  #battle-view .v14-card.pick-capped:not(.dragging-centered):not(.in-slot):hover {
+    filter: saturate(0.85) brightness(0.92);
+  }
 }
 #battle-view .v14-card.pick-limit-shake {
   animation: v18-pick-limit-shake 0.3s cubic-bezier(0.36, 0.07, 0.19, 0.97) !important;

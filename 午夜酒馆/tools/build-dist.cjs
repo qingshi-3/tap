@@ -202,7 +202,10 @@ function buildDist() {
       if (!activeUnitIds.has(unitId)) continue;
       for (const clip of Object.values(rec.actions || {})) {
         if (clip && clip.path) {
-          trackCopy(`assets/duelyst/assets/${clip.path}`);
+          const relPath = clip.path.startsWith('assets/')
+            ? `assets/duelyst/${clip.path}`
+            : `assets/duelyst/assets/${clip.path}`;
+          trackCopy(relPath);
         }
       }
     }

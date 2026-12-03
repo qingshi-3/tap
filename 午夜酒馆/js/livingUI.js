@@ -305,16 +305,18 @@
   }
 
   function tick(now) {
-    raf = requestAnimationFrame(tick);
-    if (window.MT.perf && !window.MT.perf.gate(gateKey, 'fx')) return;
+    const isLow = Boolean(window.MT.perf && window.MT.perf.low);
+    if (!isLow) raf = requestAnimationFrame(tick);
+    if (!isLow && window.MT.perf && !window.MT.perf.gate(gateKey, 'fx')) return;
     const dt = Math.min(0.06, (now - (last || now)) / 1000);
     last = now;
-    if (now - scanAt > 500) { scanAt = now; scan(); }
-    if (!entries.size) { cancelAnimationFrame(raf); raf = 0; return; }
+    if (isLow || now - scanAt > 500) { scanAt = now; scan(); }
+    if (!entries.size) { if (raf) cancelAnimationFrame(raf); raf = 0; return; }
     const t = now / 1000;
     const vis = [];
     for (const e of entries.values()) {
       if (!visible(e)) continue;
+      if (isLow && e._staticPainted) continue;
       vis.push(e);
       const host = e.host || e.cv;
       const target = host.classList.contains('is-pressed') || host.classList.contains('is-inspected') ? 1 : 0;
@@ -322,7 +324,9 @@
       e.flare = Math.max(0, e.flare - dt / 1.3);
       e.g.imageSmoothingEnabled = false;
       e.painter(e.g, e.cv.width, e.cv.height, t, dt, e);
+      if (isLow) e._staticPainted = true;
     }
+    if (isLow) { raf = 0; return; }
     // spotlight: one idle element at a time gets a flare
     if (now > nextFlareAt && vis.length) {
       nextFlareAt = now + rnd(2600, 4200);
@@ -335,7 +339,10 @@
         for (let k = 0; k < idle.length; k++) { r -= weights[k]; if (r <= 0) { pick = idle[k]; break; } }
         pick.flare = 1;
         const host = pick.host;
-        if (host) { host.classList.remove('lv-flare'); void host.offsetWidth; host.classList.add('lv-flare'); }
+        if (host) {
+          host.classList.remove('lv-flare');
+          requestAnimationFrame(() => { if (host.isConnected) host.classList.add('lv-flare'); });
+        }
       }
     }
   }

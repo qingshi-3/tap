@@ -25,14 +25,30 @@
     { key: '眩晕', cls: 'kw-stun',   note: 'Boss 跳过本回合行动，本回合受伤 ×1.5' }
   ];
 
+  function slotBadgeHtml(n, compact = false) {
+    const idx = Number(n);
+    const activeCol = idx === 1 ? '#7ec8ff' : (idx === 2 ? '#ffe484' : '#ff8a7a');
+    const dimCol = 'rgba(255,255,255,0.22)';
+    const svg = `<svg class="slot-pos-ico" viewBox="0 0 11 5" shape-rendering="crispEdges" aria-hidden="true">`
+      + `<rect x="0" y="1" width="3" height="3" fill="${idx === 1 ? activeCol : dimCol}"/>`
+      + `<rect x="4" y="1" width="3" height="3" fill="${idx === 2 ? activeCol : dimCol}"/>`
+      + `<rect x="8" y="1" width="3" height="3" fill="${idx === 3 ? activeCol : dimCol}"/>`
+      + `</svg>`;
+    return `<span class="slot-badge slot-${idx}${compact ? ' compact' : ''}" title="${idx}号位">${svg}<span>${idx}</span></span>`;
+  }
+
   function richText(s) {
     return esc(s)
-      .replace(/(^|[^0-9~～-])([123])\s*号位/g, '$1<span class="slot-badge slot-$2">$2号位</span>')
-      .replace(/(^|[^0-9~～-])([123])\s*号(?!位)/g, '$1<span class="slot-badge slot-$2 compact">$2号</span>')
-      .replace(/【易伤】/g, '<span class="kw-badge kw-vuln">易伤</span>')
-      .replace(/【剧毒】/g, '<span class="kw-badge kw-poison">剧毒</span>')
-      .replace(/【冰霜】/g, '<span class="kw-badge kw-frost">冰霜</span>')
-      .replace(/【眩晕】/g, '<span class="kw-badge kw-stun">眩晕</span>');
+      .replace(/(^|[^0-9~～-])([123])\s*[、,，]\s*([123])\s*号位?/g, (_, pre, a, b) => `${pre}${slotBadgeHtml(a)}${slotBadgeHtml(b)}`)
+      .replace(/(^|[^0-9~～-])([123])\s*号位/g, (_, pre, n) => `${pre}${slotBadgeHtml(n)}`)
+      .replace(/(^|[^0-9~～-])([123])\s*号(?!位)/g, (_, pre, n) => `${pre}${slotBadgeHtml(n, true)}`)
+      .replace(/【?易伤】?/g, '<span class="kw-badge kw-vuln">易伤</span>')
+      .replace(/【?剧毒】?/g, '<span class="kw-badge kw-poison">剧毒</span>')
+      .replace(/【?冰霜】?/g, '<span class="kw-badge kw-frost">冰霜</span>')
+      .replace(/【?冻结】?/g, '<span class="kw-badge kw-frost">冻结</span>')
+      .replace(/【?厄运】?/g, '<span class="kw-badge kw-luck">厄运</span>')
+      .replace(/【?退场】?/g, '<span class="kw-badge kw-exhaust">退场</span>')
+      .replace(/【?眩晕】?/g, '<span class="kw-badge kw-stun">眩晕</span>');
   }
 
   function renderKeywordNotes(text) {
@@ -1293,6 +1309,7 @@
 
       $('rm-tab-roster').onclick = () => this.renderCodexModal('roster');
       $('rm-tab-hands').onclick = () => this.renderCodexModal('codex');
+      if ($('rm-tab-wiki')) $('rm-tab-wiki').onclick = () => this.renderCodexModal('wiki');
       $('rm-close-btn').onclick = () => {
         $('roster-modal').classList.add('hidden');
         this._stopModalLivePortraits();
@@ -1358,6 +1375,7 @@
       this.battleStage.stop();
       if (this.heroMusterStage) this.heroMusterStage.stop();
       if (this.themeSanctumStage) this.themeSanctumStage.stop();
+      if (this.titleRain && this.titleRain.stop) this.titleRain.stop();
       this._stopLiveDomPortraits();
       this._stopModalLivePortraits();
       if (this.tavernShopStage) this.tavernShopStage.stop();
@@ -1435,10 +1453,92 @@
       this.toast('今日签到及翻倍已完成');
     }
 
-    // 卡面短描述：来自数据表「短描述」列
+    // 卡面短描述（战斗展示层）：
+    // 1. 基础/学徒卡按当前等级直接算出当下生效的具体数值，战斗内不显示“升级规则”
+    // 2. 带局内计数/运势的卡直接展示当前实际数值（多少飞刀、多少盾、多少毒、当前运势加攻）
     getShortPerk(h) {
+      if (!h) return '无特殊效果';
       const tpl = (D.ALL_HERO_MAP && D.ALL_HERO_MAP[h.tplId || h.id]) || h;
-      return h.short || tpl.short || '无特殊效果';
+      const id = h.tplId || h.id || '';
+      const lv = Math.max(1, Number(h.baseLv) || 1);
+      const fx = h.fx || {};
+      const f = Number(h.fortune) || 0;
+
+      switch (id) {
+        case 'st_blade': {
+          const bonus = 15 * (lv - 1);
+          if (lv >= 5) return `出手+${bonus}攻 追斩50%`;
+          return bonus > 0 ? `出手 +${bonus}攻` : '纯输出';
+        }
+        case 'st_guard': {
+          const step = 10 + 4 * (lv - 1);
+          return lv >= 5 ? `+20盾 每段+${step} 溢盾转攻` : `+20盾 每段+${step}盾`;
+        }
+        case 'st_scout': {
+          const pct = 5 * (lv - 1);
+          if (lv >= 5) return `2回合易伤 +${pct}%`;
+          return pct > 0 ? `易伤 全队+${pct}%` : '命中 挂易伤';
+        }
+        case 'st_drummer': {
+          const pct = 10 * (lv - 1);
+          if (lv >= 5) return `左右再动 +${pct}%`;
+          return pct > 0 ? `左侧再动 +${pct}%` : '左侧再动';
+        }
+        case 'st_waiter': {
+          const atk = 10 + 5 * (lv - 1);
+          return lv >= 5 ? `被弃 +${atk}攻 抽1` : `被弃 全队+${atk}攻`;
+        }
+        case 'st_app_discard': {
+          const k = 1 + Math.floor((lv - 1) / 2);
+          return lv >= 5 ? `出手1刀 被弃${k}刀` : `被弃 蓄${k}飞刀`;
+        }
+        case 'st_app_hand': {
+          const g = 8 + 4 * (lv - 1);
+          return lv >= 5 ? `留手+5% 末+${g}攻` : `留手末 永久+${g}攻`;
+        }
+        case 'st_app_summon': {
+          const atk = 10 + 4 * (lv - 1);
+          return lv >= 5 ? `退场 +${atk}攻 召灵` : `退场 全队+${atk}攻`;
+        }
+        case 'st_app_shield': {
+          const pct = 30 + 5 * (lv - 1);
+          return lv >= 5 ? `+20盾 +${pct}%盾 留20%` : `+20盾 +${pct}%盾攻`;
+        }
+        case 'st_app_blood': {
+          const pct = 30 + 5 * (lv - 1);
+          return lv >= 5 ? `扣5血 +${pct}% 残+20%` : `扣5血 +${pct}%`;
+        }
+        case 'st_app_poison': {
+          const p = 5 + 2 * (lv - 1);
+          return lv >= 5 ? `命中/留手 +${p}剧毒` : `命中 +${p}剧毒`;
+        }
+        case 'st_app_frost': {
+          const ice = 3 + (lv - 1);
+          return lv >= 5 ? `低2冰冻结 否则+${ice}冰` : `满冰冻结 否则+${ice}冰`;
+        }
+        case 'st_app_dice': {
+          const per = 8 + 2 * (lv - 1);
+          return f > 0 ? `运势${f} 本次+${f * per}攻` : `出手 运势×${per}攻`;
+        }
+        case 't_disc_knife': {
+          const k = 2 + (Number(fx['刀']) || 0);
+          return `被弃蓄${k}刀 永久+1`;
+        }
+        case 't_shd_bastion': {
+          const sh = 50 + (Number(fx['盾']) || 0);
+          return `+${sh}盾 1号受击成长`;
+        }
+        case 't_poi_brew': {
+          const p = 4 + (Number(fx['毒']) || 0);
+          return `剧毒×1.25 挂${p}毒`;
+        }
+        case 'u_dic_roulette':
+          return f > 0 ? `运势${f} 本次+${f * 12}攻` : (h.short || tpl.short || '运势×12攻');
+        case 'u_dic_stargazer':
+          return f > 0 ? `留手+1运 本次+${f * 15}攻` : (h.short || tpl.short || '留手运势+1 运势×15攻');
+        default:
+          return h.short || tpl.short || '无特殊效果';
+      }
     }
 
     // 从效果行派生的界面信息（护盾/挂毒/再动/增幅……），见 v14Effects.deriveUi
@@ -1591,7 +1691,7 @@
       const useOvershoot = colDist >= 2 && dir !== 0;
       const overshootMag = useOvershoot ? Math.min(84, 34 + colDist * 12) : 0;
       const peakScroll = Math.max(0, Math.min(maxScroll, targetScroll + dir * overshootMag));
-      const durMs = useOvershoot ? 500 : 380;
+      const durMs = useOvershoot ? 380 : 280;
       const t0 = performance.now();
 
       const step = (now) => {
@@ -1626,22 +1726,25 @@
       const list = M.ALL_HEROES_META || M.HEROES_META;
       const curHero = this.meta.getGalleryHero ? this.meta.getGalleryHero(this.previewHeroId) : this.meta.getHero(this.previewHeroId);
       const curIdx = Math.max(0, list.findIndex((h) => h.id === (curHero && curHero.id)));
+      let activeSliceForSheen = null;
       track.querySelectorAll('.v17-hero-slice').forEach((slice) => {
         const hid = slice.dataset.pickHero;
         const hero = this.meta.getGalleryHero ? this.meta.getGalleryHero(hid) : this.meta.getHero(hid);
         const isPreview = Boolean(hero && hero.previewOnly);
         const unlocked = !isPreview && this.meta.isHeroUnlocked(hid);
         const active = hid === this.previewHeroId;
+        const wasActive = slice.classList.contains('is-active');
+        const wasUnlocked = slice.classList.contains('is-unlocked');
+        if (wasActive === active && wasUnlocked === unlocked) {
+          if (active && triggerSheen) activeSliceForSheen = slice;
+          return;
+        }
         slice.classList.toggle('is-active', active);
         slice.classList.toggle('is-unlocked', unlocked);
         slice.classList.toggle('is-locked', !unlocked);
         slice.classList.toggle('is-preview-only', isPreview);
         slice.setAttribute('aria-pressed', active ? 'true' : 'false');
-        if (active && triggerSheen) {
-          slice.classList.remove('sheen-pop');
-          void slice.offsetWidth;
-          slice.classList.add('sheen-pop');
-        }
+        if (active && triggerSheen) activeSliceForSheen = slice;
         const badgeEl = slice.querySelector('.v17-sl-lock');
         if (badgeEl && hero) {
           if (isPreview) {
@@ -1655,6 +1758,14 @@
           }
         }
       });
+      if (activeSliceForSheen) {
+        activeSliceForSheen.classList.remove('sheen-pop');
+        requestAnimationFrame(() => {
+          if (activeSliceForSheen && activeSliceForSheen.isConnected) {
+            activeSliceForSheen.classList.add('sheen-pop');
+          }
+        });
+      }
       const groupBar = $('v17-group-bar');
       if (groupBar && curHero) {
         groupBar.querySelectorAll('.v17-group-tab').forEach((tab) => {
@@ -1915,7 +2026,7 @@
                       const acc = h.uiAccent || '#b8323f';
                       const code = h.code || String(idx + 1).padStart(2, '0');
                       const codePrefix = isPreview ? `${esc(code)} · ${esc(h.codename || 'HERO')} · ${esc(h.group || '预览')}` : `NO.${code} · ${esc(h.codename || 'HERO')}`;
-                      const imgLazy = isPreview ? ' loading="lazy" decoding="async"' : '';
+                      const imgLazy = isPreview ? ' loading="lazy" decoding="async"' : ' decoding="async"';
                       return `
                         <article class="v17-hero-slice ${active ? 'is-active' : ''} ${unlocked ? 'is-unlocked' : 'is-locked'} ${isPreview ? 'is-preview-only' : ''} ${h.portrait ? 'has-portrait' : 'is-blank'}"
                           data-pick-hero="${h.id}"
@@ -1940,7 +2051,7 @@
                                    <div class="v17-sl-fg-glow" aria-hidden="true"></div>
                                  </div>`
                               : (h.portrait
-                                ? `<img class="v17-sl-art-bleed" src="${esc(h.portrait)}" alt="" aria-hidden="true" draggable="false"${imgLazy} /><img class="v17-sl-art" src="${esc(h.portrait)}" alt="${esc(h.name)}" style="object-position:${esc(h.slicePos || '50% 20%')}" draggable="false"${imgLazy} />`
+                                ? `<img class="v17-sl-art" src="${esc(h.portrait)}" alt="${esc(h.name)}" style="object-position:${esc(h.slicePos || '50% 20%')}" draggable="false"${imgLazy} />`
                                 : `<div class="v17-sl-blank-canvas">
                                      <div class="v17-blank-grid" aria-hidden="true"></div>
                                      <div class="v17-blank-watermark">${code}</div>
@@ -2740,6 +2851,7 @@
       this.meta.saveActiveRun(this.run);
       if (this.heroMusterStage) this.heroMusterStage.stop();
       if (this.themeSanctumStage) this.themeSanctumStage.stop();
+      if (this.titleRain && this.titleRain.stop) this.titleRain.stop();
       this._stopLiveDomPortraits();
       $('title-screen-view').classList.add('hidden');
       $('deck-select-modal').classList.add('hidden');
@@ -3339,6 +3451,7 @@
       this.selectedRelicUid = null;
       if (this.heroMusterStage) this.heroMusterStage.stop();
       if (this.themeSanctumStage) this.themeSanctumStage.stop();
+      if (this.titleRain && this.titleRain.stop) this.titleRain.stop();
       this._stopLiveDomPortraits();
       $('title-screen-view').classList.add('hidden');
       $('deck-select-modal').classList.add('hidden');
@@ -3872,10 +3985,10 @@
           pickedUids,
           token,
           onMutateState: () => {
-            const prevHandUids = new Set(b.hand.map((h) => h.uid));
             const moved = b.hand.filter((h) => pickedUids.has(h.uid));
             movedCount = moved.length;
             b.hand = b.hand.filter((h) => !pickedUids.has(h.uid));
+            const keptUids = new Set(b.hand.map((h) => h.uid));
             b.slots = b.slots.map((s) => (s && pickedUids.has(s.uid) ? null : s));
             b.exhaustPile.push(...moved);
             this.drawToHandSize({ noReshuffle: true });
@@ -3884,7 +3997,7 @@
             this.pureFilterMode = false;
             this.discardPicks.clear();
             this.inspectedCardUid = null;
-            const drawnHeroes = b.hand.filter((h) => !prevHandUids.has(h.uid));
+            const drawnHeroes = b.hand.filter((h) => !keptUids.has(h.uid));
             this._swapHiddenUids = new Set(drawnHeroes.map((h) => h.uid));
             this.syncBattleUI();
             return { drawnHeroes, events: [], preSnap: null };
@@ -3915,6 +4028,7 @@
           const discarded = b.hand.filter((h) => pickedUids.has(h.uid));
           const prevHandUids = new Set(b.hand.map((h) => h.uid));
           b.hand = b.hand.filter((h) => !pickedUids.has(h.uid));
+          const keptUids = new Set(b.hand.map((h) => h.uid));
           b.slots = b.slots.map((s) => (s && pickedUids.has(s.uid) ? null : s));
           const slottedUidSet = new Set(b.slots.filter(Boolean).map((s) => s.uid));
           const remainingHand = b.hand.filter((h) => !slottedUidSet.has(h.uid));
@@ -3948,7 +4062,7 @@
           }
           this.run.gold = b.gold;
 
-          const drawnHeroes = b.hand.filter((h) => !prevHandUids.has(h.uid));
+          const drawnHeroes = b.hand.filter((h) => !keptUids.has(h.uid));
           this._swapHiddenUids = new Set(drawnHeroes.map((h) => h.uid));
           this.syncBattleUI();
           this.syncBattleHudOnly(preDiscSnap);
@@ -5536,7 +5650,7 @@
         const maxY = isB ? 8 : 15;
         const maxX = isB ? 6 : 12;
         card.onpointermove = (ev) => {
-          if (card.classList.contains('dragging-card') || card.classList.contains('in-slot')) return;
+          if (ev.pointerType === 'touch' || card.classList.contains('dragging-card') || card.classList.contains('in-slot')) return;
           const rect = card.getBoundingClientRect();
           if (!rect.width || !rect.height) return;
           card._hoveringTilt = true;
@@ -9349,10 +9463,141 @@
       const effectiveTab = (tab === 'roster' && !hasRun) ? 'codex' : tab;
       $('rm-tab-roster').classList.toggle('active', effectiveTab === 'roster');
       $('rm-tab-hands').classList.toggle('active', effectiveTab === 'codex');
+      if ($('rm-tab-wiki')) $('rm-tab-wiki').classList.toggle('active', effectiveTab === 'wiki');
       $('rm-tab-roster').disabled = !hasRun;
 
       const body = $('rm-body');
       const sum = $('rm-summary');
+
+      if (effectiveTab === 'wiki') {
+        const wikiSec = this.wikiSection || 'all';
+        const sections = [
+          {
+            id: 'rules',
+            title: '基础规则',
+            items: [
+              { term: '出战位', badge: '1号位 2号位 3号位', desc: '每回合最多派 3 名队员上阵，按 1 号位 → 2 号位 → 3 号位依次出手。1 号位承受 Boss 攻击；留空出战位可触发空位类效果。' },
+              { term: '换牌与离场区', badge: '换牌', desc: '点选手牌再点【换牌】可弃掉并补抽新牌。换牌弃掉和「退场」的牌都会进入离场区，等抽牌堆抽空、补牌洗牌时一起洗回（换牌本身不洗牌）。' },
+              { term: '洗牌高潮', badge: '高潮', desc: '通过【换牌】恰好把抽牌堆换空时，本回合进入「洗牌高潮」，激活对应主将与秘宝的爆发加成。' },
+              { term: '破招与蓄力', badge: '破招', desc: 'Boss 蓄力准备高伤技能时，本回合伤害达到破招线即可打断蓄力并削弱攻势。' },
+              { term: '基础卡升级', badge: 'Lv1→Lv5', desc: '带 Lv 标记的基础卡与学徒卡，每击败 1 名首领自动升 1 级（Lv5 解锁质变）。战斗手牌直接显示当前等级的实际数值。' },
+              { term: '章节与利息', badge: '8章 · 利息', desc: '一局共 8 章，每章「前哨战 → 首领战」，战后进商店买秘宝、拆卡包与铭文匣。每持有 5G 结算 +1G 利息（默认上限 5G）。' }
+            ]
+          },
+          {
+            id: 'keywords',
+            title: '状态与词条',
+            items: [
+              { term: '易伤', badge: '易伤', desc: '本回合 Boss 后续受到的所有伤害 ×1.4。' },
+              { term: '剧毒', badge: '剧毒', desc: '回合末每层扣 10 血（无视护盾），结算后保留 60% 层数。' },
+              { term: '冰霜与冻结', badge: '冰霜 冻结', desc: '每层冰霜降低 Boss 攻击 5%（回合末保留 50%）。叠满 8 层触发冻结：Boss 跳过本回合行动、打断蓄力且受伤 ×1.3；回合末碎冰清零，下次冻结所需层数 +4。' },
+              { term: '厄运', badge: '厄运', desc: '抛币或掷骰每输 1 次 +1 层；满 3 层时下一次判定必定正面，随后清零。' },
+              { term: '运势', badge: '运势 1–6', desc: '回合开始或抽到时掷出 1–6 点，用于按点数加攻或触发高点连携。' },
+              { term: '退场', badge: '退场', desc: '本回合结束后进入离场区，直到下一次洗牌才回到牌堆；离场瞬间会触发「退场」效果。' },
+              { term: '护盾', badge: '护盾', desc: '优先抵挡 Boss 攻击，回合末默认清零；部分主将、队员或秘宝可按比例跨回合保留。' },
+              { term: '再动与追打', badge: '再动', desc: '同一回合内让指定队员额外再出手 1 次，可触发连段计数与再动类加成。' },
+              { term: '飞刀', badge: '飞刀', desc: '换牌流派蓄积的额外投射物，随本回合出手自动齐射造成额外伤害。' },
+              { term: '剑灵与残魂', badge: '临时卡', desc: '献祭流派召唤或生成的临时单位，仅本场战斗有效，离场即消失。' }
+            ]
+          },
+          {
+            id: 'triggers',
+            title: '触发时机',
+            items: [
+              { term: '出手时', badge: '上阵生效', desc: '派上出战位并轮到自己行动时触发。' },
+              { term: '命中后', badge: '击中生效', desc: '攻击命中 Boss 后触发，常用于挂易伤、挂剧毒、叠冰霜或永久成长。' },
+              { term: '留手 / 回合末留手', badge: '留手', desc: '留在手牌不上阵即可生效；标明「回合末」的会在本回合结束时结算。' },
+              { term: '被弃', badge: '换牌触发', desc: '通过【换牌】弃掉该牌时触发，适合与高换牌次数搭配。' },
+              { term: '在场 / 留手', badge: '全局光环', desc: '无论派上出战位还是留在手牌，只要在当前手中就持续生效。' }
+            ]
+          },
+          {
+            id: 'slots',
+            title: '铭文与养成',
+            items: [
+              { term: '兵纹槽', badge: '攻击向', desc: '每名队员可刻 1 条兵纹，偏重攻击力、倍率、连击与直接爆发。' },
+              { term: '魂印槽', badge: '机制向', desc: '每名队员可刻 1 条魂印，偏重触发联动、回血护盾与流派配合。' },
+              { term: '战位强化', badge: '1号位 2号位 3号位', desc: '商店中可升级 1/2/3 号位或手牌上限，整局永久生效，站在对应位置即可吃满加成。' }
+            ]
+          },
+          {
+            id: 'themes',
+            title: '八大流派速览',
+            isThemes: true,
+            items: [
+              { id: 'discard', term: '换牌流', desc: '靠频繁换牌触发「被弃」收益、蓄飞刀与洗牌高潮爆发。' },
+              { id: 'shield', term: '盾反流', desc: '叠高额护盾硬抗 Boss，再把护盾转化为反伤或巨额加攻。' },
+              { id: 'poison', term: '剧毒流', desc: '快速叠高剧毒层数，靠回合末穿盾结算或主动毒爆收割。' },
+              { id: 'frost', term: '极寒流', desc: '叠冰霜削弱 Boss 攻击并触发冻结控场，趁冻结打出高倍碎冰。' },
+              { id: 'hand', term: '留手流', desc: '核心牌留在手里吃光环、养身材或借攻，配合空位爆发。' },
+              { id: 'summon', term: '献祭流', desc: '通过吞噬与退场继承攻击、召唤剑灵，堆叠本场退场次数放大全队。' },
+              { id: 'blood', term: '燃血流', desc: '主动卖血换取超高倍率与成长，压低血线触发残血爆发与吸血续航。' },
+              { id: 'dice', term: '奇运流', desc: '靠抛币、掷骰与运势博取高倍上限，配合厄运保底稳住下限。' }
+            ]
+          }
+        ];
+
+        const shownSections = wikiSec === 'all' ? sections : sections.filter((s) => s.id === wikiSec);
+        sum.innerHTML = `
+          <div class="v16-codex-controls">
+            <div class="v16-codex-kind-row">
+              <div class="v16-kind-pills">
+                <button type="button" class="v16-filter-btn ${wikiSec === 'all' ? 'active' : ''}" data-wiki-sec="all">全部词条</button>
+                ${sections.map((s) => `<button type="button" class="v16-filter-btn ${wikiSec === s.id ? 'active' : ''}" data-wiki-sec="${s.id}">${s.title}</button>`).join('')}
+              </div>
+              <span class="v16-codex-meta">专有名词与机制速查</span>
+            </div>
+          </div>
+        `;
+        body.innerHTML = `<div class="v21-wiki-wrap">${shownSections.map((sec) => `
+          <section class="v21-wiki-sec">
+            <h4 class="v21-wiki-sec-title">${sec.title}</h4>
+            <div class="v21-wiki-grid ${sec.isThemes ? 'is-themes' : ''}">
+              ${sec.items.map((it) => {
+                if (sec.isThemes) {
+                  const th = D.themeOf(it.id);
+                  return `
+                    <article class="v21-wiki-card is-theme-jump" data-wiki-jump-theme="${it.id}" style="--th-col:${th.color};--th-bg:${th.bg};" role="button" tabindex="0">
+                      <div class="v21-wc-head">
+                        <span class="v14-theme-pill" style="background:${th.bg};color:${th.color}">${th.short}</span>
+                        <b class="v21-wc-term">${esc(it.term)}</b>
+                        <span class="v21-wc-jump">看卡牌 →</span>
+                      </div>
+                      <p class="v21-wc-desc">${richText(it.desc)}</p>
+                    </article>
+                  `;
+                }
+                return `
+                  <article class="v21-wiki-card">
+                    <div class="v21-wc-head">
+                      <b class="v21-wc-term">${esc(it.term)}</b>
+                      <span class="v21-wc-badge">${richText(it.badge)}</span>
+                    </div>
+                    <p class="v21-wc-desc">${richText(it.desc)}</p>
+                  </article>
+                `;
+              }).join('')}
+            </div>
+          </section>
+        `).join('')}</div>`;
+
+        sum.querySelectorAll('[data-wiki-sec]').forEach((btn) => {
+          btn.onclick = () => {
+            this.wikiSection = btn.dataset.wikiSec;
+            this.audio.playPickup();
+            this.renderCodexModal('wiki');
+          };
+        });
+        body.querySelectorAll('[data-wiki-jump-theme]').forEach((card) => {
+          card.onclick = () => {
+            this.codexFilterKind = 'all';
+            this.codexFilterTheme = card.dataset.wikiJumpTheme;
+            this.audio.playPickup();
+            this.renderCodexModal('codex');
+          };
+        });
+        return;
+      }
 
       if (effectiveTab === 'roster' && hasRun) {
         const sl = this.run.slotLevels || { slot1: 1, slot2: 1, slot3: 1, hand: 1 };

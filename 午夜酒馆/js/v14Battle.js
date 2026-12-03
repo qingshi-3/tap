@@ -794,13 +794,14 @@
     constructor(canvas) {
       this.canvas = canvas;
       this.ctx = canvas.getContext('2d');
-      this.canvas.width = BW;
-      this.canvas.height = BH;
+      this.renderScale = (window.MT.perf && window.MT.perf.low) ? 0.75 : 1;
+      this.canvas.width = Math.round(BW * this.renderScale);
+      this.canvas.height = Math.round(BH * this.renderScale);
       this.overlayCanvas = document.getElementById('battle-overlay-canvas');
       this.overlayCtx = this.overlayCanvas ? this.overlayCanvas.getContext('2d') : null;
       if (this.overlayCanvas) {
-        this.overlayCanvas.width = BW;
-        this.overlayCanvas.height = BH;
+        this.overlayCanvas.width = Math.round(BW * this.renderScale);
+        this.overlayCanvas.height = Math.round(BH * this.renderScale);
       }
 
       this.sceneBuf = document.createElement('canvas');
@@ -2899,7 +2900,23 @@
 
     loop(ts) {
       if (!this.running) return;
-      if (window.MT.perf && !window.MT.perf.gate(this, 'game')) { this.rafId = requestAnimationFrame((t) => this.loop(t)); return; }
+      const isIdle = Boolean(
+        window.MT.perf && window.MT.perf.low
+        && !this.dragArrow
+        && this.hitstop <= 0
+        && this.shakeTime <= 0
+        && !this.zoomPunch
+        && !this.screenFlash
+        && !this.cutIn
+        && (!this.particles || this.particles.length === 0)
+        && (!this.popups || this.popups.length === 0)
+        && (!this.vfxAnims || this.vfxAnims.length === 0)
+        && (!this.projectiles || this.projectiles.length === 0)
+        && !(this.scoring && this.scoring.active)
+        && !(this.units || []).some((u) => u && (u.anim !== 'idle' || Math.abs(u.x - u.homeX) > 1))
+        && !(this.boss && (this.boss.anim !== 'idle' || Math.abs(this.boss.x - this.boss.homeX) > 1))
+      );
+      if (window.MT.perf && !window.MT.perf.gate(this, isIdle ? 'idle' : 'game')) { this.rafId = requestAnimationFrame((t) => this.loop(t)); return; }
       const rawDt = Math.min(0.05, Math.max(0.001, (ts - this.lastTs) / 1000));
       this.lastTs = ts;
       const dt = rawDt * this.speed;
@@ -3571,6 +3588,8 @@
 
     render() {
       const ctx = this.ctx;
+      const rs = this.renderScale || 1;
+      ctx.setTransform(rs, 0, 0, rs, 0, 0);
       ctx.save();
       ctx.imageSmoothingEnabled = false;
       // Subtle elastic camera zoom-in punch on heavy / break / finisher hits (never exposes edge borders)
@@ -4340,6 +4359,8 @@
       // Render Top-Layer Arrows on Overlay Canvas (ALWAYS above hand cards, relics & UI!)
       if (this.overlayCtx) {
         const octx = this.overlayCtx;
+        const rs = this.renderScale || 1;
+        octx.setTransform(rs, 0, 0, rs, 0, 0);
         octx.clearRect(0, 0, BW, BH);
 
         const drawCurvedPixelArrow = (fromX, fromY, toX, toY, mainCol, glowRgb, label, arcLift = 95) => {

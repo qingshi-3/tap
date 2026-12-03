@@ -86,7 +86,7 @@
     { id: 'w_frost',  slot: 'weapon', tier: 'A',   short: '凝霜纹', chip: '凝霜+3冰',  name: '兵纹 A · 凝霜纹',   color: '#9cf4ff', shade: '#2998b8', needsHero: true,
       desc: '刻入兵纹槽：每次出手给敌人叠 +3 层【冰霜】。' },
     { id: 'w_glass',  slot: 'weapon', tier: 'S',   short: '玻璃刃', chip: '玻璃刃×2.5',  name: '兵纹 S · 玻璃刃',   color: '#7be8ff', shade: '#2c92c9', needsHero: true,
-      desc: '刻入兵纹槽：伤害 ×2.5，本手结算完毕后本场战斗退场。' },
+      desc: '刻入兵纹槽：伤害 ×2.5，本回合结束后本场退场。' },
     { legacy: true, id: 'w_volley', slot: 'weapon', tier: 'S',   short: '援护纹', chip: '留手援护',  name: '兵纹 S · 援护纹',   color: '#ffb84d', shade: '#b85c14', needsHero: true,
       desc: '（旧版，已移到魂印「援护印」）回合末若留在手牌区，自动从场下对敌造成 120% 攻击力的直伤。' },
 

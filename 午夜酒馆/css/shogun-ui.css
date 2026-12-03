@@ -343,14 +343,16 @@ html.shogun-ui .v14-card.v14-card-tier-SSS .v14-card-perk {
 }
 
 /* 选中与多选换牌统一状态：保留原版主将金色/主题辉光（不白框），且选 2~4 张时每张均持续保持完整选中表现 */
-html.shogun-ui #battle-view .v14-card:not(.in-slot):not(.dragging-centered):not(.selected-card):not(.discard-pick):hover {
-  z-index: 32 !important;
-  transform: perspective(600px) translateY(calc(var(--fan-y, 0px) - 16px)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.04) !important;
-  border-color: var(--bt-acc, #ffd966) !important;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 248, 220, 0.55),
-    0 0 16px rgba(var(--bt-acc-rgb), 0.45),
-    0 7px 0 #07060a !important;
+@media (hover: hover) and (pointer: fine) {
+  html.shogun-ui #battle-view .v14-card:not(.in-slot):not(.dragging-centered):not(.selected-card):not(.discard-pick):hover {
+    z-index: 32 !important;
+    transform: perspective(600px) translateY(calc(var(--fan-y, 0px) - 16px)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.04) !important;
+    border-color: var(--bt-acc, #ffd966) !important;
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 248, 220, 0.55),
+      0 0 16px rgba(var(--bt-acc-rgb), 0.45),
+      0 7px 0 #07060a !important;
+  }
 }
 html.shogun-ui #battle-view .v14-card.discard-pick:not(.dragging-centered):not(.in-slot),
 html.shogun-ui #battle-view .v14-card.selected-card:not(.dragging-centered):not(.in-slot) {

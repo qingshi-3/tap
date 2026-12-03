@@ -21,7 +21,7 @@
 
   const perf = {
     low: force ? force === 'low' : weak,
-    fps: { bg: 24, fx: 24, game: 60 },
+    fps: { bg: 24, fx: 24, idle: 15, game: 60 },
     gate(obj, kind) {
       if (document.hidden) return false;
       const fps = this.fps[kind] || 60;
@@ -33,6 +33,9 @@
     setLow(on) {
       this.low = Boolean(on);
       this.fps.game = this.low ? 30 : 60;
+      this.fps.bg = this.low ? 20 : 24;
+      this.fps.fx = this.low ? 20 : 24;
+      this.fps.idle = this.low ? 15 : 30;
       document.documentElement.classList.toggle('perf-low', this.low);
     }
   };

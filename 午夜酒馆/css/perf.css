@@ -65,7 +65,13 @@
   100% { transform: translateX(500%); opacity: 0; }
 }
 
-/* ─── low-power devices: drop purely decorative loops ─── */
+/* ─── low-power devices: drop purely decorative loops & all backdrop-filter blurs ─── */
+html.perf-low *,
+html.perf-low *::before,
+html.perf-low *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
 html.perf-low .v17-hero-slice:not(.is-active) .v17-sl-piano-wave,
 html.perf-low .v17-hero-slice:not(.is-active) .v17-sl-edge.left { animation: none !important; }
 html.perf-low .v17-hero-slice.is-active .v17-sl-bg { animation: none !important; }
@@ -74,3 +80,30 @@ html.perf-low .camp-pack-foil,
 html.perf-low .camp-pack-sheen::before,
 html.perf-low #stage #tavern-view #btn-shop-next.camp-cta::after { animation: none !important; }
 html.perf-low .pr-rays { animation: none !important; }
+/* Battle & card decorative infinite loops: freeze in perf-low to stop 60-120Hz compositor churn */
+html.perf-low .v14-fc-direct,
+html.perf-low .v14-fc-blade,
+html.perf-low .fc-bolt-ico,
+html.perf-low .v15-halo-ring,
+html.perf-low .v15-halo-ring-inner,
+html.perf-low .v15-spark-dot,
+html.perf-low .v14-card-tier-S,
+html.perf-low .v14-card-tier-SSS,
+html.perf-low .v14-card-tier-S::after,
+html.perf-low .v14-card-tier-SSS::after,
+html.perf-low .v15-holo-sheen,
+html.perf-low .v15-aurora-ring,
+html.perf-low .v15-bar-shimmer,
+html.perf-low .v15-crest-aura,
+html.perf-low .v152-eclipse-ring,
+html.perf-low .v152-halo,
+html.perf-low .v152-foil-layer,
+html.perf-low #btn-bt-discard.dock-wing-btn,
+html.perf-low #btn-bt-strike.dock-wing-btn:not(.is-lethal) {
+  animation: none !important;
+}
+/* Ensure pixelated crispness when battle canvas is downscaled on mobile */
+html.perf-low #battle-canvas,
+html.perf-low #battle-overlay-canvas {
+  image-rendering: pixelated;
+}
