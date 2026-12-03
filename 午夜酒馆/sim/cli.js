@@ -138,7 +138,7 @@ function pairedProg(A, B) {
   return { m, se: Math.sqrt(S.avg(d.map((x) => (x - m) ** 2)) / Math.max(1, d.length)) };
 }
 
-// 标尺预算（docs/设计-平衡标尺.md 第 5 节，初值待校准）：单位按档位，秘宝按价格 × 每 G 点数
+// 标尺预算（旧标尺初值，体系重做后以 docs/设计-标杆.md 为准）：单位按档位，秘宝按价格 × 每 G 点数
 const CARD_TIER_BUDGET = { C: 0, B: 1, A: 1.5, S: 2, SSS: 3 };
 const PTS_PER_GOLD = 0.5;
 
@@ -287,7 +287,7 @@ async function cmdScan(args) {
       `${cfgLabel(cfg0)}${cfg0.aiParams && cfg0.aiParams.topK ? ` · 快速AI(topK ${cfg0.aiParams.topK})` : ''} · 每项 ${runs} 局 · 种子 ${seed} · A/B 使用同一批随机种子`,
       '',
       what === 'heroes' ? '- 「点数」= 用该英雄 − 用英雄01 的进度分差 ÷ 1 点。' : '- 「点数」= 开局强制带上它 − 不带 的进度分差 ÷ 1 点（流派卡会自动打开它所属的流派）。',
-      `- **1 点 = 进度分 +${unit}**（全程全队伤害 +10%，见 docs/设计-平衡标尺.md）。± 是 95% 区间半宽。`,
+      `- **1 点 = 进度分 +${unit}**（全程全队伤害 +10%，见 docs/设计-标杆.md）。± 是 95% 区间半宽。`,
       what === 'heroes' ? '' : `- 预算（初值）：单位 ${Object.entries(CARD_TIER_BUDGET).map(([t, v]) => `${t} ${v}`).join(' / ')}；秘宝 = 价格 × ${PTS_PER_GOLD}。「判断」= 和预算差距超过 max(0.5, ±)。`,
       '',
       S.mdTable(head, body)

@@ -103,7 +103,6 @@
     return {
       addShield(n, label) {
         if (!(n > 0)) return;
-        if (bv.burst > 1) n = Math.round(n * bv.burst);
         if (FX().queryMod(bv, '护盾翻倍') > 0) n *= 2; // 第 2 层·坚壁
         st.squadShield = (st.squadShield || 0) + n;
         pushEv(bv, { type: 'shield_gain', amount: n, total: st.squadShield, label: label || '' });
@@ -111,7 +110,6 @@
       },
       addPoison(n) {
         if (!(n > 0)) return;
-        if (bv.burst > 1) n = Math.round(n * bv.burst);
         if (FX().queryMod(bv, '负面翻倍') > 0) n *= 2; // 第 2 层·深寒剧毒
         st.bossPoison = (st.bossPoison || 0) + n;
         FX().fire(bv, '施毒', { stacks: n });
@@ -298,10 +296,6 @@
     const vulnFx = state.heroPassive && state.heroPassive.evoFx;
     if (vulnFx && vulnFx.startBossVuln && (state.round || 1) <= (vulnFx.bossVulnRounds || 1)) state.bossVuln = true;
     // 进化【每回合开始护盾】（壁垒反震 / 铁壁先手）
-    if (vulnFx && vulnFx.roundStartShield) {
-      state.squadShield = (state.squadShield || 0) + vulnFx.roundStartShield;
-      events.push({ type: 'shield_gain', amount: vulnFx.roundStartShield, label: '护盾' });
-    }
     state.roundDiscardsCount = 0;
     state.roundUsedDiscard = false;
     // 「下一手全队加攻」（盾卫 5 级）在这里兑现
@@ -440,56 +434,15 @@
     // 赏金印：体系重做移出（按事件产金不符合经济层规则），旧存档里的赏金印不再产金
     if (wRune === 'w_glass') heroMult *= IN.glassMult;
     if (sSeal === 's_solar' || wRune === 'w_solar') heroMult *= IN.solarMult; // 曜金刃（旧：曜金印）
-    if (bv.burst > 1) heroMult *= bv.burst; // 主将01「整备一击」：本手所有出手效果 ×N
 
     // --- 主将被动与进化（主将系统仍是代码规则）---
     const hp = state.heroPassive;
     const emptySlots = bv.emptySlots || 0;
-    const remCount = bv.hand.length;
-    if (hp && hp.emptySlotExtraMult && emptySlots > 0) {
-      heroMult *= Math.pow(hp.emptySlotExtraMult, emptySlots);
-      if (!isDryRun && hp.evoTier >= 2 && bv.evoProcs) bv.evoProcs.add(`孤狼·${hp.evoTier === 3 ? 'Ⅲ' : 'Ⅱ'} ×${hp.emptySlotExtraMult}`);
-    }
     const evoFx = hp && hp.evoFx;
     const proc = (s) => { if (!isDryRun && bv.evoProcs) bv.evoProcs.add(s); };
     if (evoFx) {
-      if (evoFx.firstHandFlatAtk && state.round === 1) { extraHeroAtk += evoFx.firstHandFlatAtk; proc(`首手 +${evoFx.firstHandFlatAtk}攻`); }
-      if (evoFx.atkPerRelic && state.relics && state.relics.length > 0) {
-        const gain = Math.min(evoFx.atkPerRelicCap || 36, state.relics.length * evoFx.atkPerRelic);
-        if (gain > 0) { extraHeroAtk += gain; proc(`宝库 +${gain}攻`); }
-      }
-      if (evoFx.reserve3Mult && remCount >= 3) { heroMult *= evoFx.reserve3Mult; proc(`全能 ×${evoFx.reserve3Mult}`); }
-      if (evoFx.shieldDmgPctPer10 && (state.squadShield || 0) >= 10) {
-        const pct = Math.min(evoFx.shieldDmgPctCap || 0.36, Math.floor(state.squadShield / 10) * evoFx.shieldDmgPctPer10);
-        if (pct > 0) { heroMult *= +(1 + pct).toFixed(2); proc(`壁垒 +${Math.round(pct * 100)}%`); }
-      }
-      if (evoFx.discardDmgPct && (state.waveDiscardsCount || 0) > 0) {
-        const pct = Math.min(evoFx.discardDmgCap || 0.36, state.waveDiscardsCount * evoFx.discardDmgPct);
-        if (pct > 0) { heroMult *= +(1 + pct).toFixed(2); proc(`蓄势 +${Math.round(pct * 100)}%`); }
-      }
-      if (evoFx.dmgPctPerInscrip) {
-        const cnt = (wRune ? 1 : 0) + (sSeal ? 1 : 0);
-        if (cnt > 0) {
-          const pct = Math.min(evoFx.dmgPctPerInscripCap || 0.54, cnt * evoFx.dmgPctPerInscrip);
-          heroMult *= +(1 + pct).toFixed(2); proc(`铭文共鸣 +${Math.round(pct * 100)}%`);
-        }
-      }
-      if (evoFx.dmgPctPerRelic && state.relics && state.relics.length > 0) {
-        const pct = Math.min(evoFx.dmgPctPerRelicCap || 0.35, state.relics.length * evoFx.dmgPctPerRelic);
-        if (pct > 0) { heroMult *= +(1 + pct).toFixed(2); proc(`七星 +${Math.round(pct * 100)}%`); }
-      }
-      if (evoFx.highRelicDmgPct && state.relics && state.relics.some((r) => r.tier === 'S' || r.tier === 'SSS')) {
-        heroMult *= +(1 + evoFx.highRelicDmgPct).toFixed(2); proc(`深渊 +${Math.round(evoFx.highRelicDmgPct * 100)}%`);
-      }
-      if (evoFx.dmgPctPer10Gold && (state.gold || 0) >= 10) {
-        const pct = Math.min(evoFx.dmgPctPer10GoldCap || 0.30, Math.floor(state.gold / 10) * evoFx.dmgPctPer10Gold);
-        if (pct > 0) { heroMult *= +(1 + pct).toFixed(2); proc(`黄金威压 +${Math.round(pct * 100)}%`); }
-      }
-      if (evoFx.fullSquadMult && emptySlots === 0) { heroMult *= evoFx.fullSquadMult; proc(`三军齐发 ×${evoFx.fullSquadMult}`); }
       if (evoFx.fullSquadPct && emptySlots === 0) { insPct += evoFx.fullSquadPct; proc(`三军齐发 +${Math.round(evoFx.fullSquadPct * 100)}%`); }
       if (evoFx.fewSquadPct && emptySlots > 0) { insPct += evoFx.fewSquadPct; proc(`孤军 +${Math.round(evoFx.fewSquadPct * 100)}%`); }
-      if (evoFx.echoSlot2Mult && ctx.isEchoSlot2) { heroMult *= evoFx.echoSlot2Mult; proc(`回响 ×${evoFx.echoSlot2Mult}`); }
-      if (evoFx.teamDmgPct) { heroMult *= +(1 + evoFx.teamDmgPct).toFixed(2); proc(`终伤 +${Math.round(evoFx.teamDmgPct * 100)}%`); }
       // —— 体系重做第二版英雄 ——
       if (evoFx.teamDmgPctAdd) { insPct += evoFx.teamDmgPctAdd; proc(`深渊 +${Math.round(evoFx.teamDmgPctAdd * 100)}%`); }
       if (evoFx.climaxPct && state.roundClimax && (state.roundExileAtk || 0) > 0) {
@@ -766,7 +719,6 @@
     const bv = makeBV(workState, workSlots, workHand, isDryRun ? null : roster, events, isDryRun);
     bv.evoProcs = new Set();
     bv.hitIndex = 0;
-    bv.burst = handBurstMult(workState);
     let safetyCap = 0;
 
     const fireRetrig = () => FX().fire(bv, '再动', {});
@@ -851,9 +803,6 @@
       if (ui.follow && i > 0 && workSlots[i - 1]) links.push(`${i}号出手 → ${i + 1}号跟打`);
       if (ui.emptyScale && emptySlots > 0) links.push(`${i + 1}号孤狼：空 ${emptySlots} 位`);
     }
-    if (workState.heroPassive && workState.heroPassive.emptySlotHandStrikes && emptySlots > 0 && workHand.length > 0) {
-      links.push(`主将孤狼：空 ${emptySlots} 位 → 手牌追打 ×${Math.min(emptySlots, workHand.length)}`);
-    }
     const totalPendingKnives = (workState.pendingKnives || []).reduce((s, pk) => s + pk.shots, 0);
     if (totalPendingKnives > 0) links.push(`🗡 蓄势飞刀 ×${totalPendingKnives} → 随首击齐射`);
     if ((workState.pendingScavengers || []).length > 0) links.push(`⚡ 首击后追打 ×${workState.pendingScavengers.length}`);
@@ -881,8 +830,6 @@
     // --- 左到右主循环 ---
     let knivesFired = false;
     let hero06Fired = false;
-    let soloDoubledThisHand = false;
-    let detonatedThisHand = false;
     for (let i = 0; i < 3; i++) {
       const hero = workSlots[i];
       if (!hero) continue;
@@ -949,29 +896,6 @@
             if (!isDryRun) bv.evoProcs.add('三重奏·Ⅲ');
           }
         }
-        // 主将 05 进化：单人首击连斩（支持多段追打）
-        if (emptySlots === 2 && workState.heroPassive && workState.heroPassive.evoFx && workState.heroPassive.evoFx.soloFirstStrikeDouble && !soloDoubledThisHand && (workState.heroPassive.evoFx.soloDoubleEveryHand || !workState.waveSoloDoubleUsed) && workState.bossHp > 0) {
-          soloDoubledThisHand = true;
-          workState.waveSoloDoubleUsed = true;
-          const extraHits = workState.heroPassive.evoFx.soloExtraStrikes || 1;
-          for (let sh = 0; sh < extraHits && workState.bossHp > 0; sh++) {
-            fireRetrig();
-            runSlotStrike(i, { isRetrigger: true });
-          }
-          if (!isDryRun) bv.evoProcs.add('独行连斩·Ⅲ');
-        }
-        // 主将 07 进化：本波首击引燃剧毒
-        const detFx = workState.heroPassive && workState.heroPassive.evoFx;
-        if (detFx && detFx.firstHitDetonatePoisonMult && !detonatedThisHand && (detFx.detonateEveryHand || !workState.wavePoisonDetonateUsed) && (workState.bossPoison || 0) > 0 && workState.bossHp > 0) {
-          detonatedThisHand = true;
-          workState.wavePoisonDetonateUsed = true;
-          const detCap = detFx.firstHitDetonateCapPct ? Math.round((workState.bossMaxHp || 0) * detFx.firstHitDetonateCapPct) : (detFx.firstHitDetonateCap || 240);
-          const detDmg = Math.min(detCap, workState.bossPoison * detFx.firstHitDetonatePoisonMult);
-          if (detDmg > 0) {
-            bv.api.damage(detDmg, { ignoreShield: true, silent: true });
-            if (!isDryRun) bv.evoProcs.add(`毒爆引燃 +${detDmg}`);
-          }
-        }
       }
     }
 
@@ -993,17 +917,6 @@
           for (const adj of [si - 1, si + 1]) if (adj >= 0 && adj <= 2 && workSlots[adj]) bv.api.strikeSlot(adj, { isRetrigger: true });
         }
       }
-    }
-    const hpWolf = workState.heroPassive;
-    if (hpWolf && hpWolf.emptySlotHandStrikes && emptySlots > 0 && workHand.length > 0) {
-      const emptyIdx = [0, 1, 2].filter((k) => !workSlots[k]);
-      const pool = workHand.filter((h) => !FX().unitHasMod(h, '不攻击'))
-        .sort((x, y) => (y.atk || 0) - (x.atk || 0))
-        .slice(0, Math.min(emptySlots, hpWolf.emptySlotHandStrikes * emptySlots));
-      pool.forEach((h, k) => {
-        if (workState.bossHp <= 0 && !isDryRun) return;
-        bv.api.ghostStrike(h, emptyIdx[k] != null ? emptyIdx[k] : 2);
-      });
     }
 
     // --- 主循环后 ---
@@ -1091,12 +1004,6 @@
       }
     }
 
-    // 整备一击：真正出手后消耗本波次数
-    if (!isDryRun && bv.burst > 1) {
-      workState.burstArmed = false;
-      workState.waveBurstUsed = (workState.waveBurstUsed || 0) + 1;
-    }
-
     const willDirectKill = workState.bossHp <= 0;
     const poisonEndDmg = willDirectKill ? 0 : calcEndPoison(bv);
     const willPoisonKill = !willDirectKill && poisonEndDmg >= workState.bossHp;
@@ -1115,7 +1022,6 @@
       sacrificedUids: bv.sacrificedUids || [],
       savedBySubUids,
       evoProcs: Array.from(bv.evoProcs),
-      burstMult: bv.burst,
       events
     };
   }
@@ -1300,22 +1206,11 @@
     run.rotationIdx = battle.rotationIdx;
   }
 
-  // 主将01「整备一击」：已蓄势且本波还有次数时，返回本手倍率，否则 1
-  function burstChargesLeft(state) {
-    const hp = state && state.heroPassive;
-    if (!hp || !(hp.handBurstMult > 1)) return 0;
-    return Math.max(0, (hp.burstPerWave || 1) - (state.waveBurstUsed || 0));
-  }
-  function handBurstMult(state) {
-    return state && state.burstArmed && burstChargesLeft(state) > 0 ? state.heroPassive.handBurstMult : 1;
-  }
-
   function calcEndPoison(bv) {
     const st = bv.state;
     if (!(st.bossPoison > 0)) return 0;
-    const evoPct = (st.heroPassive && st.heroPassive.evoFx && st.heroPassive.evoFx.poisonDmgPct) || 0;
     const purity = bossHasTrait(st, 'purity') ? (((window.MT.V14_DATA.TRAIT_NUM || {}).purityMult) || 0.5) : 1;
-    return Math.round(st.bossPoison * poisonPerStackBV(bv) * FX().queryMod(bv, '毒伤倍率') * (1 + evoPct) * purity);
+    return Math.round(st.bossPoison * poisonPerStackBV(bv) * FX().queryMod(bv, '毒伤倍率') * purity);
   }
 
   // ---------------------------------------------------------------------------
@@ -1568,7 +1463,6 @@
     onShopSpend,
     onWaveClear,
     countThemeSources,
-    burstChargesLeft,
     heroSkillInfo,
     heroSkillClick,
     afterSwap,

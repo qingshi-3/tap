@@ -305,18 +305,7 @@ class HeuristicAI {
         return { type: 'discard', uids: bestOpt.opt.map((h) => h.uid) };
       }
     }
-    // 主将01「整备一击」：能换来斩杀就用；否则第 3 回合起挑一手不低于平均的用；进狂暴前一定用掉
-    let play = best;
-    b.burstArmed = false;
-    if (sim.E.burstChargesLeft && sim.E.burstChargesLeft(b) > 0) {
-      b.burstArmed = true;
-      const armed = this.bestPlay(sim, b, true);
-      const memo = this.dmgMemo || best.dmg;
-      const use = (armed.kill && !best.kill)
-        || b.round >= b.maxRounds
-        || (b.round >= b.maxRounds - 1 && best.dmg >= memo);
-      if (use) play = armed; else b.burstArmed = false;
-    }
+    const play = best;
     // 更新经验值：本局「每回合能打多少」「平均能叠多少盾」（用未增幅的数，避免高估常态）
     this.dmgMemo = this.dmgMemo ? this.dmgMemo * 0.6 + best.dmg * 0.4 : best.dmg;
     this.shieldMemo = this.shieldMemo ? this.shieldMemo * 0.7 + (best.shield || 0) * 0.3 : (best.shield || 0);

@@ -55,11 +55,6 @@ class SimRun {
     const themes = baseH.boundTheme && !cfg.themes.includes(baseH.boundTheme) ? [baseH.boundTheme, ...cfg.themes].slice(0, 3) : cfg.themes;
     const activeRelicPool = D.getActiveRelics(themes);
     const startRelics = [];
-    if (hero.startHighRelic) {
-      const highPool = activeRelicPool.filter((r) => r.tier === 'S' || r.tier === 'SSS');
-      const pick = highPool[Math.floor(Math.random() * highPool.length)];
-      if (pick) startRelics.push(D.makeRelicInstance(pick));
-    }
     const asc = this.getAscension(cfg.ascension || 0);
     this.run = {
       hero,
@@ -242,13 +237,7 @@ class SimRun {
     const slottedUidSet = new Set(b.slots.filter(Boolean).map((s) => s.uid));
     const remainingHand = b.hand.filter((h) => !slottedUidSet.has(h.uid));
     const evoFx = (b.heroPassive && b.heroPassive.evoFx) || {};
-    if (evoFx.freeFirstDiscard && !b.waveFreeDiscardUsed) b.waveFreeDiscardUsed = true;
-    else b.discardsLeft -= 1;
-    if (evoFx.firstDiscardHeal && !b.waveFirstDiscardHealUsed) {
-      b.waveFirstDiscardHealUsed = true;
-      b.squadHp = Math.min(b.squadMaxHp, b.squadHp + evoFx.firstDiscardHeal);
-      this.run.squadHp = b.squadHp;
-    }
+    b.discardsLeft -= 1;
     const hpBefore = b.bossHp;
     const discRes = this.E.onDiscard(b, discarded, remainingHand, this.run.roster);
     // 离场区（镜像 v14Main 换牌）：弃掉的牌一律进离场区；换牌补牌不能触发洗牌
@@ -261,12 +250,6 @@ class SimRun {
       b.extraDrawPending = 0;
       this.drawToHandSize({ noReshuffle: true });
       b.handLimit = lim0;
-    }
-    if (evoFx.extraDrawPerDiscard > 0) {
-      const origLimit = b.handLimit;
-      b.handLimit = Math.max(origLimit, b.hand.length) + evoFx.extraDrawPerDiscard;
-      this.drawToHandSize({ noReshuffle: true });
-      b.handLimit = origLimit;
     }
     if (this.E.afterSwap) this.E.afterSwap(b, discarded, prevHandUidsSim, this.run.roster);
     this.run.gold = b.gold;
@@ -754,16 +737,6 @@ class SimRun {
     }
     this.refreshEffectiveHero();
     if (M.applyEvolutionGrants) M.applyEvolutionGrants(this.run, chosen, this.D);
-    if (f.grantHighRelic) {
-      const pool = this.D.getActiveRelics(this.run.activeThemes || []).filter((r) => (r.tier === 'S' || r.tier === 'SSS') && !this.run.relics.some((o) => o.id === r.id));
-      if (this.run.relics.length < (this.run.maxRelicSlots || 5) && pool.length > 0) {
-        const pick = pool[Math.floor(Math.random() * pool.length)];
-        this.run.relics.push(this.D.makeRelicInstance(pick));
-      } else {
-        this.run.gold += 18;
-        (this.run.roster || []).forEach((h) => { h.atk += 12; });
-      }
-    }
   }
 
   // ---- 整局 ----

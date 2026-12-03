@@ -753,17 +753,12 @@
   function applyEvolutionGrants(run, chosen, D) {
     const msgs = [];
     const f = (chosen && chosen.fx) || {};
-    if (f.immediateGold) run.gold += f.immediateGold;
     if (f.immediateSlotsUp) {
       const sl = run.slotLevels || { slot1: 1, slot2: 1, slot3: 1, hand: 1 };
       for (const [k, n] of Object.entries(f.immediateSlotsUp)) sl[k] = (sl[k] || 1) + n;
       run.slotLevels = sl;
     }
     if (f.immediateHeal) run.squadHp = Math.min(run.squadMaxHp || 100, (run.squadHp || run.squadMaxHp || 100) + f.immediateHeal);
-    if (f.immediateInscriptions && D.grantRandomInscriptions) {
-      const n = D.grantRandomInscriptions(run.roster, f.immediateInscriptions);
-      if (n > 0) msgs.push(`为 ${n} 名队员刻上了随机铭文！`);
-    }
     if (f.grantRelicId) {
       const tpl = (D.RELICS || []).find((r) => r.id === f.grantRelicId);
       if (tpl) {
@@ -785,51 +780,17 @@
     const fx = { ...(baseHero.baseFx || {}) };
     for (const evo of evos) {
       const f = (evo && evo.fx) || {};
-      if (f.freeFirstDiscard) fx.freeFirstDiscard = true;
       if (f.extraDrawPerPlay) fx.extraDrawPerPlay = (fx.extraDrawPerPlay || 0) + f.extraDrawPerPlay;
       if (f.handLimitBonus) fx.handLimitBonus = (fx.handLimitBonus || 0) + f.handLimitBonus;
-      if (f.reserve3Mult) fx.reserve3Mult = Math.max(fx.reserve3Mult || 1, f.reserve3Mult);
       if (f.extraStartShield) h.startShield = (h.startShield || 0) + f.extraStartShield;
-      if (f.firstHandFlatAtk) fx.firstHandFlatAtk = (fx.firstHandFlatAtk || 0) + f.firstHandFlatAtk;
-      if (f.shieldDmgPctPer10) { fx.shieldDmgPctPer10 = f.shieldDmgPctPer10; fx.shieldDmgPctCap = f.shieldDmgPctCap || 0.36; }
       if (f.rewardDeltaBonus) h.rewardDelta = (h.rewardDelta || 0) + f.rewardDeltaBonus;
-      if (f.firstDiscardHeal) fx.firstDiscardHeal = (fx.firstDiscardHeal || 0) + f.firstDiscardHeal;
       if (f.extraDiscards) h.extraDiscards = (h.extraDiscards || 0) + f.extraDiscards;
-      if (f.discardDmgPct) { fx.discardDmgPct = f.discardDmgPct; fx.discardDmgCap = f.discardDmgCap || 0.36; }
-      if (f.emptySlotMultOverride) h.emptySlotExtraMult = f.emptySlotMultOverride;
-      if (f.soloFirstStrikeDouble) fx.soloFirstStrikeDouble = true;
-      if (f.extraStartPoison) h.startBossPoison = (h.startBossPoison || 0) + f.extraStartPoison;
       if (f.poisonFloor) fx.poisonFloor = Math.max(fx.poisonFloor || 0, f.poisonFloor);
-      if (f.firstHitDetonatePoisonMult) { fx.firstHitDetonatePoisonMult = f.firstHitDetonatePoisonMult; fx.firstHitDetonateCap = f.firstHitDetonateCap || 240; }
-      if (f.bonusInscripRateOverride) h.bonusHeroInscripRate = Math.max(h.bonusHeroInscripRate || 0, f.bonusInscripRateOverride);
-      if (f.extraInscripDiscount) h.inscriptionDiscount = (h.inscriptionDiscount || 0) + f.extraInscripDiscount;
-      if (f.dmgPctPerInscrip) { fx.dmgPctPerInscrip = f.dmgPctPerInscrip; fx.dmgPctPerInscripCap = f.dmgPctPerInscripCap || 0.54; }
-      if (f.atkPerRelic) { fx.atkPerRelic = f.atkPerRelic; fx.atkPerRelicCap = f.atkPerRelicCap || 36; }
       if (f.extraRelicSlots) h.extraRelicSlots = (h.extraRelicSlots || 0) + f.extraRelicSlots;
-      if (f.dmgPctPerRelic) { fx.dmgPctPerRelic = f.dmgPctPerRelic; fx.dmgPctPerRelicCap = f.dmgPctPerRelicCap || 0.35; }
       if (f.maxHpBonus) h.maxHpBonus = (h.maxHpBonus || 0) + f.maxHpBonus;
-      if (f.highRelicDmgPct) fx.highRelicDmgPct = (fx.highRelicDmgPct || 0) + f.highRelicDmgPct;
-      if (f.extraMaxInterest) h.maxInterest = (h.maxInterest || 5) + f.extraMaxInterest;
-      if (f.freeFirstReroll) fx.freeFirstReroll = true;
-      if (f.dmgPctPer10Gold) { fx.dmgPctPer10Gold = f.dmgPctPer10Gold; fx.dmgPctPer10GoldCap = f.dmgPctPer10GoldCap || 0.30; }
-      if (f.echoSlot2Mult) fx.echoSlot2Mult = Math.max(fx.echoSlot2Mult || 1, f.echoSlot2Mult);
-      if (f.firstHandSlot3TriggersSlot1) fx.firstHandSlot3TriggersSlot1 = true;
-      if (f.fullSquadMult) fx.fullSquadMult = Math.max(fx.fullSquadMult || 1, f.fullSquadMult);
       if (f.fullSquadPct) fx.fullSquadPct = (fx.fullSquadPct || 0) + f.fullSquadPct;
       if (f.fewSquadPct) fx.fewSquadPct = (fx.fewSquadPct || 0) + f.fewSquadPct;
-      if (f.extraRestHealPct) fx.extraRestHealPct = (fx.extraRestHealPct || 0) + f.extraRestHealPct;
       if (f.startBossVuln) { fx.startBossVuln = true; fx.bossVulnRounds = Math.max(fx.bossVulnRounds || 1, f.bossVulnRounds || 1); }
-      if (f.burstExtraCharges) h.burstPerWave = (h.burstPerWave || 1) + f.burstExtraCharges;
-      if (f.burstMultOverride) h.handBurstMult = Math.max(h.handBurstMult || 1, f.burstMultOverride);
-      if (f.soloDoubleEveryHand) fx.soloDoubleEveryHand = true;
-      if (f.poisonDmgPct) fx.poisonDmgPct = (fx.poisonDmgPct || 0) + f.poisonDmgPct;
-      if (f.firstHitDetonateCapPct) fx.firstHitDetonateCapPct = f.firstHitDetonateCapPct;
-      if (f.detonateEveryHand) fx.detonateEveryHand = true;
-      if (f.slot1EchoEveryHand) fx.slot1EchoEveryHand = true;
-      if (f.extraDrawPerDiscard) fx.extraDrawPerDiscard = (fx.extraDrawPerDiscard || 0) + f.extraDrawPerDiscard;
-      if (f.roundStartShield) fx.roundStartShield = (fx.roundStartShield || 0) + f.roundStartShield;
-      if (f.soloExtraStrikes) fx.soloExtraStrikes = Math.max(fx.soloExtraStrikes || 1, f.soloExtraStrikes);
-      if (f.teamDmgPct) fx.teamDmgPct = (fx.teamDmgPct || 0) + f.teamDmgPct;
       // 露西娅·剑舞连段的进化
       if (f.bladePctOverride) fx.bladePct = Math.max(fx.bladePct || 0, f.bladePctOverride);
       if (f.bladeEscStepOverride) fx.bladeEscStep = Math.max(fx.bladeEscStep || 0, f.bladeEscStepOverride);

@@ -2689,11 +2689,6 @@
       const themeSetup = this.meta.resolveRunThemes(baseHero.boundTheme || null);
       const activeRelicPool = D.getActiveRelics(themeSetup.themes);
       const startRelics = [];
-      if (hero.startHighRelic) {
-        const highPool = activeRelicPool.filter((r) => r.tier === 'S' || r.tier === 'SSS');
-        const pick = highPool[Math.floor(Math.random() * highPool.length)];
-        if (pick) startRelics.push(D.makeRelicInstance(pick));
-      }
 
       const asc = this.meta.getAscension(this.meta.data.selectedAscension || 0);
       this.run = {
@@ -3158,18 +3153,6 @@
             this.refreshEffectiveHero();
             const grantMsgs = M.applyEvolutionGrants ? M.applyEvolutionGrants(this.run, chosen, D) : [];
             grantMsgs.forEach((m) => this.toast(m));
-            if (f.grantHighRelic) {
-              const pool = D.getActiveRelics(this.run.activeThemes || []).filter((r) => (r.tier === 'S' || r.tier === 'SSS') && !this.run.relics.some((o) => o.id === r.id));
-              if (this.run.relics.length < (this.run.maxRelicSlots || 5) && pool.length > 0) {
-                const pick = pool[Math.floor(Math.random() * pool.length)];
-                this.run.relics.push(D.makeRelicInstance(pick));
-                this.toast(`主将赐予秘宝：【${pick.name}】`);
-              } else {
-                this.run.gold += 18;
-                (this.run.roster || []).forEach((h) => { h.atk += 12; });
-                this.toast('秘宝槽已满：转为 +18G 与全队永久 +12 攻！');
-              }
-            }
             this.meta.saveActiveRun(this.run);
 
             await this.playDnfAwakeningCutIn(
@@ -3937,18 +3920,7 @@
           const remainingHand = b.hand.filter((h) => !slottedUidSet.has(h.uid));
 
           const evoFx = (b.heroPassive && b.heroPassive.evoFx) || {};
-          if (evoFx.freeFirstDiscard && !b.waveFreeDiscardUsed) {
-            b.waveFreeDiscardUsed = true;
-            this.flashHeroEvoProc('顺手·Ⅱ 免费换牌');
-          } else {
-            b.discardsLeft -= 1;
-          }
-          if (evoFx.firstDiscardHeal && !b.waveFirstDiscardHealUsed) {
-            b.waveFirstDiscardHealUsed = true;
-            b.squadHp = Math.min(b.squadMaxHp, b.squadHp + evoFx.firstDiscardHeal);
-            this.run.squadHp = b.squadHp;
-            this.flashHeroEvoProc(`洗牌·Ⅱ +${evoFx.firstDiscardHeal}血`);
-          }
+          b.discardsLeft -= 1;
           this.discardMode = false;
           this.discardPicks.clear();
           this.inspectedCardUid = null;
@@ -3966,13 +3938,6 @@
             b.extraDrawPending = 0;
             this.drawToHandSize({ noReshuffle: true });
             b.handLimit = lim0;
-          }
-          if (evoFx.extraDrawPerDiscard > 0) {
-            const origLimit = b.handLimit;
-            b.handLimit = Math.max(origLimit, b.hand.length) + evoFx.extraDrawPerDiscard;
-            this.drawToHandSize({ noReshuffle: true });
-            b.handLimit = origLimit;
-            this.flashHeroEvoProc(`洗牌·Ⅱ +${evoFx.extraDrawPerDiscard}抽`);
           }
           // 莱拉：洗牌高潮 / 挑牌 / 满堂彩（引擎共用）
           if (E.afterSwap) {
@@ -4367,7 +4332,7 @@
       await Promise.all([...tossPromises, ...drawPromises, eventsPromise]);
     }
 
-    // 主将01「整备一击」：蓄势 / 取消，真正出手时由引擎消耗次数
+    // 主将技能按钮（盾击、金币雨、催化、轮值、星骰、回声位）
     toggleHeroBurst() {
       const b = this.battle;
       // 体系重做第二版：英雄主动技能（盾击、金币雨、催化、轮值、星骰、回声位）都走这个按钮
@@ -4381,10 +4346,7 @@
         this.syncBattleUI();
         return;
       }
-      if (this.busy || !b || !E.burstChargesLeft || E.burstChargesLeft(b) <= 0) return;
-      b.burstArmed = !b.burstArmed;
-      if (b.burstArmed) { this.pulseHeroMedallion(); if (this.audio && this.audio.playPickup) this.audio.playPickup(); }
-      this.syncBattleUI();
+      // 没有主动技能的主将：按钮本来就隐藏
     }
 
     renderHeroBurstButton(b) {
@@ -4404,26 +4366,7 @@
         if (window.MT.tips && b.heroPassive) window.MT.tips.show('hero_skill_' + info.kind, `主将技能<b>【${esc(b.heroPassive.skillName || info.title)}】</b>：${richText(b.heroPassive.desc || '')}`);
         return;
       }
-      const hp = b && b.heroPassive;
-      const hasSkill = Boolean(hp && hp.handBurstMult > 1) && !(this.run && this.run.isTutorial && b.wave === 1);
-      btn.classList.toggle('hidden', !hasSkill);
-      if (!hasSkill) return;
-      const left = E.burstChargesLeft(b);
-      const armed = Boolean(b.burstArmed) && left > 0;
-      const mult = `×${hp.handBurstMult}`;
-      if (left > 0 && window.MT.tips) {
-        window.MT.tips.show('hero_burst_intro', `主将主动技<b>【${esc(hp.skillName || '整备一击')}】</b>：挑伤害最高的那一手点一下开启，本手伤害/护盾/剧毒全部 <b>${mult}</b>！`);
-      }
-      btn.disabled = left <= 0;
-      btn.classList.toggle('is-armed', armed);
-      btn.classList.toggle('is-spent', left <= 0);
-      btn.setAttribute('aria-pressed', armed ? 'true' : 'false');
-      btn.title = '整备一击：下一手所有出手效果（伤害、护盾、剧毒）' + mult + '，每场重置';
-      btn.innerHTML = left <= 0
-        ? `<b>整备一击</b><small>本场已用</small>`
-        : armed
-          ? `<b>已整备 ${mult}</b><small>点击取消</small>`
-          : `<b>整备一击 ${mult}</b><small>本场 ${left} 次</small>`;
+      btn.classList.add('hidden'); // 没有主动技能的主将不显示按钮
     }
 
     async handleStrikeButton() {
@@ -4451,7 +4394,6 @@
       const strikeRes = E.executeStrike(b, slotted, remainingHand, this.run.roster);
       if (L) L.onStrike(this.run, b, slotted, remainingHand, strikeRes);
       const procTags = (strikeRes.evoProcs || []).slice();
-      if (strikeRes.burstMult > 1) procTags.unshift(`整备一击 ×${strikeRes.burstMult}`);
       if (procTags.length > 0) this.flashHeroEvoProc(procTags);
       this.renderHeroBurstButton(b);
       const isLethalKill = strikeRes.directDmg >= preStrikeSnap.bossHp + preStrikeSnap.bossShield;
@@ -5509,7 +5451,6 @@
             ${fc.shieldTotal > 0 ? `<span class="v14-fc-pill shield">${pxIcon('shield')} ${fc.shieldTotal}</span>` : ''}
             <span class="v14-fc-pill hits ${hitBumpCls}"><span class="fc-bolt-ico">${pxIcon('hit')}</span> ${fc.hits}段</span>
             ${fc.willBreak ? `<span class="v14-fc-pill break">可破招</span>` : ''}
-            ${fc.burstMult > 1 ? `<span class="v14-fc-pill burst">整备 ×${fc.burstMult}</span>` : ''}
           </div>
         `;
         // Smooth elastic number roll when forecast damage changes

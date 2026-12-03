@@ -3,7 +3,7 @@
  * 做的事：
  *   - 不写存档：屏蔽 localStorage 写入，不覆盖玩家的进度和中途存档；不加载本地对局记录器。
  *   - 跳过标题页、教程和一次性提示，隐藏广告按钮。
- *   - 摆好场景局面，然后按拍点（默认 0.5 秒一拍）自动演出：拖牌上阵 → 开整备一击 → 出战。
+ *   - 摆好场景局面，然后按拍点（默认 0.5 秒一拍）自动演出：拖牌上阵 → 按主将技能 → 出战。
  *     每次操作画一个手指点击圈，录屏里看得出是在操作。
  *
  * 操作：页面打开后点一下任意处开始（浏览器要求点一下才能出声）；R 重新开始当前场景。
@@ -163,7 +163,8 @@
       app.deployCardToSlot(uid, slot);
       await wait(Math.max(0, BEAT - (performance.now() - t0)));
     }
-    if (scene.burst && window.MT.V14_ENGINE.burstChargesLeft(b) > 0) {
+    const skInfo = window.MT.V14_ENGINE.heroSkillInfo && window.MT.V14_ENGINE.heroSkillInfo(b);
+    if (scene.burst && skInfo && skInfo.enabled && !skInfo.armed) { // 录制：按一下主将技能
       const btn = $('btn-hero-burst');
       if (btn && !btn.classList.contains('hidden')) await tap(btn, BEAT * 0.4);
       app.toggleHeroBurst();
