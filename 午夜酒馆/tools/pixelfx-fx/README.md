@@ -27,6 +27,13 @@
 | `pfx_ace_house` | 庄家：金币翻成暗面 | `house` | 金币落点 |
 | `pfx_ace_soulward` | 镇魂：小钟摆动、声波荡开 | `soulward` | 钟的位置 |
 | `pfx_implosion` | 库内效果「内爆」，紫色 | `self_exit`（殉爆死士） | 队员胸口 |
+| `pfx_ace_sakura_slash` | 露西娅追斩：风线掠到、绯红月牙刀光（`level` 1 单刀 / 2 十字 / 3 再加横向居合）、樱花纹、花瓣飘落 | `hero_slash` | 斩中点（Boss 胸口） |
+| `pfx_ace_sakura_dash` | 露西娅冲刺：绯红速度线 + 沿路掀起的樱花（`len` 冲刺距离） | `hero_slash` | 起点脚下 |
+| `pfx_ace_sakura_charge` | 剑势充能：樱花绕一圈飞向左上（`ready` 时聚成樱花纹） | 有剑势的 `strike` | 斩中点 |
+| `ace/sakura-gauge` | 剑势槽（界面）：像素太刀 + 樱花计数，用 `MT.vfx.mountUi` 画进 canvas | 战斗左上角 | 刀镡中心 |
+
+露西娅的几个效果共用 `ace/_sakura.js`（花瓣、樱花纹、色阶），出手时间点在 `v14Battle.js` 的 `playSakuraSlash`。
+`anchor: 'origin'` 的预设不加默认的 44px 下移，原点就是传入坐标。预览工坊「主将技能特效」页可以逐个点播、慢放（在 `v16PreviewStudio.js` 的 `HERO_SKILL_FX` 里给别的主将加条目）。
 
 另外：冻住期间 Boss 停在当前帧、整体泛白、冰蓝描边（`v14Battle.js` 画 Boss 的地方）。
 

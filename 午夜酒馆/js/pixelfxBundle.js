@@ -13526,11 +13526,579 @@ exports.meta = meta;
 exports.create = create;
 
   };
+  __mods["fx/ace/_sakura.js"] = function(exports, __req) {
+// 王牌小队 · 露西娅（绯红之刃）专用：樱花花瓣、樱花纹、绯红刀光的公共部分。
+// 花瓣的翻转（转着飞、翻面时变窄、翻到背面换暗色）借鉴自 pixelfx 的 nature/_lib.js drawLeaf。
+const __im_128 = __req("core/index.js"); const { clamp, TAU, hex } = __im_128;
+
+/** 绯红刀光色阶（暗 → 亮） */
+const CRIMSON = ["#1e0510", "#4a0a1e", "#8a1430", "#c8243f", "#ff4d6a", "#ff9db0", "#ffe4ea", "#ffffff"];
+/** 樱花花瓣：描边、暗面、主色、亮面、高光 */
+const SAKURA = ["#6e1430", "#c83a64", "#ff86aa", "#ffc8d8", "#fff2f6"];
+/** 火花：头 → 尾 */
+const EMBER = ["#fff6ea", "#ffd2b0", "#ff6a7e", "#c8243f"];
+
+/**
+ * 一片樱花花瓣：一头圆、一头带缺口的小椭圆，len 长、wid 宽（像素），ang 朝向，fl 翻转相位
+ * （cos(fl) 越接近 0 越侧、负值是背面）。pal = SAKURA 那样 5 色。
+ */
+function drawPetal(p, x, y, len, wid, ang, fl, pal, alpha = 1) {
+  if (alpha <= 0.02) return;
+  const ca = Math.cos(ang), sa = Math.sin(ang), sq = Math.cos(fl), w = Math.max(0.5, Math.abs(sq) * wid), under = sq < 0;
+  const R = Math.ceil(len / 2 + 2), X = Math.round(x), Y = Math.round(y);
+  const inside = (i, j) => {
+    const u = (i + 0.5) * ca + (j + 0.5) * sa + len / 2, v = -(i + 0.5) * sa + (j + 0.5) * ca;
+    if (u < 0 || u > len) return 0;
+    // 根部尖、尾部圆，尾端中间有一个小缺口
+    const k = u / len, half = w * Math.pow(Math.sin(Math.PI * Math.min(1, k * 0.82 + 0.06)), 0.7) * (0.55 + 0.45 * k);
+    if (k > 0.86 && Math.abs(v) < w * 0.28) return 0;
+    return Math.abs(v) <= half ? (k > 0.55 ? 2 : 1) : 0;
+  };
+  for (let j = -R; j <= R; j++)
+    for (let i = -R; i <= R; i++) {
+      const s = inside(i, j);
+      if (!s) {
+        if (alpha > 0.5 && (inside(i - 1, j) || inside(i + 1, j) || inside(i, j - 1) || inside(i, j + 1))) p.blend(X + i, Y + j, pal[0], 0.55 * alpha);
+        continue;
+      }
+      const c = under ? (s === 2 ? pal[1] : pal[0]) : s === 2 ? pal[3] : pal[2];
+      p.blend(X + i, Y + j, c, alpha);
+    }
+  if (!under && sq > 0.8 && alpha > 0.4) p.blend(X + Math.round(ca * len * 0.15), Y + Math.round(sa * len * 0.15), pal[4], alpha);
+}
+
+/**
+ * 花瓣群：确定性的小模拟。爆开时快、带阻力，之后像纸片一样左右摆着往下飘，翻转，最后淡掉。
+ * add(x, y, vx, vy, life, size, delay)
+ */
+class Petals {
+  constructor(rng, { gravity = 60, drag = 3.2, sway = 22, floor = Infinity } = {}) {
+    this.R = rng;
+    this.list = [];
+    this.g = gravity;
+    this.drag = drag;
+    this.sway = sway;
+    this.floor = floor;
+  }
+  add(x, y, vx, vy, life, size = 1, delay = 0) {
+    const R = this.R;
+    this.list.push({
+      x, y, vx, vy, life, max: life, size, delay,
+      ang: R.range(0, TAU), va: R.range(-9, 9), fl: R.range(0, TAU), vf: R.range(6, 13) * (R.chance(0.5) ? 1 : -1),
+      ph: R.range(0, TAU), tone: R.int(0, 2), age: 0,
+    });
+  }
+  update(dt) {
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const q = this.list[i];
+      if (q.delay > 0) { q.delay -= dt; continue; }
+      q.age += dt;
+      q.life -= dt;
+      if (q.life <= 0) { this.list.splice(i, 1); continue; }
+      const d = Math.exp(-this.drag * dt);
+      q.vx *= d;
+      q.vy = q.vy * d + this.g * dt;
+      // 慢下来之后左右摆
+      const slow = clamp(1 - Math.hypot(q.vx, q.vy) / 120);
+      q.x += (q.vx + Math.sin(q.ph + q.age * 5) * this.sway * slow) * dt;
+      q.y += q.vy * dt;
+      if (q.y > this.floor) { q.y = this.floor; q.vy = 0; q.vx *= 0.5; q.vf *= 0.9; }
+      q.ang += q.va * dt * (0.3 + 0.7 * (1 - slow));
+      q.fl += q.vf * dt;
+    }
+  }
+  draw(p, pal) {
+    for (const q of this.list) {
+      if (q.delay > 0) continue;
+      const a = Math.min(1, q.age / 0.04) * Math.min(1, q.life / Math.min(0.45, q.max * 0.5));
+      // 三种深浅：主色、偏亮、偏绯红
+      const P = q.tone === 0 ? pal : q.tone === 1 ? [pal[0], pal[2], pal[3], pal[4], pal[4]] : [pal[0], pal[0], pal[1], pal[2], pal[3]];
+      drawPetal(p, q.x, q.y, 4 + q.size * 2.6, 1.6 + q.size * 1.0, q.ang, q.fl, P, a);
+    }
+  }
+}
+
+/**
+ * 樱花纹：五片花瓣的描边轮廓，r 外径，rot 旋转，k 透明度。用 1px 线描，亮的描边 + 内部一圈淡光。
+ */
+function blossom(p, x, y, r, rot, c, k, fillC = null, fillK = 0) {
+  if (k <= 0.02 || r < 1) return;
+  const pts = [];
+  const N = Math.max(60, Math.round(r * 14));
+  for (let i = 0; i <= N; i++) {
+    const g = (i / N) * TAU;
+    // 五瓣玫瑰线，花瓣尖端带缺口
+    const ph = (g * 5) / 2, lobe = Math.abs(Math.sin(ph)), notch = 1 - 0.18 * Math.pow(Math.max(0, Math.cos(ph * 2)), 24) * (lobe > 0.9 ? 1 : 0);
+    const rr = r * (0.42 + 0.58 * Math.pow(lobe, 0.6)) * notch;
+    pts.push([x + Math.cos(g + rot) * rr, y + Math.sin(g + rot) * rr]);
+  }
+  if (fillC != null && fillK > 0) {
+    const B = Math.ceil(r + 1);
+    for (let py = Math.floor(y - B); py <= y + B; py++)
+      for (let px = Math.floor(x - B); px <= x + B; px++) {
+        const dx = px + 0.5 - x, dy = py + 0.5 - y, d = Math.hypot(dx, dy), g = Math.atan2(dy, dx) - rot;
+        const lobe = Math.abs(Math.sin((g * 5) / 2)), rr = r * (0.42 + 0.58 * Math.pow(lobe, 0.6));
+        if (d > rr - 1) continue;
+        p.blend(px, py, fillC, fillK * (0.25 + 0.75 * Math.pow(d / rr, 2)));
+      }
+  }
+  // 描边用真半透明，淡出时不出点阵
+  const seen = new Set();
+  for (const [qx, qy] of pts) {
+    const X = Math.round(qx), Y = Math.round(qy), key = X * 4096 + Y;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    p.blend(X, Y, c, k);
+  }
+  // 花心五点
+  for (let i = 0; i < 5; i++) {
+    const g = rot + (i / 5) * TAU + TAU / 10;
+    p.blend(x + Math.cos(g) * r * 0.2, y + Math.sin(g) * r * 0.2, c, k);
+  }
+}
+
+const H = (s) => hex(s);
+
+/** 1px 线，真半透明（p.line 的半透明是抖动点阵，速度线淡出时会变成虚线）。c、a 可以是 (u) => 。 */
+function bline(p, x0, y0, x1, y1, c, a) {
+  const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
+  for (let i = 0; i <= n; i++) {
+    const u = i / n, k = typeof a === "function" ? a(u) : a;
+    if (k > 0.02) p.blend(Math.round(x0 + (x1 - x0) * u), Math.round(y0 + (y1 - y0) * u), typeof c === "function" ? c(u) : c, Math.min(1, k));
+  }
+}
+
+exports.CRIMSON = CRIMSON;
+exports.SAKURA = SAKURA;
+exports.EMBER = EMBER;
+exports.drawPetal = drawPetal;
+exports.Petals = Petals;
+exports.blossom = blossom;
+exports.H = H;
+exports.bline = bline;
+
+  };
+  __mods["fx/ace/sakura-charge.js"] = function(exports, __req) {
+// 王牌小队 · 露西娅「剑势」充能：队员每打出一段伤害，斩中处飘起几片绯红樱花，绕一圈后拖着光尾飞向左上（流进剑势槽）。
+// ready = 1（下一段就会触发追斩）时花瓣更多，并在原点上方聚成一朵转动的小樱花纹，闪一下。原点在斩中点。
+const __im_126 = __req("core/index.js"); const { Lights, Rng, fit, clamp, seg, smooth, ease, WHITE, TAU } = __im_126;
+const __im_127 = __req("fx/ace/_sakura.js"); const { drawPetal, blossom, CRIMSON, SAKURA } = __im_127;
+
+const meta = {
+  name: "Ace sakura charge",
+  desc: "A few crimson sakura petals peel off the hit, circle once and streak away up-left trailing light; when ready, more petals gather into a spinning sakura sigil that flashes.",
+  tags: ["buff", "charge", "sakura", "crimson", "one-shot", "ace"],
+  size: [160, 132],
+  origin: [100, 100],
+  duration: 1.0,
+  loop: false,
+  fps: 30,
+  bg: "dark",
+  options: { palette: CRIMSON, petals: SAKURA, ready: 0, seed: 4 },
+};
+
+function create(o) {
+  const C = fit(o.palette, 8), S = fit(o.petals, 5), R = new Rng(o.seed);
+  const ready = o.ready ? 1 : 0, N = ready ? 9 : 5;
+  const lights = new Lights();
+  // 每片花瓣：起飞时间、绕圈半径、相位、终点
+  const ps = [];
+  for (let i = 0; i < N; i++) {
+    ps.push({
+      t0: R.range(0, 0.12), a0: (i / N) * TAU + R.range(-0.3, 0.3), r: R.range(8, 16), spin: R.range(5, 8),
+      ex: R.range(-92, -76), ey: R.range(-78, -64), size: R.range(0.5, 1.1), fl: R.range(0, TAU), vf: R.range(8, 14), tone: R.int(0, 2),
+      hist: [],
+    });
+  }
+  const FLY = ready ? 0.52 : 0.4; // 绕圈结束、开始飞走
+  let t = 0, flashed = false;
+  const pos = (q, tt) => {
+    const u = tt - q.t0;
+    if (u < 0) return null;
+    // 先从原点旋出、升起，再沿弧线飞向左上
+    const k = clamp(u / (FLY - q.t0)), a = q.a0 + q.spin * u, rr = q.r * ease.outCubic(k);
+    const cx = 0, cy = -8 - 18 * ease.outCubic(k);
+    const bx = cx + Math.cos(a) * rr, by = cy + Math.sin(a) * rr * 0.55;
+    if (tt < FLY) return [bx, by];
+    const f = ease.inCubic(clamp((tt - FLY) / 0.3));
+    const mx = bx + (q.ex - bx) * f, my = by + (q.ey - by) * f - Math.sin(f * Math.PI) * 14;
+    return [mx, my];
+  };
+  return {
+    update(dt) {
+      t += dt;
+      if (!flashed && t >= 0.02) { flashed = true; lights.add(0, 0, 24, C[4], 0.5, 0.25); }
+      lights.update(dt);
+    },
+    draw(p) {
+      p.glow(0, -2, 18, C[4], 0.3 * (1 - smooth(0, 0.3, t)));
+      // ready：聚成小樱花纹
+      if (ready) {
+        const u = t - 0.18, k = seg(u, 0, 0.12) * (1 - smooth(0.35, 0.6, u));
+        if (k > 0) {
+          const r = 12 * ease.outBack(seg(u, 0, 0.18));
+          blossom(p, 0, -26, r, u * 3, u < 0.22 && u > 0.15 ? WHITE : C[6], k, S[2], 0.25 * k);
+          p.glow(0, -26, 22, S[2], 0.35 * k);
+        }
+      }
+      for (const q of ps) {
+        const P0 = pos(q, t);
+        if (!P0) continue;
+        const end = t > FLY + 0.3, a = Math.min(1, (t - q.t0) / 0.06) * (end ? 0 : 1);
+        if (!a) continue;
+        // 光尾：前几帧位置的点
+        if (t > FLY - 0.05) {
+          for (let i = 1; i <= 6; i++) {
+            const pp = pos(q, t - i * 0.016);
+            if (!pp) break;
+            p.blend(pp[0], pp[1], i < 2 ? C[6] : i < 4 ? C[5] : C[4], (1 - i / 7) * 0.9);
+          }
+        }
+        const pal = q.tone === 0 ? S : q.tone === 1 ? [S[0], S[2], S[3], S[4], S[4]] : [S[0], C[3], C[4], S[2], S[3]];
+        drawPetal(p, P0[0], P0[1], 4 + q.size * 2.4, 1.6 + q.size, q.fl + t * 3, q.fl + q.vf * t, pal, a);
+        p.glow(P0[0], P0[1], 5, C[4], 0.3 * a);
+      }
+      lights.draw(p);
+    },
+  };
+}
+
+exports.meta = meta;
+exports.create = create;
+
+  };
+  __mods["fx/ace/sakura-dash.js"] = function(exports, __req) {
+// 王牌小队 · 露西娅追斩前的冲刺：一阵绯红樱花风从左卷到右——几道 1px 速度线、贴地掠过的风痕，
+// 沿路掀起的花瓣往后飘散。len 是冲刺距离（像素）。原点在起点脚下，朝右。
+const __im_129 = __req("core/index.js"); const { Rng, fit, clamp, seg, smooth, ease, WHITE } = __im_129;
+const __im_130 = __req("fx/ace/_sakura.js"); const { Petals, bline, CRIMSON, SAKURA } = __im_130;
+
+const meta = {
+  name: "Ace sakura dash",
+  desc: "A crimson gust of speed lines rushes left to right along the floor, kicking up sakura petals that scatter backwards and drift down.",
+  tags: ["move", "dash", "wind", "sakura", "crimson", "one-shot", "ace"],
+  size: [308, 96],
+  origin: [32, 80],
+  duration: 1.1,
+  loop: false,
+  fps: 30,
+  bg: "ground",
+  options: { palette: CRIMSON, petals: SAKURA, len: 220, seed: 6 },
+};
+
+const RUN = 0.16; // 冲过去用的时间
+
+function create(o) {
+  const C = fit(o.palette, 8), S = fit(o.petals, 5), R = new Rng(o.seed), L = clamp(o.len || 220, 60, 270);
+  const petals = new Petals(R, { gravity: 40, drag: 2.6, sway: 14, floor: 2 });
+  const lines = [];
+  for (let i = 0; i < 9; i++) lines.push({ y: -R.range(4, 44), d: R.range(0, 0.06), len: R.range(30, 80), c: R.int(3, 6) });
+  let t = 0, last = 0;
+  const head = (tt) => L * ease.outCubic(seg(tt, 0, RUN));
+  return {
+    update(dt) {
+      t += dt;
+      // 冲刺头经过的地方掀起花瓣
+      const h = head(t);
+      while (last < h - 6) {
+        last += 11;
+        for (let k = 0; k < 1; k++)
+          petals.add(last + R.range(-4, 4), -R.range(6, 40), -R.range(40, 140), -R.range(-10, 50), R.range(0.5, 0.9), R.range(0.25, 0.85));
+      }
+      petals.update(dt);
+    },
+    draw(p) {
+      const h = head(t), fade = 1 - smooth(RUN, RUN + 0.3, t);
+      if (fade > 0) {
+        for (const ln of lines) {
+          const hh = L * ease.outCubic(seg(t - ln.d, 0, RUN)), tl = Math.max(0, hh - ln.len * (1.4 - fade));
+          if (hh <= 0) continue;
+          bline(p, tl, ln.y, hh, ln.y, (u) => (u > 0.9 ? WHITE : C[ln.c]), (u) => fade * (0.2 + 0.8 * u));
+        }
+        // 贴地风痕
+        bline(p, Math.max(0, h - 120), 0, h, 0, C[4], (u) => fade * u * 0.8);
+        bline(p, Math.max(0, h - 70), -1, h, -1, C[6], (u) => fade * u * 0.6);
+        p.glow(h, -22, 26, C[4], 0.4 * fade);
+        p.glowLine(Math.max(0, h - 100), -22, h, -22, 10, C[3], 0.2 * fade);
+      }
+      petals.draw(p, S);
+    },
+  };
+}
+
+exports.meta = meta;
+exports.create = create;
+
+  };
+  __mods["fx/ace/sakura-gauge.js"] = function(exports, __req) {
+// 王牌小队 · 露西娅「剑势槽」：一把横放的像素太刀（绯红缠柄、金色刀镡、钢色刀身带刃纹），
+// 绯红光从刀镡流向刀尖表示连段进度，刀下 every 朵小樱花表示计数。ready 时刀身呼吸发光、飘出花瓣；
+// flash（0..1，外部置 1 后自己衰减）时整把刀白闪、刃上扫过一道光。界面用，纯函数循环。原点在刀镡中心。
+const __im_131 = __req("core/index.js"); const { fit, clamp, smooth, rng, cycle, mix, hex, WHITE, TAU } = __im_131;
+const __im_132 = __req("fx/ace/_sakura.js"); const { drawPetal, CRIMSON, SAKURA } = __im_132;
+
+const meta = {
+  name: "Ace sakura gauge",
+  desc: "UI gauge: a pixel katana whose blade fills with crimson light from guard to tip, with sakura pips for the combo count; breathes and sheds petals when ready.",
+  tags: ["ui", "gauge", "sakura", "crimson", "loop", "ace"],
+  size: [112, 34],
+  origin: [27, 17],
+  duration: 2.4,
+  loop: true,
+  fps: 24,
+  bg: "dark",
+  options: { palette: CRIMSON, petals: SAKURA, fill: 0.66, count: 2, every: 3, ready: 1, flash: 0, seed: 1 },
+};
+
+const STEEL = ["#1c1a26", "#3a3a4e", "#6c7088", "#a8aec4", "#dfe4f2"].map(hex);
+const GOLD = ["#3a2408", "#8a5a14", "#e0a83a", "#ffe08a"].map(hex);
+const TIP = 82; // 刀尖 x
+
+// 刀身上缘、下缘（刀身微弯，刀尖上翘）
+// 刀身：直刃，最后 10px 是切先（上缘斜下、下缘斜上收成刀尖）
+const top = (x) => (x > TIP - 10 ? -2 + (x - (TIP - 10)) * 0.2 : -2);
+const bot = (x) => (x > TIP - 10 ? 2 - (x - (TIP - 10)) * 0.25 : 2);
+
+function blade(p, C, fill, glow, flash) {
+  const fx = 3 + (TIP - 3) * fill;
+  for (let x = 3; x <= TIP; x++) {
+    const t0 = Math.round(top(x)), b0 = Math.round(bot(x));
+    if (b0 < t0) continue;
+    for (let y = t0; y <= b0; y++) {
+      const edge = y === b0, spine = y === t0, mid = (y - t0) / Math.max(1, b0 - t0);
+      let c = spine ? STEEL[1] : edge ? STEEL[4] : mid > 0.55 ? STEEL[3] : STEEL[2];
+      // 刃纹：靠刃口一侧的波浪线
+      if (!edge && !spine && Math.abs(mid - (0.62 + Math.sin(x * 0.7) * 0.12)) < 0.2 && x % 2 === 0) c = STEEL[4];
+      if (x <= fx) {
+        // 已充能部分：绯红，越靠前沿越亮
+        const k = (x - 3) / Math.max(1, fx - 3);
+        c = edge ? (k > 0.85 ? WHITE : C[6]) : spine ? C[2] : mix(C[3], C[4], k * 0.8 + glow * 0.2);
+        if (Math.abs(mid - (0.62 + Math.sin(x * 0.7) * 0.12)) < 0.2 && x % 2 === 0 && !edge && !spine) c = C[5];
+      }
+      if (flash > 0) c = mix(c, WHITE, flash * 0.85);
+      p.px(x, y, c);
+    }
+    // 外描边
+    p.px(x, t0 - 1, STEEL[0]);
+    p.px(x, b0 + 1, STEEL[0]);
+  }
+  p.px(TIP + 1, Math.round(bot(TIP)), STEEL[0]);
+  if (fill > 0) {
+    p.glow(fx, 0, 8 + glow * 6, C[4], 0.45 + glow * 0.3);
+    p.glowLine(3, 0, fx, -0.5, 4, C[3], 0.18 + glow * 0.2);
+  }
+}
+
+function hilt(p, C, flash) {
+  // 刀镡：圆形金镡
+  for (let y = -5; y <= 5; y++)
+    for (let x = -1; x <= 2; x++) {
+      const r = Math.hypot((x - 0.5) * 1.6, y);
+      if (r > 5.2) continue;
+      let c = r > 4.3 ? GOLD[0] : x === -1 || y < -3 ? GOLD[3] : y > 2 ? GOLD[1] : GOLD[2];
+      if (flash > 0) c = mix(c, WHITE, flash * 0.7);
+      p.px(x, y, c);
+    }
+  // 鎺（刀镡前的金套）
+  for (let y = -2; y <= 2; y++) p.px(3, y, y === -2 ? GOLD[3] : GOLD[2]);
+  // 缠柄：绯红菱形缠绳
+  for (let x = -22; x <= -2; x++)
+    for (let y = -2; y <= 2; y++) {
+      const edge = y === -2 || y === 2;
+      const d = ((x + 40) % 4 + Math.abs(y)) % 4;
+      let c = edge ? C[1] : d === 0 ? C[5] : d === 1 ? C[3] : C[2];
+      if ((x + y + 40) % 4 === 0 && !edge) c = hex("#f2e6d0"); // 鲛皮白
+      p.px(x, y, c);
+    }
+  for (let x = -22; x <= -2; x++) { p.px(x, -3, hex("#14060c")); p.px(x, 3, hex("#14060c")); }
+  // 柄头
+  for (let y = -3; y <= 3; y++) { p.px(-23, y, GOLD[2]); p.px(-24, y, y === -3 || y === 3 ? GOLD[0] : GOLD[1]); }
+  // 下垂的绯红穗
+  for (let y = 4; y <= 9; y++) p.px(-24 + (y > 7 ? 1 : 0), y, y > 7 ? C[5] : C[3]);
+}
+
+// 计数小樱花：5 个像素瓣，亮 / 暗
+const PIP = ["...a...", "aa.a.aa", "aabbbaa", "..bcb..", ".aabaa.", ".aa.aa."];
+function pip(p, x, y, lit, C, S, pulse) {
+  const pal = lit ? { a: S[2], b: S[3], c: WHITE } : { a: hex("#3a2836"), b: hex("#4c3646"), c: hex("#5e4458") };
+  PIP.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (pal[row[i]]) p.px(x - 3 + i, y - 3 + j, pal[row[i]]); });
+  if (lit) p.glow(x, y, 6, C[4], 0.3 + pulse * 0.25);
+}
+
+function draw(p, t, o) {
+  const C = fit(o.palette, 8), S = fit(o.petals, 5);
+  const fill = clamp(o.fill || 0), ready = o.ready ? 1 : 0, flash = clamp(o.flash || 0);
+  const breathe = ready ? 0.5 + 0.5 * Math.sin((t / meta.duration) * TAU * 3) : 0;
+  hilt(p, C, flash);
+  blade(p, C, fill, breathe, flash);
+  // 扫光：flash 时从刀镡扫到刀尖
+  if (flash > 0) {
+    const sx = 4 + (1 - flash) * (TIP + 6);
+    for (let y = -4; y <= 3; y++) p.blend(sx - y * 0.5, y, WHITE, flash);
+    p.glow(sx, 0, 10, C[5], flash * 0.8);
+  }
+  const every = Math.max(1, Math.min(6, o.every | 0)), count = Math.max(0, o.count | 0);
+  for (let i = 0; i < every; i++) pip(p, 13 + i * 10, 10, i < count, C, S, breathe);
+  // ready：刀身飘出花瓣
+  if (ready) {
+    cycle(t, meta.duration, 6, (o.seed | 0) + 3, (g) => g.range(0.9, 1.4), (age, life, R) => {
+      const k = age / life, x0 = R.range(20, TIP - 4);
+      const x = x0 + age * R.range(-6, 4) + Math.sin(age * 6 + x0) * 2, y = top(x0) - 2 - age * R.range(6, 9);
+      drawPetal(p, x, y, 3.6, 1.6, R.range(0, TAU) + age * 4, age * 9, S, Math.min(1, k * 6) * (1 - smooth(0.6, 1, k)));
+    });
+  }
+}
+
+exports.meta = meta;
+exports.draw = draw;
+
+  };
+  __mods["fx/ace/sakura-slash.js"] = function(exports, __req) {
+// 王牌小队 · 露西娅「剑舞连段」追斩：一道风线从左边掠到，绯红月牙刀光斩下（二斩交叉成十字，三斩再补一记横向居合），
+// 斩中处炸开樱花纹和花瓣，绯红火花四溅，花瓣慢慢飘落。原点在斩中点（Boss 胸口），朝右。
+// 刀光的月牙、点状残迹和削屑用 pixelfx 的 melee/_lib.js（改编自 Sprite Fusion 的 slash，MIT，Copyright (c) 2026 Hugo Duprez）。
+const __im_133 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, flare, clamp, seg, smooth, ease, WHITE, TAU } = __im_133;
+const __im_134 = __req("fx/melee/_lib.js"); const { through, slash, slashEnd, shavings } = __im_134;
+const __im_135 = __req("fx/ace/_sakura.js"); const { Petals, blossom, bline, CRIMSON, SAKURA, EMBER } = __im_135;
+
+const meta = {
+  name: "Ace sakura slash",
+  desc: "A wind line streaks in, a crimson crescent cuts down (level 2 crosses it, level 3 adds a level iai cut), a sakura sigil blooms at the hit and petals burst and drift down.",
+  tags: ["melee", "slash", "sword", "sakura", "crimson", "one-shot", "ace"],
+  size: [236, 160],
+  origin: [118, 84],
+  duration: 1.7,
+  loop: false,
+  fps: 30,
+  bg: "ground",
+  options: { palette: CRIMSON, petals: SAKURA, sparks: EMBER, level: 1, seed: 3 },
+};
+
+// 每一刀：斩下的时间、月牙参数
+const CUTS = [
+  { t: 0.04, x: 2, y: -2, th: 0.95, dir: 1, R: 46, span: 1.75, W: 11 },   // 一斩：左上 → 右下
+  { t: 0.15, x: -2, y: 2, th: -0.95, dir: -1, R: 44, span: 1.7, W: 10 },  // 二斩：左下 → 右上，交叉
+];
+const IAI = 0.27; // 三斩：横向居合
+
+function create(o) {
+  const C = fit(o.palette, 8), S = fit(o.petals, 5), Rg = new Rng(o.seed);
+  const level = clamp(Math.round(o.level || 1), 1, 3);
+  const ps = new Particles({ rng: Rg, ground: () => 70, sparks: o.sparks });
+  const petals = new Petals(Rg, { gravity: 46, drag: 3.4, sway: 16, floor: 70 });
+  const lights = new Lights();
+  const cuts = CUTS.slice(0, Math.min(2, level)).map((c) =>
+    ({ ...through(c.x, c.y, c.th, c.dir, c.R, c.span, 0.5), W: c.W + level, t0: c.t, sweep: 0.055, hold: 0.05, trail: 0.26, ramp: C, hot: 0.4, lens: true }));
+  const hits = cuts.map((s) => ({ t: s.t0 + s.sweep * 0.7, done: false, s }));
+  if (level >= 3) hits.push({ t: IAI + 0.03, done: false, iai: true });
+  const last = hits[hits.length - 1].t;
+  let t = 0;
+
+  const burst = (n, spd, big) => {
+    for (let i = 0; i < n; i++) {
+      const a = Rg.range(0, TAU), sp = Rg.range(spd * 0.35, spd);
+      petals.add(Rg.range(-4, 4), Rg.range(-4, 4), Math.cos(a) * sp * 1.15, Math.sin(a) * sp * 0.85 - Rg.range(10, 50), Rg.range(0.8, 1.35), big ? Rg.range(0.6, 1.25) : Rg.range(0.3, 0.9), Rg.range(0, 0.05));
+    }
+  };
+
+  return {
+    update(dt) {
+      t += dt;
+      for (const h of hits) {
+        if (h.done || t < h.t) continue;
+        h.done = true;
+        const final = h.t === last;
+        lights.add(0, 0, final ? 60 + level * 10 : 40, C[4], final ? 0.9 : 0.6, final ? 0.4 : 0.22);
+        if (h.s) {
+          const e = slashEnd(h.s), ang = Math.atan2(e.dy, e.dx);
+          for (let i = 0; i < 9 + level * 2; i++) {
+            const a = ang + Rg.range(-0.6, 0.6), sp = Rg.range(140, 380);
+            ps.spawn(P.SPARK, e.x, e.y, Math.cos(a) * sp, Math.sin(a) * sp, Rg.range(0.12, 0.32));
+          }
+          shavings(ps, Rg, h.s, 12, [C[5], C[6], S[3]]);
+        } else {
+          // 居合：沿横线两头喷火花
+          for (let i = 0; i < 18; i++) {
+            const side = i % 2 ? 1 : -1, sp = Rg.range(180, 420);
+            ps.spawn(P.SPARK, side * Rg.range(10, 60), Rg.range(-1, 1), side * sp, Rg.range(-80, 40), Rg.range(0.12, 0.3));
+          }
+        }
+        burst(final ? 14 + level * 7 : 7, final ? 150 + level * 25 : 110, final);
+        for (let i = 0; i < (final ? 10 : 4); i++) {
+          const a = Rg.range(0, TAU), sp = Rg.range(40, 120);
+          ps.spawn(P.MOTE, 0, 0, Math.cos(a) * sp, Math.sin(a) * sp - 20, Rg.range(0.3, 0.6), Rg.pick([C[5], C[6], S[3]]), 0.6);
+        }
+      }
+      ps.update(dt);
+      petals.update(dt);
+      lights.update(dt);
+    },
+    drawBack(p) {
+      // 斩中瞬间身后一团绯红光
+      const k = 1 - smooth(last, last + 0.5, t);
+      if (t > hits[0].t) p.glow(0, 0, 56 + level * 8, C[3], 0.35 * k);
+    },
+    draw(p) {
+      // 风线：从左边掠来，白头、绯红尾
+      const w = seg(t, 0, 0.06), wf = 1 - smooth(0.06, 0.2, t);
+      if (wf > 0) {
+        const hx = -100 + 100 * ease.outCubic(w), tx = Math.max(-100, hx - 70 * (0.4 + w));
+        bline(p, tx, -1, hx, -1, (u) => (u > 0.85 ? WHITE : u > 0.5 ? C[6] : C[4]), (u) => wf * (0.25 + 0.75 * u));
+        bline(p, Math.max(-100, tx + 20), 3, hx - 8, 3, C[4], (u) => wf * 0.6 * u);
+        bline(p, Math.max(-100, tx + 10), -6, hx - 14, -6, C[5], (u) => wf * 0.45 * u);
+        p.glowLine && p.glowLine(tx, -1, hx, -1, 6, C[4], 0.3 * wf);
+      }
+
+      for (const s of cuts) slash(p, s, t);
+
+      // 三斩：横向居合，先是 2 帧白线，再变成绯红细缝慢慢合上
+      if (level >= 3 && t >= IAI) {
+        const u = t - IAI, open = ease.outExpo(clamp(u / 0.05)), fade = 1 - smooth(0.12, 0.45, u);
+        const L = 92 * open;
+        if (fade > 0) {
+          if (u < 0.07) {
+            p.beam(-L, 0, L, 0, 1.6, WHITE, 1);
+            p.glowLine && p.glowLine(-L, 0, L, 0, 14, C[5], 0.8);
+          } else {
+            bline(p, -L, 0, L, 0, (v) => (Math.abs(v - 0.5) < 0.2 ? C[6] : C[4]), (v) => fade * (1 - Math.pow(Math.abs(v - 0.5) * 2, 3)));
+            bline(p, -L * 0.8, -1, L * 0.8, -1, C[5], (v) => fade * 0.5 * (1 - Math.abs(v - 0.5) * 2));
+            p.glowLine && p.glowLine(-L, 0, L, 0, 8, C[4], 0.35 * fade);
+          }
+        }
+        if (u < 0.2) flare(p, 0, 0, 30 * (1 - u / 0.2), 0.9 * (1 - u / 0.2), [C[4], C[5], C[6], WHITE]);
+      }
+
+      // 斩中的樱花纹：每一刀都开一朵，最后一刀最大，慢慢转、淡出
+      for (const h of hits) {
+        const u = t - h.t;
+        if (u < 0 || u > 0.6) continue;
+        const final = h.t === last, R0 = final ? 16 + level * 6 : 11;
+        const r = R0 * (ease.outBack(clamp(u / 0.16)) + u * 0.4), k = 1 - smooth(0.12, 0.5, u);
+        blossom(p, 0, 0, r, -0.3 + u * 1.2 + (h.iai ? 0.6 : 0), u < 0.05 ? WHITE : u < 0.2 ? C[6] : C[5], k, S[2], 0.22 * k);
+        if (final && u < 0.2) blossom(p, 0, 0, r * 0.55, 0.3 - u * 2, C[5], k * 0.8);
+        p.glow(0, 0, r + 10, S[2], 0.25 * k);
+      }
+
+      // 白色闪点
+      const g = t - hits[0].t;
+      if (g > 0 && g < 0.18) sparkle(p, 0, 0, 12 * ease.outBack(Math.min(1, g / 0.04)) * (1 - g / 0.18), WHITE, C[5], 0.7);
+
+      petals.draw(p, S);
+      ps.draw(p);
+      lights.draw(p);
+    },
+  };
+}
+
+exports.meta = meta;
+exports.create = create;
+
+  };
   __mods["fx/ace/shield-crack.js"] = function(exports, __req) {
 // 王牌小队 · 残血破绽：一面六角护盾亮起，一道血红裂纹从上劈到下，护盾裂成两半向两边歪倒、碎落，红色火花溅出。
 // 原点在护盾中心（小队前方）。
-const __im_126 = __req("core/index.js"); const { Particles, Bits, Lights, P, B, Rng, fit, bolt, clamp, seg, smooth, ease, TAU, WHITE, mix, hex, ngon } = __im_126;
-const __im_127 = __req("fx/ace/_lib.js"); const { blendPoly, strokePoly, xform } = __im_127;
+const __im_136 = __req("core/index.js"); const { Particles, Bits, Lights, P, B, Rng, fit, bolt, clamp, seg, smooth, ease, TAU, WHITE, mix, hex, ngon } = __im_136;
+const __im_137 = __req("fx/ace/_lib.js"); const { blendPoly, strokePoly, xform } = __im_137;
 
 const meta = {
   name: "Ace shield crack",
@@ -13619,8 +14187,8 @@ exports.create = create;
   __mods["fx/ace/soul-bell.js"] = function(exports, __req) {
 // 王牌小队 · 镇魂：一口紫铜小钟在空中摆动敲响，三圈紫色声波一圈圈荡开，几点魂光被声波压回地面。
 // 原点在钟的位置（Boss 头顶）。
-const __im_128 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, seg, smooth, ease, TAU, WHITE, mix } = __im_128;
-const __im_129 = __req("fx/ace/_lib.js"); const { blendPoly, strokePoly, xform } = __im_129;
+const __im_138 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, seg, smooth, ease, TAU, WHITE, mix } = __im_138;
+const __im_139 = __req("fx/ace/_lib.js"); const { blendPoly, strokePoly, xform } = __im_139;
 
 const meta = {
   name: "Ace soul bell",
@@ -13694,8 +14262,8 @@ exports.create = create;
   __mods["fx/ace/spirit-rise.js"] = function(exports, __req) {
 // 王牌小队 · 剑灵：地上裂开一圈紫色灵阵，一把半透明的灵剑剑柄朝上缓缓升起，转平剑尖，拖着残影向右突刺而出。
 // 原点在出战位脚下，朝右。
-const __im_130 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, band, sparkle, clamp, seg, smooth, ease, TAU, WHITE } = __im_130;
-const __im_131 = __req("fx/ace/_lib.js"); const { blendPoly, strokePoly, xform } = __im_131;
+const __im_140 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, band, sparkle, clamp, seg, smooth, ease, TAU, WHITE } = __im_140;
+const __im_141 = __req("fx/ace/_lib.js"); const { blendPoly, strokePoly, xform } = __im_141;
 
 const meta = {
   name: "Ace spirit rise",
@@ -13830,6 +14398,10 @@ exports.create = create;
     "ace/ice-break": __req("fx/ace/ice-break.js"),
     "ace/pity-burst": __req("fx/ace/pity-burst.js"),
     "ace/sacrifice": __req("fx/ace/sacrifice.js"),
+    "ace/sakura-charge": __req("fx/ace/sakura-charge.js"),
+    "ace/sakura-dash": __req("fx/ace/sakura-dash.js"),
+    "ace/sakura-gauge": __req("fx/ace/sakura-gauge.js"),
+    "ace/sakura-slash": __req("fx/ace/sakura-slash.js"),
     "ace/shield-crack": __req("fx/ace/shield-crack.js"),
     "ace/soul-bell": __req("fx/ace/soul-bell.js"),
     "ace/spirit-rise": __req("fx/ace/spirit-rise.js"),

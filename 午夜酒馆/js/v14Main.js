@@ -5159,7 +5159,14 @@
       let lethalCutInPlayed = false;
       return {
         onBeforeBossDamage: async (ev, dmg, ignoreShield = false) => {
-          if (ev && ev.bladeAfter !== undefined && ev.type === 'strike') this._setBladeGauge(ev.bladeAfter, ev.bladeCountAfter || 0);
+          if (ev && ev.bladeAfter !== undefined && ev.type === 'strike') {
+            this._setBladeGauge(ev.bladeAfter, ev.bladeCountAfter || 0);
+            // 剑势充能：这一段存进剑里；数到 every 的那一段会紧接追斩，用不着再飘樱花
+            const bfx = this.battle && this.battle.heroPassive && this.battle.heroPassive.evoFx;
+            const every = (bfx && bfx.bladeEvery) || 3;
+            const cnt = ev.bladeCountAfter || 0;
+            if (cnt > 0 && cnt < every && this.battleStage && this.battleStage.spawnBladeCharge) this.battleStage.spawnBladeCharge(cnt === every - 1);
+          }
           if (!snap || lethalCutInPlayed || snap.bossHp <= 0) return;
           const effHp = ignoreShield ? snap.bossHp : (snap.bossHp + (snap.bossShield || 0));
           if ((Number(dmg) || 0) < effHp) return;
@@ -5246,19 +5253,28 @@
       };
     }
 
-    // 剑势槽（露西娅·剑舞连段）：剑形槽里的绯红随连段计数流向剑尖，金色数字是当前剑势
+    // 剑势槽（露西娅·剑舞连段）：像素太刀（tools/pixelfx-fx/ace/sakura-gauge.js），绯红光从刀镡流向刀尖表示连段进度，
+    // 刀下小樱花是计数，满前一格时刀身呼吸、飘花瓣，追斩时白闪扫光；旁边金色数字是当前剑势
     _setBladeGauge(power, count, slashed = false) {
       const el = $('bt-blade-gauge');
       if (!el) return;
       const fx = this.battle && this.battle.heroPassive && this.battle.heroPassive.evoFx;
-      if (!fx || !fx.bladeDance) { el.classList.add('hidden'); return; }
+      if (!fx || !fx.bladeDance) {
+        el.classList.add('hidden');
+        if (this._bladeGaugeUi) this._bladeGaugeUi.stop();
+        return;
+      }
       el.classList.remove('hidden');
       const every = fx.bladeEvery || 3;
-      const marks = el.querySelector('.bbg-marks');
-      if (marks && marks.children.length !== every) marks.innerHTML = '<i></i>'.repeat(every);
-      Array.from(marks ? marks.children : []).forEach((m, i) => m.classList.toggle('lit', i < count));
-      const ink = el.querySelector('.bbg-ink');
-      if (ink) ink.style.width = `${Math.min(100, Math.round((count / every) * 100))}%`;
+      if (!this._bladeGaugeUi && window.MT.vfx && window.MT.vfx.mountUi) {
+        this._bladeGaugeUi = window.MT.vfx.mountUi(el.querySelector('.bbg-canvas'), 'ace/sakura-gauge', { fill: 0, count: 0, every, ready: 0, flash: 0 });
+      }
+      const ui = this._bladeGaugeUi;
+      if (ui) {
+        Object.assign(ui.opts, { fill: Math.min(1, count / every), count, every, ready: count >= every - 1 && count > 0 ? 1 : 0 });
+        if (slashed) ui.opts.flash = 1;
+        ui.start();
+      }
       const num = el.querySelector('.bbg-num');
       if (num) num.textContent = Math.round(power || 0).toLocaleString();
       el.classList.toggle('ready', count >= every - 1 && count > 0);

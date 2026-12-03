@@ -9,7 +9,7 @@
   <meta property="og:description" content="王牌小队：选主将、配小队、叠秘宝倍率，连闯八章强敌。" />
   <link rel="preload" href="./assets/fonts/fusion-pixel-12px-proportional-zh_hans.ttf.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="./css/v13.css?v=188" />
-  <link rel="stylesheet" href="./css/v14.css?v=305" />
+  <link rel="stylesheet" href="./css/v14.css?v=306" />
   <link rel="stylesheet" href="./css/muster-tone.css?v=3" />
   <link rel="stylesheet" href="./css/camp.css?v=23" />
   <link rel="stylesheet" href="./css/pack-reveal.css?v=9" />
@@ -153,8 +153,7 @@
             </button>
             <div id="bt-hero-proc-toast" class="bhm-proc-toast hidden" aria-live="polite"></div>
             <div id="bt-blade-gauge" class="bt-blade-gauge hidden" aria-label="剑势">
-              <div class="bbg-blade"><div class="bbg-ink"></div><div class="bbg-edge"></div></div>
-              <div class="bbg-marks"></div>
+              <canvas class="bbg-canvas" width="224" height="68"></canvas>
               <span class="bbg-num">0</span>
             </div>
             <div class="bt-squad-main">
@@ -442,6 +441,7 @@
               <button id="ps-tab-scene" class="ps-tab active" type="button">场景与天气 (8图×8天象)</button>
               <button id="ps-tab-cards" class="ps-tab" type="button">卡牌与战斗特效 (5阶×20技)</button>
               <button id="ps-tab-hero" class="ps-tab" type="button">主将立绘与演出 (10将×DNF)</button>
+              <button id="ps-tab-skill" class="ps-tab" type="button">主将技能特效</button>
             </div>
             <button id="ps-close-btn" class="ps-close" type="button">关闭</button>
           </header>
@@ -486,6 +486,27 @@
           </section>
 
           <section id="ps-pane-hero" class="ps-pane ps-hero-layout hidden"></section>
+          <section id="ps-pane-skill" class="ps-pane ps-skill-layout hidden">
+            <div class="ps-skill-stage-col">
+              <canvas id="ps-skill-canvas" width="860" height="380"></canvas>
+              <div class="ps-skill-gauge-row">
+                <span class="ps-sec-label" style="margin:0;">剑势槽（战斗左上角同款）</span>
+                <div class="ps-skill-gauge bt-blade-gauge">
+                  <canvas id="ps-skill-gauge-canvas" class="bbg-canvas" width="224" height="68"></canvas>
+                  <span id="ps-skill-gauge-num" class="bbg-num">0</span>
+                </div>
+              </div>
+              <div id="ps-skill-status" class="ps-vfx-status"></div>
+            </div>
+            <aside class="ps-skill-ctrl-col">
+              <div class="ps-sec-label" style="margin-top:0;">主将</div>
+              <div id="ps-skill-heroes" class="ps-skill-heroes"></div>
+              <div class="ps-sec-label">点播（可连点叠放）</div>
+              <div id="ps-skill-btns" class="ps-skill-btns"></div>
+              <div class="ps-sec-label">播放速度</div>
+              <div id="ps-skill-speed" class="ps-skill-speed"></div>
+            </aside>
+          </section>
         </div>
       </div>
 
@@ -524,9 +545,9 @@
   <script src="./js/perf.js?v=3"></script>
   <script src="./js/pxFrame.js?v=1"></script>
   <script src="./js/livingUI.js?v=4"></script>
-  <script src="./js/pixelfxBundle.js?v=211"></script>
+  <script src="./js/pixelfxBundle.js?v=212"></script>
   <script src="./js/audio.js?v=212"></script>
-  <script src="./js/vfxPlayer.js?v=241"></script>
+  <script src="./js/vfxPlayer.js?v=242"></script>
   <script src="./js/sprites.js?v=243"></script>
   <script src="./js/v13AltarBg.js?v=145"></script>
   <script src="./js/v14TapBridge.js?v=250"></script>
@@ -535,13 +556,13 @@
   <script src="./js/content.gen.js?v=19"></script>
   <script src="./js/v14Data.js?v=275"></script>
   <script src="./js/v14Engine.js?v=274"></script>
-  <script src="./js/v14Battle.js?v=270"></script>
+  <script src="./js/v14Battle.js?v=271"></script>
   <script src="./js/v15HeroMusterStage.js?v=244"></script>
   <script src="./js/v15TavernShopStage.js?v=209"></script>
   <script src="./js/v15PackCeremonyFX.js?v=210"></script>
   <script src="./js/tutorial.js?v=8"></script>
   <script src="./js/packReveal.js?v=6"></script>
-  <script src="./js/v16PreviewStudio.js?v=20"></script>
-  <script src="./js/v14Main.js?v=339"></script>
+  <script src="./js/v16PreviewStudio.js?v=21"></script>
+  <script src="./js/v14Main.js?v=340"></script>
 </body>
 </html>

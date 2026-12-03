@@ -12527,43 +12527,18 @@ button, input, select, textarea, optgroup, option {
   pointer-events: none;
 }
 .bt-blade-gauge.hidden { display: none; }
-.bt-blade-gauge .bbg-blade {
-  position: relative; width: 148px; height: 15px;
-  background: linear-gradient(180deg, #d8dbe4, #8f94a3 55%, #5d6170);
-  clip-path: polygon(0 30%, 10% 30%, 10% 0, 14% 0, 14% 30%, 92% 30%, 100% 50%, 92% 70%, 14% 70%, 14% 100%, 10% 100%, 10% 70%, 0 70%);
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
-}
-.bt-blade-gauge .bbg-ink {
-  position: absolute; left: 14%; top: 0; bottom: 0; width: 0;
-  max-width: 86%;
-  background:
-    radial-gradient(circle at 92% 50%, rgba(255, 122, 160, 0.95), rgba(255, 122, 160, 0) 60%),
-    linear-gradient(90deg, #5a0f1a, #b8323f 55%, #ff5c8a);
-  transition: width 0.22s cubic-bezier(.2, .9, .3, 1.2);
-}
-.bt-blade-gauge .bbg-edge {
-  position: absolute; left: 14%; right: 8%; top: 46%; height: 1px;
-  background: linear-gradient(90deg, rgba(255, 236, 200, 0), rgba(255, 236, 200, 0.85), rgba(255, 236, 200, 0));
-}
-.bt-blade-gauge .bbg-marks { display: flex; gap: 5px; }
-.bt-blade-gauge .bbg-marks i {
-  width: 5px; height: 17px; background: #3a3440; transform: skewX(-24deg);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
-  transition: background 0.15s, box-shadow 0.15s;
-}
-.bt-blade-gauge .bbg-marks i.lit {
-  background: linear-gradient(180deg, #ff9ab4, #b8323f);
-  box-shadow: 0 0 6px rgba(255, 92, 138, 0.85), 0 0 0 1px #5a0f1a;
+.bt-blade-gauge .bbg-canvas {
+  display: block; width: 168px; height: 51px; margin: -12px 0 -14px -4px;
+  image-rendering: pixelated;
 }
 .bt-blade-gauge .bbg-num {
   min-width: 40px; font-size: 18px; font-weight: 700; color: #ffd966;
   text-shadow: -1px -1px 0 #3a0a14, 1px -1px 0 #3a0a14, -1px 1px 0 #3a0a14, 1px 1px 0 #3a0a14, 0 0 8px rgba(255, 92, 138, 0.6);
   font-variant-numeric: tabular-nums;
 }
-.bt-blade-gauge.ready .bbg-blade { animation: bbgBreath 0.9s ease-in-out infinite; }
-@keyframes bbgBreath { 0%, 100% { filter: drop-shadow(0 1px 2px rgba(0,0,0,0.8)); } 50% { filter: drop-shadow(0 0 6px rgba(255, 92, 138, 0.9)); } }
-.bt-blade-gauge.slash .bbg-blade { animation: bbgSlash 0.42s ease-out; }
-@keyframes bbgSlash { 0% { filter: brightness(2.2) drop-shadow(0 0 10px #ff5c8a); transform: translateX(6px); } 100% { filter: none; transform: none; } }
+.bt-blade-gauge.ready .bbg-num { color: #ffe4ea; text-shadow: -1px -1px 0 #5a0f1a, 1px -1px 0 #5a0f1a, -1px 1px 0 #5a0f1a, 1px 1px 0 #5a0f1a, 0 0 10px rgba(255, 92, 138, 0.95); }
+.bt-blade-gauge.slash .bbg-num { animation: bbgNumPop 0.42s steps(4); }
+@keyframes bbgNumPop { 0% { transform: scale(1.35); color: #ffffff; } 100% { transform: none; } }
 #battle-top-bar .bt-squad-box { position: relative; }
 
 /* 基础卡等级角标（体系重做：基础卡每打赢一个首领升 1 级） */
@@ -12585,3 +12560,24 @@ button, input, select, textarea, optgroup, option {
 .v14-pickdraw-title { font-size: 18px; color: #4ef0c4; letter-spacing: 2px; font-weight: 700; }
 .v14-pickdraw-sub { font-size: 12px; color: #a9c9c2; margin: 6px 0 12px; }
 .v14-pickdraw-grid { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+/* ───────── 预览工坊 · 主将技能特效 ───────── */
+.ps-skill-layout { display: grid; grid-template-columns: 860px 1fr; gap: 16px; align-items: start; }
+.ps-skill-stage-col { display: flex; flex-direction: column; gap: 8px; }
+#ps-skill-canvas {
+  display: block; width: 860px; height: 380px; image-rendering: pixelated; background: #060812;
+  border: 2px solid rgba(217, 171, 67, 0.44); box-shadow: 0 0 0 2px #05060b;
+}
+.ps-skill-gauge-row { display: flex; align-items: center; gap: 14px; min-height: 56px; }
+.ps-skill-gauge.bt-blade-gauge { position: relative; left: auto; top: auto; }
+.ps-skill-ctrl-col { display: flex; flex-direction: column; gap: 8px; }
+.ps-skill-heroes { display: flex; flex-wrap: wrap; gap: 6px; }
+.ps-skill-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ps-skill-btns .ps-act-btn { text-align: left; padding: 8px 10px; }
+.ps-skill-btns .ps-act-btn small { display: block; font-size: 11px; color: #a9b5cc; margin-top: 2px; }
+.ps-skill-btns .ps-act-btn.wide { grid-column: span 2; }
+.ps-skill-speed { display: flex; gap: 6px; }
+.ps-skill-speed .ps-chip.active, .ps-skill-heroes .ps-chip.active { border-color: #ffd966; color: #fff6d6; }
+.ps-skill-empty { font-size: 13px; color: #8f9db8; line-height: 1.6; }
+.ps-skill-gauge.bt-blade-gauge .bbg-canvas { width: 336px; height: 102px; margin: -20px 0 -24px -6px; }
+.ps-skill-gauge.bt-blade-gauge .bbg-num { font-size: 26px; }

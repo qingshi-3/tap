@@ -847,7 +847,6 @@
       this.popups = [];
       this.particles = [];
       this.shockwaves = [];
-      this.crimsonSlashes = [];
       this.afterimages = [];
       this.activeVfx = [];
       this.frozenLoop = null;
@@ -959,7 +958,6 @@
       this.popups = [];
       this.particles = [];
       this.shockwaves = [];
-      this.crimsonSlashes = [];
       this.afterimages = [];
       this.activeVfx = [];
       this.frozenLoop = null;
@@ -1269,11 +1267,42 @@
       this.screenFlash = { color, alpha, dur, maxDur: dur };
     }
 
-    // 绯红笔刷刀光（露西娅追斩）：一道由粗到细的斜向月牙，外沿亮粉、内芯深红，带金色细芒
-    spawnCrimsonSlash(x, y, idx = 1) {
-      if (!this.crimsonSlashes) this.crimsonSlashes = [];
-      const len = 150 + Math.min(4, idx) * 26;
-      this.crimsonSlashes.push({ x, y, t: 0, dur: 0.34, len, width: 16 + Math.min(4, idx) * 3, angle: -0.62 + (idx % 2 ? 0 : 0.22) });
+    // 露西娅·剑舞连段的追斩演出（战斗和预览工坊共用）：樱花风冲刺 + 残影 → 刀光 + 顿帧震屏。
+    // 刀光、冲刺、充能都是 tools/pixelfx-fx/ace/sakura-*.js 里的像素特效。
+    async playSakuraSlash(idx = 1, slotIdx = 1, audio = window.MT.audio) {
+      const lv = Math.min(3, Math.max(1, idx));
+      const fromX = SLOT_X[Math.max(0, Math.min(2, slotIdx == null ? 1 : slotIdx))];
+      const toX = BOSS_X - 70;
+      const ref = this.slotUnits.find(Boolean);
+      const sc = ref ? ref.scale : 2.08;
+      const dist = toX - fromX;
+      const pxScale = Math.max(1.6, Math.min(2.76, dist / 220));
+      this.spawnVfx('pfx_ace_sakura_dash', fromX, BRIDGE_Y, pxScale / 2.0 * 1.65, { fx: { len: dist / pxScale } });
+      for (let k = 1; k <= 3; k++) {
+        this.spawnAfterimage({ unitId: 'f1_spellbladeadept', anim: 'attack', animElapsed: 0.08 * k, x: fromX + dist * (k / 3), y: BRIDGE_Y, scale: sc }, k === 3 ? '#ffd0dc' : '#ff4d6a', 0.32 + k * 0.12);
+      }
+      if (audio) audio.tone(523 + lv * 60, 0.05, 'triangle', 0.05, 0, 1046 + lv * 120);
+      await this.waitSec(0.12);
+      if (!this.running) return;
+      // 刀光自带风线（0~0.06s）和逐刀斩中（一斩 0.08s，二斩 0.19s，三斩 0.30s）；顿帧震屏跟着最后一刀走
+      this.spawnVfx('pfx_ace_sakura_slash', BOSS_X - 6, BRIDGE_Y - 82, 1.65, { fx: { level: lv } });
+      const hitTimes = [0.08, 0.19, 0.30].slice(0, lv);
+      let prev = 0;
+      for (let h = 0; h < hitTimes.length; h++) {
+        await this.waitSec(hitTimes[h] - prev);
+        prev = hitTimes[h];
+        if (!this.running) return;
+        const last = h === hitTimes.length - 1;
+        if (this.boss) { this.boss.knockX = Math.max(this.boss.knockX, (last ? 16 : 8) + lv * 4); this.boss.flash = 0.16; this.boss.squashX = 0.86; this.boss.squashY = 1.12; }
+        this.triggerHitImpact({ hitstop: last ? 0.05 + 0.025 * lv : 0.03, shakeAmp: last ? 4.5 + 1.8 * lv : 3, shakeDur: 0.14, dirX: 1, target: 'boss' });
+        if (audio) { audio.tone(196 + lv * 20 + h * 30, 0.12, 'sawtooth', 0.06, 0, 98); audio.tone(784 + lv * 98 + h * 120, 0.16, 'triangle', 0.045, 0.03, 1568); }
+      }
+      if (lv >= 3) this.triggerFlash('#ff8fb0', 0.16, 0.14);
+    }
+
+    // 剑势充能：队员这一段的伤害存进剑里，斩中处飘起几片樱花飞向左上的剑势槽；ready = 下一段就会追斩
+    spawnBladeCharge(ready = false) {
+      return this.spawnVfx('pfx_ace_sakura_charge', BOSS_X - 6, BRIDGE_Y - 82, 1.65, { fx: { ready: ready ? 1 : 0 } });
     }
 
     spawnShockwave(x, y, color = '#ffd966', maxR = 68, dur = 0.24, lineWidth = 4) {
@@ -2639,28 +2668,13 @@
             await this.waitSec(0.28);
           }
         } else if (ev.type === 'hero_slash') {
-          // 露西娅·剑舞连段：绯红残影冲刺 → 一道绯红笔刷刀光 → 「一斩 / 二斩 / 三斩」金字（逐级加重）
+          // 露西娅·剑舞连段：樱花风冲刺（3 道绯红残影）→ 像素樱花刀光（一斩单刀 / 二斩交叉 / 三斩再补横向居合）→「一斩 / 二斩 / 三斩」金字
           const idx = Math.max(1, ev.idx || 1);
-          const fromX = SLOT_X[Math.max(0, Math.min(2, ev.slotIdx == null ? 1 : ev.slotIdx))];
-          const toX = BOSS_X - 70;
-          const ref = this.slotUnits.find(Boolean);
-          const sc = ref ? ref.scale : 2.08;
-          for (let k = 0; k <= 4; k++) {
-            this.spawnAfterimage({ unitId: 'f1_spellbladeadept', anim: 'attack', animElapsed: 0.06 * k, x: fromX + (toX - fromX) * (k / 4), y: BRIDGE_Y, scale: sc }, '#ff5c8a', 0.62 - k * 0.08);
-          }
-          if (audio) { audio.tone(523 + idx * 60, 0.05, 'triangle', 0.05, 0, 1046 + idx * 120); }
-          await this.waitSec(0.09);
+          await this.playSakuraSlash(idx, ev.slotIdx, audio);
           if (!this.running) break;
-          this.spawnCrimsonSlash(BOSS_X - 6, BRIDGE_Y - 82, idx);
-          if (this.boss) { this.boss.knockX = Math.max(this.boss.knockX, 16 + idx * 4); this.boss.flash = 0.16; this.boss.squashX = 0.86; this.boss.squashY = 1.12; }
-          this.triggerHitImpact({ hitstop: 0.05 + 0.025 * Math.min(4, idx), shakeAmp: 4.5 + 1.8 * Math.min(4, idx), shakeDur: 0.14, dirX: 1, target: 'boss' });
-          this.spawnShockwave(BOSS_X - 6, BRIDGE_Y - 82, '#ff5c8a', 60 + idx * 12, 0.26, 4);
-          this.spawnParticles(BOSS_X - 10, BRIDGE_Y - 82, '#b8323f', 14 + idx * 4, 1);
-          if (idx >= 3) this.triggerFlash('#ff5c8a', 0.18, 0.14);
           const nums = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
           this.spawnPopup(BOSS_X - 20, BRIDGE_Y - 182, `${nums[idx - 1] || idx}斩`, '#ffd966', 30 + Math.min(4, idx) * 6, { stroke: '#5a0f1a' });
           this.spawnPopup(BOSS_X + 10, BRIDGE_Y - 136, `-${ev.dmg}`, '#ff8aa0', ev.dmg >= 300 ? 30 : 24);
-          if (audio) { audio.tone(196 + idx * 20, 0.12, 'sawtooth', 0.07, 0, 98); audio.tone(784 + idx * 98, 0.16, 'triangle', 0.05, 0.03, 1568); }
           if (hooks.onHeroSlash) await hooks.onHeroSlash(ev);
           if (hooks.onSyncHud) hooks.onSyncHud();
           await this.waitSec(0.26 + Math.min(3, idx) * 0.04);
@@ -2974,13 +2988,6 @@
         const sw = this.shockwaves[i];
         sw.t += dt;
         if (sw.t >= sw.dur) this.shockwaves.splice(i, 1);
-      }
-      if (this.crimsonSlashes) {
-        for (let i = this.crimsonSlashes.length - 1; i >= 0; i--) {
-          const cs = this.crimsonSlashes[i];
-          cs.t += dt;
-          if (cs.t >= cs.dur) this.crimsonSlashes.splice(i, 1);
-        }
       }
       if (window.MT.vfx && window.MT.vfx.update) {
         for (let i = this.activeVfx.length - 1; i >= 0; i--) {
@@ -3519,42 +3526,6 @@
       }
 
       // Crisp Pixel-Stepped Impact Shockwave Rings (replaces thin smooth vector ctx.arc!)
-      if (this.crimsonSlashes && this.crimsonSlashes.length) {
-        for (const cs of this.crimsonSlashes) {
-          const p = Math.min(1, cs.t / cs.dur);
-          const reveal = Math.min(1, p / 0.32);            // 前 1/3 时间刀光划出
-          const fade = p < 0.45 ? 1 : 1 - (p - 0.45) / 0.55; // 之后淡出
-          const ca = Math.cos(cs.angle), sa = Math.sin(cs.angle);
-          const half = cs.len / 2;
-          const steps = 26;
-          ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
-          for (let k = 0; k <= steps * reveal; k++) {
-            const u = k / steps;                         // 0 → 1 沿刀光
-            const along = -half + cs.len * u;
-            const bow = Math.sin(u * Math.PI) * 18;       // 月牙弧度
-            const taper = Math.sin(u * Math.PI);          // 两头细中间粗
-            const cx = cs.x + ca * along - sa * bow;
-            const cy = cs.y + sa * along + ca * bow;
-            const w = Math.max(2, cs.width * taper);
-            const px = 3;
-            for (let j = -w / 2; j <= w / 2; j += px) {
-              const ex = Math.round((cx - sa * j) / px) * px;
-              const ey = Math.round((cy + ca * j) / px) * px;
-              const edge = Math.abs(j) / (w / 2);
-              ctx.globalAlpha = fade * (edge > 0.7 ? 0.95 : 0.8);
-              ctx.fillStyle = edge > 0.7 ? '#ff7aa0' : (edge > 0.35 ? '#e0405e' : '#8e1a2c');
-              ctx.fillRect(ex, ey, px, px);
-            }
-            if (k % 3 === 0) {                            // 金色细芒
-              ctx.globalAlpha = fade * 0.9;
-              ctx.fillStyle = '#ffe28a';
-              ctx.fillRect(Math.round((cx + sa * (w / 2 + 3)) / 2) * 2, Math.round((cy - ca * (w / 2 + 3)) / 2) * 2, 2, 2);
-            }
-          }
-          ctx.restore();
-        }
-      }
       for (const sw of this.shockwaves) {
         const p = Math.min(1, sw.t / sw.dur);
         const r = 10 + (sw.maxR - 10) * (1 - Math.pow(1 - p, 3));

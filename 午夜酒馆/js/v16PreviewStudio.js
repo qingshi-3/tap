@@ -37,6 +37,26 @@
     { id: 'pfx_plasma_death',     label: '终结处决', cat: '终结' }
   ];
 
+  // 主将技能特效点播：每位有专属特效的主将一条。以后给别的主将做特效，在这里加一条即可。
+  // kind 对应 PreviewStudio 里的 _skillPlay_<kind>；gauge 为真时下面显示剑势槽。
+  const HERO_SKILL_FX = {
+    hero_01: {
+      unitId: 'f1_spellbladeadept',
+      gauge: true,
+      items: [
+        { kind: 'combo',  label: '完整连段',   sub: '出手 ×3 → 追斩，连做三轮：一斩 / 二斩 / 三斩', wide: true },
+        { kind: 'slash',  arg: 1, label: '一斩',     sub: '冲刺 + 单刀' },
+        { kind: 'slash',  arg: 2, label: '二斩',     sub: '冲刺 + 十字交叉' },
+        { kind: 'slash',  arg: 3, label: '三斩',     sub: '十字 + 横向居合' },
+        { kind: 'dash',   label: '樱花风冲刺', sub: '只放冲刺' },
+        { kind: 'charge', arg: 0, label: '剑势充能', sub: '每段出手存剑势' },
+        { kind: 'charge', arg: 1, label: '充能 · 就绪', sub: '下一段就追斩' },
+        { kind: 'step',   label: '+1 段出手',  sub: '手动推进剑势槽' },
+        { kind: 'reset',  label: '重置剑势',   sub: '清空计数' }
+      ]
+    }
+  };
+
   class PreviewStudio {
     constructor(app) {
       this.app = app;
@@ -85,6 +105,8 @@
       const tabScene = document.getElementById('ps-tab-scene');
       const tabCards = document.getElementById('ps-tab-cards');
       const tabHero = document.getElementById('ps-tab-hero');
+      const tabSkill = document.getElementById('ps-tab-skill');
+      if (tabSkill) tabSkill.onclick = () => this.switchTab('skill');
       if (tabScene) tabScene.onclick = () => this.switchTab('scene');
       if (tabCards) tabCards.onclick = () => this.switchTab('cards');
       if (tabHero) tabHero.onclick = () => this.switchTab('hero');
@@ -112,10 +134,16 @@
       this.modal.classList.add('hidden');
       this._stopLoop();
       this.activeVfx = [];
+      if (this._gaugeUi) this._gaugeUi.stop();
     }
 
     switchTab(tab) {
-      this.tab = (tab === 'cards' || tab === 'hero') ? tab : 'scene';
+      this.tab = (tab === 'cards' || tab === 'hero' || tab === 'skill') ? tab : 'scene';
+      const tabSkill = document.getElementById('ps-tab-skill');
+      const paneSkill = document.getElementById('ps-pane-skill');
+      if (tabSkill) tabSkill.classList.toggle('active', this.tab === 'skill');
+      if (paneSkill) paneSkill.classList.toggle('hidden', this.tab !== 'skill');
+      if (this.tab !== 'skill' && this._gaugeUi) this._gaugeUi.stop();
       const tabScene = document.getElementById('ps-tab-scene');
       const tabCards = document.getElementById('ps-tab-cards');
       const tabHero = document.getElementById('ps-tab-hero');
@@ -134,6 +162,8 @@
         this._renderSceneControls();
       } else if (this.tab === 'cards') {
         this._renderCardsPane();
+      } else if (this.tab === 'skill') {
+        this._renderSkillPane();
       } else {
         this._renderHeroShowcasePane();
       }
@@ -562,6 +592,7 @@
         this.time += dt;
         this._update(dt);
         if (this.tab === 'scene') this._renderSceneCanvas();
+        else if (this.tab === 'skill') { this._updateSkill(dt); this._renderSkillCanvas(); }
         else this._renderVfxCanvas();
         this.rafId = requestAnimationFrame(tick);
       };
@@ -695,6 +726,275 @@
       ctx.fillRect(0, waterY, W, lakeH);
       ctx.restore();
       ctx.restore();
+    }
+
+    // ─── 主将技能特效 ───────────────────────────────────────────────
+    // 舞台按战斗画面 0.72 倍摆：同一套 pixelfx 特效、同样的出手时间点（见 v14Battle.js 的 playSakuraSlash）
+    _skillState() {
+      if (!this._sk) {
+        this._sk = {
+          t: 0, speed: 1, queue: [], vfx: [], ghosts: [], texts: [],
+          bossFlash: 0, bossKnock: 0, shake: 0, heroAnim: 0, heroAt: null, heroAtT: 0,
+          count: 0, power: 0, handSlash: 0, comboToken: 0
+        };
+      }
+      return this._sk;
+    }
+
+    _renderSkillPane() {
+      const M = window.MT.V14_META || {};
+      const heroes = (M.HEROES_META || []).filter((h) => HERO_SKILL_FX[h.id]);
+      const sk = this._skillState();
+      if (!this.skillHeroId || !HERO_SKILL_FX[this.skillHeroId]) this.skillHeroId = heroes.length ? heroes[0].id : null;
+      const heroWrap = document.getElementById('ps-skill-heroes');
+      const btnWrap = document.getElementById('ps-skill-btns');
+      const speedWrap = document.getElementById('ps-skill-speed');
+      if (heroWrap) {
+        heroWrap.innerHTML = heroes.length ? heroes.map((h) => `
+          <button type="button" class="ps-chip ${h.id === this.skillHeroId ? 'active' : ''}" data-ps-skill-hero="${h.id}">
+            <span class="ps-chip-num">NO.${h.code || ''}</span><span class="ps-chip-name">${h.name} · ${h.skillName || ''}</span>
+          </button>`).join('') : '<div class="ps-skill-empty">还没有主将做了专属技能特效。</div>';
+        heroWrap.querySelectorAll('[data-ps-skill-hero]').forEach((b) => {
+          b.onclick = () => { this.skillHeroId = b.dataset.psSkillHero; this._renderSkillPane(); };
+        });
+      }
+      const cfg = HERO_SKILL_FX[this.skillHeroId];
+      if (btnWrap) {
+        btnWrap.innerHTML = cfg ? cfg.items.map((it, i) => `
+          <button type="button" class="ps-act-btn ${it.kind === 'combo' ? 'primary' : ''} ${it.wide ? 'wide' : ''}" data-ps-skill-i="${i}">
+            ▶ ${it.label}<small>${it.sub || ''}</small>
+          </button>`).join('') : '';
+        btnWrap.querySelectorAll('[data-ps-skill-i]').forEach((b) => {
+          b.onclick = () => {
+            const it = cfg.items[Number(b.dataset.psSkillI)];
+            const fn = this[`_skillPlay_${it.kind}`];
+            if (fn) fn.call(this, it.arg);
+            this._skillStatus(`正在播放：${it.label}`);
+          };
+        });
+      }
+      if (speedWrap) {
+        speedWrap.innerHTML = [0.25, 0.5, 1].map((v) => `<button type="button" class="ps-chip ${sk.speed === v ? 'active' : ''}" data-ps-skill-speed="${v}"><span class="ps-chip-name">${v}×</span></button>`).join('');
+        speedWrap.querySelectorAll('[data-ps-skill-speed]').forEach((b) => {
+          b.onclick = () => { sk.speed = Number(b.dataset.psSkillSpeed); this._renderSkillPane(); };
+        });
+      }
+      const gaugeRow = document.querySelector('#ps-pane-skill .ps-skill-gauge-row');
+      if (gaugeRow) gaugeRow.style.visibility = cfg && cfg.gauge ? 'visible' : 'hidden';
+      if (cfg && cfg.gauge && !this._gaugeUi && window.MT.vfx && window.MT.vfx.mountUi) {
+        this._gaugeUi = window.MT.vfx.mountUi(document.getElementById('ps-skill-gauge-canvas'), 'ace/sakura-gauge', { fill: 0, count: 0, every: 3, ready: 0, flash: 0 });
+      }
+      this._skillSyncGauge();
+      if (this._gaugeUi) this._gaugeUi.start();
+      if (!sk.statusSet) this._skillStatus('点右侧按钮点播；慢放看细节可以把速度调到 0.25×');
+    }
+
+    _skillStatus(text) {
+      const el = document.getElementById('ps-skill-status');
+      if (el) el.textContent = text;
+      this._skillState().statusSet = true;
+    }
+
+    _skillGeo() {
+      const R = 0.72, W = 860, floorY = 300;
+      const heroHome = 190, bossX = 650;
+      return { R, W, floorY, heroHome, bossX, hitX: bossX - 6 * R, hitY: floorY - 82 * R, fxScale: 1.65 * R, toX: bossX - 70 * R };
+    }
+
+    _skillAt(delay, fn) {
+      const sk = this._skillState();
+      sk.queue.push({ at: sk.t + delay, fn });
+    }
+
+    _skillSpawn(id, x, y, scale, opts = {}) {
+      const vfx = window.MT.vfx;
+      if (!vfx) return null;
+      const inst = vfx.spawn(id, x, y, Object.assign({ scale }, opts));
+      if (inst) this._skillState().vfx.push(inst);
+      return inst;
+    }
+
+    _skillText(x, y, text, color, size) {
+      this._skillState().texts.push({ x, y, text, color, size, t: 0, life: 0.9 });
+    }
+
+    _skillSyncGauge() {
+      const sk = this._skillState();
+      const every = 3;
+      if (this._gaugeUi) Object.assign(this._gaugeUi.opts, { fill: Math.min(1, sk.count / every), count: sk.count, every, ready: sk.count === every - 1 ? 1 : 0 });
+      const num = document.getElementById('ps-skill-gauge-num');
+      if (num) num.textContent = Math.round(sk.power).toLocaleString();
+      const g = document.querySelector('#ps-pane-skill .ps-skill-gauge');
+      if (g) g.classList.toggle('ready', sk.count === every - 1);
+    }
+
+    // 普通队员出手一次（舞台上露西娅自己挥一刀代替），伤害的 30% 存进剑势
+    _skillStrike() {
+      const sk = this._skillState(), G = this._skillGeo();
+      sk.heroAnim = 0.48;
+      this._skillAt(0.16, () => {
+        this._skillSpawn('pfx_sword_slash', G.hitX, G.hitY + 30 * G.R, G.fxScale, { palette: ['#3a0a18', '#7a1630', '#c8243f', '#ff6a86', '#ffc0cf', '#fff0f4', '#ffffff'] });
+        sk.bossFlash = 0.12; sk.bossKnock = Math.max(sk.bossKnock, 8);
+        const dmg = 120 + Math.round(Math.random() * 60);
+        sk.power += Math.round(dmg * 0.3);
+        this._skillText(G.hitX + 10, G.hitY - 40, `-${dmg}`, '#ffffff', 18);
+      });
+    }
+
+    _skillPlay_charge(ready) {
+      const G = this._skillGeo();
+      this._skillSpawn('pfx_ace_sakura_charge', G.hitX, G.hitY, G.fxScale, { fx: { ready: ready ? 1 : 0 } });
+    }
+
+    _skillPlay_dash() {
+      const sk = this._skillState(), G = this._skillGeo();
+      const dist = G.toX - G.heroHome;
+      const pxScale = Math.max(1.6, Math.min(2.76, dist / 220)) * G.R;
+      this._skillSpawn('pfx_ace_sakura_dash', G.heroHome, G.floorY, pxScale / 2.0 * 1.65, { fx: { len: dist / pxScale } });
+      for (let k = 1; k <= 3; k++) sk.ghosts.push({ x: G.heroHome + dist * (k / 3), t: 0, life: 0.18, el: 0.08 * k, tint: k === 3 ? '#ffd0dc' : '#ff4d6a', a: 0.32 + k * 0.12 });
+      sk.heroAt = G.toX; sk.heroAtT = 0.75; sk.heroAnim = 0.6;
+    }
+
+    _skillPlay_slash(lv = 1) {
+      const sk = this._skillState(), G = this._skillGeo();
+      lv = Math.max(1, Math.min(3, lv || 1));
+      this._skillPlay_dash();
+      this._skillAt(0.12, () => {
+        this._skillSpawn('pfx_ace_sakura_slash', G.hitX, G.hitY, G.fxScale, { fx: { level: lv } });
+        if (this._gaugeUi) this._gaugeUi.opts.flash = 1;
+      });
+      [0.08, 0.19, 0.30].slice(0, lv).forEach((ht, h) => {
+        this._skillAt(0.12 + ht, () => {
+          const last = h === lv - 1;
+          sk.bossFlash = 0.16; sk.bossKnock = Math.max(sk.bossKnock, ((last ? 16 : 8) + lv * 4) * G.R);
+          sk.shake = Math.max(sk.shake, last ? 0.14 : 0.08); sk.shakeAmp = (last ? 4.5 + 1.8 * lv : 3) * G.R;
+          sk.hitstop = last ? 0.05 + 0.025 * lv : 0.03;
+          if (this.app && this.app.audio && this.app.audio.tone) this.app.audio.tone(196 + lv * 20 + h * 30, 0.12, 'sawtooth', 0.05, 0, 98);
+          if (last) {
+            const nums = ['一', '二', '三'];
+            this._skillText(G.hitX - 14, G.hitY - 100 * G.R, `${nums[lv - 1]}斩`, '#ffd966', 26 + lv * 5);
+            if (lv >= 3) sk.screenFlash = 0.14;
+          }
+        });
+      });
+    }
+
+    _skillPlay_step() {
+      const sk = this._skillState();
+      if (sk.busy) return;
+      this._skillStrike();
+      this._skillAt(0.2, () => {
+        sk.count += 1;
+        if (sk.count >= 3) {
+          sk.count = 0;
+          sk.handSlash = Math.min(3, sk.handSlash + 1);
+          const lv = sk.handSlash;
+          sk.busy = true;
+          this._skillAt(0.35, () => { this._skillPlay_slash(lv); sk.power = 0; this._skillSyncGauge(); });
+          this._skillAt(1.3, () => { sk.busy = false; });
+        } else {
+          this._skillPlay_charge(sk.count === 2);
+        }
+        this._skillSyncGauge();
+      });
+    }
+
+    _skillPlay_reset() {
+      const sk = this._skillState();
+      sk.count = 0; sk.power = 0; sk.handSlash = 0; sk.busy = false;
+      sk.queue = []; sk.comboToken++;
+      this._skillSyncGauge();
+    }
+
+    _skillPlay_combo() {
+      this._skillPlay_reset();
+      const sk = this._skillState();
+      const tok = sk.comboToken;
+      let at = 0.1;
+      for (let round = 0; round < 3; round++) {
+        for (let k = 0; k < 3; k++) {
+          this._skillAt(at, () => { if (sk.comboToken === tok) this._skillPlay_step(); });
+          at += k === 2 ? 2.1 : 0.85;
+        }
+      }
+    }
+
+    _updateSkill(rawDt) {
+      const sk = this._skillState();
+      if (sk.hitstop > 0) { sk.hitstop -= rawDt; return; }
+      const dt = rawDt * sk.speed;
+      sk.t += dt;
+      sk.queue.sort((a, b) => a.at - b.at);
+      while (sk.queue.length && sk.queue[0].at <= sk.t) sk.queue.shift().fn();
+      const vfx = window.MT.vfx;
+      for (let i = sk.vfx.length - 1; i >= 0; i--) {
+        vfx.update(sk.vfx[i], dt);
+        if (sk.vfx[i].done) sk.vfx.splice(i, 1);
+      }
+      for (let i = sk.ghosts.length - 1; i >= 0; i--) { sk.ghosts[i].t += dt; if (sk.ghosts[i].t >= sk.ghosts[i].life) sk.ghosts.splice(i, 1); }
+      for (let i = sk.texts.length - 1; i >= 0; i--) { sk.texts[i].t += dt; if (sk.texts[i].t >= sk.texts[i].life) sk.texts.splice(i, 1); }
+      sk.bossFlash = Math.max(0, sk.bossFlash - dt);
+      sk.bossKnock *= Math.pow(0.002, dt);
+      sk.shake = Math.max(0, sk.shake - dt);
+      sk.screenFlash = Math.max(0, (sk.screenFlash || 0) - dt);
+      sk.heroAnim = Math.max(0, sk.heroAnim - dt);
+      if (sk.heroAtT > 0) { sk.heroAtT -= dt; if (sk.heroAtT <= 0) sk.heroAt = null; }
+    }
+
+    _renderSkillCanvas() {
+      const canvas = document.getElementById('ps-skill-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      const sk = this._skillState(), G = this._skillGeo();
+      const cfg = HERO_SKILL_FX[this.skillHeroId];
+      const sprites = this.app && this.app.sprites;
+      const { boss } = this._getSampleSquad();
+      const t = this.time;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#0a0b18'); bg.addColorStop(0.78, '#181a2e'); bg.addColorStop(1, '#090a12');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+      if (sk.shake > 0) ctx.translate(Math.round((Math.random() - 0.5) * 2 * (sk.shakeAmp || 3)), Math.round((Math.random() - 0.5) * 2 * (sk.shakeAmp || 3) * 0.5));
+      ctx.fillStyle = '#262a42'; ctx.fillRect(-10, G.floorY, W + 20, 6);
+      ctx.fillStyle = '#141729'; ctx.fillRect(-10, G.floorY + 6, W + 20, H - G.floorY);
+      for (let x = 0; x < W; x += 40) { ctx.fillStyle = '#0b0d18'; ctx.fillRect(x, G.floorY, 2, 20); }
+      if (sprites && sprites.drawUnit && cfg) {
+        ctx.fillStyle = 'rgba(4, 4, 10, 0.6)';
+        const hx = sk.heroAt != null ? sk.heroAt : G.heroHome;
+        ctx.beginPath(); ctx.ellipse(hx, G.floorY + 2, 24, 5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(G.bossX + sk.bossKnock, G.floorY + 2, 36, 6, 0, 0, Math.PI * 2); ctx.fill();
+        if (boss && boss.unitId) {
+          sprites.drawUnit(ctx, boss.unitId, 'idle', t, Math.round(G.bossX + sk.bossKnock), G.floorY, {
+            scale: 1.7, flipX: true, flashWhite: sk.bossFlash > 0 ? Math.min(0.85, sk.bossFlash / 0.14) : 0
+          });
+        }
+        for (const gh of sk.ghosts) {
+          sprites.drawUnit(ctx, cfg.unitId, 'attack', 0, gh.x, G.floorY, { scale: 2.08 * G.R, loop: false, elapsedOverride: gh.el, tintColor: gh.tint, alpha: gh.a * (1 - gh.t / gh.life) });
+        }
+        const atk = sk.heroAnim > 0;
+        sprites.drawUnit(ctx, cfg.unitId, atk ? 'attack' : 'idle', t, hx, G.floorY, {
+          scale: 2.08 * G.R, loop: !atk, elapsedOverride: atk ? 0.48 - sk.heroAnim : null
+        });
+      }
+      const vfx = window.MT.vfx;
+      if (vfx) for (const inst of sk.vfx) vfx.draw(ctx, inst);
+      for (const tx of sk.texts) {
+        const k = tx.t / tx.life;
+        ctx.globalAlpha = 1 - Math.max(0, (k - 0.6) / 0.4);
+        ctx.font = `bold ${tx.size}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 4; ctx.strokeStyle = '#3a0a14';
+        const y = tx.y - k * 24;
+        ctx.strokeText(tx.text, tx.x, y);
+        ctx.fillStyle = tx.color; ctx.fillText(tx.text, tx.x, y);
+        ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+      if (sk.screenFlash > 0) {
+        ctx.save(); ctx.globalAlpha = 0.16 * (sk.screenFlash / 0.14); ctx.fillStyle = '#ff8fb0'; ctx.fillRect(0, 0, W, H); ctx.restore();
+      }
     }
 
     _renderVfxCanvas() {

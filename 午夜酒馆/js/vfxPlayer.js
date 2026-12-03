@@ -88,6 +88,10 @@
     pfx_ace_breach:     { id: 'ace/shield-crack',        scale: 2.2,  speed: 1.1,  yOff: 0 },
     pfx_ace_house:      { id: 'ace/house-coin',          scale: 2.3,  speed: 1.15, yOff: 0 },
     pfx_ace_soulward:   { id: 'ace/soul-bell',           scale: 2.2,  speed: 1.15, yOff: 0 },
+    // 露西娅（绯红之刃）·剑舞连段：樱花主题。fx 选项见 tools/pixelfx-fx/ace/sakura-*.js；anchor: 'origin' = 原点就是传入的坐标
+    pfx_ace_sakura_slash:  { id: 'ace/sakura-slash',  scale: 2.1,  speed: 1.0,  anchor: 'origin' },  // 追斩刀光，原点在斩中点；fx.level 1~3
+    pfx_ace_sakura_dash:   { id: 'ace/sakura-dash',   scale: 2.0,  speed: 1.0,  anchor: 'origin' },  // 冲刺樱花风，原点在起点脚下；fx.len 像素
+    pfx_ace_sakura_charge: { id: 'ace/sakura-charge', scale: 2.0,  speed: 1.1,  anchor: 'origin' },  // 剑势充能，原点在斩中点；fx.ready
     pfx_implosion:      { id: 'explosions/implosion',    scale: 1.6,  speed: 1.7,  palette: RAMPS.void, yOff: 0 }
   };
 
@@ -234,6 +238,8 @@
           seed: opts.seed || ((_seedSeq = (_seedSeq % 997) + 1)),
           light: opts.light !== undefined ? opts.light : 1.18
         };
+        // 效果自己的选项（如 level / len / ready），原样交给 pixelfx
+        if (opts.fx) Object.assign(fxOpts, opts.fx);
         if (opts.palette || preset.palette) {
           fxOpts.palette = opts.palette || preset.palette;
         }
@@ -259,7 +265,8 @@
           ox,
           oy,
           x: x + xShift,
-          y: y + (opts.yOff !== undefined ? opts.yOff : (preset.yOff || 44)),
+          // anchor: 'origin' 的预设直接把效果原点放在 (x, y)，不加默认的 44px 下移
+          y: y + (opts.yOff !== undefined ? opts.yOff : preset.anchor === 'origin' ? (preset.yOff || 0) : (preset.yOff || 44)),
           pxScale,
           alpha: opts.alpha !== undefined ? opts.alpha : 1,
           blend: opts.blend || null,
@@ -375,6 +382,51 @@
       inst.alphaBase = inst.alpha;
       inst.fadeDur = fade;
       inst.fadeOut = fade;
+    }
+
+    // 界面里的像素小部件（如剑势槽）：把一个 pixelfx 循环效果按整数倍画进 canvas。
+    // 返回 { opts, start(), stop(), render() }；改 opts 里的字段（fill / count / flash…）下一帧就生效。
+    // opts.flash 这类 0..1 的闪光值由调用方置 1，这里每帧按 flashDecay（秒）衰减到 0。
+    mountUi(canvas, effectId, opts = {}, { scale = 2, flashDecay = 0.4 } = {}) {
+      const PFX = window.MT && window.MT.PixelFX;
+      const mod = PFX && PFX.EFFECTS && PFX.EFFECTS[effectId];
+      if (!canvas || !mod) return null;
+      const [w, h] = mod.meta.size;
+      const [ox, oy] = mod.meta.origin;
+      canvas.width = w * scale;
+      canvas.height = h * scale;
+      const ctx = canvas.getContext('2d');
+      const off = document.createElement('canvas');
+      off.width = w; off.height = h;
+      const offCtx = off.getContext('2d');
+      const img = offCtx.createImageData(w, h);
+      const frame = PFX.createFrame(w, h, -ox, -oy);
+      const fx = PFX.createFx(mod, { light: 1.1, ...opts });
+      const live = fx.options; // createFx 每帧读这个对象
+      const ui = { opts: live, rafId: 0, lastTs: 0 };
+      ui.render = () => {
+        PFX.clearFrame(frame);
+        fx.draw(frame);
+        PFX.composite(frame, img.data, null, 1.1);
+        offCtx.putImageData(img, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(off, 0, 0, w, h, 0, 0, canvas.width, canvas.height);
+      };
+      const tick = (now) => {
+        // 不在屏幕上（界面切走、父元素隐藏）就不画，省电
+        if (!canvas.isConnected || canvas.offsetParent === null || (window.MT.perf && !window.MT.perf.gate(ui, 'fx'))) { ui.lastTs = now; ui.rafId = requestAnimationFrame(tick); return; }
+        const dt = Math.min(0.1, Math.max(0, (now - (ui.lastTs || now)) / 1000));
+        ui.lastTs = now;
+        fx.update(dt);
+        if (live.flash > 0) live.flash = Math.max(0, live.flash - dt / flashDecay);
+        ui.render();
+        ui.rafId = requestAnimationFrame(tick);
+      };
+      ui.start = () => { if (!ui.rafId) { ui.lastTs = 0; ui.rafId = requestAnimationFrame(tick); } };
+      ui.stop = () => { if (ui.rafId) cancelAnimationFrame(ui.rafId); ui.rafId = 0; };
+      ui.render();
+      return ui;
     }
 
     getIconUrl(iconId, fallback = './assets/gear/eq_dragon_heart.png') {
