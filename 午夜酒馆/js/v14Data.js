@@ -1172,7 +1172,7 @@
   }
 
   // 初始牌组（体系重做 · 基础卡，docs/设计-基础卡.md）：5 张通用基础卡 + 本局 3 个流派各 1 张学徒
-  const BASE_CARD_IDS = ['st_blade', 'st_guard', 'st_scout', 'st_drummer', 'st_waiter'];
+  const BASE_CARD_IDS = ['st_blade', 'st_blade', 'st_guard', 'st_scout', 'st_drummer']; // 基础卡第二版：剑客 ×2（docs/设计-基础卡.md）
   function createStarterRoster(activeThemes = []) {
     const ids = BASE_CARD_IDS.slice();
     for (const th of (activeThemes || []).slice(0, 3)) {

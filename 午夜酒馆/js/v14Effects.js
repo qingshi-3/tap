@@ -200,7 +200,7 @@
     victim_atk: '[退场 / 自身退场] 退场队员的攻击',
     bad_luck: '本场厄运层数（每次奇运判定输了 +1，满阈值下一次必中并清零）',
     is_outpost: '本场是前哨战=1（首领战=0）',
-    fortune: '拥有者本回合的运势 1~6（掷运势后才有）', adj: '拥有者相邻出战位上的队员数 0~2', max_atk: '场上和手牌中最高的攻击', aura_cards: '手牌中其他「在手时」卡的张数', held: '拥有者本场在手里留过的回合数', choice: '玩家在出战位上点选的模式（殉爆死士：1 = 这次不退场）', heal: '[回血] 实际回复量', exile: '离场区张数', climax: '本回合换牌把抽牌堆换空了（洗牌高潮）=1', lv: '基础卡等级 1~8（每打赢一个首领升 1 级）', hand_dealt: '本手到目前为止造成的伤害', intent_dmg: 'Boss 本回合意图的伤害', freeze_at: '当前冻结阈值', fight_strikes: '本场已出手段数（连段计数）', frost_ready: 'Boss 冰霜达到冻结阈值=1',
+    fortune: '拥有者本回合的运势 1~6（掷运势后才有）', adj: '拥有者相邻出战位上的队员数 0~2', max_atk: '场上和手牌中最高的攻击', aura_cards: '手牌中其他「在手时」卡的张数', held: '拥有者本场在手里留过的回合数', prev_dealt: '本手时间轴上一段出手的实际伤害（飞刀、追斩不算；剑客·跟斩）', choice: '玩家在出战位上点选的模式（殉爆死士：1 = 这次不退场）', heal: '[回血] 实际回复量', exile: '离场区张数', climax: '本回合换牌把抽牌堆换空了（洗牌高潮）=1', lv: '基础卡等级 1~8（每打赢一个首领升 1 级）', hand_dealt: '本手到目前为止造成的伤害', intent_dmg: 'Boss 本回合意图的伤害', freeze_at: '当前冻结阈值', fight_strikes: '本场已出手段数（连段计数）', frost_ready: 'Boss 冰霜达到冻结阈值=1',
     dmg: '[受击] Boss 原始伤害', blocked: '[受击] 护盾挡下的伤害', lost: '[受击/掉血] 实际掉血',
     dealt: '[命中] 本次造成的伤害', spend: '[商店花费] 金额', stacks: '[获得护盾/施毒/叠冰] 数量', tick: '[毒结算] 实际扣血',
     cards: '[换牌] 本次弃牌数', win: '[抛币/掷骰之后] 是否正面 1/0', roll: '[掷骰之后] 点数 1~6',
@@ -228,6 +228,7 @@
     '连环': { mode: 'add', def: 0, desc: '第 2 层·连环：每手第一次额外出手之后再追加 1 次' },
     '铭文增幅': { mode: 'add', def: 0, desc: '第 2 层·刻骨：铭文的数值效果 ×1.5' },
     '运势加成': { mode: 'add', def: 0, desc: '掷运势的结果 +数值（最高 6；敌人特性「阴天」用负数）' },
+    '跟斩': { mode: 'max', def: 0, desc: '单位自身：本次最终伤害至少为本手上一段实际伤害的 X（不再吃加成，避免重复相乘；剑客）' },
     '换牌触发': { mode: 'add', def: 0, desc: '弃牌触发的效果额外再触发几次' },
     '留手弃置再触发': { mode: 'add', def: 0, desc: '双流派·旧物新用：在手里留过 1 回合以上的队员，被弃时效果多触发几次' },
     '挡伤算掉血': { mode: 'flag', def: 0, desc: '双流派·痛盾：护盾挡下的 Boss 伤害也触发「掉血」（不真的扣血）' },
@@ -390,6 +391,7 @@
         case 'max_atk': return [...slots.filter(Boolean), ...hand].reduce((m, x) => Math.max(m, x.atk || 0), 0);
         case 'aura_cards': return hand.filter((x) => x && (!owner || x !== owner.ref) && effectsOf(x).some((e) => /in_hand/.test(e.cond || ''))).length;
         case 'held': return owner && owner.ref ? (owner.ref.heldRounds || 0) : 0;
+        case 'prev_dealt': return bv.prevDealt || 0;
         case 'choice': return owner && owner.ref ? (owner.ref.battleChoice || 0) : 0;
         case 'heal': return ev && ev.heal ? ev.heal : 0;
         case 'climax': return st.roundClimax ? 1 : 0;
@@ -499,6 +501,21 @@
       const st = bv.state; if (!st.bossVuln) { st.bossVuln = true; pushEv(bv, { type: 'boss_vuln' }); }
       if (String(p || '').includes('持续')) st.vulnHold = Math.max(st.vulnHold || 0, 1);
       return 1;
+    } },
+    '本回合增伤': { desc: '本回合全队之后每次出手 +数值（小数，0.1 = +10%；规则 4 并入「+X%」）', run(bv, o, v) {
+      const n = +Number(v).toFixed(3); if (!n) return 0;
+      bv.state.roundTeamPct = (bv.state.roundTeamPct || 0) + n;
+      pushEv(bv, { type: 'toast', text: `${ownerName(o)}：本回合全队 +${Math.round(n * 100)}%` }); return n;
+    } },
+    '本场增伤': { desc: '本场战斗内全队之后每次出手 +数值（小数；规则 2：全队按事件的成长只在本场）', run(bv, o, v) {
+      const n = +Number(v).toFixed(3); if (!n) return 0;
+      bv.state.fightTeamPct = (bv.state.fightTeamPct || 0) + n;
+      pushEv(bv, { type: 'toast', text: `${ownerName(o)}：本场全队 +${Math.round(n * 100)}%` }); return n;
+    } },
+    '易伤强化': { desc: '本次挂上的易伤倍率额外 +数值（易伤结束时清零；斥候升级）', run(bv, o, v) {
+      const st = bv.state; const n = Number(v) || 0;
+      if (n > 0 && st.bossVuln) st.vulnExtra = Math.max(st.vulnExtra || 0, n);
+      return n;
     } },
     '本场加攻': { desc: '本场战斗内，全队之后每次出手 +数值 攻击（规则 2：全队按事件的成长只在本场）', run(bv, o, v) {
       const n = Math.round(v); if (!n) return 0;
@@ -873,6 +890,18 @@
     return found ? acc : def.def;
   }
 
+  // 单位自身的修正值（按拥有者算 lv 等变量），例如剑客的「跟斩」比例
+  function unitModValue(bv, owner, key) {
+    let v = 0;
+    for (const e of effectsOf(owner.ref)) {
+      if (e.trigger !== '常驻' || e.action !== '修正' || String(e.param).trim() !== key) continue;
+      const get = makeGetter(bv, owner, null, { last: 0 });
+      if (e.cond && !compile(e.cond).fn(get)) continue;
+      v = Math.max(v, e.value === '' || e.value == null ? 1 : compile(e.value).fn(get));
+    }
+    return v;
+  }
+
   function unitHasMod(h, key) {
     return effectsOf(h).some((e) => e.trigger === '常驻' && e.action === '修正' && String(e.param).trim() === key);
   }
@@ -969,6 +998,6 @@
   window.MT.V14_FX = {
     TRIGGERS, TRIGGER_BY_ID, VARS, ACTIONS, MODS, TARGET_WORDS,
     compile, register, tplOf, effectsOf, fire, fireOwner, ownerFromUnit, ownerFromRelic, listOwners,
-    queryMod, unitHasMod, getCounter, setCounter, deriveUi, statusText, initCounters, validateEffect, gambleRate
+    queryMod, unitHasMod, unitModValue, getCounter, setCounter, deriveUi, statusText, initCounters, validateEffect, gambleRate
   };
 })();

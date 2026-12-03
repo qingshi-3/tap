@@ -157,10 +157,10 @@
           skipIf: () => T._visible('payout-modal')
         },
         {
-          text: '点一下<b>【产钱小二】</b>选中它。',
-          target: () => { const h = T._handCard('st_waiter') || (T.b && T.b.hand[0]); return [T._cardEl(h && h.uid)]; },
-          finger: () => { const h = T._handCard('st_waiter') || (T.b && T.b.hand[0]); return { tap: T._cardEl(h && h.uid) }; },
-          allowCards: () => { const h = T._handCard('st_waiter') || (T.b && T.b.hand[0]); return h ? [h.uid] : []; },
+          text: '点一下手里的<b>【剑客】</b>选中它。',
+          target: () => { const h = T._handCard('st_blade') || (T.b && T.b.hand[0]); return [T._cardEl(h && h.uid)]; },
+          finger: () => { const h = T._handCard('st_blade') || (T.b && T.b.hand[0]); return { tap: T._cardEl(h && h.uid) }; },
+          allowCards: () => { const h = T._handCard('st_blade') || (T.b && T.b.hand[0]); return h ? [h.uid] : []; },
           noDrag: true,
           done: () => T.app.discardPicks && T.app.discardPicks.size > 0,
           skipIf: () => T._visible('payout-modal')

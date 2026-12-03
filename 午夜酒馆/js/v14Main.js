@@ -1465,60 +1465,21 @@
       const f = Number(h.fortune) || 0;
 
       switch (id) {
-        case 'st_blade': {
-          const bonus = 15 * (lv - 1);
-          if (lv >= 5) return `出手+${bonus}攻 追斩50%`;
-          return bonus > 0 ? `出手 +${bonus}攻` : '纯输出';
-        }
-        case 'st_guard': {
-          const step = 10 + 4 * (lv - 1);
-          return lv >= 5 ? `+20盾 每段+${step} 溢盾转攻` : `+20盾 每段+${step}盾`;
-        }
-        case 'st_scout': {
-          const pct = 5 * (lv - 1);
-          if (lv >= 5) return `2回合易伤 +${pct}%`;
-          return pct > 0 ? `易伤 全队+${pct}%` : '命中 挂易伤';
-        }
-        case 'st_drummer': {
-          const pct = 10 * (lv - 1);
-          if (lv >= 5) return `左右再动 +${pct}%`;
-          return pct > 0 ? `左侧再动 +${pct}%` : '左侧再动';
-        }
-        case 'st_waiter': {
-          const atk = 10 + 5 * (lv - 1);
-          return lv >= 5 ? `被弃 +${atk}攻 抽1` : `被弃 全队+${atk}攻`;
-        }
-        case 'st_app_discard': {
-          const k = 1 + Math.floor((lv - 1) / 2);
-          return lv >= 5 ? `出手1刀 被弃${k}刀` : `被弃 蓄${k}飞刀`;
-        }
-        case 'st_app_hand': {
-          const g = 8 + 4 * (lv - 1);
-          return lv >= 5 ? `留手+5% 末+${g}攻` : `留手末 永久+${g}攻`;
-        }
-        case 'st_app_summon': {
-          const atk = 10 + 4 * (lv - 1);
-          return lv >= 5 ? `退场 +${atk}攻 召灵` : `退场 全队+${atk}攻`;
-        }
-        case 'st_app_shield': {
-          const pct = 30 + 5 * (lv - 1);
-          return lv >= 5 ? `+20盾 +${pct}%盾 留20%` : `+20盾 +${pct}%盾攻`;
-        }
-        case 'st_app_blood': {
-          const pct = 30 + 5 * (lv - 1);
-          return lv >= 5 ? `扣5血 +${pct}% 残+20%` : `扣5血 +${pct}%`;
-        }
-        case 'st_app_poison': {
-          const p = 5 + 2 * (lv - 1);
-          return lv >= 5 ? `命中/留手 +${p}剧毒` : `命中 +${p}剧毒`;
-        }
-        case 'st_app_frost': {
-          const ice = 3 + (lv - 1);
-          return lv >= 5 ? `低2冰冻结 否则+${ice}冰` : `满冰冻结 否则+${ice}冰`;
-        }
+        // 基础卡第二版：只显示卡面那一个数字（随等级涨）
+        case 'st_blade': return `跟斩 上一段${45 + 5 * lv}%`;
+        case 'st_guard': return `护盾=意图${45 + 5 * lv}%`;
+        case 'st_scout': return `易伤×${(1.35 + 0.05 * lv).toFixed(2)}`;
+        case 'st_drummer': return `左侧再动 +${10 * lv}%`;
+        case 'st_app_discard': return `被弃 全队+${7 + 3 * lv}%`;
+        case 'st_app_hand': return `在手 场上+${6 + 2 * lv}%`;
+        case 'st_app_summon': return `退场 本场+${6 + 2 * lv}%`;
+        case 'st_app_shield': return `每10盾 +${5 + lv}%`;
+        case 'st_app_blood': return `扣5%血 +${35 + 5 * lv}%`;
+        case 'st_app_poison': return `毒层+${20 + 5 * lv}% ≤${10 * lv}`;
+        case 'st_app_frost': return `满冰冻结 否则+${2 + lv}冰`;
         case 'st_app_dice': {
-          const per = 8 + 2 * (lv - 1);
-          return f > 0 ? `运势${f} 本次+${f * per}攻` : `出手 运势×${per}攻`;
+          const per = 8 + 2 * lv;
+          return f > 0 ? `运势${f} 本次+${f * per}%` : `出手 运势×${per}%`;
         }
         case 't_disc_knife': {
           const k = 2 + (Number(fx['刀']) || 0);
@@ -8913,7 +8874,7 @@
       const used = new Set();
       // drawToHandSize pops from the end, so the first hand is the last six
       const firstApp = (roster.find((h) => /^st_app_/.test(h.id)) || {}).id || 'st_blade';
-      const firstHand = ['st_waiter', 'st_drummer', 'st_scout', 'st_guard', 'st_blade', firstApp].map(take).filter(Boolean);
+      const firstHand = ['st_blade', 'st_drummer', 'st_scout', 'st_guard', 'st_blade', firstApp].map(take).filter(Boolean);
       const rest = roster.filter((h) => !used.has(h.uid));
       return [...rest, ...firstHand];
     }

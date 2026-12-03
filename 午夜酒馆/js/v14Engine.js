@@ -278,7 +278,8 @@
   function onRoundStart(state, roster = null) {
     const events = [];
     // 易伤默认只持续一回合；「持续」类效果（破甲斥候 5 级）让它多留一回合
-    if ((state.vulnHold || 0) > 0) { state.vulnHold -= 1; } else { state.bossVuln = false; }
+    if ((state.vulnHold || 0) > 0) { state.vulnHold -= 1; } else { state.bossVuln = false; state.vulnExtra = 0; }
+    state.roundTeamPct = 0; // 本回合全队百分比加成（换牌学徒）
     state.roundSoulDiscardUsed = false;
     // 碎盾：每回合开始清掉小队一半护盾
     if (bossHasTrait(state, 'shatter') && (state.squadShield || 0) > 0 && (state.round || 1) > 1) {
@@ -505,6 +506,7 @@
     sk.phase = 'any';
     sk.dmg = (hero.atk || 0) + sk.selfAdd + extraHeroAtk + (state.roundTeamAtkBonus || 0) + (state.fightTeamAtkBonus || 0);
     sk.mult = heroMult * sk.selfMult;
+    insPct += (state.roundTeamPct || 0) + (state.fightTeamPct || 0); // 本回合 / 本场全队 +X%（学徒）
     sk.pct = sk.selfPct + insPct;
     const initBaseAtk = Math.round(sk.dmg);
     const initBaseMult = Number(sk.mult.toFixed(2));
@@ -514,8 +516,9 @@
 
     // 4) Boss 状态倍率
     let statusMultLabel = null;
+    const vulnM = +(1.4 + (state.vulnExtra || 0)).toFixed(2); // 斥候升级：它挂的易伤更重
     if (state.bossStunned) { sk.mult *= 1.5; statusMultLabel = '眩晕×1.5'; }
-    else if (state.bossVuln) { sk.mult *= 1.4; statusMultLabel = '易伤×1.4'; }
+    else if (state.bossVuln) { sk.mult *= vulnM; statusMultLabel = `易伤×${vulnM}`; }
     // 冰封时间：冻结期间不再有全局 ×1.3（进攻收益交给「攻击冻结的 Boss」类卡）
 
     if (state.bossVuln && FX().queryMod(bv, '负面翻倍') > 0) sk.pct = (sk.pct || 0) + 0.2; // 第 2 层·深寒剧毒：易伤额外 +20%
@@ -526,6 +529,12 @@
     state.roundStrikesTaken = (state.roundStrikesTaken || 0) + 1;
     const dodged = bossHasTrait(state, 'dodge') && state.roundStrikesTaken <= (((window.MT.V14_DATA.TRAIT_NUM || {}).dodgeHits) || 1);
     const armor = (state.bossCfg && state.bossCfg.armor) || 0;
+    // 剑客·跟斩：最终伤害至少为本手上一段实际伤害的 X（不再乘加成）
+    if (!isKnife && !dodged && (bv.prevDealt || 0) > 0 && FX().unitHasMod(hero, '跟斩')) {
+      const fol = FX().unitModValue(bv, ownerOf(bv, hero), '跟斩');
+      const fd = Math.round(bv.prevDealt * fol);
+      if (fd > finalDmg) { finalDmg = fd; statusMultLabel = `跟斩 ${Math.round(fol * 100)}%`; }
+    }
     if (dodged) { finalDmg = 0; statusMultLabel = '闪避'; }
     else if (armor > 0) {
       finalDmg = Math.max(1, finalDmg - armor);
@@ -537,6 +546,8 @@
     if (catalyzed) bv.catalyzeStacks = (bv.catalyzeStacks || 0) + finalDmg / (bv.catalyzeDiv || 15);
     const dealt = (dodged || catalyzed) ? 0 : dealDamageToBoss(state, finalDmg, { ignoreShield: false }, bv.events, isDryRun);
     bv.totalDealt += dealt;
+    // 时间轴上的「上一段」（剑客·跟斩读 prev_dealt）：飞刀、追斩不更新
+    if (!isKnife && !ctx.isHeroSlash) bv.prevDealt = dodged ? 0 : finalDmg; // 这一段的伤害（被 Boss 护盾吸收的也算）
 
     pushEv(bv, {
       type: 'strike',

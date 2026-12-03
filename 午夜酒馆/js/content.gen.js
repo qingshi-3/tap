@@ -1,7 +1,7 @@
 // 由 tools/content.cjs 从 数据表/*.xlsx 生成，请勿手改（改表后运行 node tools/content.cjs build）
 window.MT = window.MT || {};
 window.MT.CONTENT = {
- "version": 1796273516742,
+ "version": 1796305155233,
  "units": [
   {
    "id": "st_blade",
@@ -11,34 +11,26 @@ window.MT.CONTENT = {
    "tier": "B",
    "shortName": "剑客",
    "name": "通用 B · 剑客",
-   "atk": 50,
+   "atk": 40,
    "cost": 3,
-   "tag": "基础",
-   "short": "纯输出",
-   "desc": "纯输出。每升 1 级攻击 +15。5 级：命中后再斩一刀，伤害为本次的 50%。",
+   "tag": "基础/跟斩",
+   "short": "跟斩 上一段50%",
+   "desc": "跟斩：本次伤害至少为本手上一段出手实际伤害的 50%（每升 1 级 +5%；飞刀、追斩不算上一段）。本手还没人出手时按自身攻击。",
    "isBridge": false,
    "unitId": "f1_melee",
    "vfx": "pfx_sword_slash",
    "placeholder": false,
    "effects": [
     {
-     "trigger": "自身出手",
+     "trigger": "常驻",
      "cond": "",
-     "action": "加攻",
-     "value": "15*(lv-1)",
-     "param": "",
-     "limit": ""
-    },
-    {
-     "trigger": "自身命中",
-     "cond": "lv>=5",
-     "action": "伤害",
-     "value": "dealt*0.5",
-     "param": "",
+     "action": "修正",
+     "value": "0.45+0.05*lv",
+     "param": "跟斩",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：基础卡（docs/设计-基础卡.md）",
+   "note": "2026-12-03 基础卡第二版：一卡一事、相对量（docs/设计-基础卡.md）",
    "isStarter": true
   },
   {
@@ -49,11 +41,11 @@ window.MT.CONTENT = {
    "tier": "B",
    "shortName": "盾卫",
    "name": "通用 B · 盾卫",
-   "atk": 35,
+   "atk": 30,
    "cost": 3,
-   "tag": "基础",
-   "short": "+20盾 每段+10盾",
-   "desc": "出手时：获得 20 护盾；本回合每已出手 1 次，再 +10 护盾（每升 1 级，每次再 +4）。5 级：护盾挡得住 Boss 这回合的攻击时，多出来的一半转成下回合全队加攻。",
+   "tag": "基础/护盾",
+   "short": "护盾=Boss意图50%",
+   "desc": "出手时：获得 Boss 本回合意图伤害 50% 的护盾（每升 1 级 +5%）。Boss 不攻击的回合没有护盾。",
    "isBridge": false,
    "unitId": "f1_silverguardsquire",
    "vfx": "pfx_blunt_hit",
@@ -61,22 +53,14 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "自身出手",
-     "cond": "",
+     "cond": "intent_dmg>0",
      "action": "护盾",
-     "value": "20+(hit-1)*(10+4*(lv-1))",
-     "param": "",
-     "limit": ""
-    },
-    {
-     "trigger": "手末",
-     "cond": "lv>=5 && shield>intent_dmg",
-     "action": "下手加攻",
-     "value": "(shield-intent_dmg)*0.5",
+     "value": "round(intent_dmg*(0.45+0.05*lv))",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：基础卡（docs/设计-基础卡.md）",
+   "note": "2026-12-03 基础卡第二版：一卡一事、相对量（docs/设计-基础卡.md）",
    "isStarter": true
   },
   {
@@ -89,9 +73,9 @@ window.MT.CONTENT = {
    "name": "通用 B · 破甲斥候",
    "atk": 30,
    "cost": 3,
-   "tag": "基础",
-   "short": "命中 挂易伤",
-   "desc": "命中后：Boss 获得易伤。易伤期间全队额外 +5%（每升 1 级）。5 级：易伤持续到下一回合。",
+   "tag": "基础/易伤",
+   "short": "挂易伤",
+   "desc": "命中后：Boss 易伤（×1.4，每升 1 级它挂的易伤再 +0.05）。",
    "isBridge": false,
    "unitId": "f1_caster",
    "vfx": "pfx_thrust",
@@ -107,22 +91,14 @@ window.MT.CONTENT = {
     },
     {
      "trigger": "自身命中",
-     "cond": "lv>=5",
-     "action": "易伤",
-     "value": "",
-     "param": "持续",
-     "limit": ""
-    },
-    {
-     "trigger": "任意出手",
-     "cond": "vuln && lv>1",
-     "action": "增伤",
+     "cond": "lv>1",
+     "action": "易伤强化",
      "value": "0.05*(lv-1)",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：基础卡（docs/设计-基础卡.md）",
+   "note": "2026-12-03 基础卡第二版：一卡一事、相对量（docs/设计-基础卡.md）",
    "isStarter": true
   },
   {
@@ -135,9 +111,9 @@ window.MT.CONTENT = {
    "name": "通用 B · 复读鼓手",
    "atk": 20,
    "cost": 4,
-   "tag": "基础",
+   "tag": "基础/再动",
    "short": "左侧再动",
-   "desc": "行动后：让左侧队员再出手 1 次（那一次每级 +10%）。5 级：右侧队员也再出手 1 次。",
+   "desc": "行动后：让左侧队员再出手 1 次（那一次 +10%，每升 1 级再 +10%）。",
    "isBridge": false,
    "unitId": "f1_silvermanevanguard",
    "vfx": "pfx_magic_circle",
@@ -152,29 +128,21 @@ window.MT.CONTENT = {
      "limit": ""
     },
     {
-     "trigger": "自身行动后",
-     "cond": "lv>=5",
-     "action": "再动",
-     "value": "",
-     "param": "右",
-     "limit": ""
-    },
-    {
      "trigger": "任意出手",
-     "cond": "retrig && lv>1 && (striker==slot-1 || (lv>=5 && striker==slot+1))",
+     "cond": "retrig && slot>1 && striker==slot-1",
      "action": "增伤",
-     "value": "0.1*(lv-1)",
+     "value": "0.1*lv",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：基础卡（docs/设计-基础卡.md）",
+   "note": "2026-12-03 基础卡第二版：一卡一事、相对量（docs/设计-基础卡.md）",
    "isStarter": true
   },
   {
    "id": "st_waiter",
    "kind": "starter",
-   "enabled": true,
+   "enabled": false,
    "theme": "core",
    "tier": "B",
    "shortName": "伙计",
@@ -206,7 +174,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：基础卡（docs/设计-基础卡.md）",
+   "note": "2026-12-03 基础卡第二版删除：换牌是所有卡都能做的动作",
    "isStarter": true
   },
   {
@@ -4099,8 +4067,8 @@ window.MT.CONTENT = {
    "atk": 30,
    "cost": 3,
    "tag": "学徒",
-   "short": "被弃 蓄1飞刀",
-   "desc": "被弃时：蓄 1 把飞刀，每 2 级多 1 把。5 级：出手时也蓄 1 把。",
+   "short": "被弃 全队本回合+10%",
+   "desc": "被弃时：本回合全队 +10%（每升 1 级 +3%）。",
    "isBridge": false,
    "unitId": "neutral_mercneedler",
    "vfx": "pfx_sword_slash",
@@ -4109,21 +4077,13 @@ window.MT.CONTENT = {
     {
      "trigger": "被弃",
      "cond": "",
-     "action": "飞刀",
-     "value": "1+floor((lv-1)/2)",
-     "param": "",
-     "limit": ""
-    },
-    {
-     "trigger": "自身出手",
-     "cond": "lv>=5",
-     "action": "飞刀",
-     "value": "1",
+     "action": "本回合增伤",
+     "value": "0.07+0.03*lv",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：流派学徒（docs/设计-基础卡.md 第 4 节）",
+   "note": "2026-12-03 基础卡第二版：一卡一事、相对量（docs/设计-基础卡.md）",
    "isStarter": true
   },
   {
@@ -4134,34 +4094,26 @@ window.MT.CONTENT = {
    "tier": "B",
    "shortName": "留手学徒",
    "name": "留手 B · 留手学徒",
-   "atk": 32,
+   "atk": 30,
    "cost": 3,
    "tag": "学徒",
-   "short": "留手末 永久+8攻",
-   "desc": "回合末在手：自身永久 +8 攻（每升 1 级 +4）。5 级：在手时，场上队员每次出手 +5%。",
+   "short": "在手 场上+8%",
+   "desc": "在手时：场上队员每次出手 +8%（每升 1 级 +2%）。",
    "isBridge": false,
    "unitId": "neutral_jaxtruesight",
    "vfx": "pfx_thrust",
    "placeholder": false,
    "effects": [
     {
-     "trigger": "手末",
-     "cond": "in_hand",
-     "action": "成长",
-     "value": "8+4*(lv-1)",
-     "param": "",
-     "limit": ""
-    },
-    {
      "trigger": "任意出手",
-     "cond": "in_hand && lv>=5",
+     "cond": "in_hand",
      "action": "增伤",
-     "value": "0.05",
+     "value": "0.06+0.02*lv",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：流派学徒（docs/设计-基础卡.md 第 4 节）",
+   "note": "2026-12-03 基础卡第二版：一卡一事、相对量（docs/设计-基础卡.md）",
    "isStarter": true
   },
   {
@@ -4175,8 +4127,8 @@ window.MT.CONTENT = {
    "atk": 26,
    "cost": 3,
    "tag": "学徒",
-   "short": "退场 全队+10攻",
-   "desc": "退场时：本回合全队 +10 攻（每升 1 级 +4）。5 级：退场时召唤 1 名剑灵补刀。",
+   "short": "退场 全队本场+8%",
+   "desc": "退场时：全队本场 +8%（每升 1 级 +2%）。",
    "isBridge": false,
    "unitId": "neutral_serpenti",
    "vfx": "pfx_shadow_tendrils",
@@ -4185,21 +4137,13 @@ window.MT.CONTENT = {
     {
      "trigger": "自身退场",
      "cond": "",
-     "action": "本回合加攻",
-     "value": "10+4*(lv-1)",
-     "param": "",
-     "limit": ""
-    },
-    {
-     "trigger": "自身退场",
-     "cond": "lv>=5",
-     "action": "召灵",
-     "value": "1",
+     "action": "本场增伤",
+     "value": "0.06+0.02*lv",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：流派学徒（docs/设计-基础卡.md 第 4 节）",
+   "note": "2026-12-03 基础卡第二版：一卡一事、相对量（docs/设计-基础卡.md）",
    "isStarter": true
   },
   {
@@ -4213,8 +4157,8 @@ window.MT.CONTENT = {
    "atk": 32,
    "cost": 3,
    "tag": "学徒",
-   "short": "+20盾 +30%盾攻",
-   "desc": "出手时：获得 20 护盾，本次 + 当前护盾 30% 的攻击（每升 1 级 +5%）。5 级：回合末保留 20% 护盾。",
+   "short": "每10盾 +6%",
+   "desc": "出手时：当前每有 10 护盾，本次 +6%（每升 1 级每 10 护盾再 +1%；不消耗护盾）。",
    "isBridge": false,
    "unitId": "neutral_mercsworndefender",
    "vfx": "pfx_blunt_hit",
@@ -4222,30 +4166,14 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "自身出手",
-     "cond": "",
-     "action": "护盾",
-     "value": "20",
+     "cond": "shield>=10",
+     "action": "增伤",
+     "value": "floor(shield/10)*(0.05+0.01*lv)",
      "param": "",
-     "limit": ""
-    },
-    {
-     "trigger": "自身出手",
-     "cond": "",
-     "action": "加攻",
-     "value": "shield*(0.3+0.05*(lv-1))",
-     "param": "",
-     "limit": ""
-    },
-    {
-     "trigger": "常驻",
-     "cond": "lv>=5",
-     "action": "修正",
-     "value": "0.2",
-     "param": "护盾保留",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：流派学徒（docs/设计-基础卡.md 第 4 节）",
+   "note": "2026-12-03 基础卡第二版：一卡一事、相对量（docs/设计-基础卡.md）",
    "isStarter": true
   },
   {
@@ -4256,11 +4184,11 @@ window.MT.CONTENT = {
    "tier": "B",
    "shortName": "燃血学徒",
    "name": "燃血 B · 燃血学徒",
-   "atk": 40,
+   "atk": 36,
    "cost": 3,
    "tag": "学徒",
-   "short": "扣5血 +30%",
-   "desc": "出手时：小队扣 5 血，本次 +30%（每升 1 级 +5%）。5 级：小队血量 ≤ 50% 时再 +20%。",
+   "short": "扣5%血 +40%",
+   "desc": "出手时：小队扣最大血量 5% 的血（至少留 1 血），本次 +40%（每升 1 级 +5%）。",
    "isBridge": false,
    "unitId": "neutral_monsterredsynja",
    "vfx": "pfx_blood_splash",
@@ -4270,7 +4198,7 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "",
      "action": "扣血",
-     "value": "5",
+     "value": "ceil(max_hp*0.05)",
      "param": "",
      "limit": ""
     },
@@ -4278,20 +4206,12 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "",
      "action": "增伤",
-     "value": "0.3+0.05*(lv-1)",
-     "param": "",
-     "limit": ""
-    },
-    {
-     "trigger": "自身出手",
-     "cond": "lv>=5 && hp_pct<=0.5",
-     "action": "增伤",
-     "value": "0.2",
+     "value": "0.35+0.05*lv",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：流派学徒（docs/设计-基础卡.md 第 4 节）",
+   "note": "2026-12-03 基础卡第二版：一卡一事、相对量（docs/设计-基础卡.md）",
    "isStarter": true
   },
   {
@@ -4305,8 +4225,8 @@ window.MT.CONTENT = {
    "atk": 30,
    "cost": 3,
    "tag": "学徒",
-   "short": "命中 +5剧毒",
-   "desc": "命中后：Boss +5 层剧毒（每升 1 级 +2）。5 级：回合末在手也挂同样的毒。",
+   "short": "毒层+25%",
+   "desc": "命中后：Boss 剧毒 +25%（至少 +5 层，最多 +10 × 等级 层；每升 1 级 +5%）。",
    "isBridge": false,
    "unitId": "neutral_darknemesis",
    "vfx": "pfx_acid_splash",
@@ -4316,20 +4236,12 @@ window.MT.CONTENT = {
      "trigger": "自身命中",
      "cond": "",
      "action": "挂毒",
-     "value": "5+2*(lv-1)",
-     "param": "",
-     "limit": ""
-    },
-    {
-     "trigger": "手末",
-     "cond": "in_hand && lv>=5",
-     "action": "挂毒",
-     "value": "5+2*(lv-1)",
+     "value": "min(10*lv, max(5, ceil(poison*(0.2+0.05*lv))))",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：流派学徒（docs/设计-基础卡.md 第 4 节）",
+   "note": "2026-12-03 基础卡第二版：一卡一事、相对量（docs/设计-基础卡.md）",
    "isStarter": true
   },
   {
@@ -4343,8 +4255,8 @@ window.MT.CONTENT = {
    "atk": 32,
    "cost": 3,
    "tag": "学徒",
-   "short": "满冰冻结 否则+3冰",
-   "desc": "出手时：如果冰霜达到冻结所需层数，消耗对应层数冻结 Boss；否则 Boss +3 层冰霜（每升 1 级 +1）。5 级：用它冻结时所需冰霜 −2。",
+   "short": "够阈值冻结 否则+3冰",
+   "desc": "出手时：Boss 冰霜够冻结阈值，就消耗阈值层数冻结 Boss；否则 Boss +3 层冰霜（每升 1 级 +1）。",
    "isBridge": false,
    "unitId": "neutral_mercfrostbonenaga",
    "vfx": "pfx_ice_spikes",
@@ -4352,7 +4264,7 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "自身出手",
-     "cond": "lv<5",
+     "cond": "",
      "action": "冻结",
      "value": "1",
      "param": "",
@@ -4360,22 +4272,14 @@ window.MT.CONTENT = {
     },
     {
      "trigger": "自身出手",
-     "cond": "lv>=5",
-     "action": "冻结",
-     "value": "(freeze_at-2)/freeze_at",
-     "param": "",
-     "limit": ""
-    },
-    {
-     "trigger": "自身出手",
      "cond": "last==0",
      "action": "叠冰",
-     "value": "3+(lv-1)",
+     "value": "2+lv",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：流派学徒（docs/设计-基础卡.md 第 4 节）",
+   "note": "2026-12-03 基础卡第二版：一卡一事、相对量（docs/设计-基础卡.md）",
    "isStarter": true
   },
   {
@@ -4389,8 +4293,8 @@ window.MT.CONTENT = {
    "atk": 34,
    "cost": 3,
    "tag": "学徒",
-   "short": "出手 运势×8攻",
-   "desc": "回合开始：掷出运势（1–6）。出手时：本次 + 运势 × 8 攻（每升 1 级每点 +2）。5 级：运势 ≤ 2 时自动重掷一次。",
+   "short": "运势×10%",
+   "desc": "回合开始：掷出运势（1–6）。出手时：本次 + 运势 × 10%（每升 1 级每点 +2%）。",
    "isBridge": false,
    "unitId": "neutral_highhand",
    "vfx": "pfx_coin_drop",
@@ -4413,23 +4317,15 @@ window.MT.CONTENT = {
      "limit": ""
     },
     {
-     "trigger": "回合开始",
-     "cond": "in_hand && lv>=5 && fortune<=2",
-     "action": "掷运势",
-     "value": "1",
-     "param": "",
-     "limit": ""
-    },
-    {
      "trigger": "自身出手",
-     "cond": "",
-     "action": "加攻",
-     "value": "fortune*(8+2*(lv-1))",
+     "cond": "fortune>0",
+     "action": "增伤",
+     "value": "fortune*(0.08+0.02*lv)",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：流派学徒（docs/设计-基础卡.md 第 4 节）",
+   "note": "2026-12-03 基础卡第二版：一卡一事、相对量（docs/设计-基础卡.md）",
    "isStarter": true
   },
   {
