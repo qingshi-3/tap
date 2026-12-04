@@ -1726,16 +1726,17 @@
             badgeEl.classList.remove('owned');
             badgeEl.classList.add('preview');
           } else {
-            badgeEl.innerHTML = unlocked ? (active ? '出征就绪' : '已解锁') : `${pxIcon('orb')}${uInfo.cost}`;
+            badgeEl.innerHTML = unlocked ? (active ? '出征就绪' : '已解锁') : (uInfo.isMilestone ? `🏆 ${esc(uInfo.milestone.label)}` : `${pxIcon('orb')}${uInfo.cost}`);
             badgeEl.classList.toggle('owned', unlocked);
             badgeEl.classList.remove('preview');
           }
         }
         const miniLockEl = slice.querySelector('.v17-sl-mini-lock');
         if (miniLockEl && hero) {
-          miniLockEl.innerHTML = isPreview ? '预告' : (unlocked ? '✦' : `${pxIcon('orb')}${uInfo.cost}`);
+          miniLockEl.innerHTML = isPreview ? '预告' : (unlocked ? '✦' : (uInfo.isMilestone ? esc(uInfo.milestone.shortLabel) : `${pxIcon('orb')}${uInfo.cost}`));
           miniLockEl.classList.toggle('owned', unlocked);
           miniLockEl.classList.toggle('preview', isPreview);
+          miniLockEl.classList.toggle('milestone', Boolean(!isPreview && !unlocked && uInfo.isMilestone));
         }
       });
       if (activeSliceForSheen) {
@@ -1919,10 +1920,15 @@
                ${canRandHero
                  ? `<button type="button" class="v17-hero-cta trial rand-hero" id="btn-prep-rand-hero" title="从已解锁主将中随机 1 位出征，结算碎片 +25%">🎲 随机主将 +25%</button>`
                  : ''}`
-            : `<button type="button" class="v17-hero-cta buy" id="btn-prep-buy" ${d.orbs < uInfo.cost ? 'disabled' : ''}>${pxIcon('orb')} ${uInfo.isBundled ? `${uInfo.cost} 珠解锁「${esc(bundleShort)}+${esc(curHero.name)}」` : `${uInfo.cost} 宝珠解锁`}</button>
-               ${curCanTrial
-                 ? `<button type="button" class="v17-hero-cta trial" id="btn-prep-trial">${pxIcon('play')} 免费试用</button>`
-                 : `<button type="button" class="v17-hero-cta trial" disabled>已试用</button>`}`
+            : (uInfo.isMilestone
+              ? `<button type="button" class="v17-hero-cta buy milestone-locked" disabled>🏆 ${esc(uInfo.milestone.label)}</button>
+                 ${curCanTrial
+                   ? `<button type="button" class="v17-hero-cta trial" id="btn-prep-trial">${pxIcon('play')} 免费试用</button>`
+                   : `<button type="button" class="v17-hero-cta trial" disabled>已试用</button>`}`
+              : `<button type="button" class="v17-hero-cta buy" id="btn-prep-buy" ${d.orbs < uInfo.cost ? 'disabled' : ''}>${pxIcon('orb')} ${uInfo.isBundled ? `${uInfo.cost} 珠解锁「${esc(bundleShort)}+${esc(curHero.name)}」` : `${uInfo.cost} 宝珠解锁`}</button>
+                 ${curCanTrial
+                   ? `<button type="button" class="v17-hero-cta trial" id="btn-prep-trial">${pxIcon('play')} 免费试用</button>`
+                   : `<button type="button" class="v17-hero-cta trial" disabled>已试用</button>`}`)
           }
         </div>
       `;
@@ -2178,7 +2184,12 @@
                           <div class="v17-sl-collapsed-hud">
                             <span class="v17-sl-num">${code}</span>
                             <span class="v17-sl-vname">${esc(shortName)}</span>
-                            <span class="v17-sl-mini-lock ${unlocked ? 'owned' : ''} ${isPreview ? 'preview' : ''}">${isPreview ? '预告' : (unlocked ? '✦' : `${pxIcon('orb')}${this.meta.getHeroUnlockInfo ? this.meta.getHeroUnlockInfo(h).cost : h.cost}`)}</span>
+                            ${(() => {
+                              const ui = (!isPreview && this.meta.getHeroUnlockInfo) ? this.meta.getHeroUnlockInfo(h) : { cost: h.cost || 0 };
+                              const mCls = (!isPreview && !unlocked && ui.isMilestone) ? 'milestone' : '';
+                              const mTxt = isPreview ? '预告' : (unlocked ? '✦' : (ui.isMilestone ? esc(ui.milestone.shortLabel) : `${pxIcon('orb')}${ui.cost}`));
+                              return `<span class="v17-sl-mini-lock ${unlocked ? 'owned' : ''} ${isPreview ? 'preview' : ''} ${mCls}">${mTxt}</span>`;
+                            })()}
                           </div>
 
                           <!-- Expanded full-portrait nameplate + inline start/difficulty dock (ZERO side modal!) -->
@@ -4940,6 +4951,7 @@
         const isFinalClear = !isOutpost && b.wave === this.run.maxWaves;
         let shardsEarned = 0;
         let ascBonusOrbs = 0;
+        let milestoneHeroes = [];
         let mergedInfo = '';
         if (isFinalClear) {
           shardsEarned = this.meta.calcRunShards(this.run.chaptersCleared || 0, true, this.run.shardBonusMult || 1.0, this.run.ascension || 0);
@@ -4947,6 +4959,10 @@
           if (r.mergedOrbs > 0) mergedInfo = `（合成 +${r.mergedOrbs} 宝珠）`;
           const ascRes = this.meta.recordAscensionClear(this.run.ascension || 0);
           ascBonusOrbs = ascRes.bonusOrbs || 0;
+          milestoneHeroes = ascRes.unlockedHeroes || [];
+          if (milestoneHeroes.length > 0) {
+            this.previewHeroId = milestoneHeroes[milestoneHeroes.length - 1].id;
+          }
           if (!this.run.isTutorial && !this.run.poolConsumed) {
             this.run.poolConsumed = true;
             this.meta.refreshPrepPoolAfterRun(this.run.hero.id);
@@ -5006,6 +5022,9 @@
         }
         if (isFinalClear) {
           lootItems.push({ label: '通关奖励', sub: `通关 ${this.run.chaptersCleared || 0} 章${(this.run.ascension || 0) > 0 ? ` · 进阶 ${this.run.ascension}` : ''}${mergedInfo}`, val: `+${shardsEarned} 碎片`, cls: 'cyan' });
+        }
+        for (const mh of milestoneHeroes) {
+          lootItems.push({ label: '新主将解锁', sub: `${(mh.unlockMilestone && mh.unlockMilestone.label) || '通关奖励'} · 免费永久入队`, val: `【${mh.name}】`, cls: 'gold' });
         }
         if (ascBonusOrbs > 0) {
           lootItems.push({ label: '进阶首通', sub: `首次通过进阶 ${this.run.ascension || 0}`, val: `+${ascBonusOrbs} 宝珠`, cls: 'gold' });

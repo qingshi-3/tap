@@ -1,13 +1,13 @@
 {
-  "note": "sync skipOutpost cash-stay-in-shop & curse discard purge",
-  "updatedAt": "2026-12-04T12:12:43.578Z",
+  "note": "milestone free heroes (hero_02 on asc 0, hero_05 on asc 2) + 30+ paid hero curve",
+  "updatedAt": "2026-12-04T13:07:22.232Z",
   "methods": {
     "startNewRun": "dc70d9e916c3",
     "startWaveBattle": "8f919e9782f4",
     "beginRound": "0247b3f469db",
     "handleDiscardButton": "781a7af52866",
     "handleStrikeButton": "e3bf0807ca47",
-    "finishBattle": "f4f89d3c3438",
+    "finishBattle": "c0d0b9d800c4",
     "openShop": "a4ce52d13235",
     "rerollShop": "569c52acb510",
     "buyGoodsOffer": "62ed9a8f2681",

@@ -9,10 +9,10 @@
 
   const HEROES_META = [
     { id: 'hero_01', code: '01', codename: 'CRIMSON BLADE', group: '主力主将', accent: '#ffd966', accent2: '#ff5c8a', uiAccent: '#b8323f', portrait: './assets/heroes/hero_01.webp?v=252', cutout: './assets/heroes/cutout/hero_01.webp?v=278', slicePos: '50% 20%', artScale: 0.98, artY: -30, avatarPos: '50% 22%', title: '绯红之刃', name: '露西娅', cost: 0,  unitId: 'f1_spellbladeadept', skillType: '被动', skillName: '剑舞连段', desc: '每 3 次出手，露西娅亲自冲上场追斩一刀：伤害 = 剑势（每一段出手把实际伤害的 30% 存进剑里）；同一手里第 2 刀 ×1.5、第 3 刀 ×2，依次递增。', baseFx: { bladeDance: true, bladePct: 0.3, bladeEvery: 3, bladeEscStep: 0.5 } },
-    { id: 'hero_02', code: '02', codename: 'AEGIS MAIDEN',  group: '主力主将', coreTheme: 'shield', accent: '#6be5ff', accent2: '#3a88ff', uiAccent: '#5fb6d6', portrait: './assets/heroes/hero_02.webp?v=263', cutout: './assets/heroes/cutout/hero_02.webp?v=281', slicePos: '50% 22%', artScale: 0.99, artY: -34, avatarPos: '50% 22%', title: '霜晶壁垒', name: '克莱尔', cost: 15, unitId: 'f1_3rdgeneral',      skillType: '主动', skillName: '盾击', desc: '回合末保留 50% 护盾。【盾击】出手前按下：把全部护盾砸向 Boss，造成护盾量 ×2 的伤害，护盾清空（每场 1 次）。', baseFx: { mods: { '护盾保留': 0.5 }, skill: 'shieldBash', bashMult: 2, bashCharges: 1 } },
-    { id: 'hero_05', code: '04', codename: 'LONE ECLIPSE',  group: '主力主将', accent: '#ff7a52', accent2: '#ffd24c', uiAccent: '#d0782a', portrait: './assets/heroes/hero_05.webp?v=252', cutout: './assets/heroes/cutout/hero_05.webp?v=278', slicePos: '52% 20%', artScale: 0.98, artY: -18, avatarPos: '55% 26%', title: '孤狼日蚀', name: '琳恩',   cost: 20, unitId: 'f5_rancour',         skillType: '被动', skillName: '补位', desc: '每个空出战位，由琳恩本人从场下出手 1 次（攻击 40，每章 +24）。', baseFx: { lynn: true, lynnBase: 40, lynnPerWave: 24 } },
-    { id: 'hero_04', code: '09', codename: 'GILDED QUEEN',  group: '主力主将', accent: '#f5b841', accent2: '#fff2a6', uiAccent: '#b07a3a', portrait: './assets/heroes/hero_04.webp?v=263', cutout: './assets/heroes/cutout/hero_04.webp?v=281', slicePos: '50% 22%', artScale: 0.99, artY: -36, avatarPos: '48% 24%', title: '鎏金女王', name: '维奥拉', cost: 25, unitId: 'f3_allomancer',      skillType: '主动', skillName: '金币雨', desc: '开局自带 8G，每场胜利赏金 +2G。【金币雨】出手前按下：花掉最多 6G，每 1G 对 Boss 造成它最大血量 2% 的伤害（每回合 1 次；不算本回合伤害，不能破招）。', startGold: 8, rewardDelta: 2, baseFx: { skill: 'goldRain', rainMax: 6, rainPct: 0.02 } },
-    { id: 'hero_06', code: '10', codename: 'ECHO DANCER',   group: '主力主将', accent: '#ff8c42', accent2: '#ff5286', uiAccent: '#c9577f', portrait: './assets/heroes/hero_06.jpg?v=260',  cutout: './assets/heroes/cutout/hero_06.webp?v=278', slicePos: '50% 20%', artScale: 0.96, artY: -8,  avatarPos: '36% 28%', title: '绯日舞者', name: '尤莉',   cost: 38, unitId: 'f2_grandmasterzendo',skillType: '被动', skillName: '回声', desc: '每回合 3 号位首次出手后，2 号位再出手 1 次。', slot3TriggersSlot2: true },
+    { id: 'hero_02', code: '02', codename: 'AEGIS MAIDEN',  group: '主力主将', coreTheme: 'shield', accent: '#6be5ff', accent2: '#3a88ff', uiAccent: '#5fb6d6', portrait: './assets/heroes/hero_02.webp?v=263', cutout: './assets/heroes/cutout/hero_02.webp?v=281', slicePos: '50% 22%', artScale: 0.99, artY: -34, avatarPos: '50% 22%', title: '霜晶壁垒', name: '克莱尔', cost: 0,  unlockMilestone: { ascLv: 1, label: '通关进阶 1 免费解锁', shortLabel: '阶1' }, unitId: 'f1_3rdgeneral',      skillType: '主动', skillName: '盾击', desc: '回合末保留 50% 护盾。【盾击】出手前按下：把全部护盾砸向 Boss，造成护盾量 ×2 的伤害，护盾清空（每场 1 次）。', baseFx: { mods: { '护盾保留': 0.5 }, skill: 'shieldBash', bashMult: 2, bashCharges: 1 } },
+    { id: 'hero_05', code: '04', codename: 'LONE ECLIPSE',  group: '主力主将', accent: '#ff7a52', accent2: '#ffd24c', uiAccent: '#d0782a', portrait: './assets/heroes/hero_05.webp?v=252', cutout: './assets/heroes/cutout/hero_05.webp?v=278', slicePos: '52% 20%', artScale: 0.98, artY: -18, avatarPos: '55% 26%', title: '孤狼日蚀', name: '琳恩',   cost: 0,  unlockMilestone: { ascLv: 3, label: '通关进阶 3 免费解锁', shortLabel: '阶3' }, unitId: 'f5_rancour',         skillType: '被动', skillName: '补位', desc: '每个空出战位，由琳恩本人从场下出手 1 次（攻击 40，每章 +24）。', baseFx: { lynn: true, lynnBase: 40, lynnPerWave: 24 } },
+    { id: 'hero_04', code: '09', codename: 'GILDED QUEEN',  group: '主力主将', accent: '#f5b841', accent2: '#fff2a6', uiAccent: '#b07a3a', portrait: './assets/heroes/hero_04.webp?v=263', cutout: './assets/heroes/cutout/hero_04.webp?v=281', slicePos: '50% 22%', artScale: 0.99, artY: -36, avatarPos: '48% 24%', title: '鎏金女王', name: '维奥拉', cost: 30, unitId: 'f3_allomancer',      skillType: '主动', skillName: '金币雨', desc: '开局自带 8G，每场胜利赏金 +2G。【金币雨】出手前按下：花掉最多 6G，每 1G 对 Boss 造成它最大血量 2% 的伤害（每回合 1 次；不算本回合伤害，不能破招）。', startGold: 8, rewardDelta: 2, baseFx: { skill: 'goldRain', rainMax: 6, rainPct: 0.02 } },
+    { id: 'hero_06', code: '10', codename: 'ECHO DANCER',   group: '主力主将', accent: '#ff8c42', accent2: '#ff5286', uiAccent: '#c9577f', portrait: './assets/heroes/hero_06.jpg?v=260',  cutout: './assets/heroes/cutout/hero_06.webp?v=278', slicePos: '50% 20%', artScale: 0.96, artY: -8,  avatarPos: '36% 28%', title: '绯日舞者', name: '尤莉',   cost: 42, unitId: 'f2_grandmasterzendo',skillType: '被动', skillName: '回声', desc: '每回合 3 号位首次出手后，2 号位再出手 1 次。', slot3TriggersSlot2: true },
     { id: 'hero_07', code: '05', codename: 'VENOM ROSE',    group: '主力主将', coreTheme: 'poison', accent: '#7ef28a', accent2: '#a855f0', uiAccent: '#7a4fc2', portrait: './assets/heroes/hero_07.jpg?v=262',  cutout: './assets/heroes/cutout/hero_07.webp?v=280', slicePos: '50% 24%', artScale: 0.99, artY: -44, avatarPos: '52% 24%', title: '暗夜蔷薇', name: '薇洛',   cost: 48, unitId: 'f4_blacksolus',      skillType: '主动', skillName: '催化', desc: '开局给 Boss 挂 8 层剧毒。【催化】出手前按下：本回合出手的直接伤害全部转化为剧毒（每 15 点伤害 1 层，不吃负面翻倍）；注意：开启催化的回合末暂停毒伤结算（闷炉蓄毒留待下回合爆发），不限次数。', startBossPoison: 8, baseFx: { skill: 'catalyze', catalyzeDiv: 15 } },
     { id: 'hero_03', code: '03', codename: 'PHANTOM DEAL',  group: '主力主将', coreTheme: 'discard', accent: '#4ef0c4', accent2: '#38a6e8', uiAccent: '#2f8a64', portrait: './assets/heroes/hero_03.webp?v=263', cutout: './assets/heroes/cutout/hero_03.webp?v=281', slicePos: '50% 22%', artScale: 0.98, artY: -34, avatarPos: '50% 24%', title: '诡影牌师', name: '莱拉',   cost: 52, unitId: 'f2_altgeneral',      skillType: '被动', skillName: '灵手', desc: '每场换牌次数 +2。洗牌高潮（换牌把抽牌堆换空）的回合：全队每次出手 + 本回合离场牌攻击总和的 25%。', extraDiscards: 2, baseFx: { climaxPct: 0.25 } },
     { id: 'hero_08', code: '06', codename: 'RUNE WEAVER',   group: '主力主将', accent: '#c97dff', accent2: '#ff7aa8', uiAccent: '#9b7fd4', portrait: './assets/heroes/hero_08.webp?v=285', cutout: './assets/heroes/cutout/hero_08.webp?v=285', slicePos: '50% 24%', artScale: 0.95, artY: -4,  avatarPos: '50% 26%', title: '星纹织者', name: '塞拉',   cost: 68, unitId: 'f3_grandmasternoshrak',skillType: '被动', skillName: '刻位', desc: '兵纹和魂印可以刻在出战位上：谁站这个位置谁享受（自身同类槽空着时生效）。每个出战位可刻 1 条。', baseFx: { slotEngrave: 1 } },
@@ -76,9 +76,9 @@
     { id: 'discard', name: '主题包 · 换牌', cost: 0,  live: true,  desc: '免费开放 · 弃牌飞刀、弃牌加攻与免费追打' },
     { id: 'shield',  name: '主题包 · 盾反', cost: 0,  live: true,  desc: '免费开放 · 叠盾抗伤、借势蓄力与护盾反击' },
     { id: 'poison',  name: '主题包 · 剧毒', cost: 0,  live: true,  desc: '免费开放 · 叠毒翻倍、吞毒加攻与毒伤产金' },
-    { id: 'frost',   name: '主题包 · 极寒', cost: 18, live: true,  desc: '可解锁 · 叠冰降攻、主动冰封与碎冰爆发' },
-    { id: 'hand',    name: '主题包 · 留手', cost: 35, live: true,  desc: '可解锁 · 留手增伤、场下追打与满手爆发' },
-    { id: 'summon',  name: '主题包 · 献祭', cost: 45, live: true,  desc: '可解锁 · 吞噬继承、空位招剑灵与退场爆发' },
+    { id: 'frost',   name: '主题包 · 极寒', cost: 24, live: true,  desc: '可解锁 · 叠冰降攻、主动冰封与碎冰爆发' },
+    { id: 'hand',    name: '主题包 · 留手', cost: 40, live: true,  desc: '可解锁 · 留手增伤、场下追打与满手爆发' },
+    { id: 'summon',  name: '主题包 · 献祭', cost: 46, live: true,  desc: '可解锁 · 吞噬继承、空位招剑灵与退场爆发' },
     { id: 'dice',    name: '主题包 · 奇运', cost: 78, live: true,  grantHeroId: 'hero_12', desc: '同捆解锁 · 含主将【洛蒂】 · 抛币掷骰、幸运改命与赏金再动' },
     { id: 'blood',   name: '主题包 · 燃血', cost: 88, live: true,  grantHeroId: 'hero_11', desc: '同捆解锁 · 含主将【红叶】 · 扣血换伤、残血再动与锁血反杀' }
   ];
@@ -119,9 +119,9 @@
 
   const ASCENSIONS = [
     { lv: 0, name: '标准难度', firstClearOrbs: 0,  hpMult: 1.0,  dmgMult: 1.0,  rerollCost: 3, handDelta: 0,  discardDelta: 0,  desc: '标准 8 章（前哨 + 首领）平衡体验。' },
-    { lv: 1, name: '进阶 1',   firstClearOrbs: 3,  hpMult: 1.20, dmgMult: 1.0,  rerollCost: 3, handDelta: 0,  discardDelta: 0,  desc: '敌方血量 +20%（首通赠 +3 宝珠）。' },
+    { lv: 1, name: '进阶 1',   firstClearOrbs: 3,  hpMult: 1.20, dmgMult: 1.0,  rerollCost: 3, handDelta: 0,  discardDelta: 0,  desc: '敌方血量 +20%（首通赠 +3 宝珠，并免费解锁主将【克莱尔】）。' },
     { lv: 2, name: '进阶 2',   firstClearOrbs: 4,  hpMult: 1.25, dmgMult: 1.0,  rerollCost: 4, handDelta: 0,  discardDelta: 0,  desc: '敌方血量 +25% · 刷新起价涨至 4G（首通赠 +4 宝珠）。' },
-    { lv: 3, name: '进阶 3',   firstClearOrbs: 5,  hpMult: 1.30, dmgMult: 1.15, rerollCost: 4, handDelta: 0,  discardDelta: 0,  desc: '敌方血量 +30% · 敌方攻击 +15%（首通赠 +5 宝珠）。' },
+    { lv: 3, name: '进阶 3',   firstClearOrbs: 5,  hpMult: 1.30, dmgMult: 1.15, rerollCost: 4, handDelta: 0,  discardDelta: 0,  desc: '敌方血量 +30% · 敌方攻击 +15%（首通赠 +5 宝珠，并免费解锁主将【琳恩】）。' },
     { lv: 4, name: '进阶 4',   firstClearOrbs: 6,  hpMult: 1.35, dmgMult: 1.15, rerollCost: 4, handDelta: -1, discardDelta: 0,  desc: '手牌上限 6→5 张（首通赠 +6 宝珠）。' },
     { lv: 5, name: '进阶 5',   firstClearOrbs: 8,  hpMult: 1.45, dmgMult: 1.20, rerollCost: 4, handDelta: -1, discardDelta: -1, desc: '基础换牌 2→1 次 · 终极挑战（首通赠 +8 宝珠）。' }
   ];
@@ -225,6 +225,15 @@
         if (hasTp && !hasHero) data.unlockedHeroes.push(tp.grantHeroId);
         else if (hasHero && !hasTp) data.unlockedThemes.push(tp.id);
       }
+      // 难度通关里程碑一致性：读档时若已达成对应通关记录则自动补发免费主将
+      if (Array.isArray(data.clearedAscensions) && data.clearedAscensions.length > 0) {
+        const maxCleared = Math.max(...data.clearedAscensions);
+        for (const h of HEROES_META) {
+          if (h.unlockMilestone && maxCleared >= h.unlockMilestone.ascLv && !data.unlockedHeroes.includes(h.id)) {
+            data.unlockedHeroes.push(h.id);
+          }
+        }
+      }
       if (!data.unlockedHeroes.length) data.unlockedHeroes = ['hero_01'];
       if (!playableIds.has(data.selectedHeroId)) {
         data.selectedHeroId = data.unlockedHeroes[0] || 'hero_01';
@@ -302,12 +311,15 @@
 
     getHeroUnlockInfo(heroOrId) {
       const h = typeof heroOrId === 'string' ? this.getGalleryHero(heroOrId) : heroOrId;
-      if (!h || h.previewOnly) return { isBundled: false, cost: 0, bundleTp: null };
+      if (!h || h.previewOnly) return { isBundled: false, isMilestone: false, milestone: null, cost: 0, bundleTp: null };
+      if (h.unlockMilestone) {
+        return { isBundled: false, isMilestone: true, milestone: h.unlockMilestone, cost: 0, bundleTp: null };
+      }
       if (h.bundledWithTheme) {
         const tp = THEME_PACKS_META.find((t) => t.id === h.bundledWithTheme) || null;
-        return { isBundled: true, cost: tp ? tp.cost : 0, bundleTp: tp };
+        return { isBundled: true, isMilestone: false, milestone: null, cost: tp ? tp.cost : 0, bundleTp: tp };
       }
-      return { isBundled: false, cost: h.cost || 0, bundleTp: null };
+      return { isBundled: false, isMilestone: false, milestone: null, cost: h.cost || 0, bundleTp: null };
     }
 
     isPreviewHero(id) {
@@ -337,7 +349,7 @@
     buyHero(id) {
       if (this.isPreviewHero(id)) return false;
       const h = HEROES_META.find((item) => item.id === id);
-      if (!h || this.isHeroUnlocked(id)) return false;
+      if (!h || this.isHeroUnlocked(id) || h.unlockMilestone) return false;
       if (h.bundledWithTheme) {
         const ok = this.buyThemePack(h.bundledWithTheme);
         if (ok) {
@@ -720,8 +732,19 @@
       if (lv >= (this.data.maxAscensionUnlocked || 0) && lv < ASCENSIONS.length - 1) {
         this.data.maxAscensionUnlocked = lv + 1;
       }
+      const maxCleared = this.data.clearedAscensions.length ? Math.max(...this.data.clearedAscensions) : lv;
+      const unlockedHeroes = [];
+      for (const h of HEROES_META) {
+        if (h.unlockMilestone && maxCleared >= h.unlockMilestone.ascLv && !this.data.unlockedHeroes.includes(h.id)) {
+          this.data.unlockedHeroes.push(h.id);
+          unlockedHeroes.push(h);
+        }
+      }
       this.save();
-      return { bonusOrbs, nextUnlocked: this.data.maxAscensionUnlocked };
+      if (unlockedHeroes.length > 0 && this.data.unlockedHeroes.length >= 3) {
+        this.unlockAchievement('ach_hero_3');
+      }
+      return { bonusOrbs, nextUnlocked: this.data.maxAscensionUnlocked, unlockedHeroes };
     }
 
     // Mid-run Resume Snapshot (deep-cloned so mid-battle mutations cannot be save-scummed via Home/Resume)
