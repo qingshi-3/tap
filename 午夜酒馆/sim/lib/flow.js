@@ -43,6 +43,7 @@ class SimRun {
     this.run.hero = eff;
     this.run.maxRelicSlots = 5 + (eff.extraRelicSlots || 0) + (this.hasContract('c_relic_cabinet') ? 1 : 0);
     this.run.squadMaxHp = Math.max(40, this.D.SQUAD_MAX_HP + (eff.maxHpBonus || 0));
+    if (typeof this.run.squadHp === 'number') this.run.squadHp = Math.min(this.run.squadHp, this.run.squadMaxHp); // 镜像 v14Main：降上限时压低当前血量
     return eff;
   }
 
@@ -88,7 +89,7 @@ class SimRun {
       adPackRerollLeft: 0,
       adFilterLeft: 0,
       adBossRerollLeft: 0,
-      encounterSeq: D.rollEncounterSeq ? D.rollEncounterSeq(8, Math.random, { forceBoss: cfg.forceBoss, noAffix: cfg.noAffix, themes }) : null
+      encounterSeq: D.rollEncounterSeq ? D.rollEncounterSeq(8, this.G.random, { forceBoss: cfg.forceBoss, noAffix: cfg.noAffix, themes }) : null
     };
     // —— 模拟器专用：强制带卡 / 带秘宝（A/B 测试用）——
     for (const id of cfg.forceCards || []) {
@@ -403,7 +404,7 @@ class SimRun {
     const extraPackChoices = this.hasContract('c_thick_pack') ? 1 : 0;
     const packOffers = rolledPackIds.map((packId, idx) => ({ idx, packId, sold: false, free: false, contents: this._rollPackContents(packId, extraPackChoices) }));
     if (tagBigPack && packOffers.length > 0) {
-      const bigId = Math.random() < 0.5 ? 'pack_hero_deluxe' : 'pack_inscription_big';
+      const bigId = this.G.random() < 0.5 ? 'pack_hero_deluxe' : 'pack_inscription_big';
       packOffers[0] = { idx: 0, packId: bigId, sold: false, free: true, contents: this._rollPackContents(bigId, extraPackChoices) };
     }
     const isBossShop = (this.run.lastClearedStage === 'boss');
@@ -413,7 +414,7 @@ class SimRun {
       let cid = this.run.activeContractId;
       if (!cid || owned.has(cid) || !D.CONTRACTS.some((c) => c.id === cid)) {
         const avail = D.CONTRACTS.filter((c) => !owned.has(c.id));
-        cid = avail.length > 0 ? avail[Math.floor(Math.random() * avail.length)].id : null;
+        cid = avail.length > 0 ? avail[Math.floor(this.G.random() * avail.length)].id : null;
         this.run.activeContractId = cid;
       }
       if (cid) {
@@ -450,7 +451,7 @@ class SimRun {
       const inscripRate = this.run.hero.bonusHeroInscripRate || 0.24;
       const instances = picks.map((tpl) => {
         const inst = D.makeHeroInstance(tpl);
-        if (Math.random() < inscripRate && D.rollRandomEquipInscription) {
+        if (this.G.random() < inscripRate && D.rollRandomEquipInscription) {
           const eq = D.rollRandomEquipInscription(false);
           if (eq) D.equipInscriptionOnHero(inst, eq);
         }
@@ -572,7 +573,7 @@ class SimRun {
           if (extra[0]) po.contents.instances.push(D.makeHeroInstance(extra[0]));
         } else if (po.contents.type === 'upgrade' && Array.isArray(po.contents.pickIds)) {
           const avail = D.SLOT_UPGRADES.filter((x) => !po.contents.pickIds.includes(x.id));
-          if (avail.length > 0) po.contents.pickIds.push(avail[Math.floor(Math.random() * avail.length)].id);
+          if (avail.length > 0) po.contents.pickIds.push(avail[Math.floor(this.G.random() * avail.length)].id);
         } else if (po.contents.type === 'inscription' && Array.isArray(po.contents.pickIds)) {
           const extraIds = D.rollInscriptionPackIds
             ? D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, 1, false, po.contents.pickIds)

@@ -3121,6 +3121,7 @@
       this.run.hero = eff;
       this.run.maxRelicSlots = 5 + (eff.extraRelicSlots || 0) + (this.hasContract('c_relic_cabinet') ? 1 : 0);
       this.run.squadMaxHp = Math.max(40, D.SQUAD_MAX_HP + (eff.maxHpBonus || 0));
+      if (typeof this.run.squadHp === 'number') this.run.squadHp = Math.min(this.run.squadHp, this.run.squadMaxHp); // 契约降上限时当前血量同步压低（否则商店显示 80/60）
       return eff;
     }
 

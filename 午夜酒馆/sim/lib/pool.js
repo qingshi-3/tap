@@ -24,6 +24,7 @@ function compact(r) {
 }
 
 function runOne(G, cfg, seed) {
+  if (cfg.fuzz) return require('./fuzz').runFuzzOne(G, cfg, seed); // 正确性冒烟：随机策略 + 规则检查
   const { SimRun } = require('./flow');
   const { HeuristicAI } = require('./ai');
   G.reseed(seed);

@@ -504,7 +504,7 @@ class HeuristicAI {
     const pol = this.p.evoPolicy;
     if (pol === 'exclusive') return options.find((o) => o.kind === 'exclusive') || options[0];
     if (pol === 'general') return options.find((o) => o.kind === 'general') || options[0];
-    if (pol === 'random') return options[Math.floor(Math.random() * options.length)];
+    if (pol === 'random') return options[Math.floor(sim.G.random() * options.length)];
     const val = (o) => {
       const v = EVO_VALUE[o.id];
       if (typeof v === 'number') return v;

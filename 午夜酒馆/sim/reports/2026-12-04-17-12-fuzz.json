@@ -1,0 +1,169 @@
+{
+ "cfg": {
+  "heroId": "random",
+  "ascension": 0,
+  "themes": "random",
+  "ads": false,
+  "forceCards": [],
+  "forceRelics": [],
+  "banCards": [],
+  "noEvo": false,
+  "overrides": null,
+  "aiParams": {},
+  "fuzz": true,
+  "policy": "mix",
+  "slowMs": 300
+ },
+ "errors": [],
+ "vioTotals": {
+  "超上限": 7
+ },
+ "vioRuns": {
+  "超上限": 4
+ },
+ "top": [
+  {
+   "seed": 113,
+   "policy": "heuristic",
+   "hero": "hero_09",
+   "themes": [
+    "frost",
+    "dice",
+    "discard"
+   ],
+   "ms": 5407,
+   "won": true,
+   "wavesCleared": 8,
+   "peakHit": 32368,
+   "roster": [
+    "st_blade",
+    "st_blade",
+    "st_guard",
+    "st_scout",
+    "st_drummer",
+    "st_app_frost",
+    "st_app_dice",
+    "st_app_discard",
+    "u_dic_luckycat",
+    "u_core_heart",
+    "u_frz_avalanche",
+    "t_frz_shatter"
+   ],
+   "relics": [
+    "r_frz_mult",
+    "r_frz_armor",
+    "r_frz_keep",
+    "r_frz_scale",
+    "r_frz_mult",
+    "r_frz_retrig",
+    "r_frz_mult"
+   ],
+   "violations": [],
+   "vioCount": {},
+   "slowest": {
+    "ms": 5,
+    "act": {
+     "type": "strike",
+     "cards": [
+      "st_scout",
+      "st_guard",
+      "st_blade"
+     ]
+    }
+   }
+  },
+  {
+   "seed": 17,
+   "policy": "heuristic",
+   "hero": "hero_03",
+   "themes": [
+    "discard",
+    "blood",
+    "dice"
+   ],
+   "ms": 6323,
+   "won": true,
+   "wavesCleared": 8,
+   "peakHit": 18320,
+   "roster": [
+    "st_blade",
+    "st_guard",
+    "st_scout",
+    "u_disc_juggler",
+    "st_app_discard",
+    "st_app_blood",
+    "st_app_dice",
+    "u_disc_shieldtoss",
+    "u_bld_painbound",
+    "t_bld_bridge",
+    "t_bld_leech",
+    "t_disc_knife"
+   ],
+   "relics": [
+    "r_disc_mult",
+    "r_bld_heal",
+    "r_disc_vuln",
+    "r_bld_bridge",
+    "r_ghost_invite"
+   ],
+   "violations": [],
+   "vioCount": {},
+   "slowest": {
+    "ms": 1,
+    "act": {
+     "type": "discard",
+     "cards": [
+      "u_bld_painbound",
+      "st_app_blood",
+      "u_disc_shieldtoss"
+     ]
+    }
+   }
+  },
+  {
+   "seed": 29,
+   "policy": "heuristic",
+   "hero": "hero_04",
+   "themes": [
+    "poison",
+    "discard",
+    "frost"
+   ],
+   "ms": 4856,
+   "won": false,
+   "wavesCleared": 7,
+   "peakHit": 14483,
+   "roster": [
+    "st_blade",
+    "st_blade",
+    "st_guard",
+    "st_scout",
+    "st_drummer",
+    "st_app_poison",
+    "st_app_discard",
+    "st_app_frost",
+    "c_gold_broker",
+    "u_poi_venomlord",
+    "t_disc_knife",
+    "c_gold_broker"
+   ],
+   "relics": [
+    "r_loop_ring",
+    "r_poi_mult"
+   ],
+   "violations": [],
+   "vioCount": {},
+   "slowest": {
+    "ms": 5,
+    "act": {
+     "type": "strike",
+     "cards": [
+      "st_guard",
+      "st_app_poison",
+      "st_drummer"
+     ]
+    }
+   }
+  }
+ ]
+}

@@ -716,6 +716,104 @@ function cmdCheck(args) {
   console.log(`冒烟测试：${n} 局，报错 ${errs} 局`);
 }
 
+// ========== fuzz：正确性冒烟（随机策略 + 规则检查），流程见 docs/设计-测试流程.md ==========
+async function cmdFuzz(args) {
+  const cfg = baseCfg(args);
+  cfg.fuzz = true;
+  cfg.policy = args.policy || 'mix';
+  if (!['mix', 'random', 'chaos', 'heuristic', 'novice'].includes(cfg.policy)) throw new Error('--policy 只支持 mix / random / chaos / heuristic / novice');
+  if (!args.themes) cfg.themes = 'random';
+  if (!args.hero) cfg.heroId = 'random';
+  cfg.slowMs = Number(args['slow-ms'] || 300);
+  const runs = Number(args.runs || 1000);
+  const seed = Number(args.seed || 1);
+  const pool = makePool(args);
+  const t0 = Date.now();
+  const res = await pool.run(cfg, runs, seed, progress('fuzz 跑局中'));
+  pool.close();
+
+  // 复现命令：同样的参数，只换种子、跑 1 局
+  const keep = ['policy', 'themes', 'hero', 'asc', 'override', 'ads', 'slow-ms'].filter((k) => args[k] !== undefined)
+    .map((k) => (args[k] === true ? `--${k}` : `--${k} ${args[k]}`)).join(' ');
+  const repro = (s) => `node sim/cli.js fuzz --runs 1 --workers 1 --seed ${s}${keep ? ' ' + keep : ''}`;
+  const who = (r) => `${r.policy} · ${r.hero} · ${(r.themes || []).join('/')}`;
+
+  const errors = res.filter((r) => r.error);
+  const errGroups = new Map();
+  for (const r of errors) {
+    const key = r.error.split('\n')[0];
+    if (!errGroups.has(key)) errGroups.set(key, []);
+    errGroups.get(key).push(r);
+  }
+  const vioTotals = {};
+  const vioRuns = {};
+  const vioSamples = {};
+  for (const r of res) {
+    for (const [t, n] of Object.entries(r.vioCount || {})) {
+      vioTotals[t] = (vioTotals[t] || 0) + n;
+      vioRuns[t] = (vioRuns[t] || 0) + 1;
+    }
+    for (const v of r.violations || []) {
+      (vioSamples[v.type] = vioSamples[v.type] || []);
+      if (vioSamples[v.type].length < 3) vioSamples[v.type].push({ ...v, run: r });
+    }
+  }
+  const ok = res.filter((r) => !r.error);
+  const peaks = ok.map((r) => r.peakHit || 0).sort((a, b) => a - b);
+  const q = (p) => (peaks.length ? peaks[Math.min(peaks.length - 1, Math.floor(p * peaks.length))] : 0);
+  const topN = Math.max(1, Math.ceil(ok.length * 0.01));
+  const top = ok.slice().sort((a, b) => (b.peakHit || 0) - (a.peakHit || 0)).slice(0, topN);
+  const byPolicy = {};
+  for (const r of ok) {
+    const p = (byPolicy[r.policy] = byPolicy[r.policy] || { n: 0, won: 0, waves: 0 });
+    p.n++; p.won += r.won ? 1 : 0; p.waves += r.wavesCleared || 0;
+  }
+  const slowest = res.slice().sort((a, b) => ((b.slowest && b.slowest.ms) || 0) - ((a.slowest && a.slowest.ms) || 0))[0];
+  const msList = res.map((r) => r.ms || 0).sort((a, b) => a - b);
+
+  const vioNames = Object.keys(vioTotals).sort((a, b) => vioRuns[b] - vioRuns[a]);
+  const fmtAct = (a) => (a ? `${a.type === 'strike' ? '出手' : '换牌'} [${(a.cards || []).map((c) => c || '空').join(', ')}]` : '-');
+  const md = [
+    `# fuzz 正确性冒烟 · ${cfg.policy} 策略 · ${runs} 局`,
+    '',
+    `生成时间 ${new Date().toLocaleString('zh-CN')}，种子 ${seed}~${seed + runs - 1}，主将 ${cfg.heroId}，流派 ${cfg.themes === 'random' ? '随机' : cfg.themes.join('/')}，进阶 ${cfg.ascension}`,
+    '',
+    `## 结论：${errors.length || vioNames.length ? `**有问题**（报错 ${errors.length} 局，规则违反 ${vioNames.length} 类）` : '**通过**（无报错、无规则违反）'}`,
+    '',
+    '## 报错（按第一行分组）',
+    '',
+    errGroups.size ? S.mdTable(['报错', '局数', '示例', '最后一步', '复现'],
+      [...errGroups.entries()].sort((a, b) => b[1].length - a[1].length).map(([k, rs]) => {
+        const r = rs[0];
+        return [k.slice(0, 120), rs.length, `${who(r)} · 第 ${r.wave} 章 ${r.stage || ''} 第 ${r.round || '-'} 回合`, fmtAct(r.lastAct), '`' + repro(r.seed) + '`'];
+      })) : '无',
+    '',
+    '## 规则违反',
+    '',
+    vioNames.length ? S.mdTable(['类型', '涉及局数', '总次数', '示例'],
+      vioNames.map((t) => [t, vioRuns[t], vioTotals[t], vioSamples[t].map((v) => `${v.detail}（${who(v.run)} · 第 ${v.wave} 章第 ${v.round || '-'} 回合 · ${fmtAct(v.act)} · \`${repro(v.run.seed)}\`）`).join('<br>')])) : '无',
+    '',
+    '## 峰值单手伤害（极值复核用）',
+    '',
+    `中位数 ${q(0.5)} · 90% ${q(0.9)} · 99% ${q(0.99)} · 最高 ${peaks[peaks.length - 1] || 0}`,
+    '',
+    `最高的 ${topN} 局（人工看：是有趣的爆发，还是坏掉了）：`,
+    '',
+    S.mdTable(['峰值', '策略 · 主将 · 流派', '通过章数', '非基础卡', '秘宝', '复现'],
+      top.map((r) => [r.peakHit, who(r), r.wavesCleared, (r.roster || []).filter((id) => !id.startsWith('st_')).join(' '), (r.relics || []).join(' '), '`' + repro(r.seed) + '`'])),
+    '',
+    '## 各策略概况（只作对照，强度结论请用 run / scan）',
+    '',
+    S.mdTable(['策略', '局数', '通关率', '平均通过章数'], Object.entries(byPolicy).map(([k, p]) => [k, p.n, S.pct(p.won / p.n), (p.waves / p.n).toFixed(2)])),
+    '',
+    `耗时：总 ${((Date.now() - t0) / 1000).toFixed(1)}s，单局中位 ${msList[Math.floor(msList.length / 2)] || 0}ms、最长 ${msList[msList.length - 1] || 0}ms；` +
+      `最慢一步 ${slowest && slowest.slowest ? `${slowest.slowest.ms}ms（${fmtAct(slowest.slowest.act)}，\`${repro(slowest.seed)}\`）` : '-'}`
+  ].join('\n');
+  console.log(md);
+  if (!args['no-report']) saveReport(args.name || 'fuzz', md, { cfg: { ...cfg, overrides: cfg.overrides || null }, errors: errors.slice(0, 50), vioTotals, vioRuns, top });
+  if (errors.length || vioNames.length) process.exitCode = 1;
+}
+
 function cmdList(args) {
   const G = loadGame({ overrides: loadOverridesFile(args.override) });
   const what = args._[1] || 'cards';
@@ -739,6 +837,8 @@ const HELP = `
   node sim/cli.js tune  --knob card.c_lone_wolf.atk --force-card c_lone_wolf --target-delta 0.03
   node sim/cli.js tune-curve --target 0.98,0.95,0.9,0.8,0.7,0.6,0.5,0.35
   node sim/cli.js check [--accept]      校验游戏流程是否改动 + 冒烟测试
+  node sim/cli.js fuzz  [--runs 1000] [--policy mix|random|chaos|heuristic|novice] [--themes random|a,b,c] [--hero random|hero_01]
+                        [--slow-ms 300] [--seed 1] [--workers N]   正确性冒烟：随机策略 + 规则检查，有问题时退出码为 1
   node sim/cli.js list  cards|relics|heroes|bosses|waves
 `;
 
@@ -753,6 +853,7 @@ async function main() {
   if (cmd === 'check') return cmdCheck(args);
   if (cmd === 'economy') return cmdEconomy(args);
   if (cmd === 'list') return cmdList(args);
+  if (cmd === 'fuzz') return cmdFuzz(args);
   console.log(HELP);
 }
 

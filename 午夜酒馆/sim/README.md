@@ -10,6 +10,7 @@ node sim/cli.js run --runs 500            # 基线：英雄01、标准难度、�
 node sim/cli.js scan cards --runs 300     # 每张侠客卡做 A/B，列出偏强/偏弱
 node sim/cli.js tune --target 0.30        # 二分搜索 Boss 血量倍率，让通关率到 30%
 node sim/cli.js check                     # 游戏代码改动后跑一下，看模拟器要不要同步
+node sim/cli.js fuzz --runs 1000          # 正确性冒烟：随机策略 + 规则检查（报错、死循环、非数值、卡牌重复……）
 ```
 
 报告（Markdown + JSON）都存在 `sim/reports/`。
@@ -101,6 +102,27 @@ node sim/cli.js tune-curve --target 0.98,0.95,0.9,0.8,0.7,0.6,0.5,0.35
 8 个数 = 打过第 1~8 波的累计比例。从第 1 波开始逐波二分血量，最后换一批种子复测，
 新血量存成 `sim/reports/tuned-wave-hp.json`，可以 `--override` 带上它再跑别的测试，确认后再改 v14Data.js。
 
+### fuzz：正确性冒烟（随机策略 + 规则检查）
+
+```bash
+node sim/cli.js fuzz --runs 1000                      # 默认：mix 策略、随机主将、随机 3 流派
+node sim/cli.js fuzz --runs 300 --policy chaos        # 只跑「好好打、乱构筑」
+node sim/cli.js fuzz --runs 1 --workers 1 --seed 34   # 复现报告里的某一局
+```
+
+不测强度，只找「坏掉」：每次出手和换牌后检查战斗状态，每场结束、每次开店后检查整局状态。
+检查项包括报错、单波步数超限（死循环）、非数值或无穷、负数、血量超上限、同一张卡同时在两个牌区、单卡攻击超过 1000 万、手牌或牌组膨胀、一次出手超过 `--slow-ms`（默认 300ms）。
+
+| `--policy` | 战斗 | 构筑 |
+|---|---|---|
+| `random` | 随机 | 随机（通常第 1 章就死，专门覆盖奇怪的战斗路径） |
+| `chaos` | 启发式 | 随机：乱拿卡、铭文刻给随机的人、乱买乱卖、随机进化 |
+| `heuristic` / `novice` | 启发式快速档 / 新手档 | 启发式 |
+| `mix`（默认） | 按种子轮流 random / chaos / heuristic | |
+
+报告列出每类问题的示例和复现命令，以及峰值单手伤害最高的 1% 局（用来人工复核失控组合）。有问题时退出码为 1。
+完整的测试流程和第一次运行结果见 `docs/设计-测试流程.md`。
+
 ## overrides：不改游戏代码先试
 
 ```json
@@ -146,6 +168,7 @@ sim/cli.js            命令行入口
 sim/lib/loadGame.js   加载游戏 JS 到沙箱、摘方法、指纹、overrides
 sim/lib/flow.js       一局流程（镜像 v14Main.js 的 UI 方法）
 sim/lib/ai.js         启发式 AI（参数在 DEFAULT_PARAMS，可用 --ai 参数.json 覆盖）
+sim/lib/fuzz.js       fuzz：带规则检查的一局（CheckedRun）、随机策略（RandomAI / ChaosAI）
 sim/lib/pool.js       多线程
 sim/lib/stats.js      统计与报表
 sim/flow.lock.json    流程指纹
