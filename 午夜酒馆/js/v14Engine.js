@@ -1140,8 +1140,11 @@
     }
 
     const willDirectKill = workState.bossHp <= 0;
-    const poisonEndDmg = (willDirectKill || workState.roundCatalyzed) ? 0 : calcEndPoison(bv);
-    const willPoisonKill = !willDirectKill && poisonEndDmg >= workState.bossHp;
+    const poisonEval = (willDirectKill || workState.roundCatalyzed)
+      ? { poisonEndDmg: 0, willPoisonKill: false }
+      : estimatePostBossPoison(bv, emptySlots);
+    const poisonEndDmg = poisonEval.poisonEndDmg;
+    const willPoisonKill = poisonEval.willPoisonKill;
 
     return {
       directDmg: bv.totalDealt,
@@ -1186,7 +1189,7 @@
       return { kind, title: '金币雨', sub: state.roundRainUsed ? '本回合已用' : state.skillArmed ? `已就绪 · 花 ${n}G` : `花 ${n}G → ${dmg} 伤害`, enabled: !state.roundRainUsed && n > 0, armed: Boolean(state.skillArmed) && !state.roundRainUsed };
     }
     if (kind === 'catalyze') {
-      return { kind, title: state.skillArmed ? '催化中' : '催化', sub: state.skillArmed ? '本手伤害 → 剧毒' : `每 ${fx.catalyzeDiv || 15} 伤害 → 1 层毒`, enabled: true, armed: Boolean(state.skillArmed) };
+      return { kind, title: state.skillArmed ? '催化中 · 蓄毒' : '催化', sub: state.skillArmed ? '伤害化毒 · 本回暂停毒伤结算' : `每${fx.catalyzeDiv || 15}伤→1毒 · 本回暂停毒结算`, enabled: true, armed: Boolean(state.skillArmed) };
     }
     if (kind === 'rotation') {
       const relics = state.relics || [];
@@ -1196,7 +1199,7 @@
       return { kind, title: r ? `轮值：${r.shortName || r.name}` : '轮值', sub: r ? `本回合 ×${fx.rotationK || 2}${r2 ? ` · 连同【${r2.shortName || r2.name}】` : ''} · 点击换一件` : '还没有秘宝', enabled: relics.length > 0, armed: Boolean(r) };
     }
     if (kind === 'starDice') {
-      return { kind, title: '星骰', sub: state.roundStarUsed ? (state.roundRerollArmed ? '下一次反面会重掷' : '本回合已用') : '重掷最低运势 + 下次反面重掷', enabled: !state.roundStarUsed, armed: Boolean(state.roundRerollArmed) };
+      return { kind, title: '星骰', sub: state.roundStarUsed ? (state.roundRerollArmed ? '下一次反面会重掷' : '本回合已用') : '最低运势重掷(保底≥4不降) + 反面重掷', enabled: !state.roundStarUsed, armed: Boolean(state.roundRerollArmed) };
     }
     if (kind === 'echoPick') {
       const e = state.echoSlotIdx === 0 ? 0 : 1;
@@ -1225,12 +1228,14 @@
       for (const h of (state.hand || [])) if (h && (h.fortune || 0) > 0 && (!low || h.fortune < low.fortune)) low = h;
       if (low) {
         const bv = makeBV(state, state.slots || [null, null, null], state.hand || [], null, events, false);
-        let f = RNG().rollInt(1, 6);
-        const fb = Math.round(FX().queryMod(bv, '运势加成')); if (fb) f = Math.max(1, Math.min(6, f + fb));
+        const prevF = low.fortune || 1;
+        const minF = Math.min(6, Math.max(4, prevF + 1));
+        let f = RNG().rollInt(minF, 6);
+        const fb = Math.round(FX().queryMod(bv, '运势加成')); if (fb) f = Math.max(minF, Math.min(6, f + fb));
         low.fortune = f;
         events.push({ type: 'hero_fx', kind: 'dice_roll', slotIdx: 1, chosen: f >= 5 ? 1 : 0 });
         events.push({ type: 'fortune', heroUid: low.uid, value: f });
-        events.push({ type: 'toast', text: `🎲 星骰：【${low.shortName || low.name}】运势重掷为 ${f}` });
+        events.push({ type: 'toast', text: `🎲 星骰：【${low.shortName || low.name}】运势 ${prevF} → ${f}（保底 ≥4 不降点）` });
       } else {
         events.push({ type: 'hero_fx', kind: 'dice_roll', slotIdx: 1, chosen: 0 });
       }
@@ -1280,10 +1285,14 @@
     if (!card || !state.hand.includes(card)) return events;
     const fx = heroFx(state);
     state.hand = state.hand.filter((h) => h !== card);
-    state.exhaustPile.push(card);
-    state.roundExileAtk = (state.roundExileAtk || 0) + (card.isCurse ? 0 : (card.atk || 0));
-    state.roundExiledCards = [...(state.roundExiledCards || []), card];
-    events.push({ type: 'toast', text: `🃏 挑牌：【${card.shortName || card.name}】烧进离场区` });
+    if (!card.isCurse) {
+      state.exhaustPile.push(card);
+      state.roundExileAtk = (state.roundExileAtk || 0) + (card.atk || 0);
+      state.roundExiledCards = [...(state.roundExiledCards || []), card];
+      events.push({ type: 'toast', text: `🃏 挑牌：【${card.shortName || card.name}】烧进离场区` });
+    } else {
+      events.push({ type: 'toast', text: `✨ 挑牌净化：【${card.shortName || card.name}】已彻底移除` });
+    }
     if ((state.drawPile || []).length === 0) state.roundClimax = 1;
     events.push(...climaxReplay(state, roster));
     if (state.roundClimax && fx.climaxPct) events.push({ type: 'hero_skill', kind: 'climax', encore: Boolean(fx.climaxReplay) });
@@ -1328,8 +1337,9 @@
   function afterSwap(state, discarded, prevHandUids, roster = null, opts = {}) {
     const events = [];
     const fx = heroFx(state);
-    state.roundExileAtk = (state.roundExileAtk || 0) + (discarded || []).reduce((n, h) => n + (h && !h.isCurse ? (h.atk || 0) : 0), 0);
-    state.roundExiledCards = [...(state.roundExiledCards || []), ...(discarded || [])];
+    const nonCurseDiscarded = (discarded || []).filter((h) => h && !h.isCurse);
+    state.roundExileAtk = (state.roundExileAtk || 0) + nonCurseDiscarded.reduce((n, h) => n + (h.atk || 0), 0);
+    state.roundExiledCards = [...(state.roundExiledCards || []), ...nonCurseDiscarded];
     // 莱拉 Ⅱ·挑牌：多摸 1 张，从新摸到的牌里选 1 张放进离场区
     if (fx.pickDraw && Array.isArray(state.drawPile) && state.drawPile.length > 0) {
       const extra = state.drawPile.shift();
@@ -1339,10 +1349,14 @@
       const pick = autoPickBurnCard(drawn, fx);
       if (pick) {
         state.hand = state.hand.filter((h) => h !== pick);
-        state.exhaustPile.push(pick);
-        state.roundExileAtk += pick.isCurse ? 0 : (pick.atk || 0);
-        state.roundExiledCards.push(pick);
-        events.push({ type: 'toast', text: `🃏 挑牌：【${pick.shortName || pick.name}】烧进离场区` });
+        if (!pick.isCurse) {
+          state.exhaustPile.push(pick);
+          state.roundExileAtk += (pick.atk || 0);
+          state.roundExiledCards.push(pick);
+          events.push({ type: 'toast', text: `🃏 挑牌：【${pick.shortName || pick.name}】烧进离场区` });
+        } else {
+          events.push({ type: 'toast', text: `✨ 挑牌净化：【${pick.shortName || pick.name}】已彻底移除` });
+        }
       }
       if (state.drawPile.length === 0) state.roundClimax = 1;
     }
@@ -1385,11 +1399,98 @@
     run.rotationIdx = battle.rotationIdx;
   }
 
-  function calcEndPoison(bv) {
+  function calcEndPoison(bv, stacksOverride = null) {
     const st = bv.state;
-    if (!(st.bossPoison > 0)) return 0;
+    const stacks = stacksOverride != null ? stacksOverride : (st.bossPoison || 0);
+    if (!(stacks > 0)) return 0;
     const purity = bossHasTrait(st, 'purity') ? (((window.MT.V14_DATA.TRAIT_NUM || {}).purityMult) || 0.5) : 1;
-    return Math.round(st.bossPoison * poisonPerStackBV(bv) * FX().queryMod(bv, '毒伤倍率') * purity);
+    return Math.round(stacks * poisonPerStackBV(bv) * FX().queryMod(bv, '毒伤倍率') * purity);
+  }
+
+  // 预估毒杀判定：Boss 在回合末毒跳前先出手（除非眩晕或当回合被主动冰封跳过），仅在我方能活过 Boss 攻击且跳毒足以击杀时返回 willPoisonKill = true（纯局部推演，绝不修改 state）
+  function estimatePostBossPoison(bv, emptySlots = 0) {
+    const st = bv.state;
+    if (!(st.bossHp > 0) || st.roundCatalyzed) return { poisonEndDmg: 0, willPoisonKill: false };
+    const D = window.MT.V14_DATA || {};
+    const bossSkips = Boolean(st.bossStunned) || Boolean(st.bossFrozen && st.frozenSkip);
+    let simSquadHp = st.squadHp || 0;
+    let simShield = st.squadShield || 0;
+    let simBossHp = st.bossHp || 0;
+    let simPoison = st.bossPoison || 0;
+    const intent = st.intent;
+
+    if (!bossSkips && intent) {
+      let incoming = intent.dmg || 0;
+      if (incoming > 0 && (st.bossFrost || 0) > 0) {
+        const extraFr = FX().queryMod(bv, '冰霜减伤');
+        const mult = Math.max(extraFr > 0 ? 0.4 : 0.55, 1 - st.bossFrost * (0.05 + extraFr));
+        incoming = Math.max(1, Math.round(incoming * mult));
+      }
+      const cfx = st.heroPassive && st.heroPassive.evoFx;
+      if (incoming > 0 && cfx && cfx.bossDmgPct) incoming = Math.max(1, Math.round(incoming * (1 + cfx.bossDmgPct)));
+      const TNx = D.TRAIT_NUM || {};
+      if (incoming > 0 && bossHasTrait(st, 'siege') && emptySlots > 0) incoming = Math.round(incoming * (1 + (TNx.siegePct || 0.25) * emptySlots));
+      if (incoming > 0 && bossHasTrait(st, 'execute') && simSquadHp <= (st.squadMaxHp || 1) * (TNx.executeBelow || 0.3)) incoming = Math.round(incoming * (TNx.executeMult || 2));
+      if (incoming > 0 && bossHasTrait(st, 'timid')) {
+        if ((st.round || 1) % 2 === 1) incoming = 0;
+        else incoming = Math.round(incoming * (TNx.timidMult || 1.8));
+      }
+      if (intent.kind === 'cleanse' && simPoison > 0) {
+        simPoison = Math.floor(simPoison / 2);
+      }
+      if (incoming > 0) {
+        const rawIncoming = incoming;
+        if (simShield > 0 && !intent.pierce) {
+          const breach = simSquadHp <= (st.squadMaxHp || 100) * ((TNx.breachHpPct) || 0.25);
+          const blockable = breach ? Math.ceil(incoming / 2) : incoming;
+          const blocked = Math.min(simShield, blockable);
+          simShield -= blocked;
+          incoming -= blocked;
+        }
+        if (incoming > 0) {
+          simSquadHp = Math.max(0, simSquadHp - incoming);
+          if (simSquadHp <= 0) {
+            const lfx = st.heroPassive && st.heroPassive.evoFx;
+            const hasHeroSave = Boolean(lfx && lfx.bloodLock && !st.fightBloodLockUsed);
+            const hasRelicSave = (st.relics || []).some((r) => {
+              if (!r || !FX().effectsOf) return false;
+              const effs = FX().effectsOf(r) || [];
+              if (!effs.some((e) => e && e.trigger === '致命' && e.action === '锁血')) return false;
+              const rs = r.state || {};
+              if (Number(rs['波.不灭']) > 0) return false;
+              const bUid = st._bUid || '';
+              if (Object.keys(rs).some((k) => k.startsWith('@') && k.endsWith(`#${bUid}`) && rs[k] >= 1)) return false;
+              return true;
+            });
+            if (hasHeroSave || hasRelicSave) simSquadHp = 1;
+          }
+          if (intent.kind === 'drain' && rawIncoming > 0 && simSquadHp > 0) {
+            const IN = D.INTENT_NUM || {};
+            const heal = Math.max(0, Math.min(Math.round((st.bossMaxHp || 0) * (IN.drainHealPct || 0.1) * (incoming / rawIncoming)), (st.bossMaxHp || 0) - simBossHp));
+            simBossHp += heal;
+          }
+        }
+      }
+    }
+
+    if (!(simPoison > 0)) return { poisonEndDmg: 0, willPoisonKill: false };
+    const ticks = 1 + (FX().queryMod(bv, '回合末触发') > 0 ? 1 : 0);
+    const keep = FX().queryMod(bv, '毒保留');
+    const tfx = st.heroPassive && st.heroPassive.evoFx;
+    const pFloor = tfx && tfx.poisonFloor;
+    let totalPoisonDmg = 0;
+    let curStacks = simPoison;
+    for (let pt = 0; pt < ticks; pt++) {
+      if (!(curStacks > 0)) break;
+      totalPoisonDmg += calcEndPoison(bv, curStacks);
+      if (keep < 1) curStacks = Math.ceil(curStacks * keep);
+      if (pFloor && curStacks > 0) curStacks = Math.max(curStacks, pFloor);
+    }
+    const squadSurvives = simSquadHp > 0;
+    return {
+      poisonEndDmg: totalPoisonDmg,
+      willPoisonKill: squadSurvives && totalPoisonDmg >= simBossHp
+    };
   }
 
   // ---------------------------------------------------------------------------
@@ -1533,7 +1634,7 @@
 
     // 回合末冰霜：按保留率衰减（冻结只消耗阈值层数，多出来的冰霜留着；解冻在 Boss 下一次行动前）
     if ((state.bossFrost || 0) > 0) {
-      const keep = bossHasTrait(state, 'thaw') ? 0 : FX().queryMod(bv, '冰保留'); // 融冰：回合末冰霜清空
+      const keep = bossHasTrait(state, 'thaw') ? 0.5 : FX().queryMod(bv, '冰保留'); // 融冰：回合末冰霜减半（常规默认保留 80%）
       state.bossFrost = keep > 0 ? Math.floor(state.bossFrost * Math.min(1, keep)) : 0;
     }
 

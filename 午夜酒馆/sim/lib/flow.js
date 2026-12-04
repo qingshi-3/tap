@@ -244,8 +244,8 @@ class SimRun {
     b.discardsLeft -= 1;
     const hpBefore = b.bossHp;
     const discRes = this.E.onDiscard(b, discarded, remainingHand, this.run.roster);
-    // 离场区（镜像 v14Main 换牌）：弃掉的牌一律进离场区；换牌补牌不能触发洗牌
-    b.exhaustPile.push(...discarded);
+    // 离场区（镜像 v14Main 换牌）：弃掉的非诅咒牌进离场区（诅咒直接净化移除）；换牌补牌不能触发洗牌
+    b.exhaustPile.push(...discarded.filter((h) => h && !h.isCurse));
     this.drawToHandSize({ noReshuffle: true });
     if ((b.drawPile || []).length === 0) b.roundClimax = 1; // 洗牌高潮：换牌把抽牌堆换空
     if (b.extraDrawPending > 0) {
@@ -595,13 +595,14 @@ class SimRun {
     if (this.run.stage !== 'outpost') return false;
     const tag = (D.SKIP_TAGS || []).find((t) => t.id === this.run.nextSkipTagId) || D.rollSkipTag();
     this.run.nextSkipTagId = null;
+    const stayedInShop = Boolean(tag && tag.id === 'tag_cash');
     if (tag) {
       if (tag.id === 'tag_cash') this.run.gold += 8;
       else this.run.pendingSkipTags.push(tag.id);
     }
     this.run.stage = 'boss';
     (this.skipLog = this.skipLog || []).push({ wave: this.run.wave, tag: tag && tag.id });
-    return true;
+    return stayedInShop ? 'stay_shop' : true;
   }
 
   // 镜像 v14Main.openPack：用开店时预先抽好的内容。返回 { type, instances | picks }
@@ -823,8 +824,11 @@ class SimRun {
           if (mv) this.applyInscription(mv.ins, mv.t, mv.extra);
         }
       }
-      // 商店里可以选择跳过下一场前哨
-      if (this.run.stage === 'outpost' && ai.wantSkipOutpost && ai.wantSkipOutpost(this)) this.skipOutpost();
+      // 商店里可以选择跳过下一场前哨（若领到现金 +8G 留店，则允许在当前商店继续消费）
+      if (this.run.stage === 'outpost' && ai.wantSkipOutpost && ai.wantSkipOutpost(this)) {
+        const skipRes = this.skipOutpost();
+        if (skipRes === 'stay_shop') ai.doShop(this);
+      }
     }
     return this.summary(result);
   }

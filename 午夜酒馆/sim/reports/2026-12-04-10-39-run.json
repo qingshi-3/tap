@@ -1,0 +1,353 @@
+{
+ "cfg": {
+  "heroId": "hero_07",
+  "ascension": 0,
+  "themes": [
+   "discard",
+   "shield",
+   "poison"
+  ],
+  "ads": false,
+  "forceCards": [],
+  "forceRelics": [],
+  "banCards": [],
+  "noEvo": false,
+  "overrides": null,
+  "aiParams": {}
+ },
+ "summary": {
+  "runs": 2,
+  "errors": 0,
+  "errorSamples": [],
+  "clearRate": 0,
+  "ci": [
+   0,
+   0.6576280471103807
+  ],
+  "avgWavesCleared": 3.5,
+  "revivesUsed": 0,
+  "medianPeakHit": 963,
+  "avgFinalRoster": 11.5,
+  "avgFinalRelics": 1,
+  "perWave": [
+   {
+    "wave": 1,
+    "reachRate": 1,
+    "clearRate": 1,
+    "passRate": 1,
+    "deaths": 0,
+    "avgRounds": 1.5,
+    "avgHpStart": 94,
+    "avgHpLost": 3.5,
+    "berserkRate": 0,
+    "capRate": 0,
+    "ultRate": 0,
+    "avgPeakHit": 414,
+    "avgShieldBlocked": 3.5,
+    "outpostPass": 1,
+    "outpostHpLost": 6
+   },
+   {
+    "wave": 2,
+    "reachRate": 1,
+    "clearRate": 1,
+    "passRate": 1,
+    "deaths": 0,
+    "avgRounds": 2.5,
+    "avgHpStart": 90,
+    "avgHpLost": 7,
+    "berserkRate": 0,
+    "capRate": 0,
+    "ultRate": 0,
+    "avgPeakHit": 303,
+    "avgShieldBlocked": 9.5,
+    "outpostPass": 1,
+    "outpostHpLost": 10
+   },
+   {
+    "wave": 3,
+    "reachRate": 1,
+    "clearRate": 1,
+    "passRate": 1,
+    "deaths": 0,
+    "avgRounds": 4,
+    "avgHpStart": 94,
+    "avgHpLost": 49,
+    "berserkRate": 0.5,
+    "capRate": 0,
+    "ultRate": 1,
+    "avgPeakHit": 330.5,
+    "avgShieldBlocked": 39,
+    "outpostPass": 1,
+    "outpostHpLost": 3
+   },
+   {
+    "wave": 4,
+    "reachRate": 1,
+    "clearRate": 0.5,
+    "passRate": 0.5,
+    "deaths": 1,
+    "avgRounds": 5,
+    "avgHpStart": 43,
+    "avgHpLost": 38.5,
+    "berserkRate": 0.5,
+    "capRate": 0,
+    "ultRate": 0.5,
+    "avgPeakHit": 699.5,
+    "avgShieldBlocked": 41,
+    "outpostPass": 1,
+    "outpostHpLost": 20
+   },
+   {
+    "wave": 5,
+    "reachRate": 0.5,
+    "clearRate": 0,
+    "passRate": 0,
+    "deaths": 1,
+    "avgRounds": 0,
+    "avgHpStart": 0,
+    "avgHpLost": 0,
+    "berserkRate": 0,
+    "capRate": 0,
+    "ultRate": 0,
+    "avgPeakHit": 0,
+    "avgShieldBlocked": 0,
+    "outpostPass": 0,
+    "outpostHpLost": 27
+   },
+   {
+    "wave": 6,
+    "reachRate": 0,
+    "clearRate": 0,
+    "passRate": 0,
+    "deaths": 0,
+    "avgRounds": 0,
+    "avgHpStart": 0,
+    "avgHpLost": 0,
+    "berserkRate": 0,
+    "capRate": 0,
+    "ultRate": 0,
+    "avgPeakHit": 0,
+    "avgShieldBlocked": 0,
+    "outpostPass": 0,
+    "outpostHpLost": 0
+   },
+   {
+    "wave": 7,
+    "reachRate": 0,
+    "clearRate": 0,
+    "passRate": 0,
+    "deaths": 0,
+    "avgRounds": 0,
+    "avgHpStart": 0,
+    "avgHpLost": 0,
+    "berserkRate": 0,
+    "capRate": 0,
+    "ultRate": 0,
+    "avgPeakHit": 0,
+    "avgShieldBlocked": 0,
+    "outpostPass": 0,
+    "outpostHpLost": 0
+   },
+   {
+    "wave": 8,
+    "reachRate": 0,
+    "clearRate": 0,
+    "passRate": 0,
+    "deaths": 0,
+    "avgRounds": 0,
+    "avgHpStart": 0,
+    "avgHpLost": 0,
+    "berserkRate": 0,
+    "capRate": 0,
+    "ultRate": 0,
+    "avgPeakHit": 0,
+    "avgShieldBlocked": 0,
+    "outpostPass": 0,
+    "outpostHpLost": 0
+   }
+  ],
+  "cardStat": {
+   "st_blade": {
+    "owned": 2,
+    "wins": 0,
+    "offered": 0,
+    "picked": 0
+   },
+   "st_guard": {
+    "owned": 2,
+    "wins": 0,
+    "offered": 0,
+    "picked": 0
+   },
+   "st_scout": {
+    "owned": 2,
+    "wins": 0,
+    "offered": 0,
+    "picked": 0
+   },
+   "u_poi_dart": {
+    "owned": 1,
+    "wins": 0,
+    "offered": 0,
+    "picked": 0
+   },
+   "st_app_discard": {
+    "owned": 2,
+    "wins": 0,
+    "offered": 0,
+    "picked": 0
+   },
+   "st_app_shield": {
+    "owned": 2,
+    "wins": 0,
+    "offered": 0,
+    "picked": 0
+   },
+   "st_app_poison": {
+    "owned": 2,
+    "wins": 0,
+    "offered": 0,
+    "picked": 0
+   },
+   "u_core_heart": {
+    "owned": 1,
+    "wins": 0,
+    "offered": 3,
+    "picked": 1
+   },
+   "t_poi_blood": {
+    "owned": 1,
+    "wins": 0,
+    "offered": 1,
+    "picked": 1
+   },
+   "u_poi_burst": {
+    "owned": 1,
+    "wins": 0,
+    "offered": 1,
+    "picked": 1
+   },
+   "t_poi_brew": {
+    "owned": 1,
+    "wins": 0,
+    "offered": 1,
+    "picked": 1
+   },
+   "u_poi_plaguerat": {
+    "owned": 1,
+    "wins": 0,
+    "offered": 2,
+    "picked": 1
+   },
+   "u_core_peddler": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 2,
+    "picked": 0
+   },
+   "u_disc_mirror": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 2,
+    "picked": 0
+   },
+   "u_core_echo": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 1,
+    "picked": 0
+   },
+   "u_hnd_purse": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 2,
+    "picked": 0
+   },
+   "u_shd_aegis": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 1,
+    "picked": 0
+   },
+   "u_disc_recycler": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 1,
+    "picked": 0
+   },
+   "u_dic_luckycat": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 1,
+    "picked": 0
+   },
+   "t_disc_knife": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 2,
+    "picked": 0
+   },
+   "u_core_vanguard": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 2,
+    "picked": 0
+   },
+   "u_core_squire": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 1,
+    "picked": 0
+   },
+   "t_shd_bastion": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 1,
+    "picked": 0
+   },
+   "u_shd_tower": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 1,
+    "picked": 0
+   },
+   "u_core_twinblade": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 1,
+    "picked": 0
+   },
+   "st_drummer": {
+    "owned": 1,
+    "wins": 0,
+    "offered": 0,
+    "picked": 0
+   },
+   "u_core_executioner": {
+    "owned": 1,
+    "wins": 0,
+    "offered": 1,
+    "picked": 1
+   },
+   "u_poi_toxblade": {
+    "owned": 1,
+    "wins": 0,
+    "offered": 2,
+    "picked": 1
+   },
+   "u_poi_miasma": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 1,
+    "picked": 0
+   }
+  },
+  "relicStat": {
+   "r_poi_fuse": {
+    "owned": 2,
+    "wins": 0
+   }
+  }
+ }
+}

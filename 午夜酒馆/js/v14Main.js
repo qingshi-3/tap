@@ -18,10 +18,12 @@
   const KEYWORD_DEFS = [
     { key: '易伤', cls: 'kw-vuln',   note: '本回合 Boss 后续受伤 ×1.4' },
     { key: '剧毒', cls: 'kw-poison', note: '回合末每层扣 10 血（无视护盾，结算后保留 60% 层数）' },
-    { key: '冰霜', cls: 'kw-frost',  note: '每层降敌攻 5%（回合末保留 50%）；满 8 层冻结：Boss 跳过本回合行动（打断蓄力）、受伤 ×1.3，回合末碎冰清零，下次冻结所需层数 +4' },
+    { key: '冰霜', cls: 'kw-frost',  note: '每层降低 Boss 攻击伤害 5%（最多降 45%，回合末保留 80%）；需配合【冻结】卡主动消耗层数触发冰封' },
+    { key: '冻结', cls: 'kw-frost',  note: '由冻结卡在冰霜达标（初始 8 层，每冻 1 次 +4）时主动消耗层数触发：Boss 跳过本回合行动（打断蓄力）、暂停狂暴倒计时，冰封持续到下一手结束' },
     { key: '厄运', cls: 'kw-luck',   note: '抛币/掷骰每输 1 次 +1 层；满 3 层时下一次判定必定正面，然后清零' },
     { key: '退场', cls: 'kw-exhaust', note: '进入离场区，到下一次洗牌回来（触发退场时效果）' },
-    { key: '离场区', cls: 'kw-exhaust', note: '换牌弃掉的牌和退场的牌都进这里；抽牌堆空、补牌洗牌时一起洗回。换牌时不会洗牌' },
+    { key: '离场区', cls: 'kw-exhaust', note: '换牌弃掉的非诅咒牌和退场的牌都进这里；抽牌堆空、补牌洗牌时一起洗回。换牌时不会洗牌' },
+    { key: '诅咒', cls: 'kw-exhaust', note: 'Boss 塞进牌堆的 0 攻占位废牌；用【换牌】弃掉可直接净化移除，不会洗回牌堆' },
     { key: '影子牌', cls: 'kw-shadow', note: '本场战斗临时生成的幻影牌：绝不复制 SSS、不继承魂印与永久成长；被弃照常触发被弃效果，进入离场区后在下次洗牌时消散' },
     { key: '眩晕', cls: 'kw-stun',   note: 'Boss 跳过本回合行动，本回合受伤 ×1.5' }
   ];
@@ -51,6 +53,7 @@
       .replace(/【?冻结】?/g, '<span class="kw-badge kw-frost">冻结</span>')
       .replace(/【?厄运】?/g, '<span class="kw-badge kw-luck">厄运</span>')
       .replace(/【?退场】?/g, '<span class="kw-badge kw-exhaust">退场</span>')
+      .replace(/【?诅咒】?/g, '<span class="kw-badge kw-exhaust">诅咒</span>')
       .replace(/【?影子牌】?/g, '<span class="kw-badge kw-shadow">影子牌</span>')
       .replace(/【?眩晕】?/g, '<span class="kw-badge kw-stun">眩晕</span>');
   }
@@ -3831,7 +3834,7 @@
       while (b.hand.length < lim) {
         if (b.drawPile.length === 0) {
           if (opts.noReshuffle) break;
-          const back = (b.exhaustPile || []).filter((h) => h && !h.isTemporary);
+          const back = (b.exhaustPile || []).filter((h) => h && !h.isTemporary && !h.isCurse);
           if (b.discardPile.length === 0 && back.length === 0) break;
           b.drawPile = shuffle(b.discardPile.concat(back));
           b.discardPile = [];
@@ -4085,7 +4088,7 @@
             b.hand = b.hand.filter((h) => !pickedUids.has(h.uid));
             const keptUids = new Set(b.hand.map((h) => h.uid));
             b.slots = b.slots.map((s) => (s && pickedUids.has(s.uid) ? null : s));
-            b.exhaustPile.push(...moved);
+            b.exhaustPile.push(...moved.filter((h) => h && !h.isCurse));
             this.drawToHandSize({ noReshuffle: true });
             if ((b.drawPile || []).length === 0) b.roundClimax = 1; // 洗牌高潮：换牌把抽牌堆换空
             if (L) L.onDiscard(this.run, b, moved, { pure: true, isAdFilter: true });
@@ -4137,8 +4140,10 @@
           const preDiscSnap = this.snapshotBattleHud();
           const res = E.onDiscard(b, discarded, remainingHand, this.run.roster);
           if (L) L.onDiscard(this.run, b, discarded, { pure: false });
-          // 离场区：换牌弃掉的牌（含被改成退场的）一律进离场区，到下一次洗牌回来
-          b.exhaustPile.push(...discarded);
+          // 离场区：换牌弃掉的非诅咒牌进离场区（诅咒牌直接净化移除，不进离场区也不洗回）
+          const purifiedCurses = discarded.filter((h) => h && h.isCurse).length;
+          b.exhaustPile.push(...discarded.filter((h) => h && !h.isCurse));
+          if (purifiedCurses > 0) this.toast(`✨ 换牌净化了 ${purifiedCurses} 张【诅咒】！`);
           this.drawToHandSize({ noReshuffle: true });
           if ((b.drawPile || []).length === 0) b.roundClimax = 1; // 洗牌高潮：换牌把抽牌堆换空
           if (b.extraDrawPending > 0) {
@@ -5860,18 +5865,19 @@
       const prevHits = this._lastForecastHits || 0;
       if (this._fcRollRaf) { cancelAnimationFrame(this._fcRollRaf); this._fcRollRaf = 0; }
       if (hasAnyActive) {
-        const isLethalFc = Boolean(fc.willDirectKill || fc.willBreak);
+        const isLethalFc = Boolean(fc.willDirectKill || fc.willPoisonKill || fc.willBreak);
+        const poisonWarnBeforeTick = !fc.willDirectKill && !fc.willPoisonKill && fc.poisonEndDmg >= b.bossHp;
         const dmgDelta = fc.directDmg - prevDmg;
         const hitsDelta = fc.hits - prevHits;
         const bumpCls = dmgDelta > 0 ? 'fc-bump-up' : (dmgDelta < 0 ? 'fc-bump-down' : '');
         const hitBumpCls = hitsDelta > 0 ? 'fc-hit-bump' : '';
         fcCore.innerHTML = `
           <div class="v14-fc-metrics ${isLethalFc ? 'is-lethal' : ''}">
-            <span class="v14-fc-pill direct ${isLethalFc ? 'is-lethal' : ''} ${bumpCls}">
+            <span class="v14-fc-pill direct ${fc.willDirectKill || fc.willBreak ? 'is-lethal' : ''} ${bumpCls}">
               <span class="fc-blade-ico">${pxIcon('atk', 'lg')}</span>
               <span class="fc-dmg-num">${prevDmg > 0 && dmgDelta !== 0 ? prevDmg : fc.directDmg}</span>${fc.willDirectKill ? '<span class="fc-kill-tag"> 斩杀!</span>' : ''}
             </span>
-            ${fc.poisonEndDmg > 0 ? `<span class="v14-fc-pill poison">${pxIcon('poison')} ${fc.poisonEndDmg}</span>` : ''}
+            ${fc.poisonEndDmg > 0 ? `<span class="v14-fc-pill poison ${fc.willPoisonKill ? 'is-lethal' : ''}">${pxIcon('poison')} ${fc.poisonEndDmg}${fc.willPoisonKill ? '<span class="fc-kill-tag"> 毒杀!</span>' : (poisonWarnBeforeTick ? '<span class="fc-warn-tag" style="color:#ff8a8a;font-size:11px;margin-left:3px;">(先受击!)</span>' : '')}</span>` : ''}
             ${fc.shieldTotal > 0 ? `<span class="v14-fc-pill shield">${pxIcon('shield')} ${fc.shieldTotal}</span>` : ''}
             <span class="v14-fc-pill hits ${hitBumpCls}"><span class="fc-bolt-ico">${pxIcon('hit')}</span> ${fc.hits}段</span>
             ${fc.willBreak ? `<span class="v14-fc-pill break">可破招</span>` : ''}
@@ -6296,7 +6302,7 @@
 
       const activeN = b.slots.filter(Boolean).length;
       const strikeBtn = $('btn-bt-strike');
-      const isLethal = Boolean(fc.willDirectKill || fc.willBreak);
+      const isLethal = Boolean(fc.willDirectKill || fc.willPoisonKill || fc.willBreak);
       strikeBtn.classList.toggle('ready-glow', activeN > 0 && !isLethal);
       strikeBtn.classList.toggle('lethal-glow', isLethal);
       const strikeRim = isLethal ? '#fff2a8' : '#ffd966';
@@ -6411,7 +6417,7 @@
       const statusNotes = [];
       if (b.bossEnraged) statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#ff667d;border-color:#ff667d88">激怒</span><span>生命低于一半，攻击伤害 ×1.4</span></div>`);
       if (b.bossVuln) statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#ff9ce6;border-color:#ff9ce688">易伤</span><span>本回合受到的直伤 ×1.4</span></div>`);
-      if ((b.bossPoison || 0) > 0) statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#7ef28a;border-color:#7ef28a88">中毒 ${b.bossPoison}</span><span>回合结束受到层数对应毒伤后减半</span></div>`);
+      if ((b.bossPoison || 0) > 0) statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#7ef28a;border-color:#7ef28a88">中毒 ${b.bossPoison}</span><span>回合结束受到层数对应毒伤（无视护盾），结算后保留 60% 层数</span></div>`);
       if ((b.bossFrost || 0) > 0 || b.bossFrozen) {
         const need = E.freezeAt ? E.freezeAt(b) : ((cfg.traits || []).includes('icy') ? 13 : 10);
         statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#9ef2ff;border-color:#9ef2ff88">${b.bossFrozen ? '冻结' : `冰霜 ${b.bossFrost}/${need}`}</span><span>${b.bossFrozen ? '冰封中：本回合跳过行动、不计入狂暴倒计时，冰封持续到下一手结束' : `冰霜达到 ${need} 层后，冻结卡可以消耗冰霜冻结 Boss（冰封时间）`}</span></div>`);
@@ -8856,8 +8862,9 @@
           }
           skipBtn.classList.remove('hidden');
           skipBtn.style.setProperty('--tag-col', (skipTag && skipTag.color) || '#ffd966');
+          const skipTopLbl = (skipTag && skipTag.id === 'tag_cash') ? '跳过前哨 · 领钱备战' : '跳过前哨 · 直战首领';
           skipBtn.innerHTML = `
-            <span class="camp-skip-top">跳过前哨 · 直战首领</span>
+            <span class="camp-skip-top">${skipTopLbl}</span>
             <span class="camp-skip-sub">奖励：${esc(skipTag ? skipTag.short : '立即 +8G')}</span>
           `;
           skipBtn.onclick = () => this.skipOutpost();
@@ -9308,10 +9315,11 @@
       const tag = (D.SKIP_TAGS || []).find((t) => t.id === this.run.nextSkipTagId) || (D.rollSkipTag ? D.rollSkipTag() : null);
       this.run.nextSkipTagId = null;
       this.closeShopInspector();
+      const stayInShop = Boolean(tag && tag.id === 'tag_cash');
       if (tag) {
         if (tag.id === 'tag_cash') {
           this.run.gold += 8;
-          this.toast('跳过前哨战 · 获得【现金】+8G！直面本章首领');
+          this.toast('跳过前哨战 · 立即获得 +8G！可在当前商店消费后再【挑战首领】');
         } else {
           if (!Array.isArray(this.run.pendingSkipTags)) this.run.pendingSkipTags = [];
           this.run.pendingSkipTags.push(tag.id);
@@ -9320,6 +9328,12 @@
         if (L) L.onShopAction(this.run, { type: 'skip_outpost', chapter: this.run.wave, tagId: tag.id });
       }
       this.run.stage = 'boss';
+      if (stayInShop) {
+        if (this.audio && this.audio.playPickup) this.audio.playPickup();
+        this._saveShopState();
+        this.renderShop();
+        return;
+      }
       this.run.savedShop = null;
       this.run.savedPack = null;
       this.meta.saveActiveRun(this.run);

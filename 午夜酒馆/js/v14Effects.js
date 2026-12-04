@@ -529,7 +529,7 @@
       let n = Math.max(1, Math.round(v || 1)); let got = 0;
       while (n-- > 0) {
         let bi = -1;
-        st.exhaustPile.forEach((h, i) => { if (h && !h.isTemporary && (bi < 0 || (h.atk || 0) > (st.exhaustPile[bi].atk || 0))) bi = i; });
+        st.exhaustPile.forEach((h, i) => { if (h && !h.isTemporary && !h.isCurse && (bi < 0 || (h.atk || 0) > (st.exhaustPile[bi].atk || 0))) bi = i; });
         if (bi < 0) break;
         const [c] = st.exhaustPile.splice(bi, 1);
         st.hand.push(c); got += 1;

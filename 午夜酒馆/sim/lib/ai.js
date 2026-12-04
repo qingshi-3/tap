@@ -288,7 +288,7 @@ class HeuristicAI {
       b.discardsLeft -= 1;
       const dr = sim.E.onDiscard(b, discarded, remaining, box.roster);
       b.exhaustPile = b.exhaustPile || [];
-      b.exhaustPile.push(...discarded);
+      b.exhaustPile.push(...discarded.filter((h) => h && !h.isCurse));
       sim.drawToHandSize.call({ battle: b }, { noReshuffle: true }); // 与主流程一致：换牌不触发洗牌
       if ((b.drawPile || []).length === 0) b.roundClimax = 1;
       if (b.bossHp <= 0) { total += b.squadHp; continue; }
