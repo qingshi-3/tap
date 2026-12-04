@@ -2,23 +2,24 @@
 // Achievements (12), Active-Run Resume Snapshot, and TapTap Cloud Save Sync.
 (function () {
   window.MT = window.MT || {};
+  const RNG = () => window.MT.V14_RNG;
 
   const STORAGE_KEY = 'mt_v14_2_meta_v1';
   const LEGACY_KEY = 'mt_v14_1_meta_v1';
 
   const HEROES_META = [
     { id: 'hero_01', code: '01', codename: 'CRIMSON BLADE', group: '主力主将', accent: '#ffd966', accent2: '#ff5c8a', uiAccent: '#b8323f', portrait: './assets/heroes/hero_01.webp?v=252', cutout: './assets/heroes/cutout/hero_01.webp?v=278', slicePos: '50% 20%', artScale: 0.98, artY: -30, avatarPos: '50% 22%', title: '绯红之刃', name: '露西娅', cost: 0,  unitId: 'f1_spellbladeadept', skillType: '被动', skillName: '剑舞连段', desc: '每 3 次出手，露西娅亲自冲上场追斩一刀：伤害 = 剑势（每一段出手把实际伤害的 30% 存进剑里）；同一手里第 2 刀 ×1.5、第 3 刀 ×2，依次递增。', baseFx: { bladeDance: true, bladePct: 0.3, bladeEvery: 3, bladeEscStep: 0.5 } },
-    { id: 'hero_02', code: '02', codename: 'AEGIS MAIDEN',  group: '主力主将', accent: '#6be5ff', accent2: '#3a88ff', uiAccent: '#5fb6d6', portrait: './assets/heroes/hero_02.webp?v=263', cutout: './assets/heroes/cutout/hero_02.webp?v=281', slicePos: '50% 22%', artScale: 0.99, artY: -34, avatarPos: '50% 22%', title: '霜晶壁垒', name: '克莱尔', cost: 12, unitId: 'f1_3rdgeneral',      skillType: '主动', skillName: '盾击', desc: '回合末保留 50% 护盾。【盾击】出手前按下：把全部护盾砸向 Boss，造成护盾量 ×2 的伤害，护盾清空（每场 1 次）。', baseFx: { mods: { '护盾保留': 0.5 }, skill: 'shieldBash', bashMult: 2, bashCharges: 1 } },
+    { id: 'hero_02', code: '02', codename: 'AEGIS MAIDEN',  group: '主力主将', coreTheme: 'shield', accent: '#6be5ff', accent2: '#3a88ff', uiAccent: '#5fb6d6', portrait: './assets/heroes/hero_02.webp?v=263', cutout: './assets/heroes/cutout/hero_02.webp?v=281', slicePos: '50% 22%', artScale: 0.99, artY: -34, avatarPos: '50% 22%', title: '霜晶壁垒', name: '克莱尔', cost: 12, unitId: 'f1_3rdgeneral',      skillType: '主动', skillName: '盾击', desc: '回合末保留 50% 护盾。【盾击】出手前按下：把全部护盾砸向 Boss，造成护盾量 ×2 的伤害，护盾清空（每场 1 次）。', baseFx: { mods: { '护盾保留': 0.5 }, skill: 'shieldBash', bashMult: 2, bashCharges: 1 } },
     { id: 'hero_04', code: '09', codename: 'GILDED QUEEN',  group: '主力主将', accent: '#f5b841', accent2: '#fff2a6', uiAccent: '#b07a3a', portrait: './assets/heroes/hero_04.webp?v=263', cutout: './assets/heroes/cutout/hero_04.webp?v=281', slicePos: '50% 22%', artScale: 0.99, artY: -36, avatarPos: '48% 24%', title: '鎏金女王', name: '维奥拉', cost: 20, unitId: 'f3_allomancer',      skillType: '主动', skillName: '金币雨', desc: '开局自带 8G，每场胜利赏金 +2G。【金币雨】出手前按下：花掉最多 6G，每 1G 对 Boss 造成它最大血量 2% 的伤害（每回合 1 次；不算本回合伤害，不能破招）。', startGold: 8, rewardDelta: 2, baseFx: { skill: 'goldRain', rainMax: 6, rainPct: 0.02 } },
     { id: 'hero_05', code: '04', codename: 'LONE ECLIPSE',  group: '主力主将', accent: '#ff7a52', accent2: '#ffd24c', uiAccent: '#d0782a', portrait: './assets/heroes/hero_05.webp?v=252', cutout: './assets/heroes/cutout/hero_05.webp?v=278', slicePos: '52% 20%', artScale: 0.98, artY: -18, avatarPos: '55% 26%', title: '孤狼日蚀', name: '琳恩',   cost: 28, unitId: 'f5_rancour',         skillType: '被动', skillName: '补位', desc: '每个空出战位，由琳恩本人从场下出手 1 次（攻击 40，每章 +24）。', baseFx: { lynn: true, lynnBase: 40, lynnPerWave: 24 } },
     { id: 'hero_06', code: '10', codename: 'ECHO DANCER',   group: '主力主将', accent: '#ff8c42', accent2: '#ff5286', uiAccent: '#c9577f', portrait: './assets/heroes/hero_06.jpg?v=260',  cutout: './assets/heroes/cutout/hero_06.webp?v=278', slicePos: '50% 20%', artScale: 0.96, artY: -8,  avatarPos: '36% 28%', title: '绯日舞者', name: '尤莉',   cost: 36, unitId: 'f2_grandmasterzendo',skillType: '被动', skillName: '回声', desc: '每回合 3 号位首次出手后，2 号位再出手 1 次。', slot3TriggersSlot2: true },
-    { id: 'hero_07', code: '05', codename: 'VENOM ROSE',    group: '主力主将', accent: '#7ef28a', accent2: '#a855f0', uiAccent: '#7a4fc2', portrait: './assets/heroes/hero_07.jpg?v=262',  cutout: './assets/heroes/cutout/hero_07.webp?v=280', slicePos: '50% 24%', artScale: 0.99, artY: -44, avatarPos: '52% 24%', title: '暗夜蔷薇', name: '薇洛',   cost: 48, unitId: 'f4_blacksolus',      skillType: '主动', skillName: '催化', desc: '开局给 Boss 挂 8 层剧毒。【催化】出手前按下：本回合出手的直接伤害全部改为挂剧毒（每 15 点伤害 1 层），不限次数。', startBossPoison: 8, baseFx: { skill: 'catalyze', catalyzeDiv: 15 } },
-    { id: 'hero_03', code: '03', codename: 'PHANTOM DEAL',  group: '主力主将', accent: '#4ef0c4', accent2: '#38a6e8', uiAccent: '#2f8a64', portrait: './assets/heroes/hero_03.webp?v=263', cutout: './assets/heroes/cutout/hero_03.webp?v=281', slicePos: '50% 22%', artScale: 0.98, artY: -34, avatarPos: '50% 24%', title: '诡影牌师', name: '莱拉',   cost: 60, unitId: 'f2_altgeneral',      skillType: '被动', skillName: '灵手', desc: '每场换牌次数 +2。洗牌高潮（换牌把抽牌堆换空）的回合：全队每次出手 + 本回合离场牌攻击总和的 25%。', extraDiscards: 2, baseFx: { climaxPct: 0.25 } },
+    { id: 'hero_07', code: '05', codename: 'VENOM ROSE',    group: '主力主将', coreTheme: 'poison', accent: '#7ef28a', accent2: '#a855f0', uiAccent: '#7a4fc2', portrait: './assets/heroes/hero_07.jpg?v=262',  cutout: './assets/heroes/cutout/hero_07.webp?v=280', slicePos: '50% 24%', artScale: 0.99, artY: -44, avatarPos: '52% 24%', title: '暗夜蔷薇', name: '薇洛',   cost: 48, unitId: 'f4_blacksolus',      skillType: '主动', skillName: '催化', desc: '开局给 Boss 挂 8 层剧毒。【催化】出手前按下：本回合出手的直接伤害全部转化为剧毒（每 15 点伤害 1 层，不吃负面翻倍），且本回合末暂不结算剧毒，不限次数。', startBossPoison: 8, baseFx: { skill: 'catalyze', catalyzeDiv: 15 } },
+    { id: 'hero_03', code: '03', codename: 'PHANTOM DEAL',  group: '主力主将', coreTheme: 'discard', accent: '#4ef0c4', accent2: '#38a6e8', uiAccent: '#2f8a64', portrait: './assets/heroes/hero_03.webp?v=263', cutout: './assets/heroes/cutout/hero_03.webp?v=281', slicePos: '50% 22%', artScale: 0.98, artY: -34, avatarPos: '50% 24%', title: '诡影牌师', name: '莱拉',   cost: 60, unitId: 'f2_altgeneral',      skillType: '被动', skillName: '灵手', desc: '每场换牌次数 +2。洗牌高潮（换牌把抽牌堆换空）的回合：全队每次出手 + 本回合离场牌攻击总和的 25%。', extraDiscards: 2, baseFx: { climaxPct: 0.25 } },
     { id: 'hero_08', code: '06', codename: 'RUNE WEAVER',   group: '主力主将', accent: '#c97dff', accent2: '#ff7aa8', uiAccent: '#9b7fd4', portrait: './assets/heroes/hero_08.webp?v=285', cutout: './assets/heroes/cutout/hero_08.webp?v=285', slicePos: '50% 24%', artScale: 0.95, artY: -4,  avatarPos: '50% 26%', title: '星纹织者', name: '塞拉',   cost: 72, unitId: 'f3_grandmasternoshrak',skillType: '被动', skillName: '刻位', desc: '兵纹和魂印可以刻在出战位上：谁站这个位置谁享受（自身同类槽空着时生效）。每个出战位可刻 1 条。', baseFx: { slotEngrave: 1 } },
     { id: 'hero_09', code: '07', codename: 'VAULT KEEPER',  group: '主力主将', accent: '#ffe066', accent2: '#6be5ff', uiAccent: '#2f7fb8', portrait: './assets/heroes/hero_09.webp?v=263', cutout: './assets/heroes/cutout/hero_09.webp?v=281', slicePos: '50% 22%', artScale: 0.94, artY: 2,   avatarPos: '50% 24%', title: '星穹司库', name: '艾达',   cost: 85, unitId: 'f1_altgeneral',      skillType: '主动', skillName: '轮值', desc: '秘宝槽 +1（共 6 槽）。【轮值】出手前点按钮选一件秘宝：它本回合效果翻倍（每回合可以换）。', extraRelicSlots: 1, baseFx: { skill: 'rotation', rotationK: 2 } },
     { id: 'hero_10', code: '08', codename: 'ABYSS CROWN',   group: '主力主将', accent: '#ff5286', accent2: '#c97dff', uiAccent: '#8e2f5a', portrait: './assets/heroes/hero_10.webp?v=252', cutout: './assets/heroes/cutout/hero_10.webp?v=278', slicePos: '50% 20%', artScale: 0.99, artY: -30, avatarPos: '52% 24%', title: '深渊王冠', name: '卡米拉', cost: 100, unitId: 'f4_reaperninemoons', skillType: '契约', skillName: '深渊契约', desc: '开局从 3 件 S/SSS 秘宝里选 1 件签约，每件附带一份整局有效的代价；之后每次首领战胜利，可以再签一份或拒绝。第 5 章后选择深渊或赎罪。不走标准进化。', baseFx: { contracts: true } },
-    { id: 'hero_11', code: 'E11', codename: 'SPIDER LILY', group: '绑定主将', boundTheme: 'blood', accent: '#ff5268', accent2: '#ff9671', uiAccent: '#b52b40', portrait: './assets/heroes/exp_11_spider_lily_card.jpg?v=260', cutout: './assets/heroes/exp_11_spider_lily_card.jpg?v=260', slicePos: '50% 18%', artScale: 0.95, artY: -2, avatarPos: '50% 20%', title: '彼岸红伞', name: '红叶', cost: 50, unitId: 'f2_onnabugeisha', skillType: '绑定', skillName: '燃血凝刃', desc: '【绑定燃血】自扣血的效果：扣血量 ×1.5，那次出手的伤害也 ×1.5。', baseFx: { bloodMult: 1.5 } },
-    { id: 'hero_12', code: 'E01', codename: 'SCARLET DICE', group: '绑定主将', boundTheme: 'dice', accent: '#ff5e7e', accent2: '#ffd166', uiAccent: '#b8324c', portrait: './assets/heroes/exp_01_scarlet_dice_card.jpg?v=260', cutout: './assets/heroes/exp_01_scarlet_dice_card.jpg?v=260', slicePos: '50% 20%', artScale: 0.98, artY: -40, avatarPos: '50% 22%', title: '星骰千金', name: '洛蒂', cost: 50, unitId: 'neutral_mercgambitgirl', skillType: '主动', skillName: '星骰', desc: '【绑定奇运】【星骰】每回合 1 次，出手前按下：手牌中运势最低的一张重掷运势；本回合下一次判定为反面时，重掷一次。', baseFx: { skill: 'starDice' } }
+    { id: 'hero_11', code: 'E11', codename: 'SPIDER LILY', group: '绑定主将', coreTheme: 'blood', boundTheme: 'blood', bundledWithTheme: 'blood', accent: '#ff5268', accent2: '#ff9671', uiAccent: '#b52b40', portrait: './assets/heroes/exp_11_spider_lily_card.jpg?v=260', cutout: './assets/heroes/exp_11_spider_lily_card.jpg?v=260', slicePos: '50% 18%', artScale: 0.95, artY: -2, avatarPos: '50% 20%', title: '彼岸红伞', name: '红叶', cost: 0, unitId: 'f2_onnabugeisha', skillType: '绑定', skillName: '燃血凝刃', desc: '【燃血专属·随燃血包解锁】自扣血的效果：扣血量 ×1.5，那次出手的伤害也 ×1.5。', baseFx: { bloodMult: 1.5 } },
+    { id: 'hero_12', code: 'E01', codename: 'SCARLET DICE', group: '绑定主将', coreTheme: 'dice', boundTheme: 'dice', bundledWithTheme: 'dice', accent: '#ff5e7e', accent2: '#ffd166', uiAccent: '#b8324c', portrait: './assets/heroes/exp_01_scarlet_dice_card.jpg?v=260', cutout: './assets/heroes/exp_01_scarlet_dice_card.jpg?v=260', slicePos: '50% 20%', artScale: 0.98, artY: -40, avatarPos: '50% 22%', title: '星骰千金', name: '洛蒂', cost: 0, unitId: 'neutral_mercgambitgirl', skillType: '主动', skillName: '星骰', desc: '【奇运专属·随奇运包解锁】【星骰】每回合 1 次，出手前按下：手牌中运势最低的一张重掷运势；本回合下一次判定为反面时，重掷一次。', baseFx: { skill: 'starDice' } }
   ];
 
   // 26 Preview-only Heroes (6 Backup + 20 Expansion) — strictly isolated from playable roster, runs, and preloader
@@ -75,12 +76,46 @@
     { id: 'discard', name: '主题包 · 换牌', cost: 0,  live: true,  desc: '免费开放 · 弃牌飞刀、弃牌加攻与免费追打' },
     { id: 'shield',  name: '主题包 · 盾反', cost: 0,  live: true,  desc: '免费开放 · 叠盾抗伤、借势蓄力与护盾反击' },
     { id: 'poison',  name: '主题包 · 剧毒', cost: 0,  live: true,  desc: '免费开放 · 叠毒翻倍、吞毒加攻与毒伤产金' },
-    { id: 'frost',   name: '主题包 · 极寒', cost: 18, live: true,  desc: '可解锁 · 叠冰降攻、10 层冻结与碎冰爆发' },
+    { id: 'frost',   name: '主题包 · 极寒', cost: 18, live: true,  desc: '可解锁 · 叠冰降攻、主动冰封与碎冰爆发' },
     { id: 'hand',    name: '主题包 · 留手', cost: 30, live: true,  desc: '可解锁 · 留手增伤、场下追打与满手爆发' },
     { id: 'summon',  name: '主题包 · 献祭', cost: 42, live: true,  desc: '可解锁 · 吞噬继承、空位招剑灵与退场爆发' },
-    { id: 'blood',   name: '主题包 · 燃血', cost: 55, live: true,  desc: '可解锁 · 扣血换伤、残血再动与锁血反杀' },
-    { id: 'dice',    name: '主题包 · 奇运', cost: 70, live: true,  desc: '可解锁 · 抛币掷骰、幸运改命与赏金再动' }
+    { id: 'blood',   name: '主题包 · 燃血', cost: 75, live: true,  grantHeroId: 'hero_11', desc: '同捆解锁 · 含主将【红叶】 · 扣血换伤、残血再动与锁血反杀' },
+    { id: 'dice',    name: '主题包 · 奇运', cost: 90, live: true,  grantHeroId: 'hero_12', desc: '同捆解锁 · 含主将【洛蒂】 · 抛币掷骰、幸运改命与赏金再动' }
   ];
+
+  // 双流派桥接秘宝连携对（抽随机流派槽时权重 ×1.5；同时自动读取 CONTENT.relics 动态扩展）
+  const DEFAULT_BRIDGE_PAIRS = [
+    ['discard', 'summon'], ['hand', 'summon'], ['shield', 'blood'],
+    ['discard', 'hand'], ['discard', 'poison'], ['discard', 'frost'],
+    ['poison', 'frost'], ['shield', 'frost'], ['dice', 'shield'], ['dice', 'hand']
+  ];
+  function hasBridgeRelic(a, b) {
+    if (!a || !b || a === b) return false;
+    const key1 = `${a}+${b}`;
+    const key2 = `${b}+${a}`;
+    const relics = window.MT && window.MT.CONTENT && window.MT.CONTENT.relics;
+    if (Array.isArray(relics) && relics.length) {
+      return relics.some((r) => r && (r.theme === key1 || r.theme === key2));
+    }
+    return DEFAULT_BRIDGE_PAIRS.some((p) => (p[0] === a && p[1] === b) || (p[0] === b && p[1] === a));
+  }
+  function safePickWeighted(pool, weightFn) {
+    if (!pool || !pool.length) return null;
+    const rMod = RNG();
+    if (rMod && rMod.pickWeighted) {
+      const res = rMod.pickWeighted(pool, weightFn, 1);
+      if (res && res.length) return res[0];
+    }
+    let total = 0;
+    const ws = pool.map((x) => { const w = Math.max(0, Number(weightFn(x)) || 0); total += w; return w; });
+    if (!(total > 0)) return pool[0];
+    let r = Math.random() * total;
+    for (let i = 0; i < pool.length; i++) {
+      r -= ws[i];
+      if (r <= 0) return pool[i];
+    }
+    return pool[pool.length - 1];
+  }
 
   const ASCENSIONS = [
     { lv: 0, name: '标准难度', firstClearOrbs: 0,  hpMult: 1.0,  dmgMult: 1.0,  rerollCost: 3, handDelta: 0,  discardDelta: 0,  desc: '标准 8 章（前哨 + 首领）平衡体验。' },
@@ -113,7 +148,7 @@
 
   function defaultSave() {
     return {
-      schemaVersion: 2,
+      schemaVersion: 3,
       revision: 1,
       savedAt: Date.now(),
       playtimeSec: 0,
@@ -122,8 +157,12 @@
       unlockedHeroes: ['hero_01'],
       trialedHeroes: [],
       unlockedThemes: ['discard', 'shield', 'poison'],
-      themeMode: 'pick', // 'pick' | 'random' (+25% shard bonus when >=4 themes unlocked)
-      selectedThemes: ['discard', 'shield', 'poison'],
+      bannedThemeId: null,          // 解锁 >=5 个流派后可屏蔽 1 个不进随机池
+      guaranteedNextThemes: [],     // 新购流派包下一局必进池（打完至少 1 场战斗后消除）
+      pendingThemeOrder: [],        // 当前待出征酒馆流派队列（切英雄/0战秒退不刷新）
+      prepAdRerollCount: 0,         // 当前准备阶段累计看广告换池次数（满 2 次解锁自选 1 包）
+      prepWishTheme: null,          // 满 2 次广告后本局手动指定的 1 个流派
+      dailyFreeThemeRerollUsed: false,
       unlockedAchievements: [],
       maxAscensionUnlocked: 0,
       clearedAscensions: [],
@@ -147,6 +186,7 @@
     constructor() {
       this.data = this.load();
       this.checkDailyReset();
+      this.ensurePendingThemeOrder();
       this.sessionStartTs = Date.now();
     }
 
@@ -176,6 +216,15 @@
       data.unlockedHeroes = Array.isArray(data.unlockedHeroes)
         ? data.unlockedHeroes.filter((id) => playableIds.has(id))
         : ['hero_01'];
+      if (!Array.isArray(data.unlockedThemes)) data.unlockedThemes = ['discard', 'shield', 'poison'];
+      // 同捆一致性：已解锁同捆流派包则确保对应专属主将同步解锁；反之亦然
+      for (const tp of THEME_PACKS_META) {
+        if (!tp.grantHeroId) continue;
+        const hasTp = data.unlockedThemes.includes(tp.id);
+        const hasHero = data.unlockedHeroes.includes(tp.grantHeroId);
+        if (hasTp && !hasHero) data.unlockedHeroes.push(tp.grantHeroId);
+        else if (hasHero && !hasTp) data.unlockedThemes.push(tp.id);
+      }
       if (!data.unlockedHeroes.length) data.unlockedHeroes = ['hero_01'];
       if (!playableIds.has(data.selectedHeroId)) {
         data.selectedHeroId = data.unlockedHeroes[0] || 'hero_01';
@@ -183,6 +232,9 @@
       if (data.activeRun && data.activeRun.hero && !playableIds.has(data.activeRun.hero.id)) {
         data.activeRun = null;
       }
+      if (!Array.isArray(data.guaranteedNextThemes)) data.guaranteedNextThemes = [];
+      if (!Array.isArray(data.pendingThemeOrder)) data.pendingThemeOrder = [];
+      if (data.unlockedThemes.length < 5) data.bannedThemeId = null;
       return data;
     }
 
@@ -230,6 +282,7 @@
         this.data.dailyCheckinBase = 0;
         this.data.dailyCheckinDoubled = false;
         this.data.dailyFirstRunDone = false;
+        this.data.dailyFreeThemeRerollUsed = false;
         this.save(true);
       }
     }
@@ -240,6 +293,21 @@
 
     getGalleryHero(id) {
       return ALL_HEROES_META.find((h) => h.id === id) || HEROES_META[0];
+    }
+
+    getHeroCoreTheme(heroOrId) {
+      const h = typeof heroOrId === 'string' ? this.getHero(heroOrId) : heroOrId;
+      return (h && (h.coreTheme || h.boundTheme)) || null;
+    }
+
+    getHeroUnlockInfo(heroOrId) {
+      const h = typeof heroOrId === 'string' ? this.getGalleryHero(heroOrId) : heroOrId;
+      if (!h || h.previewOnly) return { isBundled: false, cost: 0, bundleTp: null };
+      if (h.bundledWithTheme) {
+        const tp = THEME_PACKS_META.find((t) => t.id === h.bundledWithTheme) || null;
+        return { isBundled: true, cost: tp ? tp.cost : 0, bundleTp: tp };
+      }
+      return { isBundled: false, cost: h.cost || 0, bundleTp: null };
     }
 
     isPreviewHero(id) {
@@ -270,7 +338,14 @@
       if (this.isPreviewHero(id)) return false;
       const h = HEROES_META.find((item) => item.id === id);
       if (!h || this.isHeroUnlocked(id)) return false;
-      if (h.boundTheme && !this.data.unlockedThemes.includes(h.boundTheme)) return false; // 绑定主将：先解锁对应流派
+      if (h.bundledWithTheme) {
+        const ok = this.buyThemePack(h.bundledWithTheme);
+        if (ok) {
+          this.data.selectedHeroId = id;
+          this.save();
+        }
+        return ok;
+      }
       if (this.data.orbs < h.cost) return false;
       this.data.orbs -= h.cost;
       this.data.unlockedHeroes.push(id);
@@ -287,9 +362,16 @@
       this.save();
     }
 
-    // Theme Packs Unlock & Selection (Random 3 vs Pick 3)
+    // ─── 酒馆流派池：常驻 core + 3 个流派槽（核心保底 + 桥接加权抽取 + 4A 重摇/保底自选 + 1 屏蔽位）───
     isThemeUnlocked(id) {
       return this.data.unlockedThemes.includes(id);
+    }
+
+    getLiveUnlockedThemes() {
+      return (this.data.unlockedThemes || []).filter((id) => {
+        const tp = THEME_PACKS_META.find((t) => t.id === id);
+        return Boolean(tp && tp.live);
+      });
     }
 
     buyThemePack(id) {
@@ -298,57 +380,208 @@
       if (this.data.orbs < tp.cost) return false;
       this.data.orbs -= tp.cost;
       this.data.unlockedThemes.push(id);
+      if (tp.grantHeroId && !this.data.unlockedHeroes.includes(tp.grantHeroId)) {
+        this.data.unlockedHeroes.push(tp.grantHeroId);
+        if (this.data.unlockedHeroes.length >= 3) this.unlockAchievement('ach_hero_3');
+      }
+      // 新购流派包：打标「下一局必进池」，并置入待发队列首位
+      const g = Array.isArray(this.data.guaranteedNextThemes) ? this.data.guaranteedNextThemes.filter((x) => x !== id) : [];
+      g.unshift(id);
+      this.data.guaranteedNextThemes = g;
+      const ord = Array.isArray(this.data.pendingThemeOrder) ? this.data.pendingThemeOrder.filter((x) => x !== id) : [];
+      ord.unshift(id);
+      this.data.pendingThemeOrder = ord;
+      if (this.data.bannedThemeId === id) this.data.bannedThemeId = null;
       this.save();
       this.unlockAchievement('ach_pack_unlock');
       return true;
     }
 
-    toggleSelectTheme(id) {
-      if (!this.isThemeUnlocked(id)) return false;
-      this.data.themeMode = 'pick';
-      const sel = this.data.selectedThemes.slice();
-      const idx = sel.indexOf(id);
-      if (idx >= 0) {
-        if (sel.length <= 1) return false;
-        sel.splice(idx, 1);
+    canBanTheme() {
+      return this.getLiveUnlockedThemes().length >= 5;
+    }
+
+    toggleBanTheme(id) {
+      if (!this.canBanTheme() || !this.isThemeUnlocked(id)) return false;
+      if (this.data.bannedThemeId === id) {
+        this.data.bannedThemeId = null;
       } else {
-        if (sel.length >= 3) sel.shift();
-        sel.push(id);
+        this.data.bannedThemeId = id;
+        if (this.data.prepWishTheme === id) this.data.prepWishTheme = null;
+        this.data.guaranteedNextThemes = (this.data.guaranteedNextThemes || []).filter((x) => x !== id);
       }
-      this.data.selectedThemes = sel;
+      this.ensurePendingThemeOrder();
       this.save(true);
       return true;
     }
 
-    setThemeMode(mode) {
-      this.data.themeMode = mode === 'random' ? 'random' : 'pick';
+    _rollWeightedThemeOrder(pool, anchorTheme = null) {
+      const rem = pool.slice();
+      const out = [];
+      while (rem.length > 0) {
+        const anchors = out.length < 3
+          ? (anchorTheme ? [anchorTheme, ...out] : out.slice())
+          : [];
+        const picked = safePickWeighted(rem, (cand) => {
+          if (!anchors.length) return 1;
+          return anchors.some((a) => hasBridgeRelic(a, cand)) ? 1.5 : 1;
+        });
+        const idx = rem.indexOf(picked);
+        out.push(rem.splice(idx >= 0 ? idx : 0, 1)[0]);
+      }
+      return out;
+    }
+
+    ensurePendingThemeOrder(anchorTheme = null) {
+      const unlocked = this.getLiveUnlockedThemes();
+      const cur = Array.isArray(this.data.pendingThemeOrder)
+        ? this.data.pendingThemeOrder.filter((id) => unlocked.includes(id))
+        : [];
+      const missing = unlocked.filter((id) => !cur.includes(id));
+      if (cur.length === 0) {
+        this.data.pendingThemeOrder = this._rollWeightedThemeOrder(unlocked, anchorTheme);
+      } else if (missing.length > 0) {
+        this.data.pendingThemeOrder = [...cur, ...this._rollWeightedThemeOrder(missing, anchorTheme || cur[0])];
+      } else {
+        this.data.pendingThemeOrder = cur;
+      }
+      return this.data.pendingThemeOrder;
+    }
+
+    // 只读预览：切英雄时从同一条 pendingThemeOrder 稳定读取，绝不刷新队列
+    previewRunThemes(heroOrId = null) {
+      this.checkDailyReset();
+      const h = typeof heroOrId === 'string'
+        ? this.getHero(heroOrId)
+        : (heroOrId || this.getHero(this.data.selectedHeroId || 'hero_01'));
+      const coreTheme = (h && !h.previewOnly) ? this.getHeroCoreTheme(h) : null;
+      const unlocked = this.getLiveUnlockedThemes();
+      const order = this.ensurePendingThemeOrder(coreTheme);
+      const ban = this.canBanTheme() ? (this.data.bannedThemeId || null) : null;
+      const wish = ((this.data.prepAdRerollCount || 0) >= 2 && this.data.prepWishTheme && unlocked.includes(this.data.prepWishTheme))
+        ? this.data.prepWishTheme
+        : null;
+      const guaranteed = (this.data.guaranteedNextThemes || []).filter((id) => unlocked.includes(id) && id !== ban);
+
+      const themes = [];
+      const pushUnique = (id) => {
+        if (id && !themes.includes(id) && themes.length < 3) themes.push(id);
+      };
+      // 1. 专属主将核心槽（即使该包暂被屏蔽或处于免费试用未解锁，本局也强制带入）
+      if (coreTheme) pushUnique(coreTheme);
+      // 2. 满 2 次广告解锁的本局自选流派
+      if (wish && wish !== coreTheme) pushUnique(wish);
+      // 3. 刚购买的新流派包（首局必见）
+      for (const gid of guaranteed) pushUnique(gid);
+      // 4. 从待发队列按序补满 3 槽（跳过屏蔽位）
+      for (const tid of order) {
+        if (tid === ban) continue;
+        pushUnique(tid);
+      }
+      // 兜底：极端情况下未满 3 槽则忽略屏蔽位补齐
+      for (const tid of unlocked) pushUnique(tid);
+
+      const activePool = unlocked.filter((id) => id !== ban && id !== coreTheme);
+      const randomSlotsNeeded = 3 - (coreTheme ? 1 : 0);
+      const canReroll = unlocked.length >= 4 && activePool.length > randomSlotsNeeded;
+      return {
+        themes: themes.slice(0, 3),
+        coreTheme,
+        wishTheme: wish,
+        guaranteedThemes: guaranteed,
+        bannedThemeId: ban,
+        canReroll,
+        freeRerollAvailable: canReroll && !this.data.dailyFreeThemeRerollUsed,
+        adRerollCount: this.data.prepAdRerollCount || 0,
+        canPickWish: unlocked.length >= 4 && (this.data.prepAdRerollCount || 0) >= 2
+      };
+    }
+
+    // 方案 4A：换一批流派（每日首免，之后激励广告不限次；保证随机槽变化，绝不原样返回）
+    rerollPrepThemes(heroOrId = null, isAd = false) {
+      const before = this.previewRunThemes(heroOrId);
+      if (!before.canReroll) return before;
+      const core = before.coreTheme;
+      const prevRand = before.themes.filter((t) => t !== core);
+      // 玩家主动点换一批时，释放新包锁定与旧自选，保证真正换新（若已满2次广告仍可随时点自选重锁）
+      this.data.guaranteedNextThemes = [];
+      this.data.prepWishTheme = null;
+      if (isAd) {
+        this.data.prepAdRerollCount = (this.data.prepAdRerollCount || 0) + 1;
+      } else {
+        this.data.dailyFreeThemeRerollUsed = true;
+      }
+      const unlocked = this.getLiveUnlockedThemes();
+      const ban = this.canBanTheme() ? (this.data.bannedThemeId || null) : null;
+      const avail = unlocked.filter((id) => id !== ban && id !== core);
+      const maxDiffPossible = Math.min(prevRand.length, Math.max(1, avail.length - prevRand.length));
+      const targetDiff = Math.min(maxDiffPossible, Math.max(1, Math.ceil(prevRand.length / 2)));
+
+      let bestOrder = null;
+      let bestDiff = -1;
+      for (let attempt = 0; attempt < 24; attempt++) {
+        const candActive = this._rollWeightedThemeOrder(unlocked.filter((id) => id !== ban), core);
+        const candFull = ban && unlocked.includes(ban) ? [...candActive, ban] : candActive;
+        const simRand = candFull.filter((id) => id !== ban && id !== core).slice(0, 3 - (core ? 1 : 0));
+        const diff = simRand.filter((id) => !prevRand.includes(id)).length;
+        if (diff > bestDiff) {
+          bestDiff = diff;
+          bestOrder = candFull;
+        }
+        if (diff >= targetDiff) break;
+      }
+      if (bestOrder) this.data.pendingThemeOrder = bestOrder;
+      this.save(true);
+      return this.previewRunThemes(heroOrId);
+    }
+
+    setPrepWishTheme(themeId) {
+      if ((this.data.prepAdRerollCount || 0) < 2) return false;
+      if (!themeId || this.data.prepWishTheme === themeId) {
+        this.data.prepWishTheme = null;
+        this.save(true);
+        return true;
+      }
+      if (!this.isThemeUnlocked(themeId)) return false;
+      if (this.data.bannedThemeId === themeId) this.data.bannedThemeId = null;
+      this.data.prepWishTheme = themeId;
+      this.save(true);
+      return true;
+    }
+
+    // 真正打完至少 1 场战斗（过第 1 章前哨或结算战败/通关）后刷新下一局待发流派队列
+    refreshPrepPoolAfterRun(anchorHeroId = null) {
+      const h = this.getHero(anchorHeroId || this.data.selectedHeroId || 'hero_01');
+      const core = this.getHeroCoreTheme(h);
+      const unlocked = this.getLiveUnlockedThemes();
+      const ban = this.canBanTheme() ? (this.data.bannedThemeId || null) : null;
+      const active = unlocked.filter((id) => id !== ban);
+      const rolled = this._rollWeightedThemeOrder(active, core);
+      this.data.pendingThemeOrder = ban && unlocked.includes(ban) ? [...rolled, ban] : rolled;
+      this.data.guaranteedNextThemes = [];
+      this.data.prepAdRerollCount = 0;
+      this.data.prepWishTheme = null;
       this.save(true);
     }
 
-    // boundTheme：绑定主将（红叶·燃血、洛蒂·奇运）必带对应流派（docs/设计-英雄重写.md 3 节）
-    resolveRunThemes(boundTheme = null) {
-      const res = this._resolveRunThemesRaw();
-      if (boundTheme && !res.themes.includes(boundTheme)) { // 试用时流派未解锁也带上
-        res.themes = [boundTheme, ...res.themes].slice(0, 3);
+    // 兼容传入 heroId（如 'hero_02'）或旧版直接传 coreTheme（如 'blood'）
+    resolveRunThemes(heroIdOrCoreTheme = null, opts = {}) {
+      let hero = null;
+      let directTheme = null;
+      if (typeof heroIdOrCoreTheme === 'string') {
+        const matchedHero = HEROES_META.find((x) => x.id === heroIdOrCoreTheme);
+        if (matchedHero) hero = matchedHero;
+        else directTheme = heroIdOrCoreTheme;
+      } else if (heroIdOrCoreTheme && typeof heroIdOrCoreTheme === 'object') {
+        hero = heroIdOrCoreTheme;
       }
-      return res;
-    }
-
-    _resolveRunThemesRaw() {
-      const unlocked = this.data.unlockedThemes.filter((id) => {
-        const tp = THEME_PACKS_META.find((t) => t.id === id);
-        return tp && tp.live;
-      });
-      if (this.data.themeMode === 'random' && unlocked.length >= 4) {
-        const shuffled = unlocked.slice().sort(() => Math.random() - 0.5);
-        return { themes: shuffled.slice(0, 3), bonusMult: 1.25 };
+      const prev = this.previewRunThemes(hero || this.data.selectedHeroId || 'hero_01');
+      let themes = prev.themes.slice();
+      if (directTheme && !themes.includes(directTheme)) {
+        themes = [directTheme, ...themes].slice(0, 3);
       }
-      let picked = (this.data.selectedThemes || []).filter((id) => unlocked.includes(id));
-      for (const id of unlocked) {
-        if (picked.length >= 3) break;
-        if (!picked.includes(id)) picked.push(id);
-      }
-      return { themes: picked.slice(0, 3), bonusMult: 1.0 };
+      const bonusMult = opts && opts.randomHeroBonus ? 1.25 : 1.0;
+      return { themes, bonusMult, coreTheme: directTheme || prev.coreTheme || null };
     }
 
     // Orbs & Shards (10 shards -> 1 orb)
@@ -372,7 +605,7 @@
     claimDailyCheckin() {
       this.checkDailyReset();
       if (this.data.dailyCheckedIn) return { base: 0, mergedOrbs: 0 };
-      const base = ECONOMY.CHECKIN_MIN + Math.floor(Math.random() * (ECONOMY.CHECKIN_MAX - ECONOMY.CHECKIN_MIN + 1));
+      const base = RNG().rollInt(ECONOMY.CHECKIN_MIN, ECONOMY.CHECKIN_MAX);
       this.data.dailyCheckedIn = true;
       this.data.dailyCheckinBase = base;
       const res = this.addShards(base);
@@ -504,8 +737,16 @@
       this.save();
     }
 
-    clearActiveRun() {
+    clearActiveRun(opts = {}) {
+      const prev = this.data.activeRun;
+      const fought = Boolean(
+        (opts && opts.completedBattle) ||
+        (prev && !prev.isTutorial && (prev.poolConsumed || prev.lastClearedStage || (prev.chaptersCleared || 0) > 0))
+      );
       this.data.activeRun = null;
+      if (fought && !(prev && prev.poolConsumed)) {
+        this.refreshPrepPoolAfterRun();
+      }
       this.save();
     }
   }
@@ -587,7 +828,7 @@
       quoteW3: '「好牌不是等来的，是亲手洗出来的。」',
       quoteW6: '「每一次换牌，都在为致命一击蓄力。」',
       excludeGen: ['gen_extra_discard'],
-      w3: { id: 'evo_h03_w3', kind: 'exclusive', tier: 2, name: '挑牌', shortTag: '挑牌·Ⅱ', desc: '每次换牌多摸 1 张，然后把新摸到的牌里攻击最低的 1 张放进离场区（烧牌更快，高潮更容易打出来）。', fx: { pickDraw: true } },
+      w3: { id: 'evo_h03_w3', kind: 'exclusive', tier: 2, name: '挑牌', shortTag: '挑牌·Ⅱ', desc: '每次换牌多摸 1 张，然后从新摸到的牌里选 1 张放进离场区（烧牌更快，高潮更容易打出来）。', fx: { pickDraw: true } },
       w6: [
         { id: 'evo_h03_w6', kind: 'exclusive', tier: 3, route: 'A', name: '千术', shortTag: '千术·Ⅲ', desc: '路线 A：换牌次数无限（仍受「抽牌堆换空就不能再换」限制）。', fx: { extraDiscards: 99 } },
         { id: 'evo_h03_w6b', kind: 'exclusive', tier: 3, route: 'B', name: '满堂彩', shortTag: '满堂彩·Ⅲ', desc: '路线 B：洗牌高潮时，本回合离场牌的「被弃时」效果再触发 1 次。', fx: { climaxReplay: true } }
@@ -655,11 +896,13 @@
     if (!D || !D.getActiveRelics) return [];
     const owned = new Set(((run && run.relics) || []).map((r) => r.id || r.tplId));
     const pool = D.getActiveRelics((run && run.activeThemes) || []).filter((r) => (r.tier === 'S' || r.tier === 'SSS') && !owned.has(r.id) && !r.requiresCat);
-    const costs = CONTRACT_COSTS.slice();
+    const shuffledPool = RNG().shuffle(pool);
+    const shuffledCosts = RNG().shuffle(CONTRACT_COSTS);
     const out = [];
-    while (out.length < n && pool.length && costs.length) {
-      const r = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
-      const c = costs.splice(Math.floor(Math.random() * costs.length), 1)[0];
+    const count = Math.min(n, shuffledPool.length, shuffledCosts.length);
+    for (let i = 0; i < count; i++) {
+      const r = shuffledPool[i];
+      const c = shuffledCosts[i];
       out.push({ id: `contract_${r.id}_${c.id}_${Date.now() % 100000}_${out.length}`, kind: 'contract', tier: 2, name: `契约 · ${r.shortName || r.name}`, shortTag: '契约',
         desc: `获得 ${r.tier} 秘宝【${r.shortName || r.name}】：${r.desc || r.short || ''}<br>代价：${c.text}（整局有效）。`, fx: { ...c.fx, grantRelicId: r.id, contractCost: c.id } });
     }
@@ -714,7 +957,7 @@
     const ownedRelics = new Set((run.relics || []).map((r) => r && (r.id || r.tplId)));
     const usable = LAYER2_EVOLUTIONS.filter((g) => !picked.has(g.id) && !ownedRelics.has(LAYER2_RELIC_OF[g.cat])
       && D.countCategory(g.cat, run.roster || [], run.relics || []) >= 2);
-    return usable.length ? usable[Math.floor(Math.random() * usable.length)] : null;
+    return RNG().pickOne(usable);
   }
 
   function pickHeroEvolutionOptions(heroId, stage, pickedIds = [], run = null) {
@@ -741,7 +984,9 @@
     const nGen = Math.max(1, 3 - exclusives.length);
     // Ⅲ 阶：一个通用位换成第 2 层（抽不到用得上的，就退回 Ⅱ 阶通用）
     if (stage !== 2) { const l2 = pickLayer2General(run, picked); if (l2) generals.push(l2); }
-    while (generals.length < nGen && pool.length > 0) generals.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    if (generals.length < nGen && pool.length > 0) {
+      generals.push(...RNG().shuffle(pool).slice(0, nGen - generals.length));
+    }
     return {
       stage,
       quote: stage === 2 ? cfg.quoteW3 : cfg.quoteW6,

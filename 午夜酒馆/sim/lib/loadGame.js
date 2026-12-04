@@ -194,7 +194,7 @@ function loadGame(opts = {}) {
   sandbox.__rng = () => rng();
   vm.createContext(sandbox);
   vm.runInContext('Math.random = function () { return __rng(); };', sandbox);
-  for (const f of ['v14Meta.js', 'v14Effects.js', 'content.gen.js', 'v14Data.js', 'v14Engine.js']) {
+  for (const f of ['v14Rng.js', 'v14Meta.js', 'v14Effects.js', 'content.gen.js', 'v14Data.js', 'v14Engine.js']) {
     vm.runInContext(readJs(f), sandbox, { filename: f });
   }
   const mainSrc = readJs('v14Main.js');
@@ -212,9 +212,10 @@ function loadGame(opts = {}) {
   const D = sandbox.MT.V14_DATA;
   const E = sandbox.MT.V14_ENGINE;
   const META = sandbox.MT.V14_META;
+  const RNG = sandbox.MT.V14_RNG;
   const extracted = factory(D, E);
   const G = {
-    D, E, META,
+    D, E, META, RNG,
     FX: sandbox.MT.V14_FX,
     HEROES: META.HEROES_META,
     shuffle: extracted.shuffle,

@@ -52,7 +52,8 @@ class SimRun {
     const cfg = this.cfg;
     const hero = this.G.META.buildEffectiveHero(this.getHero(cfg.heroId || 'hero_01'), []);
     const baseH = this.getHero(cfg.heroId || 'hero_01');
-    const themes = baseH.boundTheme && !cfg.themes.includes(baseH.boundTheme) ? [baseH.boundTheme, ...cfg.themes].slice(0, 3) : cfg.themes;
+    const coreTh = baseH.coreTheme || baseH.boundTheme || null;
+    const themes = coreTh && !cfg.themes.includes(coreTh) ? [coreTh, ...cfg.themes].slice(0, 3) : cfg.themes;
     const activeRelicPool = D.getActiveRelics(themes);
     const startRelics = [];
     const asc = this.getAscension(cfg.ascension || 0);
@@ -73,6 +74,8 @@ class SimRun {
       relics: startRelics,
       maxRelicSlots: 5 + (hero.extraRelicSlots || 0),
       slotLevels: { slot1: 1, slot2: 1, slot3: 1, hand: 1 },
+      slotMods: { slot1: [], slot2: [], slot3: [], hand: [] },
+      slotRunes: null,
       contracts: [],
       activeContractId: null,
       pendingSkipTags: [],
@@ -180,6 +183,7 @@ class SimRun {
       slot3Locked: false,
       intent: null,
       slotLevels: this.run.slotLevels,
+      slotMods: this.run.slotMods || { slot1: [], slot2: [], slot3: [], hand: [] },
       relics: this.run.relics,
       discardsLeft: Math.max(1, D.BASE_DISCARDS + extraDiscards),
       maxDiscards: Math.max(1, D.BASE_DISCARDS + extraDiscards),
@@ -455,7 +459,8 @@ class SimRun {
       return { type: 'hero', instances };
     }
     if (pack.kind === 'upgrade') {
-      const picks = this.G.shuffle(D.SLOT_UPGRADES).slice(0, Math.min(D.SLOT_UPGRADES.length, pickCount));
+      const upPool = (D.UNIT_UPGRADES && D.UNIT_UPGRADES.length) ? D.UNIT_UPGRADES : D.SLOT_UPGRADES;
+      const picks = this.G.shuffle(upPool).slice(0, Math.min(upPool.length, pickCount));
       return { type: 'upgrade', pickIds: picks.map((u) => u.id) };
     }
     const isBig = pack.size === 'big' || packId === 'pack_inscription_big';
@@ -516,6 +521,11 @@ class SimRun {
     if (offer.kind === 'slot') {
       this.spendGold(cost);
       this.run.slotLevels[offer.slotId] = (this.run.slotLevels[offer.slotId] || 1) + 1;
+      this.run.slotMods = this.run.slotMods || { slot1: [], slot2: [], slot3: [], hand: [] };
+      this.run.slotMods[offer.slotId] = Array.isArray(this.run.slotMods[offer.slotId]) ? this.run.slotMods[offer.slotId] : [];
+      const mod = (offer.modId && this.D.getSlotModById && this.D.getSlotModById(offer.modId))
+        || (this.D.rollSlotMod ? this.D.rollSlotMod(offer.slotId) : null);
+      if (mod) this.run.slotMods[offer.slotId].push(mod.id);
       offer.sold = true;
       return true;
     }
@@ -606,7 +616,10 @@ class SimRun {
     offer.sold = true;
     const rolled = offer.contents || this._rollPackContents(offer.packId, this.hasContract('c_thick_pack') ? 1 : 0);
     if (rolled.type === 'hero') return { type: 'hero', instances: rolled.instances };
-    if (rolled.type === 'upgrade') return { type: 'upgrade', picks: rolled.pickIds.map((id) => D.SLOT_UPGRADES.find((u) => u.id === id)).filter(Boolean) };
+    if (rolled.type === 'upgrade') {
+      const picks = (rolled.pickIds || []).map((id) => (D.getUnitUpgradeById && D.getUnitUpgradeById(id)) || D.SLOT_UPGRADES.find((u) => u.id === id)).filter(Boolean);
+      return { type: 'upgrade', picks };
+    }
     const rawIds = rolled.pickIds || [];
     const validIds = [];
     for (const id of rawIds) {
@@ -621,8 +634,17 @@ class SimRun {
     return { type: 'inscription', picks: validIds.map((id) => (D.getInscription ? D.getInscription(id) : D.INSCRIPTIONS.find((x) => x.id === id))).filter(Boolean) };
   }
 
-  applyUpgradePick(u) {
-    if (u) this.run.slotLevels[u.id] = (this.run.slotLevels[u.id] || 1) + 1;
+  applyUpgradePick(u, targetHero = null) {
+    if (!u) return false;
+    if (this.D.getUnitUpgradeById && this.D.getUnitUpgradeById(u.id)) {
+      let target = targetHero;
+      if (!target || !this.run.roster.includes(target)) {
+        target = this.run.roster.slice().sort((a, b) => (b.atk || 0) - (a.atk || 0))[0];
+      }
+      return target ? this.D.applyUnitUpgradeToHero(target, u.id) : false;
+    }
+    this.run.slotLevels[u.id] = (this.run.slotLevels[u.id] || 1) + 1;
+    return true;
   }
 
   pickPackHero(inst) {
@@ -766,7 +788,14 @@ class SimRun {
         if (++steps > MAX_STEPS) throw new Error('单波步数超限，疑似死循环');
         const act = ai.chooseBattleAction(this);
         if (act.type === 'discard') st = this.discard(act.uids);
-        else st = this.strike(act.slots);
+        else {
+          if (act.skillOpt) {
+            if (act.skillOpt.skillArmed !== undefined) this.battle.skillArmed = Boolean(act.skillOpt.skillArmed);
+            if (act.skillOpt.rotationIdx !== undefined) this.battle.rotationIdx = act.skillOpt.rotationIdx;
+            if (act.skillOpt.echoSlotIdx !== undefined) this.battle.echoSlotIdx = act.skillOpt.echoSlotIdx;
+          }
+          st = this.strike(act.slots);
+        }
       }
       if (st === 'revive') continue; // 复活：同一波重打，保留构筑
       if (st === 'lose') { result = 'lose'; break; }

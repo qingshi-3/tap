@@ -127,7 +127,7 @@ function arrangements(hand, maxSlot, partial = true) {
 }
 
 function cardSig(h) {
-  const s = [h.tplId, h.atk, JSON.stringify(h.fx || {}), h.weaponRune || '', h.soulSeal || '', h.theme || ''].join(',');
+  const s = [h.tplId, h.atk, h.fortune || 0, h.battleChoice || 0, JSON.stringify(h.fx || {}), h.weaponRune || '', h.soulSeal || '', h.theme || ''].join(',');
   return s;
 }
 
@@ -164,8 +164,8 @@ class HeuristicAI {
     const bossTotal = b.bossHp + b.bossShield;
     if (fc.willDirectKill) return { score: b.squadHp + 0.01 * fc.directDmg, fc, kill: true };
     let incoming = b.intent ? (b.intent.dmg || 0) : 0;
-    if (fc.willBreak) incoming = 0;
-    if (incoming > 0 && b.bossFrost > 0) incoming = Math.round(incoming * (b.bossFrozen ? 0.5 : Math.max(0.55, 1 - b.bossFrost * 0.05)));
+    if (fc.willBreak || b.bossFrozen) incoming = 0;
+    if (incoming > 0 && b.bossFrost > 0) incoming = Math.round(incoming * Math.max(0.4, 1 - b.bossFrost * 0.05));
     const hpLoss = Math.max(0, incoming - fc.shieldTotal);
     const hpAfter = b.squadHp - hpLoss;
     if (hpAfter <= 0 && !b.relics.some((r) => sim.G.FX.effectsOf(r).some((e) => e.action === '锁血'))) return { score: -1000 + fc.directDmg / bossTotal, fc };
@@ -174,28 +174,40 @@ class HeuristicAI {
     let left = Math.max(0, bossTotal - dealt);
     let score = hpAfter - this.futureLoss(sim, b, b.round + 1, left, dealt);
     if (b.bossCharging && !fc.willBreak) score -= Math.max(0, b.bossCfg.ultDmg - this.shieldMemo);
+    // 若场上含主动冻结卡且当前冰霜接近或达到阈值，给粗筛小幅加分确保进入 fullScore 实算
+    if (!b.bossFrozen && b.bossFrost >= 4 && slots.some((h) => h && sim.G.FX.effectsOf(h).some((e) => e.action === '冻结'))) {
+      score += 12;
+    }
     return { score, fc };
   }
 
-  // 在副本上完整执行一回合（出手 + Boss 行动 + 回合末）
-  fullScore(sim, slotsIdx) {
+  // 在副本上完整执行一回合（出手 + Boss 行动 + 回合末），支持测试主将主动技能状态
+  fullScore(sim, slotsIdx, skillOpt = null) {
     const b0 = sim.battle;
     const box = deepClone({ b: b0, roster: sim.run.roster });
     const b = box.b;
+    const goldBefore = b.gold || 0;
+    if (skillOpt) {
+      if (skillOpt.skillArmed !== undefined) b.skillArmed = Boolean(skillOpt.skillArmed);
+      if (skillOpt.rotationIdx !== undefined) b.rotationIdx = skillOpt.rotationIdx;
+      if (skillOpt.echoSlotIdx !== undefined) b.echoSlotIdx = skillOpt.echoSlotIdx;
+    }
     const slots = slotsIdx.map((i) => (i < 0 ? null : b.hand[i]));
     const used = new Set(slots.filter(Boolean));
     const rem = b.hand.filter((h) => !used.has(h));
     const bossBefore = b.bossHp + b.bossShield;
     const res = sim.E.executeStrike(b, slots, rem, box.roster);
-    if (b.bossHp <= 0) return { score: b.squadHp + 0.01 * res.directDmg, dmg: res.directDmg, kill: true, shield: b.squadShield };
+    const goldSpent = Math.max(0, goldBefore - (b.gold || 0));
+    const goldPen = (skillOpt && skillOpt.skillArmed && goldSpent > 0) ? goldSpent * 0.9 : 0;
+    if (b.bossHp <= 0) return { score: b.squadHp + 0.01 * res.directDmg - goldPen * 0.3, dmg: res.directDmg, kill: true, shield: b.squadShield };
     const shieldBeforeBoss = b.squadShield;
-    const willUlt = b.bossCharging && !b.bossStunned;
+    const willUlt = b.bossCharging && !b.bossStunned && !b.bossFrozen;
     sim.E.onBossActAndRoundEnd(b, slots, rem, b.intent, box.roster);
-    if (b.bossHp <= 0) return { score: b.squadHp, dmg: bossBefore - b.bossShield, kill: true, shield: shieldBeforeBoss };
+    if (b.bossHp <= 0) return { score: b.squadHp - goldPen * 0.3, dmg: bossBefore - b.bossShield, kill: true, shield: shieldBeforeBoss };
     if (b.squadHp <= 0) return { score: -1000 + res.directDmg / bossBefore, dmg: res.directDmg, shield: shieldBeforeBoss };
     const left = b.bossHp + b.bossShield;
     const dealt = Math.max(0, bossBefore - left);
-    let score = b.squadHp - this.futureLoss(sim, b, b.round + 1, left, dealt);
+    let score = b.squadHp - this.futureLoss(sim, b, b.round + 1, left, dealt) - goldPen;
     if (willUlt) score -= Math.max(0, b.bossCfg.ultDmg - this.shieldMemo);
     return { score, dmg: dealt, shield: shieldBeforeBoss };
   }
@@ -214,15 +226,35 @@ class HeuristicAI {
       const q = this.quickScore(sim, b, slots, rem);
       scored.push({ slots, q });
     }
-    if (!scored.length) return { slots: [null, null, null], score: -1e9, kill: false, dmg: 0 }; // 手里没有能上场的牌
+    if (!scored.length) return { slots: [null, null, null], score: -1e9, kill: false, dmg: 0, skillOpt: null }; // 手里没有能上场的牌
     scored.sort((x, y) => y.q.score - x.q.score);
-    if (!useFull) return { slots: scored[0].slots, score: scored[0].q.score, kill: scored[0].q.kill, dmg: scored[0].q.fc.directDmg };
+    if (!useFull) return { slots: scored[0].slots, score: scored[0].q.score, kill: scored[0].q.kill, dmg: scored[0].q.fc.directDmg, skillOpt: null };
     this._lastQuickBest = scored[0].q.score;
+    const topCands = scored.slice(0, this.p.topK);
+    // 构造需要对比的主将主动技能变体（阶段 8：盾击 / 金币雨 / 催化 / 轮值 / 回声位）
+    const info = sim.E.heroSkillInfo ? sim.E.heroSkillInfo(b) : null;
+    const skillOpts = [null];
+    if (info && info.enabled) {
+      if (info.kind === 'shieldBash' || info.kind === 'goldRain' || info.kind === 'catalyze') {
+        skillOpts.push({ skillArmed: true });
+      } else if (info.kind === 'echoPick') {
+        skillOpts.length = 0;
+        skillOpts.push({ echoSlotIdx: 0 }, { echoSlotIdx: 1 });
+      } else if (info.kind === 'rotation' && (b.relics || []).length > 1) {
+        skillOpts.length = 0;
+        for (let ri = 0; ri < b.relics.length; ri++) skillOpts.push({ rotationIdx: ri });
+      }
+    }
     let best = null;
-    for (const c of scored.slice(0, this.p.topK)) {
+    for (let ci = 0; ci < topCands.length; ci++) {
+      const c = topCands[ci];
       const idx = c.slots.map((h) => (h ? b.hand.indexOf(h) : -1));
-      const f = this.fullScore(sim, idx);
-      if (!best || f.score > best.score) best = { slots: c.slots, ...f };
+      // 完整枚举技能变体只在前 2 个最优阵型上跑，控制模拟耗时
+      const optsHere = ci < 2 ? skillOpts : [skillOpts[0]];
+      for (const sOpt of optsHere) {
+        const f = this.fullScore(sim, idx, sOpt);
+        if (!best || f.score > best.score) best = { slots: c.slots, skillOpt: sOpt, ...f };
+      }
     }
     return best;
   }
@@ -230,7 +262,8 @@ class HeuristicAI {
   cardWorth(h) {
     const sBonus = h.soulSeal === 's_double' || h.soulSeal === 's_solar' || h.soulSeal === 's_phantom' || h.weaponRune === 'w_solar' ? 42 : (h.soulSeal ? 18 : 0);
     const wBonus = h.weaponRune === 'w_glass' || h.weaponRune === 'w_volley' || h.soulSeal === 's_volley' ? 28 : (h.weaponRune ? 16 : 0);
-    return (h.atk || 0) + ((h.ui && h.ui.shield) || 0) * 0.8 + (this.p.tierValue[h.tier] || 1) * 6 + sBonus + wBonus;
+    const fBonus = (h.fortune || 0) >= 5 ? 16 : ((h.fortune || 0) > 0 && h.fortune <= 2 ? -12 : 0);
+    return (h.atk || 0) + ((h.ui && h.ui.shield) || 0) * 0.8 + (this.p.tierValue[h.tier] || 1) * 6 + sBonus + wBonus + fBonus;
   }
 
   // 换牌排序用：祭品（有「自身退场」遗言的卡）当消耗品看，更愿意弃它（配招魂师 = 献祭它）
@@ -254,10 +287,10 @@ class HeuristicAI {
       const remaining = b.hand.slice();
       b.discardsLeft -= 1;
       const dr = sim.E.onDiscard(b, discarded, remaining, box.roster);
-      const exh = new Set((dr && dr.exhaustedUids) || []);
-      b.discardPile.push(...discarded.filter((h) => !exh.has(h.uid)));
-      (b.exhaustPile || (b.exhaustPile = [])).push(...discarded.filter((h) => exh.has(h.uid)));
-      sim.drawToHandSize.call({ battle: b }); // 用游戏原版抽牌逻辑
+      b.exhaustPile = b.exhaustPile || [];
+      b.exhaustPile.push(...discarded);
+      sim.drawToHandSize.call({ battle: b }, { noReshuffle: true }); // 与主流程一致：换牌不触发洗牌
+      if ((b.drawPile || []).length === 0) b.roundClimax = 1;
       if (b.bossHp <= 0) { total += b.squadHp; continue; }
       total += this.bestPlay(sim, b, false).score;
     }
@@ -276,12 +309,19 @@ class HeuristicAI {
       const v = fc.directDmg + fc.poisonEndDmg + fc.shieldTotal * 0.01;
       if (!best || v > best.v) best = { v, slots };
     }
-    return { type: 'strike', slots: best.slots };
+    return { type: 'strike', slots: best.slots, skillOpt: null };
   }
 
   chooseBattleAction(sim) {
     const b = sim.battle;
     if (this.p.level === 'novice') return this.chooseGreedy(sim);
+    // 洛蒂·星骰：每回合免费重掷最低运势 + 下次反面重掷，直接触发
+    if (sim.E.heroSkillInfo && sim.E.heroSkillClick) {
+      const skInfo = sim.E.heroSkillInfo(b);
+      if (skInfo && skInfo.kind === 'starDice' && skInfo.enabled) {
+        sim.E.heroSkillClick(b);
+      }
+    }
     const best = this.bestPlay(sim, b, true);
     const quickNow = this._lastQuickBest;
     // 现在这手已经预计「不掉血打完本波」就不换牌
@@ -309,7 +349,7 @@ class HeuristicAI {
     // 更新经验值：本局「每回合能打多少」「平均能叠多少盾」（用未增幅的数，避免高估常态）
     this.dmgMemo = this.dmgMemo ? this.dmgMemo * 0.6 + best.dmg * 0.4 : best.dmg;
     this.shieldMemo = this.shieldMemo ? this.shieldMemo * 0.7 + (best.shield || 0) * 0.3 : (best.shield || 0);
-    return { type: 'strike', slots: play.slots };
+    return { type: 'strike', slots: play.slots, skillOpt: play.skillOpt || null };
   }
 
   // ===== 商店 =====

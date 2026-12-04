@@ -92,6 +92,32 @@
     pfx_ace_sakura_slash:  { id: 'ace/sakura-slash',  scale: 2.1,  speed: 1.0,  anchor: 'origin' },  // 追斩刀光，原点在斩中点；fx.level 1~3
     pfx_ace_sakura_dash:   { id: 'ace/sakura-dash',   scale: 2.0,  speed: 1.0,  anchor: 'origin' },  // 冲刺樱花风，原点在起点脚下；fx.len 像素
     pfx_ace_sakura_charge: { id: 'ace/sakura-charge', scale: 2.0,  speed: 1.1,  anchor: 'origin' },  // 剑势充能，原点在斩中点；fx.ready
+    // 红叶（彼岸红伞）·燃血凝刃：朱漆描金 × 彼岸曼珠沙华 × 十骨蛇目红伞（0 复用独立模块）
+    pfx_ace_higan_pact:      { id: 'ace/higan-pact',      scale: 2.05, speed: 1.05, anchor: 'origin' },  // 燃血献祭 / ⅢB 血盾红伞罩（fx.shield 0|1），原点在队员脚下
+    pfx_ace_higan_retrigger: { id: 'ace/higan-retrigger', scale: 2.05, speed: 1.05, anchor: 'origin' },  // Ⅱ阶残血再动（双连环踏阵+燕尾疾风翼），原点在队员脚下
+    pfx_ace_higan_slash:     { id: 'ace/higan-slash',     scale: 2.15, speed: 1.0,  anchor: 'origin' },  // 燃血凝刃 ×1.5 / ⅢA 刀尖起舞 ×2（fx.level 1|2），原点在斩中点
+    pfx_ace_higan_parasol:   { id: 'ace/higan-parasol',   scale: 2.15, speed: 1.0,  anchor: 'origin' },  // 彼岸红伞绝境格挡锁 1 血，原点在桥面受击脚下
+    // 其余 10 位可玩主将 100% 独立定制 PixelFX 模块（0 复用基础特效）
+    pfx_ace_aegis_ward:      { id: 'ace/aegis-ward',      scale: 2.05, speed: 1.05, anchor: 'origin' },  // 克莱尔·霜晶固盾（fx.keepAll 0|1），原点在桥面脚下
+    pfx_ace_aegis_bash:      { id: 'ace/aegis-bash',      scale: 2.15, speed: 1.0,  anchor: 'origin' },  // 克莱尔·盾击（fx.mode 0..3），原点在 Boss 脚下
+    pfx_ace_gilded_mint:     { id: 'ace/gilded-mint',     scale: 2.05, speed: 1.05, anchor: 'origin' },  // 维奥拉·皇室铸币/借贷契印（fx.debt 0|1），原点在桥面脚下
+    pfx_ace_gilded_rain:     { id: 'ace/gilded-rain',     scale: 2.15, speed: 1.0,  anchor: 'origin' },  // 维奥拉·金币雨（fx.coins, fx.canBreak, fx.debt），原点在 Boss 脚下
+    pfx_ace_eclipse_pounce:  { id: 'ace/eclipse-pounce',  scale: 2.15, speed: 1.0,  anchor: 'origin' },  // 琳恩·孤狼日蚀扑杀（fx.mode 0..2），原点在 Boss 脚下
+    pfx_ace_eclipse_howl:    { id: 'ace/eclipse-howl',    scale: 2.05, speed: 1.05, anchor: 'origin' },  // 琳恩·头狼群号再动，原点在相邻队友脚下
+    pfx_ace_echo_ribbon:     { id: 'ace/echo-ribbon',     scale: 2.05, speed: 1.05, anchor: 'origin' },  // 尤莉·羽衣回声传响（fx.spanX, fx.trio），原点在回声位脚下
+    pfx_ace_echo_crescendo:  { id: 'ace/echo-crescendo',  scale: 2.10, speed: 1.05, anchor: 'origin' },  // 尤莉·回声共鸣斩（fx.trio 0|1），原点在斩中点
+    pfx_ace_venom_catalyze:  { id: 'ace/venom-catalyze',  scale: 2.10, speed: 1.0,  anchor: 'origin' },  // 薇洛·暗夜催化炼金瓶，原点在 Boss 脚下
+    pfx_ace_venom_bloom:     { id: 'ace/venom-bloom',     scale: 2.15, speed: 1.0,  anchor: 'origin' },  // 薇洛·夜蔷薇毒爆（fx.root, fx.temper），原点在 Boss 脚下
+    pfx_ace_deal_shuffle:    { id: 'ace/deal-shuffle',    scale: 2.10, speed: 1.05, anchor: 'origin' },  // 莱拉·诡影挑牌/洗牌高潮（fx.encore 0|1），原点在桥面中心
+    pfx_ace_deal_strike:     { id: 'ace/deal-strike',     scale: 2.10, speed: 1.05, anchor: 'origin' },  // 莱拉·高潮幻牌飞斩，原点在斩中点
+    pfx_ace_rune_leyline:    { id: 'ace/rune-leyline',    scale: 2.05, speed: 1.05, anchor: 'origin' },  // 塞拉·刻位星纹阵（fx.dual, fx.formation, fx.amp），原点在友军脚下
+    pfx_ace_rune_strike:     { id: 'ace/rune-strike',     scale: 2.10, speed: 1.05, anchor: 'origin' },  // 塞拉·卢恩共振斩（fx.amp 0|1），原点在斩中点
+    pfx_ace_vault_rotate:    { id: 'ace/vault-rotate',    scale: 2.05, speed: 1.05, anchor: 'origin' },  // 艾达·星穹司库轮值（fx.count 2|3, fx.pair 0|1），原点在桥面中心
+    pfx_ace_vault_beam:      { id: 'ace/vault-beam',      scale: 2.10, speed: 1.05, anchor: 'origin' },  // 艾达·秘宝棱镜增幅斩，原点在斩中点
+    pfx_ace_abyss_seal:      { id: 'ace/abyss-seal',      scale: 2.05, speed: 1.05, anchor: 'origin' },  // 卡米拉·深渊契印/赎罪圣冠（fx.atone 0|1），原点在桥面中心
+    pfx_ace_abyss_reap:      { id: 'ace/abyss-reap',      scale: 2.15, speed: 1.05, anchor: 'origin' },  // 卡米拉·深渊王冠噬斩，原点在斩中点
+    pfx_ace_dice_roll:       { id: 'ace/dice-roll',       scale: 2.05, speed: 1.05, anchor: 'origin' },  // 洛蒂·星骰流转/天命加冕（fx.chosen 0|1），原点在友军脚下
+    pfx_ace_dice_jackpot:    { id: 'ace/dice-jackpot',    scale: 2.15, speed: 1.05, anchor: 'origin' },  // 洛蒂·天降鸿运头奖暴击，原点在斩中点
     pfx_implosion:      { id: 'explosions/implosion',    scale: 1.6,  speed: 1.7,  palette: RAMPS.void, yOff: 0 }
   };
 

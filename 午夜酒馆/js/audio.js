@@ -30,6 +30,8 @@
     constructor() {
       this.ctx = null;
       this.muted = false;
+      this.bgmMuted = false;
+      this.bgmVolume = 0.28;
       this.externalMuted = false; // Muted while native rewarded video ad plays
       this._unlocked = false;
 
@@ -38,6 +40,7 @@
       this.compressor = null;
       this.sfxBus = null;
       this.ambientBus = null;
+      this.bgmBus = null;
       this.ambientDuckGain = null;
 
       // Pre-generated noise buffer pool (zero per-hit allocation)
@@ -48,10 +51,13 @@
       this.maxVoices = 30;
       this.lastTagTs = Object.create(null);
 
-      // Ambient loop nodes & organic rain state
+      // Ambient loop nodes & procedural BGM sequencer state
       this.ambienceMode = 'silent';
       this.ambienceSub = 'drizzle';
       this._ambNodes = null;
+      this._bgmTrack = null;
+      this._bgmTimer = null;
+      this._bgmStep = 0;
       this._hearthTimer = null;
       this._rainSwellTimer = null;
       this._rainDropTimer = null;
@@ -87,6 +93,7 @@
         }
         if (this.ambienceMode && this.ambienceMode !== 'silent') {
           this._applyAmbiencePreset(0.45);
+          this._syncBgmState();
         }
       };
       window.addEventListener('pointerdown', unlock, { passive: true });
@@ -95,6 +102,7 @@
       window.addEventListener('keydown', unlock, { passive: true });
 
       const suspendAudio = () => {
+        this._stopBgmLoop();
         if (!this.ctx) return;
         if (this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
         if (this._ambNodes && this._ambNodes.rainEl) this._ambNodes.rainEl.pause();
@@ -108,6 +116,7 @@
         if (this._ambNodes && this._ambNodes.rainEl && this.ambienceMode !== 'silent') {
           this._ambNodes.rainEl.play().catch(() => {});
         }
+        this._syncBgmState();
       };
 
       // Pause cleanly when mobile tab/host backgrounds or locks, and recover from iOS 'interrupted'
@@ -144,8 +153,12 @@
       this.ambientBus = ctx.createGain();
       this.ambientBus.gain.setValueAtTime(1.0, ctx.currentTime);
 
+      this.bgmBus = ctx.createGain();
+      this.bgmBus.gain.setValueAtTime(this.bgmMuted ? 0.0001 : this.bgmVolume, ctx.currentTime);
+
       this.sfxBus.connect(this.compressor);
       this.ambientBus.connect(this.ambientDuckGain);
+      this.bgmBus.connect(this.ambientDuckGain);
       this.ambientDuckGain.connect(this.compressor);
       this.compressor.connect(this.masterGain);
       this.masterGain.connect(ctx.destination);
@@ -222,6 +235,7 @@
 
     setExternalMute(flag) {
       this.externalMuted = Boolean(flag);
+      if (this.externalMuted) this._stopBgmLoop();
       if (!this.ctx) return;
       if (this.externalMuted) {
         if (this.masterGain) this.masterGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
@@ -232,8 +246,21 @@
           if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
             this.ctx.resume().catch(() => {});
           }
+          this._syncBgmState();
         }
       }
+    }
+
+    toggleBgm() {
+      this.bgmMuted = !this.bgmMuted;
+      if (this.ctx && this.bgmBus) {
+        const now = this.ctx.currentTime;
+        this.bgmBus.gain.cancelScheduledValues(now);
+        this.bgmBus.gain.setTargetAtTime(this.bgmMuted ? 0.0001 : this.bgmVolume, now, 0.08);
+      }
+      if (this.bgmMuted) this._stopBgmLoop();
+      else this._syncBgmState();
+      return this.bgmMuted;
     }
 
     toggleMute() {
@@ -244,22 +271,164 @@
         this.masterGain.gain.setTargetAtTime(this.muted ? 0.0001 : 0.92, now, 0.04);
       }
       if (this.muted) {
+        this._stopBgmLoop();
         this._stopHearthCrackle();
         this._stopRainAtmosphere();
         if (this._ambNodes && this._ambNodes.rainEl) this._ambNodes.rainEl.pause();
       } else if (this.ambienceMode && this.ambienceMode !== 'silent') {
         const ctx = this.ensure();
-        if (ctx) this._applyAmbiencePreset(0.35);
+        if (ctx) {
+          this._applyAmbiencePreset(0.35);
+          this._syncBgmState();
+        }
       }
       return this.muted;
     }
 
-    // Switch ambient soundscape smoothly ('title' | 'porch' | 'tavern' | 'battle' | 'ceremony' | 'silent')
+    // Switch ambient & BGM soundscape smoothly ('title' | 'porch' | 'tavern' | 'battle' | 'ceremony' | 'silent')
     setAmbience(mode, sub = null) {
       this.ambienceMode = mode || 'silent';
       if (sub) this.ambienceSub = sub;
+      this._syncBgmState();
       if (this.muted || !this.ctx || !this._ambNodes) return;
       this._applyAmbiencePreset(0.55);
+    }
+
+    // ─── Procedural Looping BGM Sequencer (0 KB extra download, Balatro-inspired camp & battle grooves) ───
+    _bgmTrackForMode(mode) {
+      if (!mode || mode === 'silent') return null;
+      if (mode === 'battle') return 'battle';
+      return 'camp';
+    }
+
+    _syncBgmState() {
+      const target = this._bgmTrackForMode(this.ambienceMode);
+      if (!target || this.muted || this.bgmMuted || this.externalMuted || !this.ctx || !this._unlocked) {
+        this._stopBgmLoop();
+        return;
+      }
+      if (typeof document !== 'undefined' && document.hidden) {
+        this._stopBgmLoop();
+        return;
+      }
+      if (this._bgmTrack === target && this._bgmTimer) return;
+      this._stopBgmLoop();
+      this._bgmTrack = target;
+      this._bgmStep = 0;
+      if (this.bgmBus) {
+        const now = this.ctx.currentTime;
+        this.bgmBus.gain.cancelScheduledValues(now);
+        this.bgmBus.gain.setValueAtTime(0.0001, now);
+        this.bgmBus.gain.setTargetAtTime(this.bgmVolume, now, 0.25);
+      }
+      const stepMs = target === 'battle' ? 129 : 170; // battle ~116 BPM, camp ~88 BPM
+      const tick = () => {
+        if (this.muted || this.bgmMuted || this.externalMuted || !this.ctx || this.ctx.state !== 'running') return;
+        if (typeof document !== 'undefined' && document.hidden) return;
+        if (this._bgmTrack === 'battle') this._playBgmBattleStep(this._bgmStep);
+        else this._playBgmCampStep(this._bgmStep);
+        this._bgmStep = (this._bgmStep + 1) % 64;
+      };
+      tick();
+      this._bgmTimer = setInterval(tick, stepMs);
+    }
+
+    _stopBgmLoop() {
+      if (this._bgmTimer) {
+        clearInterval(this._bgmTimer);
+        this._bgmTimer = null;
+      }
+      this._bgmTrack = null;
+    }
+
+    _bgmNote(freq, dur, type, gainVal, filterFreq = 1200, attack = 0.015) {
+      const ctx = this.ctx;
+      if (!ctx || !this.bgmBus || !freq) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const flt = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      flt.type = 'lowpass';
+      flt.frequency.setValueAtTime(filterFreq, now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(gainVal, now + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(attack + 0.02, dur));
+      osc.connect(flt);
+      flt.connect(g);
+      g.connect(this.bgmBus);
+      osc.start(now);
+      osc.stop(now + dur + 0.04);
+    }
+
+    // Camp / Tavern / Title: warm dark-fantasy Dorian lounge groove (Dm9 -> G13 -> Bbmaj7 -> A7sus4)
+    _playBgmCampStep(step) {
+      const bar = Math.floor(step / 16);
+      const s = step % 16;
+      const bassRoots = [73.42, 98.00, 58.27, 55.00]; // D2, G2, Bb1, A1
+      const chords = [
+        [174.61, 220.00, 261.63, 329.63], // F3 A3 C4 E4 (Dm9)
+        [174.61, 220.00, 246.94, 329.63], // F3 A3 B3 E4 (G13)
+        [146.83, 174.61, 220.00, 293.66], // D3 F3 A3 D4 (Bbmaj7)
+        [146.83, 196.00, 220.00, 277.18]  // D3 G3 A3 C#4 (A7sus4)
+      ];
+      const motif = [
+        587.33, 0, 0, 523.25, 0, 0, 440.00, 0, 392.00, 0, 440.00, 0, 0, 0, 329.63, 0,
+        440.00, 0, 0, 392.00, 0, 0, 329.63, 0, 293.66, 0, 0, 0, 329.63, 0, 0, 0,
+        587.33, 0, 0, 659.25, 0, 0, 587.33, 0, 523.25, 0, 440.00, 0, 0, 0, 0, 0,
+        440.00, 0, 0, 392.00, 0, 0, 329.63, 0, 277.18, 0, 0, 0, 293.66, 0, 0, 0
+      ];
+      // Warm upright-style bass on beats 1 & 3.5
+      if (s === 0) this._bgmNote(bassRoots[bar], 0.85, 'triangle', 0.24, 340, 0.02);
+      else if (s === 10) this._bgmNote(bassRoots[bar] * 1.5, 0.42, 'triangle', 0.14, 320, 0.02);
+      // Soft Rhodes pad chord on beat 1 & gentle echo on beat 3
+      if (s === 0) {
+        const ch = chords[bar];
+        for (let i = 0; i < ch.length; i++) this._bgmNote(ch[i], 1.55, 'sine', 0.062, 950, 0.05);
+      } else if (s === 8) {
+        const ch = chords[bar];
+        this._bgmNote(ch[1], 0.72, 'triangle', 0.045, 780, 0.03);
+        this._bgmNote(ch[3], 0.72, 'sine', 0.04, 880, 0.03);
+      }
+      // Sparse music-box / harp melody
+      const m = motif[step];
+      if (m) this._bgmNote(m, 0.48, 'triangle', 0.058, 1650, 0.01);
+    }
+
+    // Battle: rhythmic tactical pixel-RPG groove (Dm -> Bb -> Gm -> A7)
+    _playBgmBattleStep(step) {
+      const bar = Math.floor(step / 16);
+      const s = step % 16;
+      const bassRoots = [73.42, 58.27, 49.00, 55.00]; // D2, Bb1, G1, A1
+      const arps = [
+        [293.66, 349.23, 440.00, 523.25], // D4 F4 A4 C5
+        [233.08, 293.66, 349.23, 440.00], // Bb3 D4 F4 A4
+        [196.00, 233.08, 293.66, 349.23], // G3 Bb3 D4 F4
+        [220.00, 277.18, 329.63, 392.00]  // A3 C#4 E4 G4
+      ];
+      const lead = [
+        587.33, 0, 0, 0, 659.25, 0, 587.33, 0, 523.25, 0, 0, 0, 440.00, 0, 0, 0,
+        587.33, 0, 0, 0, 523.25, 0, 440.00, 0, 349.23, 0, 0, 0, 0, 0, 0, 0,
+        392.00, 0, 0, 0, 440.00, 0, 466.16, 0, 523.25, 0, 466.16, 0, 440.00, 0, 0, 0,
+        440.00, 0, 0, 0, 554.37, 0, 0, 0, 659.25, 0, 0, 0, 587.33, 0, 0, 0
+      ];
+      // Driving muted synth bass (8th-note pulse)
+      if (s % 4 === 0) this._bgmNote(bassRoots[bar], 0.24, 'sawtooth', 0.13, 320, 0.008);
+      else if (s % 4 === 2) this._bgmNote(bassRoots[bar] * 2, 0.16, 'triangle', 0.10, 420, 0.008);
+      // Crisp lowpass pixel arpeggio on 8th notes
+      if (s % 2 === 0) {
+        const arp = arps[bar];
+        this._bgmNote(arp[(s >> 1) % 4], 0.15, 'triangle', 0.052, 1350, 0.008);
+      }
+      // Soft rhythmic pulse (sub kick on 0/8, light hat on 4/12)
+      if (s === 0 || s === 8) this._bgmNote(58, 0.11, 'sine', 0.16, 160, 0.004);
+      if (s === 4 || s === 12) {
+        this.noise(0.032, 0.022, 4200, 0, { kind: 'white', filterType: 'highpass', bus: 'ambient', bypassThrottle: true });
+      }
+      // Subtle heroic lead accent
+      const l = lead[step];
+      if (l) this._bgmNote(l, 0.34, 'triangle', 0.068, 1900, 0.012);
     }
 
     _getAmbiencePreset() {

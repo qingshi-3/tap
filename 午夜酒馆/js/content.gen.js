@@ -1,7 +1,7 @@
 // 由 tools/content.cjs 从 数据表/*.xlsx 生成，请勿手改（改表后运行 node tools/content.cjs build）
 window.MT = window.MT || {};
 window.MT.CONTENT = {
- "version": 1796305155233,
+ "version": 1796363318203,
  "units": [
   {
    "id": "st_blade",
@@ -447,8 +447,8 @@ window.MT.CONTENT = {
    "atk": 38,
    "cost": 4,
    "tag": "弃牌/养成",
-   "short": "被弃 永久+12 全队+40%",
-   "desc": "被弃时：自身永久 +12 攻，本回合全队 + 本卡攻击的 40%。",
+   "short": "被弃 永久+12 本场全队+25%",
+   "desc": "被弃时：自身永久 +12 攻，本场全队 + 本卡攻击的 25%。",
    "isBridge": false,
    "unitId": "f2_keshraifanblade",
    "vfx": "pfx_cyan_slash",
@@ -465,13 +465,13 @@ window.MT.CONTENT = {
     {
      "trigger": "被弃",
      "cond": "",
-     "action": "本回合加攻",
-     "value": "ceil(atk*0.4)",
+     "action": "本场加攻",
+     "value": "ceil(atk*0.25)",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 换牌流优化：弃牌数值底盘改为本场持续"
   },
   {
    "id": "t_disc_scav",
@@ -513,8 +513,8 @@ window.MT.CONTENT = {
    "atk": 52,
    "cost": 7,
    "tag": "终结",
-   "short": "每弃1张 +30%",
-   "desc": "出手时：本回合每弃掉 1 张牌，本次 +30%。",
+   "short": "本场每弃1张 +20%",
+   "desc": "出手时：本场每弃掉 1 张牌，本次 +20%。",
    "isBridge": false,
    "unitId": "f2_altgeneraltier2",
    "vfx": "pfx_scythe_reap",
@@ -522,14 +522,14 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "自身出手",
-     "cond": "round_discards>0",
+     "cond": "wave_discards>0",
      "action": "增伤",
-     "value": "round_discards*0.3",
+     "value": "wave_discards*0.2",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 换牌流优化：弃牌数值底盘改为本场持续"
   },
   {
    "id": "t_shd_bastion",
@@ -1935,8 +1935,8 @@ window.MT.CONTENT = {
    "atk": 34,
    "cost": 4,
    "tag": "弃牌",
-   "short": "出手+8 被弃全队+16",
-   "desc": "出手时：本回合全队 +8 攻。被弃时：本回合全队 +16 攻。",
+   "short": "出手全队+8 被弃本场+10",
+   "desc": "出手时：本回合全队 +8 攻。被弃时：本场全队 +10 攻。",
    "isBridge": false,
    "unitId": "f2_special",
    "vfx": "pfx_cyan_slash",
@@ -1953,13 +1953,13 @@ window.MT.CONTENT = {
     {
      "trigger": "被弃",
      "cond": "",
-     "action": "本回合加攻",
-     "value": "16",
+     "action": "本场加攻",
+     "value": "10",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 换牌流优化：弃牌数值底盘改为本场持续"
   },
   {
    "id": "u_disc_juggler",
@@ -4067,8 +4067,8 @@ window.MT.CONTENT = {
    "atk": 30,
    "cost": 3,
    "tag": "学徒",
-   "short": "被弃 全队本回合+10%",
-   "desc": "被弃时：本回合全队 +10%（每升 1 级 +3%）。",
+   "short": "被弃 本场全队+7%",
+   "desc": "被弃时：本场全队 +7%（每升 1 级 +2%）。",
    "isBridge": false,
    "unitId": "neutral_mercneedler",
    "vfx": "pfx_sword_slash",
@@ -4077,13 +4077,13 @@ window.MT.CONTENT = {
     {
      "trigger": "被弃",
      "cond": "",
-     "action": "本回合增伤",
-     "value": "0.07+0.03*lv",
+     "action": "本场增伤",
+     "value": "0.05+0.02*lv",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-03 基础卡第二版：一卡一事、相对量（docs/设计-基础卡.md）",
+   "note": "2026-12-04 换牌流优化：弃牌数值底盘改为本场持续",
    "isStarter": true
   },
   {
@@ -5214,8 +5214,8 @@ window.MT.CONTENT = {
    "name": "换牌 A · 裂甲飞牌",
    "cost": 5,
    "cat": "rule",
-   "short": "换牌挂易伤 1号位+25%/张",
-   "desc": "每次换牌：Boss 获得易伤；本回合每弃 1 张，1 号位 +25%。",
+   "short": "换牌挂易伤 1号本场+15%/张",
+   "desc": "每次换牌：Boss 获得易伤；本场每弃 1 张，1 号位 +15%。",
    "status": "",
    "init": {},
    "isBridge": true,
@@ -5231,23 +5231,15 @@ window.MT.CONTENT = {
      "limit": ""
     },
     {
-     "trigger": "换牌动作",
-     "cond": "",
-     "action": "计数",
-     "value": "cards",
-     "param": "回合.破甲",
-     "limit": ""
-    },
-    {
      "trigger": "任意出手",
-     "cond": "striker==1 && !knife && 回合.破甲>0",
+     "cond": "striker==1 && !knife && wave_discards>0",
      "action": "增伤",
-     "value": "回合.破甲*0.25",
+     "value": "wave_discards*0.15",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 换牌流优化：弃牌数值底盘改为本场持续"
   },
   {
    "id": "r_disc_double",
@@ -5287,8 +5279,8 @@ window.MT.CONTENT = {
    "name": "换牌 S · 疾影节拍器",
    "cost": 6,
    "cat": "mult",
-   "short": "每弃1张 全队+25%",
-   "desc": "本回合每弃掉 1 张牌，全队 +25%。",
+   "short": "本场每弃1张 全队+15%",
+   "desc": "本场每弃掉 1 张牌，全队 +15%。",
    "status": "",
    "init": {},
    "isBridge": false,
@@ -5297,14 +5289,14 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "任意出手",
-     "cond": "round_discards>0",
+     "cond": "wave_discards>0",
      "action": "增伤",
-     "value": "round_discards*0.25",
+     "value": "wave_discards*0.15",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 换牌流优化：弃牌数值底盘改为本场持续"
   },
   {
    "id": "r_shd_keep",
@@ -5579,8 +5571,8 @@ window.MT.CONTENT = {
    "name": "剧毒 S · 蚀心毒核",
    "cost": 6,
    "cat": "mult",
-   "short": "每10层毒 +20%",
-   "desc": "Boss 每有 10 层剧毒，全队直伤和毒伤 +20%。",
+   "short": "每10层毒 直伤+20%",
+   "desc": "Boss 每有 10 层剧毒，全队直伤 +20%。",
    "status": "",
    "init": {},
    "requiresSource": "poison",
@@ -5595,17 +5587,9 @@ window.MT.CONTENT = {
      "value": "floor(poison/10)*0.2",
      "param": "",
      "limit": ""
-    },
-    {
-     "trigger": "常驻",
-     "cond": "poison>=10",
-     "action": "修正",
-     "value": "1+floor(poison/10)*0.2",
-     "param": "毒伤倍率",
-     "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-03 拆开同源双吃：仅放大直伤，毒伤交由剧毒专属乘区"
   },
   {
    "id": "r_frz_scale",

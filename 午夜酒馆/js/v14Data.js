@@ -28,6 +28,7 @@
   // 效果由 js/v14Effects.js 解释，这里只做模板整理，不再写任何效果字段。
   const CONTENT = window.MT.CONTENT || { units: [], relics: [] };
   const FXR = window.MT.V14_FX;
+  const RNG = window.MT.V14_RNG;
 
   function finishUnitTpl(u) {
     const t = { ...u };
@@ -68,8 +69,8 @@
     scroll: { id: 'scroll', name: '秘卷', short: '秘卷', color: '#ffd966', bg: '#362812', hint: '即刻生效的牌组秘术，不占队员铭文槽' }
   };
 
-  const INSCRIPTION_TIER_WEIGHTS = { B: 36, A: 40, S: 18, SSS: 6 };
-  const INSCRIPTION_BIG_FIRST_WEIGHTS = { S: 75, SSS: 25 };
+  const INSCRIPTION_TIER_WEIGHTS = (RNG && RNG.PROFILES && RNG.PROFILES.inscriptionNormal) || { B: 36, A: 40, S: 18, SSS: 6 };
+  const INSCRIPTION_BIG_FIRST_WEIGHTS = (RNG && RNG.PROFILES && RNG.PROFILES.inscriptionBigFirst) || { S: 75, SSS: 25 };
 
   const INSCRIPTIONS = [
     // ── 一、兵纹槽（8 种：改变出手数值与附加属性）──
@@ -86,7 +87,7 @@
     { id: 'w_frost',  slot: 'weapon', tier: 'A',   short: '凝霜纹', chip: '凝霜+3冰',  name: '兵纹 A · 凝霜纹',   color: '#9cf4ff', shade: '#2998b8', needsHero: true,
       desc: '刻入兵纹槽：每次出手给敌人叠 +3 层【冰霜】。' },
     { id: 'w_glass',  slot: 'weapon', tier: 'S',   short: '玻璃刃', chip: '玻璃刃×2.5',  name: '兵纹 S · 玻璃刃',   color: '#7be8ff', shade: '#2c92c9', needsHero: true,
-      desc: '刻入兵纹槽：伤害 ×2.5，本回合结束后本场退场。' },
+      desc: '刻入兵纹槽：伤害 ×2.5，本手结束后退场（进离场区，下次洗牌回来）。' },
     { legacy: true, id: 'w_volley', slot: 'weapon', tier: 'S',   short: '援护纹', chip: '留手援护',  name: '兵纹 S · 援护纹',   color: '#ffb84d', shade: '#b85c14', needsHero: true,
       desc: '（旧版，已移到魂印「援护印」）回合末若留在手牌区，自动从场下对敌造成 120% 攻击力的直伤。' },
 
@@ -100,8 +101,8 @@
       desc: '刻入魂印槽：在 1 号位首次出手时，给 2 号位、3 号位本回合临时 +25 攻击。' },
     { legacy: true, id: 's_bounty',   slot: 'soul', tier: 'A',   short: '赏金印', chip: '赏金+1G',   name: '魂印 A · 赏金印',   color: '#ffd966', shade: '#b87a14', needsHero: true,
       desc: '（已移出：按事件产金不符合经济层规则）出手时额外获得 +1G。' },
-    { id: 's_tactic',   slot: 'soul', tier: 'A',   short: '弃策印', chip: '弃置全队+15',  name: '魂印 A · 弃策印',   color: '#6be5ff', shade: '#1f7ba6', needsHero: true,
-      desc: '刻入魂印槽：被换牌弃掉时，本回合全队 +15 攻。' },
+    { id: 's_tactic',   slot: 'soul', tier: 'A',   short: '弃策印', chip: '弃置本场+10',  name: '魂印 A · 弃策印',   color: '#6be5ff', shade: '#1f7ba6', needsHero: true,
+      desc: '刻入魂印槽：被换牌弃掉时，本场全队 +10 攻。' },
     { id: 's_temper',   slot: 'soul', tier: 'A',   short: '蓄锐印', chip: '留手+12攻',  name: '魂印 A · 蓄锐印',   color: '#7ef28a', shade: '#23853b', needsHero: true,
       desc: '刻入魂印槽：回合末若留在手牌区，自身永久 +12 攻击。' },
     { id: 's_frenzy',   slot: 'soul', tier: 'S',   short: '战狂印', chip: '命中+8攻',  name: '魂印 S · 战狂印',   color: '#ff785a', shade: '#ad2b18', needsHero: true,
@@ -246,7 +247,7 @@
   function rollSlotMod(slotId) {
     const isHand = slotId === 'hand';
     const pool = SLOT_MODS.filter((m) => (isHand ? m.scope === 'hand' : m.scope === 'combat' && (!m.slots || m.slots.includes(slotId))));
-    return pool[Math.floor(Math.random() * pool.length)] || SLOT_MODS[0];
+    return RNG.pickOne(pool) || SLOT_MODS[0];
   }
 
   function getSlotModById(modId) {
@@ -387,7 +388,7 @@
   function rollShopPackIds(chapter = 1, guaranteeRecruit = false) {
     const weights = getPackWeightsForChapter(chapter);
     const entries = PACKS.map((p) => ({ id: p.id, w: weights[p.id] || 10 }));
-    const pickOne = (excludeKinds = null) => {
+    const pickOnePack = (excludeKinds = null) => {
       const filtered = excludeKinds
         ? entries.filter((e) => {
           const pk = PACKS.find((p) => p.id === e.id);
@@ -395,13 +396,8 @@
         })
         : entries;
       const pool = filtered.length > 0 ? filtered : entries;
-      const totalW = pool.reduce((s, e) => s + e.w, 0);
-      let r = Math.random() * totalW;
-      for (const e of pool) {
-        r -= e.w;
-        if (r <= 0) return e.id;
-      }
-      return pool[0].id;
+      const hit = RNG.pickWeighted(pool, 'w', 1)[0];
+      return (hit || pool[0]).id;
     };
     const res = [];
     const seenKinds = new Set();
@@ -411,13 +407,13 @@
       if (pk) seenKinds.add(pk.kind);
     };
     if (guaranteeRecruit) {
-      pushId(Math.random() < 0.8 ? 'pack_hero' : 'pack_hero_deluxe');
+      pushId(RNG.chance(0.8) ? 'pack_hero' : 'pack_hero_deluxe');
     } else {
-      pushId(pickOne());
+      pushId(pickOnePack());
     }
     // 2nd pack favors a different kind (e.g. upgrade or inscription), 3rd pack rolls freely with mild variety
-    pushId(pickOne(seenKinds));
-    pushId(Math.random() < 0.65 ? pickOne(seenKinds) : pickOne());
+    pushId(pickOnePack(seenKinds));
+    pushId(RNG.chance(0.65) ? pickOnePack(seenKinds) : pickOnePack());
     return res;
   }
 
@@ -448,7 +444,7 @@
   ];
 
   function rollSkipTag() {
-    return SKIP_TAGS[Math.floor(Math.random() * SKIP_TAGS.length)];
+    return RNG.pickOne(SKIP_TAGS);
   }
 
   // ===========================================================================
@@ -636,12 +632,7 @@
   }
 
   function shuffled(arr, rnd) {
-    const a = arr.slice();
-    for (let i = a.length - 1; i > 0; i--) {
-      const j = Math.floor(rnd() * (i + 1));
-      [a[i], a[j]] = [a[j], a[i]];
-    }
-    return a;
+    return RNG.shuffle(arr, rnd);
   }
 
   function rollAffixes(n, existing, rnd, themes = null) {
@@ -715,7 +706,7 @@
     if (!cands.length) return null;
     const diffArt = curArt ? cands.filter((b) => resolveUnit(b) !== curArt) : [];
     if (diffArt.length) cands = diffArt;
-    const pick = cands[Math.floor(rnd() * cands.length)];
+    const pick = RNG.pickOne(cands, { rnd });
     seq.boss[i] = pick.id;
     const nB = (seq.bossAffix[i] || []).length;
     const bT = filterBaseTraits(pick.traits || [], seq.themes || null, false, rnd);
@@ -950,6 +941,25 @@
     return inst;
   }
 
+  // 影子牌（换牌流开局抽牌堆补给等）：本场临时、基础攻击、不继承铭文/永久成长、离场后下次洗牌消散
+  function makeShadowInstance(src) {
+    normalizeHeroInscriptions(src);
+    const inst = makeHeroInstance(src.tplId || src.id, {
+      bonusAtk: 0,
+      fx: {},
+      weaponRune: null,
+      soulSeal: null,
+      customTheme: src.customTheme || null
+    });
+    if (src.kind === 'starter' && src.baseLv) inst.baseLv = src.baseLv;
+    inst.isTemporary = true;
+    inst.isShadow = true;
+    const baseShort = String(src.shortName || src.name || '').replace(/·影$/, '');
+    inst.shortName = `${baseShort}·影`;
+    inst.name = `${String(src.name || baseShort).replace(/·影$/, '')}·影`;
+    return inst;
+  }
+
   // 单位是否已成长（攻击变高或有永久计数），给界面打「已成长」标
   function heroHasGrown(h) {
     if (!h) return false;
@@ -1121,31 +1131,23 @@
     const picked = [];
     let scrolls = (excludeIds || []).filter((id) => { const x = getInscription(id); return x && x.slot === 'scroll'; }).length;
     const weightOf = (x, weightMap) => (weightMap[x.tier] || 10) * (REMOVAL_SCROLLS.includes(x.id) ? 0.4 : 1);
-    const pickWeighted = (pool, weightMap) => {
-      const avail = pool.filter((x) => !used.has(x.id) && !(x.slot === 'scroll' && scrolls >= 1));
-      if (!avail.length) return null;
-      const total = avail.reduce((t, x) => t + weightOf(x, weightMap), 0);
-      let r = Math.random() * total;
-      for (const item of avail) {
-        r -= weightOf(item, weightMap);
-        if (r <= 0) return item;
-      }
-      return avail[0];
-    };
+    const pickOneIns = (pool, weightMap) => RNG.pickWeighted(
+      pool,
+      (x) => weightOf(x, weightMap),
+      1,
+      { exclude: used, filter: (x) => !(x.slot === 'scroll' && scrolls >= 1) }
+    )[0] || null;
     const take = (item) => { used.add(item.id); picked.push(item.id); if (item.slot === 'scroll') scrolls += 1; };
     if (isBig && count > 0) {
       const highPool = legal.filter((x) => x.tier === 'S' || x.tier === 'SSS');
-      const first = pickWeighted(highPool.length ? highPool : legal, INSCRIPTION_BIG_FIRST_WEIGHTS);
+      const first = pickOneIns(highPool.length ? highPool : legal, INSCRIPTION_BIG_FIRST_WEIGHTS);
       if (first) take(first);
     }
     while (picked.length < count) {
       const slots = Object.keys(INSCRIPTION_SLOT_WEIGHTS).filter((sl) => legal.some((x) => x.slot === sl && !used.has(x.id)) && !(sl === 'scroll' && scrolls >= 1));
       if (!slots.length) break;
-      const tot = slots.reduce((t, sl) => t + INSCRIPTION_SLOT_WEIGHTS[sl], 0);
-      let r = Math.random() * tot;
-      let slot = slots[0];
-      for (const sl of slots) { r -= INSCRIPTION_SLOT_WEIGHTS[sl]; if (r <= 0) { slot = sl; break; } }
-      const next = pickWeighted(legal.filter((x) => x.slot === slot), INSCRIPTION_TIER_WEIGHTS);
+      const slot = RNG.pickWeighted(slots, (sl) => INSCRIPTION_SLOT_WEIGHTS[sl], 1)[0] || slots[0];
+      const next = pickOneIns(legal.filter((x) => x.slot === slot), INSCRIPTION_TIER_WEIGHTS);
       if (!next) break;
       take(next);
     }
@@ -1155,14 +1157,7 @@
   // 招募自带铭文只带兵纹（魂印决定「这张卡加入哪个玩法」，由玩家自己选；docs/设计-铭文重写.md 8.3）
   function rollRandomEquipInscription(allowFragile = false) {
     const pool = INSCRIPTIONS.filter((x) => x.slot === 'weapon' && !x.legacy && (allowFragile || x.id !== 'w_glass'));
-    const weights = { B: 40, A: 42, S: 15, SSS: 3 };
-    const total = pool.reduce((s, x) => s + (weights[x.tier] || 10), 0);
-    let r = Math.random() * total;
-    for (const item of pool) {
-      r -= (weights[item.tier] || 10);
-      if (r <= 0) return item;
-    }
-    return pool[0];
+    return RNG.pickByTier(pool, 'equipWeaponRune', 1, { defaultWeight: 10 })[0] || pool[0];
   }
 
   function grantRandomInscriptions(roster, count = 1) {
@@ -1368,22 +1363,7 @@
   }
 
   function weightedPick(pool, count, excludeIds = new Set()) {
-    const avail = pool.filter((item) => !excludeIds.has(item.id));
-    const picked = [];
-    const used = new Set();
-    while (picked.length < count && used.size < avail.length) {
-      const rem = avail.filter((x) => !used.has(x.id));
-      const totalW = rem.reduce((s, x) => s + ((TIERS[x.tier] && TIERS[x.tier].weight) || 20), 0);
-      let r = Math.random() * totalW;
-      let chosen = rem[0];
-      for (const item of rem) {
-        r -= ((TIERS[item.tier] && TIERS[item.tier].weight) || 20);
-        if (r <= 0) { chosen = item; break; }
-      }
-      used.add(chosen.id);
-      picked.push(chosen);
-    }
-    return picked;
+    return RNG.pickWeighted(pool, (x) => (TIERS[x.tier] && TIERS[x.tier].weight) || 20, count, { exclude: excludeIds });
   }
 
   function getActiveShopHeroes(activeThemes = ['discard', 'shield', 'poison']) {
@@ -1499,6 +1479,7 @@
     equipInscriptionOnHero,
     getHeroInscriptions,
     makePhantomInstance,
+    makeShadowInstance,
     getPromoteCandidates,
     canPromoteHero,
     getFusePartner,

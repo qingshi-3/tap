@@ -11,6 +11,7 @@
 // 引擎（v14Engine.js）只负责流程骨架与广播，不认识任何具体单位或秘宝 id。
 (function () {
   window.MT = window.MT || {};
+  const RNG = () => window.MT.V14_RNG;
 
   // ---------------------------------------------------------------------------
   // 1. 表达式：数字、变量、+ - * / % ^、比较、&& || !、三元 ?:、函数
@@ -450,7 +451,7 @@
         for (const h of hand) if (h && !h.isCurse && !(owner.kind === 'unit' && h.uid === owner.ref.uid) && (!best || (h.atk || 0) > (best.atk || 0))) best = h;
         return best ? [best] : [];
       }
-      case '随机手牌': return hand.length ? [hand[Math.floor(Math.random() * hand.length)]] : [];
+      case '随机手牌': { const pick = RNG().pickOne(hand); return pick ? [pick] : []; }
       case '全队': return (bv.roster && bv.roster.length) ? bv.roster.slice() : slots.filter(Boolean).concat(hand);
       default: return [];
     }
@@ -569,6 +570,15 @@
       const cost = Math.min(Math.max(0, st.squadHp - 1), want);
       if (cost > 0) { st.squadHp -= cost; bv.api.hpLoss(cost); }
       if (cost > 0 && hfx.bloodShield) bv.api.addShield(cost, '血盾'); // 红叶 Ⅲ·血盾
+      if (cost > 0 && hfx.bloodMult > 1) {
+        pushEv(bv, {
+          type: 'higan_pact',
+          heroUid: o && o.kind === 'unit' && o.ref ? o.ref.uid : null,
+          slotIdx: o && typeof o.slotIdx === 'number' ? o.slotIdx : -1,
+          cost,
+          shield: Boolean(hfx.bloodShield)
+        });
+      }
       return cost;
     } },
     '生成': { desc: '在手牌里生成 数值 张临时卡（参数 = 衍生卡模板 ID）。临时卡本场有效，离场即消失', run(bv, o, v, p) {
@@ -586,7 +596,7 @@
       for (const h of st.hand) if (h && !h.isTemporary && h !== o.ref && (!best || (h.atk || 0) > (best.atk || 0))) best = h;
       if (!best) return 0;
       const c = D.makeHeroInstance(best.tplId || best.id, { weaponRune: best.weaponRune || null });
-      c.atk = best.atk; c.isTemporary = true; c.shortName = (best.shortName || best.name) + '·影';
+      c.atk = best.atk; c.isTemporary = true; c.isShadow = true; c.shortName = (best.shortName || best.name) + '·影';
       st.hand.push(c);
       pushEv(bv, { type: 'toast', text: `${ownerName(o)}：复制【${best.shortName || best.name}】的影子` });
       return 1;
@@ -597,7 +607,7 @@
       let low = null;
       for (const h of hand) if (h && h.fortune > 0 && (!low || h.fortune < low.fortune)) low = h;
       if (!low) return 0;
-      low.fortune = 1 + Math.floor(Math.random() * 6);
+      low.fortune = RNG().rollInt(1, 6);
       pushEv(bv, { type: 'fortune', heroUid: low.uid, value: low.fortune });
       return low.fortune;
     } },
@@ -706,7 +716,7 @@
       bv.api.summon(o, v); return 1;
     } },
     '抛币': { desc: '奇运判定（正面概率 0.5 + 修正 幸运概率；厄运满了必中）。之后的行用 win 判断。模拟预估时除必中外按反面算', run(bv, o, v, p, ev, chain) {
-      const win = bv.api.rollWin ? bv.api.rollWin(gambleRate(bv)) : (!bv.isDryRun && Math.random() < gambleRate(bv));
+      const win = bv.api.rollWin ? bv.api.rollWin(gambleRate(bv)) : RNG().chance(gambleRate(bv), { dryRun: bv.isDryRun });
       chain.win = win ? 1 : 0; bv.api.gamble(win);
       if (bv.isDryRun && bv.forecastFlags) bv.forecastFlags.gamble = true;
       return chain.win;
@@ -714,7 +724,7 @@
     '连抛': { desc: '连续抛币直到反面，最多 数值 次，返回正面次数（last）', run(bv, o, v, p, ev, chain) {
       let wins = 0; const max = Math.max(1, Math.round(v || 3));
       for (let i = 0; i < max; i++) {
-        const win = bv.api.rollWin ? bv.api.rollWin(gambleRate(bv)) : (!bv.isDryRun && Math.random() < gambleRate(bv));
+        const win = bv.api.rollWin ? bv.api.rollWin(gambleRate(bv)) : RNG().chance(gambleRate(bv), { dryRun: bv.isDryRun });
         bv.api.gamble(win); if (!win) break; wins++;
       }
       chain.win = wins > 0 ? 1 : 0;
@@ -722,8 +732,8 @@
       return wins;
     } },
     '掷骰': { desc: '掷 1~6 点（幸运概率修正 ≥0.25 时掷两次取高），5~6 点算幸运正面。之后的行用 roll 判断', run(bv, o, v, p, ev, chain) {
-      let roll = bv.isDryRun ? 1 : 1 + Math.floor(Math.random() * 6);
-      if (!bv.isDryRun && (queryMod(bv, '幸运概率') >= 0.25 || queryMod(bv, '概率翻倍') > 0)) roll = Math.max(roll, 1 + Math.floor(Math.random() * 6));
+      const adv = queryMod(bv, '幸运概率') >= 0.25 || queryMod(bv, '概率翻倍') > 0;
+      let roll = bv.isDryRun ? 1 : RNG().rollInt(1, 6, { advantage: adv });
       // 厄运满了：必定 6 点（预估也算）
       const pityAt = bv.api.badLuckThreshold ? bv.api.badLuckThreshold() : 99;
       if ((bv.state.waveBadLuck || 0) >= pityAt) { bv.state.waveBadLuck = 0; roll = 6; pushEv(bv, { type: 'pity', dice: true }); }
@@ -738,8 +748,7 @@
       let f;
       if (keep) f = Math.min(6, o.ref.fortune + 1);
       else {
-        f = 1 + Math.floor(Math.random() * 6);
-        if (queryMod(bv, '幸运概率') >= 0.25) f = Math.max(f, 1 + Math.floor(Math.random() * 6));
+        f = RNG().rollInt(1, 6, { advantage: queryMod(bv, '幸运概率') >= 0.25 });
         const cloudy = bv.state.bossCfg && bv.state.bossCfg.traits && bv.state.bossCfg.traits.includes('cloudy') ? -1 : 0; // 阴天
         const fb = Math.round(queryMod(bv, '运势加成')) + cloudy; if (fb) f = Math.max(1, Math.min(6, f + fb));
       }

@@ -25,7 +25,7 @@ function loadRuntime() {
   const sandbox = { window: {}, console };
   sandbox.window.MT = { CONTENT: { units: [], relics: [] } };
   vm.createContext(sandbox);
-  for (const f of ['v14Effects.js', 'v14Data.js']) {
+  for (const f of ['v14Rng.js', 'v14Effects.js', 'v14Data.js']) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', f), 'utf8'), sandbox, { filename: f });
   }
   return { FX: sandbox.window.MT.V14_FX, D: sandbox.window.MT.V14_DATA };

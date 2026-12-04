@@ -1198,3 +1198,25 @@ html.shogun-ui #payout-modal .v16-po-cta.lose {
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* ═══ Shogun 像素主题：影子牌硬边灵体特效（正交像素描边 + 青紫幽光 + 扫描雾纹） ═══ */
+html.shogun-ui #battle-view .v14-card.is-shadow-card {
+  border: 2px dashed #6be4ff !important;
+  border-bottom: 4px solid #2b4c7a !important;
+  outline: 2px solid #091322 !important;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(88, 216, 255, 0.26) 0%, rgba(124, 84, 206, 0.16) 52%, rgba(9, 13, 28, 0.94) 100%) !important;
+  box-shadow:
+    inset 0 0 12px rgba(96, 224, 255, 0.34),
+    0 0 14px rgba(102, 212, 255, 0.45),
+    0 5px 0 rgba(5, 8, 18, 0.92) !important;
+}
+html.shogun-ui #battle-view .v14-card.is-shadow-card .v14-card-perk {
+  background: rgba(8, 18, 34, 0.92) !important;
+  border-color: #4db8e6 !important;
+  color: #d8f8ff !important;
+}
+html.shogun-ui #battle-view .v14-card.is-shadow-card .v14-shadow-tag {
+  border-radius: 0 !important;
+  outline: 1px solid #070a14;
+}

@@ -117,42 +117,42 @@
       });
       return [
         { // 0
-          text: '欢迎来到王牌小队！<br>每回合最多派 <b>3 名队员</b>上桥出手，一起打倒 Boss。',
+          text: '欢迎来到王牌小队！<br>每回合最多派 <b>3 名队员</b>上桥出手，从左到右配合打倒 Boss。',
           button: '开始',
           ready: () => T._battleIdle(1)
         },
         dragStep('st_blade', 0, '按住<b>【追风剑客】</b>，拖到桥上的 <b>1 号位</b>。'),
-        dragStep('st_blade', 1, '再拖一个<b>【追风剑客】</b>到 <b>2 号位</b>。'),
-        dragStep('st_guard', 2, '把<b>【镜湖盾卫】</b>放到 <b>3 号位</b>。<br>镜湖盾卫出手时给小队加 <b>护盾</b>。'),
+        dragStep('st_blade', 1, '再拖一个<b>【追风剑客】</b>到 <b>2 号位</b>。<br>它自带<b>跟斩</b>，伤害至少等于上一段的 50%。'),
+        dragStep('st_guard', 2, '把<b>【镜湖盾卫】</b>放到 <b>3 号位</b>。<br>它出手时会按 <b>Boss 本回合意图伤害</b> 给小队加护盾。'),
         {
-          text: '队员会从 1 号位开始，<b>从左到右</b>依次出手。<br>看 Boss 头上：它这回合要<b>重击 22</b>，盾卫的护盾正好挡住。',
-          target: () => [BOSS_RECT],
+          text: '队员会从 1 号位开始<b>从左到右</b>依次出手。<br>看左上角<b>露西娅的剑势槽</b>：我方每累计 <b>3 段出手</b>，她就会冲出<b>追斩</b>一刀！',
+          target: () => [$('bt-blade-gauge'), BOSS_RECT],
           button: '明白'
         },
         {
-          text: '点<b>【出击】</b>！',
+          text: '派满 3 人正好凑齐 3 段！点<b>【出击】</b>看露西娅追斩！',
           target: () => [$('btn-bt-strike')],
           finger: () => ({ tap: $('btn-bt-strike') }),
           allowButtons: ['btn-bt-strike'],
           done: () => T._battleIdle(2)
         },
         {
-          text: 'Boss 在<b>蓄力</b>！<br>这回合打出 <b>破招线以上</b>的伤害就能打断它，否则下回合它会放<b>大招</b>。',
+          text: '刚才露西娅触发了<b>剑舞追斩</b>！<br>现在 Boss 在<b>蓄力</b>，打出<b>破招线以上</b>的伤害就能打断它，否则下回合它会放<b>大招</b>。',
           target: () => [BOSS_RECT],
           button: '怎么打？'
         },
-        dragStep('st_scout', 0, '先把<b>【破甲斥候】</b>放 <b>1 号位</b>：<br>它命中后让 Boss <b>易伤</b>，后面的队员打得更痛。'),
-        dragStep('st_blade', 1, '<b>【追风剑客】</b>放 <b>2 号位</b>。'),
-        dragStep('st_drummer', 2, '<b>【催阵鼓手】</b>放 <b>3 号位</b>：<br>它出手后，让<b>左边的追风剑客再出手一次</b>！'),
+        dragStep('st_scout', 0, '先把<b>【破甲斥候】</b>放 <b>1 号位</b>：<br>它命中后让 Boss <b>易伤（×1.4）</b>，后面的队员打得更痛。'),
+        dragStep('st_blade', 1, '<b>【追风剑客】</b>放 <b>2 号位</b>，吃易伤的同时为后手攒剑势。'),
+        dragStep('st_drummer', 2, '<b>【催阵鼓手】</b>放 <b>3 号位</b>：<br>它行动后让<b>左边的追风剑客再出手一次</b>，1 回合打出 <b>4 段</b>，直接再次触发露西娅追斩！'),
         {
-          text: '底部会预告这一手的伤害。<b>出手顺序</b>决定了组合能不能打出来。<br>点<b>【出击】</b>破招！',
+          text: '底部会实时预告本手伤害与段数。<b>站位与出手顺序</b>决定了连携和追斩次数。<br>点<b>【出击】</b>破招！',
           target: () => [document.querySelector('#fc-core-content .v14-fc-metrics') || $('bt-forecast-bar'), $('btn-bt-strike')],
           finger: () => ({ tap: $('btn-bt-strike') }),
           allowButtons: ['btn-bt-strike'],
           done: () => T._battleIdle(3) || T._visible('payout-modal')
         },
         {
-          text: '每波有 <b>2 次换牌</b>机会。<br>手牌不顺手时，点选不想要的牌（选中会抬起），再点<b>【换牌】</b>。',
+          text: '每场有 <b>2 次换牌</b>机会。<br>手牌不顺手时，点选不想要的牌再点<b>【换牌】</b>（换掉的牌会进<b>离场区</b>，下次洗牌时回来）。',
           button: '试试',
           skipIf: () => T._visible('payout-modal')
         },
@@ -185,7 +185,7 @@
           skipIf: () => T._visible('payout-modal')
         },
         {
-          text: '赢了！打赢一波有<b>赏金</b>，没花完的金币每 <b>5G 生 1G 利息</b>，小队还会回一点血。',
+          text: '赢了！击败首领有<b>赏金</b>，没花完的金币每 <b>5G 生 1G 利息</b>，所有<b>基础卡还会自动升 1 级</b>并回复小队血量。',
           target: () => [$('po-card')],
           button: '好的',
           ready: () => T._visible('payout-modal') && !$('po-next-btn').disabled,
@@ -200,7 +200,7 @@
           skipIf: () => T.run && T.run.phase === 'shop' && T._visible('market-main-stage')
         },
         {
-          text: '这里是<b>备战营地</b>。<br>每打完一波都会回到这里，用金币强化小队，再迎战下一个 Boss。',
+          text: '这里是<b>备战营地</b>。<br>正式对局共 8 章（前哨战 → 首领战），每场战后都能回这里用金币强化小队。',
           button: '好的',
           ready: () => T._visible('market-main-stage')
         },
@@ -210,7 +210,7 @@
           button: '知道了'
         },
         {
-          text: '<b>秘宝</b>装上后整局生效。<br>点一下这件秘宝，先看它的详情。',
+          text: '<b>秘宝</b>装上后整局生效，和队员技能叠加倍率。<br>点一下这件秘宝，先看它的详情。',
           target: () => [document.querySelector('.camp-relic[data-buyr="0"]')],
           finger: () => ({ tap: document.querySelector('.camp-relic[data-buyr="0"]') }),
           allowShop: ['.camp-relic[data-buyr="0"]'],
@@ -224,7 +224,7 @@
           done: () => T.run && T.run.relics.length > 0
         },
         {
-          text: '<b>招募包</b>能招到新队员。点它，再点<b>【开包】</b>。',
+          text: '<b>招募包</b>能招到各流派新队员。点它，再点<b>【开包】</b>。',
           target: () => [document.querySelector('.camp-pack[data-pack="pack_hero"]'), $('shop-detail-popover')],
           finger: () => ({ tap: document.querySelector('#shop-detail-popover:not(.hidden) .sdp-btn-confirm') || document.querySelector('.camp-pack[data-pack="pack_hero"]') }),
           allowShop: ['.camp-pack[data-pack="pack_hero"]', '#shop-detail-popover'],
@@ -238,7 +238,7 @@
           done: () => !T.app.activePackState && T.run && T.run.roster.length > T._rosterAtPack
         },
         {
-          text: '右侧展示<b>首领契约</b>；每章击败首领后会出现强力永久契约，上方货架也会随机刷出单次站位强化。',
+          text: '右侧展示<b>首领契约</b>；每章击败首领后会出现强力永久契约，上方货架也会随机刷出站位强化。',
           target: () => [document.querySelector('#shop-packs-row .camp-group.contract')],
           button: '好的'
         },
@@ -354,11 +354,11 @@
             <div class="tut-finish-k">TUTORIAL CLEAR</div>
             <div class="tut-finish-t">教程完成</div>
             <ul class="tut-finish-list">
-              <li>出手顺序：从左到右依次出手</li>
-              <li>盾卫的护盾能挡住 Boss 的攻击</li>
-              <li>Boss 蓄力时打到破招线就能打断</li>
-              <li>每波 2 次换牌</li>
-              <li>营地里买秘宝、开招募包、强化战位</li>
+              <li>出手顺序：从左到右依次出手，连携凑满 3 段触发露西娅追斩</li>
+              <li>盾卫按 Boss 意图加护盾，Boss 蓄力时打到破招线就能打断</li>
+              <li>每场 2 次换牌，换掉的牌进入离场区，下次洗牌回来</li>
+              <li>每击败 1 位首领，所有基础卡自动升级</li>
+              <li>营地里买秘宝、开招募包、刻铭文、签首领契约</li>
             </ul>
             <div class="tut-finish-reward"></div>
             <button type="button" class="tut-finish-go">开始正式冒险 →</button>

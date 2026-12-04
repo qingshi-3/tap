@@ -22,6 +22,7 @@
     { key: '厄运', cls: 'kw-luck',   note: '抛币/掷骰每输 1 次 +1 层；满 3 层时下一次判定必定正面，然后清零' },
     { key: '退场', cls: 'kw-exhaust', note: '进入离场区，到下一次洗牌回来（触发退场时效果）' },
     { key: '离场区', cls: 'kw-exhaust', note: '换牌弃掉的牌和退场的牌都进这里；抽牌堆空、补牌洗牌时一起洗回。换牌时不会洗牌' },
+    { key: '影子牌', cls: 'kw-shadow', note: '本场战斗临时生成的幻影牌：绝不复制 SSS、不继承魂印与永久成长；被弃照常触发被弃效果，进入离场区后在下次洗牌时消散' },
     { key: '眩晕', cls: 'kw-stun',   note: 'Boss 跳过本回合行动，本回合受伤 ×1.5' }
   ];
 
@@ -50,6 +51,7 @@
       .replace(/【?冻结】?/g, '<span class="kw-badge kw-frost">冻结</span>')
       .replace(/【?厄运】?/g, '<span class="kw-badge kw-luck">厄运</span>')
       .replace(/【?退场】?/g, '<span class="kw-badge kw-exhaust">退场</span>')
+      .replace(/【?影子牌】?/g, '<span class="kw-badge kw-shadow">影子牌</span>')
       .replace(/【?眩晕】?/g, '<span class="kw-badge kw-stun">眩晕</span>');
   }
 
@@ -178,7 +180,9 @@
       this.activePackState = null;
       this.prepTab = 'heroes'; // 'heroes' | 'themes'
       this.previewHeroId = this.meta.data.selectedHeroId || 'hero_01';
-      this.previewThemeId = (this.meta.data.selectedThemes && this.meta.data.selectedThemes[0]) || 'discard';
+      const initThemes = this.meta.previewRunThemes ? this.meta.previewRunThemes(this.previewHeroId).themes : ['discard'];
+      this.previewThemeId = initThemes[0] || 'discard';
+      this._prepWishOpen = false;
       this.codexFilterTheme = 'all';
       this.codexFilterKind = 'all';
       this.speed = 1;
@@ -1184,7 +1188,7 @@
         else this.openPrepHall();
       };
       if ($('btn-title-tutorial')) $('btn-title-tutorial').onclick = () => this.startTutorialRun();
-      if ($('btn-title-preview')) $('btn-title-preview').onclick = () => this.previewStudio && this.previewStudio.open('scene');
+      if ($('btn-title-preview')) $('btn-title-preview').onclick = () => this.previewStudio && this.previewStudio.open('sandbox');
       if ($('btn-title-credits')) $('btn-title-credits').onclick = () => this.openCreditsModal('credits');
       if ($('btn-title-age')) $('btn-title-age').onclick = () => this.openCreditsModal('age');
       $('btn-title-hands').onclick = () => this.openCodexModal('codex');
@@ -1237,7 +1241,7 @@
 
       $('btn-bt-roster').onclick = () => this.openCodexModal('roster');
       $('btn-bt-hands').onclick = () => this.openCodexModal('codex');
-      if ($('btn-bt-preview')) $('btn-bt-preview').onclick = () => this.previewStudio && this.previewStudio.open('scene');
+      if ($('btn-bt-preview')) $('btn-bt-preview').onclick = () => this.previewStudio && this.previewStudio.open('sandbox');
       $('bt-speed-btn').onclick = () => {
         this.speed = this.speed === 1 ? 1.8 : 1;
         this.battleStage.setSpeed(this.speed);
@@ -1255,7 +1259,7 @@
         };
       }
 
-      if ($('btn-shop-preview')) $('btn-shop-preview').onclick = () => this.previewStudio && this.previewStudio.open('scene');
+      if ($('btn-shop-preview')) $('btn-shop-preview').onclick = () => this.previewStudio && this.previewStudio.open('sandbox');
       $('btn-hands-open').onclick = () => this.openCodexModal('codex');
       $('btn-mute').onclick = () => this.toggleMute();
       $('btn-restart').onclick = () => this.openPrepHall();
@@ -1472,7 +1476,7 @@
         case 'st_guard': return `护盾=意图${45 + 5 * lv}%`;
         case 'st_scout': return `易伤×${(1.35 + 0.05 * lv).toFixed(2)}`;
         case 'st_drummer': return `左侧再动 +${10 * lv}%`;
-        case 'st_app_discard': return `被弃 全队+${7 + 3 * lv}%`;
+        case 'st_app_discard': return `被弃 本场全队+${5 + 2 * lv}%`;
         case 'st_app_hand': return `在手 场上+${6 + 2 * lv}%`;
         case 'st_app_summon': return `退场 本场+${6 + 2 * lv}%`;
         case 'st_app_shield': return `每10盾 +${5 + lv}%`;
@@ -1711,6 +1715,7 @@
         slice.classList.toggle('is-preview-only', isPreview);
         slice.setAttribute('aria-pressed', active ? 'true' : 'false');
         if (active && triggerSheen) activeSliceForSheen = slice;
+        const uInfo = (!isPreview && hero && this.meta.getHeroUnlockInfo) ? this.meta.getHeroUnlockInfo(hero) : { cost: hero ? hero.cost : 0 };
         const badgeEl = slice.querySelector('.v17-sl-lock');
         if (badgeEl && hero) {
           if (isPreview) {
@@ -1718,10 +1723,16 @@
             badgeEl.classList.remove('owned');
             badgeEl.classList.add('preview');
           } else {
-            badgeEl.innerHTML = unlocked ? (active ? '出征就绪' : '已解锁') : `${pxIcon('orb')}${hero.cost}`;
+            badgeEl.innerHTML = unlocked ? (active ? '出征就绪' : '已解锁') : `${pxIcon('orb')}${uInfo.cost}`;
             badgeEl.classList.toggle('owned', unlocked);
             badgeEl.classList.remove('preview');
           }
+        }
+        const miniLockEl = slice.querySelector('.v17-sl-mini-lock');
+        if (miniLockEl && hero) {
+          miniLockEl.innerHTML = isPreview ? '预告' : (unlocked ? '✦' : `${pxIcon('orb')}${uInfo.cost}`);
+          miniLockEl.classList.toggle('owned', unlocked);
+          miniLockEl.classList.toggle('preview', isPreview);
         }
       });
       if (activeSliceForSheen) {
@@ -1836,7 +1847,59 @@
         }
         return;
       }
+      const pv = this.meta.previewRunThemes(curHero);
+      const uInfo = this.meta.getHeroUnlockInfo(curHero);
+      const bundleShort = uInfo.bundleTp ? (uInfo.bundleTp.name || '').replace(/^主题包\s*·\s*/, '') : '';
+      const canRandHero = (d.unlockedHeroes || []).length >= 2;
+      const wishShort = pv.wishTheme && D.THEMES[pv.wishTheme] ? D.THEMES[pv.wishTheme].short : '';
+      const wishCandidates = pv.canPickWish
+        ? liveUnlocked.filter((tp) => tp.id !== pv.coreTheme)
+        : [];
+
+      const themePillsHtml = pv.themes.map((tid) => {
+        const th = D.THEMES[tid] || D.THEMES.core;
+        const isCore = tid === pv.coreTheme;
+        const isWish = !isCore && tid === pv.wishTheme;
+        const isNew = !isCore && !isWish && (pv.guaranteedThemes || []).includes(tid);
+        const tagCls = isCore ? 'is-core' : (isWish ? 'is-wish' : (isNew ? 'is-new' : ''));
+        const prefix = isCore ? '🔒' : (isWish ? '🎯' : (isNew ? '✦' : ''));
+        const tip = isCore
+          ? `主将专属核心流派「${th.short}」，本局必出`
+          : (isWish ? `本局自选锁定「${th.short}」` : (isNew ? `新解锁流派「${th.short}」首局必出` : `本局随机流派「${th.short}」`));
+        return `<span class="v17-th-chip ${tagCls}" style="--th-col:${th.color};" title="${esc(tip)}">${prefix}${esc(th.short)}</span>`;
+      }).join('');
+
+      const rerollBtnsHtml = !pv.canReroll
+        ? `<button type="button" class="v17-th-reroll is-more" id="btn-prep-goto-th">解锁流派 (${liveUnlocked.length}/8) →</button>`
+        : `${pv.freeRerollAvailable
+            ? `<button type="button" class="v17-th-reroll is-free" id="btn-prep-reroll-th" title="每日首次免费更换本局随机流派">🎲 换一批·首免</button>`
+            : `<button type="button" class="v17-th-reroll is-ad" id="btn-prep-reroll-th" title="看激励广告更换本局随机流派（不限次数，满2次可自选1包）">${pxIcon('play')} 换一批${pv.canPickWish ? '' : ` (${pv.adRerollCount}/2自选)`}</button>`}
+           ${pv.canPickWish
+             ? `<button type="button" class="v17-th-wish ${pv.wishTheme ? 'is-set' : ''}" id="btn-prep-wish-th" title="本局满2次换池特权：免广告指定1个已解锁流派">🎯 ${wishShort ? `自选:${esc(wishShort)}` : '自选1包'}</button>`
+             : ''}`;
+
+      const wishDrawerHtml = (pv.canPickWish && this._prepWishOpen && wishCandidates.length > 0)
+        ? `<div class="v17-wish-drawer">
+             <span class="v17-wd-lbl">指定本局1包：</span>
+             <div class="v17-wd-list">
+               ${wishCandidates.map((tp) => {
+                 const th = D.THEMES[tp.id] || D.THEMES.core;
+                 const active = pv.wishTheme === tp.id;
+                 return `<button type="button" class="v17-wd-chip ${active ? 'active' : ''}" data-wish-theme="${tp.id}" style="--th-col:${th.color};">${esc(th.short)}${active ? ' ✓' : ''}</button>`;
+               }).join('')}
+             </div>
+           </div>`
+        : '';
+
       dock.innerHTML = `
+        <div class="v17-id-themes">
+          <div class="v17-idt-left">
+            <span class="v17-id-asc-lbl">本局酒馆</span>
+            <div class="v17-idt-pills">${themePillsHtml}</div>
+          </div>
+          <div class="v17-idt-right">${rerollBtnsHtml}</div>
+        </div>
+        ${wishDrawerHtml}
         <div class="v17-id-asc" title="${esc(curAsc.desc || '')}">
           <span class="v17-id-asc-lbl">难度</span>
           <div class="v17-id-asc-pills">
@@ -1849,8 +1912,11 @@
         </div>
         <div class="v17-id-actions">
           ${curUnlocked
-            ? `<button type="button" class="v17-hero-cta start" id="btn-prep-start">${pxIcon('atk')} 开始出征 →</button>`
-            : `<button type="button" class="v17-hero-cta buy" id="btn-prep-buy" ${d.orbs < curHero.cost ? 'disabled' : ''}>${pxIcon('orb')} ${curHero.cost} 宝珠解锁</button>
+            ? `<button type="button" class="v17-hero-cta start" id="btn-prep-start">${pxIcon('atk')} 开始出征 →</button>
+               ${canRandHero
+                 ? `<button type="button" class="v17-hero-cta trial rand-hero" id="btn-prep-rand-hero" title="从已解锁主将中随机 1 位出征，结算碎片 +25%">🎲 随机主将 +25%</button>`
+                 : ''}`
+            : `<button type="button" class="v17-hero-cta buy" id="btn-prep-buy" ${d.orbs < uInfo.cost ? 'disabled' : ''}>${pxIcon('orb')} ${uInfo.isBundled ? `${uInfo.cost} 珠解锁「${esc(bundleShort)}+${esc(curHero.name)}」` : `${uInfo.cost} 宝珠解锁`}</button>
                ${curCanTrial
                  ? `<button type="button" class="v17-hero-cta trial" id="btn-prep-trial">${pxIcon('play')} 免费试用</button>`
                  : `<button type="button" class="v17-hero-cta trial" disabled>已试用</button>`}`
@@ -1866,6 +1932,40 @@
           this.updateMusterFolio();
         };
       });
+      if ($('btn-prep-goto-th')) {
+        $('btn-prep-goto-th').onclick = (e) => {
+          e.stopPropagation();
+          this.prepTab = 'themes';
+          this.audio.playPickup();
+          this.renderPrepHall();
+        };
+      }
+      if ($('btn-prep-reroll-th')) {
+        $('btn-prep-reroll-th').onclick = (e) => {
+          e.stopPropagation();
+          this.handlePrepThemeReroll(curHero.id, () => this.updateMusterFolio());
+        };
+      }
+      if ($('btn-prep-wish-th')) {
+        $('btn-prep-wish-th').onclick = (e) => {
+          e.stopPropagation();
+          this._prepWishOpen = !this._prepWishOpen;
+          this.audio.playPickup();
+          this.updateMusterFolio();
+        };
+      }
+      dock.querySelectorAll('[data-wish-theme]').forEach((btn) => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          const tid = btn.dataset.wishTheme;
+          this.meta.setPrepWishTheme(tid);
+          this._prepWishOpen = false;
+          this.audio.playPickup();
+          const nowWish = this.meta.data.prepWishTheme;
+          this.toast(nowWish ? `🎯 本局已指定「${(D.THEMES[nowWish] && D.THEMES[nowWish].short) || nowWish}」流派！` : '已取消指定流派');
+          this.updateMusterFolio();
+        };
+      });
       if ($('btn-prep-start')) {
         $('btn-prep-start').onclick = (e) => {
           e.stopPropagation();
@@ -1873,16 +1973,25 @@
           this.startNewRun(curHero.id, false);
         };
       }
+      if ($('btn-prep-rand-hero')) {
+        $('btn-prep-rand-hero').onclick = (e) => {
+          e.stopPropagation();
+          const pool = (d.unlockedHeroes || []).slice();
+          if (!pool.length) return;
+          const rMod = window.MT && window.MT.V14_RNG;
+          const pickedId = (rMod && rMod.pickOne) ? rMod.pickOne(pool) : pool[Math.floor(Math.random() * pool.length)];
+          const pickedHero = this.meta.getHero(pickedId);
+          if (this.audio.playWaxSlam) this.audio.playWaxSlam();
+          this.toast(`🎲 随机点将：【${pickedHero.name}】出征（结算碎片 +25%）`);
+          this.startNewRun(pickedHero.id, false, { randomHeroBonus: true });
+        };
+      }
       if ($('btn-prep-buy')) {
         $('btn-prep-buy').onclick = (e) => {
           e.stopPropagation();
-          if (curHero.boundTheme && !(this.meta.data.unlockedThemes || []).includes(curHero.boundTheme)) {
-            const tp = (M.THEME_PACKS_META || []).find((t) => t.id === curHero.boundTheme);
-            this.toast(`【${curHero.name}】是绑定主将：先解锁「${tp ? tp.name.replace('主题包 · ', '') : curHero.boundTheme}」流派`);
-            return;
-          }
           if (this.meta.buyHero(curHero.id)) {
-            this.toast(`已解锁【${curHero.name}】！`);
+            if (this.audio.playCheer) this.audio.playCheer();
+            this.toast(uInfo.isBundled ? `已同捆解锁「${bundleShort}」流派与主将【${curHero.name}】！` : `已解锁【${curHero.name}】！`);
             this.syncPrepTopRail();
             this.selectMusterHero(curHero.id, true, true);
           }
@@ -1897,6 +2006,36 @@
           });
         };
       }
+    }
+
+    handlePrepThemeReroll(heroId, onDone) {
+      const pv = this.meta.previewRunThemes(heroId);
+      if (!pv.canReroll) {
+        this.toast('解锁第 4 个流派包后开启酒馆换池');
+        return;
+      }
+      const fmt = (list) => list.map((k) => (D.THEMES[k] && D.THEMES[k].short) || k).join(' · ');
+      if (pv.freeRerollAvailable) {
+        const nextPv = this.meta.rerollPrepThemes(heroId, false);
+        this.audio.playPickup();
+        this.toast(`🎲 今日首次免费换池：${fmt(nextPv.themes)}`);
+        if (onDone) onDone(nextPv);
+        return;
+      }
+      const curAds = pv.adRerollCount || 0;
+      const adTitle = curAds === 0
+        ? '换一批本局酒馆流派（看满 2 次可自选 1 包 · 0/2）'
+        : (curAds === 1 ? '换一批本局酒馆流派（本次后解锁本局自选 1 包！）' : '换一批本局酒馆流派');
+      this.playRewardedAd(adTitle, () => {
+        const nextPv = this.meta.rerollPrepThemes(heroId, true);
+        if (curAds === 1) {
+          this._prepWishOpen = true;
+          this.toast(`🎯 已满 2 次换池，解锁本局「自选 1 包」特权！`);
+        } else {
+          this.toast(`🎲 已换新流派：${fmt(nextPv.themes)}`);
+        }
+        if (onDone) onDone(nextPv);
+      });
     }
 
     syncPrepTopRail() {
@@ -2036,7 +2175,7 @@
                           <div class="v17-sl-collapsed-hud">
                             <span class="v17-sl-num">${code}</span>
                             <span class="v17-sl-vname">${esc(shortName)}</span>
-                            <span class="v17-sl-mini-lock ${unlocked ? 'owned' : ''} ${isPreview ? 'preview' : ''}">${isPreview ? '预告' : (unlocked ? '✦' : `${pxIcon('orb')}${h.cost}`)}</span>
+                            <span class="v17-sl-mini-lock ${unlocked ? 'owned' : ''} ${isPreview ? 'preview' : ''}">${isPreview ? '预告' : (unlocked ? '✦' : `${pxIcon('orb')}${this.meta.getHeroUnlockInfo ? this.meta.getHeroUnlockInfo(h).cost : h.cost}`)}</span>
                           </div>
 
                           <!-- Expanded full-portrait nameplate + inline start/difficulty dock (ZERO side modal!) -->
@@ -2273,28 +2412,27 @@
       if (!body) return;
       const d = this.meta.data;
       const liveUnlocked = M.THEME_PACKS_META.filter((tp) => tp.live && this.meta.isThemeUnlocked(tp.id));
-      const canRandom = liveUnlocked.length >= 4;
+      const curHero = this.meta.isPreviewHero && this.meta.isPreviewHero(this.previewHeroId)
+        ? this.meta.getHero(d.selectedHeroId || 'hero_01')
+        : this.meta.getHero(this.previewHeroId || d.selectedHeroId || 'hero_01');
+      const pv = this.meta.previewRunThemes(curHero);
       if (!M.THEME_PACKS_META.some((tp) => tp.id === this.previewThemeId)) {
-        this.previewThemeId = (d.selectedThemes && d.selectedThemes[0]) || 'discard';
+        this.previewThemeId = pv.themes[0] || 'discard';
       }
 
-      const activeThemes = (d.selectedThemes || ['discard', 'shield', 'poison']).slice(0, 3);
-      const isRand = d.themeMode === 'random' && canRandom;
-
-      const slotsHtml = isRand
-        ? `<span class="v18-slot-pill is-rand">🎲 随机 3 包 · 碎片 +25%</span>
-           <button type="button" class="v18-mode-toggle" id="v18-ts-mode-pick">切回自选</button>`
-        : `${[0, 1, 2].map((i) => {
-            const tid = activeThemes[i];
-            if (!tid) return `<span class="v18-slot-pill is-empty">＋ 待装配</span>`;
-            const th = D.THEMES[tid] || D.THEMES.core;
-            return `<button type="button" class="v18-slot-pill is-filled" data-unequip-theme="${tid}" style="--th-col:${th.color};" title="点击卸下「${esc(th.short)}」">
-              <i class="v18-sp-dot"></i>${esc(th.short)}<span class="v18-sp-x">×</span>
-            </button>`;
-          }).join('')}
-          ${canRandom
-            ? `<button type="button" class="v18-mode-toggle" id="v18-ts-mode-rand" title="从已解锁流派中随机 3 包出征，局后碎片 +25%">🎲 随机3包 +25%</button>`
-            : `<span class="v18-slot-hint">解锁4包开随机</span>`}`;
+      const slotsHtml = `
+        ${pv.themes.map((tid) => {
+          const th = D.THEMES[tid] || D.THEMES.core;
+          const isCore = tid === pv.coreTheme;
+          const isWish = !isCore && tid === pv.wishTheme;
+          const prefix = isCore ? '🔒' : (isWish ? '🎯' : '');
+          return `<span class="v18-slot-pill is-filled" data-jump-theme="${tid}" style="--th-col:${th.color};" title="点击查看「${esc(th.short)}」">
+            <i class="v18-sp-dot"></i>${prefix}${esc(th.short)}
+          </span>`;
+        }).join('')}
+        ${pv.canReroll
+          ? `<button type="button" class="v18-mode-toggle" id="v18-ts-reroll" title="更换本局随机流派（满2次看广告解锁自选1包）">${pv.freeRerollAvailable ? '🎲 换一批·首免' : `▶ 换一批${pv.canPickWish ? '' : `(${pv.adRerollCount}/2)`}`}</button>`
+          : `<span class="v18-slot-hint">已开 ${liveUnlocked.length}/8 包</span>`}`;
 
       const achCount = (d.unlockedAchievements || []).length;
       const achTotal = T ? T.ACHIEVEMENTS.length : 12;
@@ -2312,8 +2450,8 @@
           <div class="v17-corner-bar v18-ts-corner-bar">
             <button type="button" class="v17-ghost-pill" id="v18-ts-back">← 返回点将</button>
 
-            <div class="v18-ts-loadout-bar" aria-label="本局装配流派">
-              <span class="v18-lb-kicker">本局装配</span>
+            <div class="v18-ts-loadout-bar" aria-label="本局酒馆流派">
+              <span class="v18-lb-kicker">【${esc(curHero.name)}】本局酒馆</span>
               <div class="v18-lb-slots">${slotsHtml}</div>
             </div>
 
@@ -2342,21 +2480,24 @@
             <div class="v18-ts-dock" id="v18-ts-dock">
               ${M.THEME_PACKS_META.map((tp, idx) => {
                 const unlocked = this.meta.isThemeUnlocked(tp.id);
-                const selected = (d.selectedThemes || []).includes(tp.id);
-                const isPicked = unlocked && selected && !isRand;
+                const isBanned = unlocked && pv.bannedThemeId === tp.id;
+                const isPicked = unlocked && pv.themes.includes(tp.id);
+                const isGuaranteed = unlocked && (pv.guaranteedThemes || []).includes(tp.id);
                 const isFocused = tp.id === this.previewThemeId;
                 const th = D.THEMES[tp.id] || D.THEMES.core;
                 const tpHeroes = (D.SHOP_HEROES || []).filter((h) => h.theme === tp.id);
                 const leadHero = tpHeroes[0];
                 const shortTitle = (tp.name || '').replace(/^主题包\s*·\s*/, '');
                 const code = String(idx + 1).padStart(2, '0');
-                const cornerEmblem = isPicked
-                  ? `<span class="v18-sl-emblem is-picked"><i class="v18-gem-pip"></i>参战</span>`
-                  : (isRand && unlocked
-                      ? `<span class="v18-sl-emblem is-rand">随机</span>`
-                      : (!unlocked
-                          ? `<span class="v18-sl-emblem is-cost">${pxIcon('orb')}${tp.cost}</span>`
-                          : `<span class="v18-sl-emblem is-ready" aria-label="已拥有"></span>`));
+                const cornerEmblem = !unlocked
+                  ? `<span class="v18-sl-emblem is-cost">${pxIcon('orb')}${tp.cost}</span>`
+                  : (isBanned
+                      ? `<span class="v18-sl-emblem is-rand">屏蔽</span>`
+                      : (isGuaranteed
+                          ? `<span class="v18-sl-emblem is-picked"><i class="v18-gem-pip"></i>必出</span>`
+                          : (isPicked
+                              ? `<span class="v18-sl-emblem is-picked"><i class="v18-gem-pip"></i>本局</span>`
+                              : `<span class="v18-sl-emblem is-ready" aria-label="轮换中"></span>`)));
                 return `
                   <article class="v18-ts-slice ${isFocused ? 'is-focused' : ''} ${isPicked ? 'is-picked' : ''} ${unlocked ? 'is-unlocked' : 'is-locked'}"
                     data-focus-theme="${tp.id}"
@@ -2399,31 +2540,13 @@
           this.renderPrepHall({ triggerEntryFlourish: true });
         };
       }
-      if ($('v18-ts-mode-rand')) {
-        $('v18-ts-mode-rand').onclick = () => {
-          this.meta.setThemeMode('random');
-          this.audio.playPickup();
-          if (this.themeSanctumStage) this.themeSanctumStage.triggerBurst(this.previewThemeId, true);
-          this.renderThemeSanctum();
+      if ($('v18-ts-reroll')) {
+        $('v18-ts-reroll').onclick = () => {
+          this.handlePrepThemeReroll(curHero.id, () => this.renderThemeSanctum());
         };
       }
-      if ($('v18-ts-mode-pick')) {
-        $('v18-ts-mode-pick').onclick = () => {
-          this.meta.setThemeMode('pick');
-          this.audio.playPickup();
-          this.renderThemeSanctum();
-        };
-      }
-      body.querySelectorAll('[data-unequip-theme]').forEach((btn) => {
-        btn.onclick = () => {
-          const ok = this.meta.toggleSelectTheme(btn.dataset.unequipTheme);
-          if (!ok) {
-            this.toast('本局至少需要保留 1 个参战流派');
-          } else {
-            this.audio.playDrop();
-            this.renderThemeSanctum();
-          }
-        };
+      body.querySelectorAll('[data-jump-theme]').forEach((btn) => {
+        btn.onclick = () => this.focusThemeSanctum(btn.dataset.jumpTheme, true);
       });
 
       // Unified Hall Popover Menu
@@ -2460,21 +2583,9 @@
         dock.querySelectorAll('.v18-ts-slice').forEach((card) => {
           const tid = card.dataset.focusTheme;
           card.onclick = () => {
-            if (this.previewThemeId === tid) {
-              // Second click on already-focused unlocked slice toggles equip cleanly!
-              if (this.meta.isThemeUnlocked(tid) && !(d.themeMode === 'random' && canRandom)) {
-                const ok = this.meta.toggleSelectTheme(tid);
-                if (!ok) {
-                  this.toast('本局至少需要保留 1 个参战流派');
-                } else {
-                  this.audio.playPickup();
-                  if (this.themeSanctumStage) this.themeSanctumStage.triggerBurst(tid, false);
-                  this.renderThemeSanctum();
-                }
-              }
-              return;
+            if (this.previewThemeId !== tid) {
+              this.focusThemeSanctum(tid, true);
             }
-            this.focusThemeSanctum(tid, true);
           };
           card.onkeydown = (e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -2494,19 +2605,22 @@
       this._stopLiveDomPortraits();
 
       const d = this.meta.data;
-      const liveUnlocked = M.THEME_PACKS_META.filter((tp) => tp.live && this.meta.isThemeUnlocked(tp.id));
-      const canRandom = liveUnlocked.length >= 4;
-      const isRand = d.themeMode === 'random' && canRandom;
+      const curHero = this.meta.isPreviewHero && this.meta.isPreviewHero(this.previewHeroId)
+        ? this.meta.getHero(d.selectedHeroId || 'hero_01')
+        : this.meta.getHero(this.previewHeroId || d.selectedHeroId || 'hero_01');
+      const pv = this.meta.previewRunThemes(curHero);
 
       const idx = Math.max(0, M.THEME_PACKS_META.findIndex((t) => t.id === this.previewThemeId));
       const tp = M.THEME_PACKS_META[idx] || M.THEME_PACKS_META[0];
       const th = D.THEMES[tp.id] || D.THEMES.core;
       const unlocked = this.meta.isThemeUnlocked(tp.id);
-      const selected = (d.selectedThemes || []).includes(tp.id);
-      const isPicked = unlocked && selected && !isRand;
+      const isPicked = unlocked && pv.themes.includes(tp.id);
+      const isBanned = unlocked && pv.bannedThemeId === tp.id;
+      const canBan = this.meta.canBanTheme();
       const canBuy = d.orbs >= tp.cost;
+      const grantHero = tp.grantHeroId ? this.meta.getHero(tp.grantHeroId) : null;
       const shortTitle = (tp.name || '').replace(/^主题包\s*·\s*/, '');
-      const cleanDesc = (tp.desc || '').replace(/^(免费开放|已实装)\s*·\s*/, '');
+      const cleanDesc = (tp.desc || '').replace(/^(免费开放|已实装|可解锁|同捆解锁)\s*·\s*/, '');
       const code = String(idx + 1).padStart(2, '0');
       const tpHeroes = (D.SHOP_HEROES || []).filter((h) => h.theme === tp.id);
       const tpRelics = (D.RELICS || []).filter((r) => r.theme === tp.id);
@@ -2551,15 +2665,26 @@
         <p class="v18-lore-desc">${richText(r.desc)}</p>
       `;
 
-      const ctaHtml = unlocked
-        ? (isRand
-            ? `<button type="button" class="v18-ts-cta rand" id="v18-ts-action">随机出征中 · 切回自选</button>`
-            : (isPicked
-                ? `<button type="button" class="v18-ts-cta picked" id="v18-ts-action">${pxIcon('check')} 本局已参战 · 卸下</button>`
-                : `<button type="button" class="v18-ts-cta equip" id="v18-ts-action">✦ 装配「${esc(shortTitle)}」入局</button>`))
-        : `<button type="button" class="v18-ts-cta unlock ${canBuy ? 'ready' : ''}" id="v18-ts-action" ${canBuy ? '' : 'disabled'}>
-             ${pxIcon('orb')} ${canBuy ? `${tp.cost} 宝珠解锁流派` : `需 ${tp.cost} 宝珠（差 ${tp.cost - d.orbs}）`}
-           </button>`;
+      let ctaHtml;
+      if (!unlocked) {
+        const buyLbl = grantHero
+          ? `${tp.cost} 宝珠解锁「${esc(shortTitle)}+${esc(grantHero.name)}」`
+          : `${tp.cost} 宝珠解锁流派（下局必出）`;
+        ctaHtml = `<button type="button" class="v18-ts-cta unlock ${canBuy ? 'ready' : ''}" id="v18-ts-action" ${canBuy ? '' : 'disabled'}>
+          ${pxIcon('orb')} ${canBuy ? buyLbl : `需 ${tp.cost} 宝珠（差 ${tp.cost - d.orbs}）`}
+        </button>`;
+      } else if (pv.canPickWish && tp.id !== pv.coreTheme) {
+        const isWish = pv.wishTheme === tp.id;
+        ctaHtml = `<button type="button" class="v18-ts-cta ${isWish ? 'picked' : 'equip'}" id="v18-ts-action">
+          🎯 ${isWish ? `已指定为本局流派 · 点击取消` : `指定「${esc(shortTitle)}」进入本局`}
+        </button>`;
+      } else if (canBan) {
+        ctaHtml = isBanned
+          ? `<button type="button" class="v18-ts-cta rand" id="v18-ts-action">🚫 已设为暂不营业 · 点击恢复</button>`
+          : `<button type="button" class="v18-ts-cta equip" id="v18-ts-action">✓ 轮换营业中 · 设为暂不营业(限1包)</button>`;
+      } else {
+        ctaHtml = `<button type="button" class="v18-ts-cta picked" id="v18-ts-action" disabled>${pxIcon('check')} 已加入酒馆轮换（满5包开屏蔽位）</button>`;
+      }
 
       const cursorSvg = `<svg class="v18-cursor-gem" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
         <rect x="5" y="1" width="2" height="2" fill="#fff6d0"/>
@@ -2580,7 +2705,7 @@
                 <i class="v18-kicker-diamond" aria-hidden="true"></i>
                 <span class="v18-ts-code">STYLE ${code} / 08 · ${this._themeMetaCode(tp.id)}</span>
                 <span class="v18-ts-state-txt ${isPicked ? 'picked' : (unlocked ? 'owned' : 'locked')}">
-                  ${isPicked ? '· 本局参战中' : (unlocked ? '· 已解锁' : `· 未解锁`)}
+                  ${isBanned ? '· 暂不营业（随机池已屏蔽）' : (isPicked ? '· 本局参战中' : (unlocked ? '· 已加入酒馆轮换' : '· 未解锁'))}
                 </span>
               </div>
               <div class="v18-ts-title-row">
@@ -2721,49 +2846,48 @@
             if (this.meta.buyThemePack(tp.id)) {
               if (this.audio.playCheer) this.audio.playCheer();
               else this.audio.playPickup();
-              this.toast(`已解锁「${shortTitle}」流派！`);
+              this.toast(grantHero
+                ? `已同捆解锁「${shortTitle}」流派与主将【${grantHero.name}】（下局必出）！`
+                : `已解锁「${shortTitle}」流派（下一局必进酒馆）！`);
               if (this.themeSanctumStage) this.themeSanctumStage.triggerBurst(tp.id, true);
+              this.syncPrepTopRail();
               this.renderThemeSanctum();
             }
             return;
           }
-          if (isRand) {
-            this.meta.setThemeMode('pick');
+          if (pv.canPickWish && tp.id !== pv.coreTheme) {
+            this.meta.setPrepWishTheme(tp.id);
             this.audio.playPickup();
+            const nowWish = this.meta.data.prepWishTheme;
+            this.toast(nowWish ? `🎯 本局已指定「${shortTitle}」流派！` : '已取消指定流派');
             this.renderThemeSanctum();
             return;
           }
-          const ok = this.meta.toggleSelectTheme(tp.id);
-          if (!ok) {
-            this.toast('本局至少需要保留 1 个参战流派');
-          } else {
-            const nowSelected = (this.meta.data.selectedThemes || []).includes(tp.id);
-            if (nowSelected) {
-              this.audio.playPickup();
-              if (this.themeSanctumStage) this.themeSanctumStage.triggerBurst(tp.id, false);
-              this.toast(`已装配「${shortTitle}」入局`);
-            } else {
-              this.audio.playDrop();
-              this.toast(`已卸下「${shortTitle}」流派`);
-            }
+          if (canBan) {
+            this.meta.toggleBanTheme(tp.id);
+            const nowBanned = this.meta.data.bannedThemeId === tp.id;
+            if (nowBanned) this.audio.playDrop();
+            else this.audio.playPickup();
+            this.toast(nowBanned ? `🚫 已将「${shortTitle}」设为暂不营业（随机槽屏蔽）` : `✓ 已恢复「${shortTitle}」正常轮换`);
             this.renderThemeSanctum();
           }
         };
       }
     }
 
-    startNewRun(heroId = 'hero_01', isTrial = false) {
+    startNewRun(heroId = 'hero_01', isTrial = false, opts = {}) {
       if (this.meta.isPreviewHero && this.meta.isPreviewHero(heroId)) {
         this.toast('该主将即将登场，当前可先预览立绘');
         return;
       }
       this.audio.ensure();
+      this._prepWishOpen = false;
       const baseHero = this.meta.getHero(heroId);
       if (!isTrial && this.meta.setSelectedPlayableHero) {
         this.meta.setSelectedPlayableHero(baseHero.id);
       }
       const hero = M.buildEffectiveHero ? M.buildEffectiveHero(baseHero, []) : { ...baseHero, evoFx: {}, evoList: [], evoTier: 1 };
-      const themeSetup = this.meta.resolveRunThemes(baseHero.boundTheme || null);
+      const themeSetup = this.meta.resolveRunThemes(baseHero, { randomHeroBonus: Boolean(opts && opts.randomHeroBonus) });
       const activeRelicPool = D.getActiveRelics(themeSetup.themes);
       const startRelics = [];
 
@@ -2775,6 +2899,8 @@
         pendingHeroEvoStage: null,
         ascension: asc.lv,
         isTrial,
+        randomHeroSortie: Boolean(opts && opts.randomHeroBonus),
+        poolConsumed: false,
         activeThemes: themeSetup.themes,
         shardBonusMult: themeSetup.bonusMult,
         wave: 1,
@@ -3749,8 +3875,8 @@
       for (const ev of startEvents) {
         if (ev.type === 'toast') this.toast(ev.text);
         if (ev.type === 'shield_gain') this.battleStage.spawnPopup(320, 300, `+${ev.amount} ${ev.label}`, '#78b7ff', 22);
-        // 献祭（亡者之门）等带演出的事件交给战斗舞台播
-        if (['sacrifice', 'pity', 'house', 'soulward', 'spirit_summon'].includes(ev.type)) stageEvents.push(ev);
+        // 献祭（亡者之门）与主将开场被动特效交给战斗舞台播
+        if (['sacrifice', 'pity', 'house', 'soulward', 'spirit_summon', 'hero_fx', 'hero_skill'].includes(ev.type)) stageEvents.push(ev);
       }
       if (stageEvents.length && this.battleStage && this.battleStage.playEvents) {
         this.battleStage.playEvents(stageEvents, this.makePlayEventHooks(this.snapshotBattleHud())).catch(() => {});
@@ -4023,10 +4149,12 @@
             b.handLimit = lim0;
           }
           // 莱拉：洗牌高潮 / 挑牌 / 满堂彩（引擎共用）
+          let extraSwapStageEvs = [];
           if (E.afterSwap) {
             const swEv = E.afterSwap(b, discarded, prevHandUids, this.run.roster, { manualPick: true });
             if (swEv.pickCandidates) this._pendingPickDraw = swEv.pickCandidates;
             swEv.filter((e) => e.type === 'toast').forEach((e) => this.toast(e.text));
+            extraSwapStageEvs = swEv.filter((e) => e && e.type !== 'toast');
             if (swEv.some((e) => e.type === 'hero_skill' && e.kind === 'climax')) this.flashHeroEvoProc('洗牌高潮');
           }
           this.run.gold = b.gold;
@@ -4035,7 +4163,7 @@
           this._swapHiddenUids = new Set(drawnHeroes.map((h) => h.uid));
           this.syncBattleUI();
           this.syncBattleHudOnly(preDiscSnap);
-          return { drawnHeroes, events: res.events || [], preSnap: preDiscSnap };
+          return { drawnHeroes, events: [...(res.events || []), ...extraSwapStageEvs], preSnap: preDiscSnap };
         }
       });
       if (this._battleToken !== token) return;
@@ -4424,8 +4552,13 @@
         if (this.busy || !info.enabled) return;
         const evs = E.heroSkillClick(b) || [];
         evs.filter((e) => e.type === 'toast').forEach((e) => this.toast(e.text));
+        const stageEvs = evs.filter((e) => e && (e.type === 'hero_fx' || e.type === 'hero_skill'));
+        if (stageEvs.length && this.battleStage && this.battleStage.playEvents) {
+          this.battleStage.playEvents(stageEvs, this.makePlayEventHooks(this.snapshotBattleHud())).catch(() => {});
+        }
         const after = E.heroSkillInfo(b);
         if (after && after.armed) { this.pulseHeroMedallion(); if (this.audio && this.audio.playPickup) this.audio.playPickup(); }
+        this._syncHeroGauge(b, true);
         this.syncBattleUI();
         return;
       }
@@ -4809,7 +4942,11 @@
           if (r.mergedOrbs > 0) mergedInfo = `（合成 +${r.mergedOrbs} 宝珠）`;
           const ascRes = this.meta.recordAscensionClear(this.run.ascension || 0);
           ascBonusOrbs = ascRes.bonusOrbs || 0;
-          this.meta.clearActiveRun();
+          if (!this.run.isTutorial && !this.run.poolConsumed) {
+            this.run.poolConsumed = true;
+            this.meta.refreshPrepPoolAfterRun(this.run.hero.id);
+          }
+          this.meta.clearActiveRun({ completedBattle: true });
           if (L) L.finalizeRun(this.run, 'victory', { battle: b });
           if (this.tap) {
             this.tap.submitRunScore({
@@ -4908,6 +5045,10 @@
         if (E.onHeroBattleWon) E.onHeroBattleWon(b, this.run);
         // Commit post-battle transition & save immediately so refreshing on the victory modal never loses rewards or replays the fight!
         if (!isFinalClear) {
+          if (!this.run.isTutorial && !this.run.poolConsumed) {
+            this.run.poolConsumed = true;
+            this.meta.refreshPrepPoolAfterRun(this.run.hero.id);
+          }
           this.run.savedShop = null;
           this.run.savedPack = null;
           this.run.phase = 'shop';
@@ -5006,7 +5147,11 @@
 
           let mergedInfo = '';
           if (isFinalSettle) {
-            this.meta.clearActiveRun();
+            if (!this.run.isTutorial && !this.run.poolConsumed) {
+              this.run.poolConsumed = true;
+              this.meta.refreshPrepPoolAfterRun(this.run.hero.id);
+            }
+            this.meta.clearActiveRun({ completedBattle: true });
             if (L) L.finalizeRun(this.run, 'defeat', { battle: b });
             if (this.tap && chaptersDone > 0) {
               this.tap.submitRunScore({
@@ -5180,6 +5325,10 @@
           } else if (ev) {
             snap.squadShield = Math.max(0, snap.squadShield - (Number(ev.blocked) || 0));
             snap.squadHp = Math.max(0, snap.squadHp - (Number(ev.hpLost) || 0));
+            if (ev.higanLock && snap.squadHp <= 0) {
+              snap.squadHp = 1;
+              snap.fightBloodLockUsed = true;
+            }
           }
           this.syncBattleHudOnly(snap);
           pulseBar(document.querySelector('#battle-top-bar .bt-sq-bar-wrap'));
@@ -5203,6 +5352,9 @@
           this.syncBattleHudOnly(snap);
         },
         onSyncHud: () => this.syncBattleHudOnly(snap),
+        onHeroGaugeFlash: () => {
+          this._syncHeroGauge(snap || this.battle, true);
+        },
         // 露西娅·剑舞连段触发频率高：不弹小立绘切入，仅刷新剑势槽（终结斩杀立绘在 onBeforeBossDamage 中保留）
         onHeroSlash: async (ev) => {
           this._setBladeGauge(0, ev.bladeCountAfter || 0, true);
@@ -5215,7 +5367,7 @@
           b.skillCutInShown = b.skillCutInShown || {};
           if (b.skillCutInShown[ev.kind]) return;
           b.skillCutInShown[ev.kind] = true;
-          const sub = ev.kind === 'goldRain' ? `花 ${ev.gold}G` : ev.kind === 'shieldBash' ? `${ev.dmg} 伤害` : '伤害化毒';
+          const sub = ev.kind === 'goldRain' ? `花 ${ev.gold}G` : ev.kind === 'shieldBash' ? `${ev.dmg} 伤害` : ev.kind === 'climax' ? (ev.encore ? '满堂彩重放' : '离场增伤') : '伤害化毒';
           this.triggerHeroCutIn(hp.skillName || '主将技', sub, { color: hp.accent || '#ffd966', color2: hp.uiAccent || hp.accent2 || '#b8323f' });
         },
         onRelicPulse: (uid, lbl, meta) => this.pulseRelicChip(uid, lbl, meta),
@@ -5224,38 +5376,209 @@
       };
     }
 
-    // 剑势槽（露西娅·剑舞连段）：像素太刀（tools/pixelfx-fx/ace/sakura-gauge.js），绯红光从刀镡流向刀尖表示连段进度，
-    // 刀下小樱花是计数，满前一格时刀身呼吸、飘花瓣，追斩时白闪扫光；旁边金色数字是当前剑势
-    _setBladeGauge(power, count, slashed = false) {
+    _mountHeroGaugeEffect(effectId, initOpts) {
       const el = $('bt-blade-gauge');
-      if (!el) return;
-      const fx = this.battle && this.battle.heroPassive && this.battle.heroPassive.evoFx;
-      if (!fx || !fx.bladeDance) {
-        el.classList.add('hidden');
+      if (!el || !window.MT.vfx || !window.MT.vfx.mountUi) return null;
+      if (this._bladeGaugeUi && this._bladeGaugeEffectId !== effectId) {
+        this._bladeGaugeUi.stop();
+        this._bladeGaugeUi = null;
+      }
+      if (!this._bladeGaugeUi) {
+        this._bladeGaugeEffectId = effectId;
+        this._bladeGaugeUi = window.MT.vfx.mountUi(el.querySelector('.bbg-canvas'), effectId, initOpts);
+      }
+      return this._bladeGaugeUi;
+    }
+
+    // 全部 12 位可玩主将的左上角 112×34 专属 PixelFX 动态槽条统一驱动
+    _syncHeroGauge(st, flashed = false) {
+      const el = $('bt-blade-gauge');
+      const hp = (st && st.heroPassive) || (this.battle && this.battle.heroPassive);
+      const fx = (hp && hp.evoFx) || {};
+      if (!el || !hp) {
+        if (el) el.classList.add('hidden');
         if (this._bladeGaugeUi) this._bladeGaugeUi.stop();
-        return;
+        return false;
+      }
+      const s = st || this.battle || {};
+      const liveB = this.battle || s;
+      if (hp.id === 'hero_01') {
+        if (!fx.bladeDance) { el.classList.add('hidden'); return false; }
+        el.classList.remove('hidden');
+        const every = fx.bladeEvery || 3;
+        const cnt = s.bladeCount || 0;
+        const pwr = s.bladePower || 0;
+        const ready = cnt >= every - 1 && cnt > 0 ? 1 : 0;
+        const ui = this._mountHeroGaugeEffect('ace/sakura-gauge', { fill: 0, count: 0, every, ready: 0, flash: 0 });
+        if (ui) {
+          Object.assign(ui.opts, { fill: Math.min(1, cnt / every), count: cnt, every, ready });
+          if (flashed) ui.opts.flash = 1;
+          ui.start();
+        }
+        const num = el.querySelector('.bbg-num');
+        if (num) num.textContent = Math.round(pwr).toLocaleString();
+        el.classList.toggle('ready', Boolean(ready));
+        if (flashed) { el.classList.remove('slash'); void el.offsetWidth; el.classList.add('slash'); }
+        return true;
+      }
+      let effectId = null, opts = {}, label = '', isReady = false;
+      switch (hp.id) {
+        case 'hero_02': {
+          const maxCh = fx.bashCharges || 1;
+          const left = Math.max(0, maxCh - (liveB.fightBashUsed || 0));
+          const sh = Math.max(0, s.squadShield || 0);
+          const armed = liveB.skillArmed && left > 0 ? 1 : 0;
+          const keepAll = (fx.mods && fx.mods['护盾保留'] >= 1) || fx.bashKeep ? 1 : 0;
+          const doubleBreak = fx.bashChargeDouble && liveB.bossCharging ? 1 : 0;
+          effectId = 'ace/aegis-gauge';
+          opts = { shieldFill: Math.min(1, sh / 120), armed, keepAll, charges: left, maxCharges: Math.min(2, maxCh), doubleBreak };
+          label = armed ? '盾击就绪' : (sh > 0 ? `🛡${sh}·${left}次` : `余${left}次`);
+          isReady = Boolean(armed || doubleBreak);
+          break;
+        }
+        case 'hero_04': {
+          const g = s.gold != null ? s.gold : (liveB.gold || 0);
+          const spendable = Math.max(0, Math.min(fx.rainMax || 6, g + (fx.rainDebt || 0)));
+          const armed = liveB.skillArmed && !liveB.roundRainUsed ? 1 : 0;
+          const inDebt = g < 0 ? 1 : 0;
+          effectId = 'ace/gilded-gauge';
+          opts = { coins: Math.max(0, Math.min(6, g < 0 ? spendable : g)), maxCoins: 6, armed, canBreak: fx.rainBreak ? 1 : 0, inDebt, compound: fx.noInterestCap ? 1 : 0 };
+          label = armed ? `砸${spendable}G` : (inDebt ? `欠${Math.abs(g)}G` : `${g}G`);
+          isReady = Boolean(armed);
+          break;
+        }
+        case 'hero_05': {
+          const slots = liveB.slots || [];
+          const activeN = slots.filter(Boolean).length;
+          const emptyN = activeN > 0 ? (3 - activeN) : 0;
+          const branch = (fx.lynnPack || fx.lynnPackRetrig) ? 2 : (fx.lynnLonePct || fx.lynnSoloTriple) ? 1 : 0;
+          const soloTriple = fx.lynnSoloTriple && emptyN === 2 ? 1 : 0;
+          effectId = 'ace/eclipse-gauge';
+          opts = { emptySlots: Math.min(2, emptyN), branch, soloTriple };
+          label = soloTriple ? '独行×3' : (emptyN > 0 ? `补位×${emptyN}` : '待空位');
+          isReady = emptyN > 0;
+          break;
+        }
+        case 'hero_06': {
+          const echoSlot = fx.echoPick ? (liveB.echoSlotIdx === 0 ? 0 : 1) : 1;
+          effectId = 'ace/echo-gauge';
+          opts = { echoSlot, echoAll: fx.echoAll ? 1 : 0, trio: fx.echoTrio ? 1 : 0 };
+          label = fx.echoTrio ? '三重奏' : `回声${echoSlot + 1}号`;
+          isReady = Boolean(fx.echoTrio || fx.echoAll);
+          break;
+        }
+        case 'hero_07': {
+          const psn = Math.max(0, s.bossPoison != null ? s.bossPoison : (liveB.bossPoison || 0));
+          const armed = (liveB.skillArmed || liveB.roundCatalyzed) ? 1 : 0;
+          effectId = 'ace/venom-gauge';
+          opts = { poisonFill: Math.min(1, psn / 30), armed, rootFloor: fx.poisonFloor ? 1 : 0, temper: fx.poisonTemper ? 1 : 0 };
+          label = armed ? '催化中' : `☣${psn}层`;
+          isReady = Boolean(armed || psn >= 20);
+          break;
+        }
+        case 'hero_03': {
+          const exAtk = liveB.roundExileAtk || 0;
+          const climax = liveB.roundClimax ? 1 : 0;
+          effectId = 'ace/deal-gauge';
+          opts = { exileFill: Math.min(1, exAtk / 160), climax, infinite: (hp.extraDiscards || 0) >= 50 ? 1 : 0, encore: fx.climaxReplay ? 1 : 0 };
+          label = climax ? `+${Math.round(exAtk * (fx.climaxPct || 0.25))}攻!` : `离${(liveB.exhaustPile || []).length}张`;
+          isReady = Boolean(climax);
+          break;
+        }
+        case 'hero_08': {
+          const sr = liveB.slotRunes || (this.run && this.run.slotRunes) || [];
+          let eng = 0;
+          for (let i = 0; i < 3; i++) { if (sr[i] && sr[i].w) eng++; if (sr[i] && sr[i].s) eng++; }
+          const formation = fx.fullEngravePct && [0, 1, 2].every((k) => sr[k] && (sr[k].w || sr[k].s)) ? 1 : 0;
+          const amp = fx.mods && fx.mods['铭文增幅'] > 0 ? 1 : 0;
+          effectId = 'ace/rune-gauge';
+          opts = { engraved: Math.min(5, eng), amp, formation };
+          label = formation ? '阵纹+40%' : `刻位${eng}`;
+          isReady = Boolean(formation || amp);
+          break;
+        }
+        case 'hero_09': {
+          const rels = liveB.relics || (this.run && this.run.relics) || [];
+          const maxR = (this.run && this.run.maxRelicSlots) || 6;
+          const rIdx = liveB.rotationIdx == null ? 0 : liveB.rotationIdx;
+          effectId = 'ace/vault-gauge';
+          opts = { relicFill: Math.min(1, rels.length / Math.max(1, maxR)), appraise: (fx.rotationK || 2) >= 3 ? 1 : 0, collector: fx.allowDupRelics ? 1 : 0, pair: fx.rotationPair ? 1 : 0 };
+          label = rels[rIdx] ? `轮#${rIdx + 1}×${fx.rotationK || 2}` : `${rels.length}/${maxR}宝`;
+          isReady = rels.length > 0;
+          break;
+        }
+        case 'hero_10': {
+          const evos = (hp && hp.evoList) || (this.run && this.run.heroEvolutions) || [];
+          const atone = fx.atonement ? 1 : 0;
+          const pacts = atone ? 0 : evos.filter((e) => e && e.kind === 'contract' && e.fx && e.fx.contractCost).length;
+          const abyssAmp = fx.abyssPct > 0 ? 1 : 0;
+          effectId = 'ace/abyss-gauge';
+          opts = { pacts: Math.min(4, pacts), abyssAmp, atone };
+          label = atone ? '已赎罪' : (abyssAmp ? `+${Math.round((fx.teamDmgPctAdd || 0) * 100)}%` : `罪契${pacts}`);
+          isReady = Boolean(abyssAmp || atone || pacts > 0);
+          break;
+        }
+        case 'hero_11': {
+          const hpPct = Math.max(0, Math.min(1, (s.squadHp || 0) / Math.max(1, s.squadMaxHp || 100)));
+          const tier = (this.run && this.run.hero && this.run.hero.evoTier) || 1;
+          const lowReady = fx.bloodLowExtraAct && hpPct <= fx.bloodLowExtraAct ? 1 : 0;
+          const parasolState = fx.bloodLock ? (s.fightBloodLockUsed ? 2 : 1) : 0;
+          const dance1Hp = fx.oneHpMult > 1 && (s.squadHp || 0) === 1 ? 1 : 0;
+          const shieldMode = fx.bloodShield ? 1 : 0;
+          effectId = 'ace/higan-gauge';
+          opts = { hpPct, tier, lowReady, parasolState, dance1Hp, shieldMode };
+          label = dance1Hp ? '×2狂舞' : lowReady ? '再动' : shieldMode ? '血盾' : parasolState === 1 ? '红伞' : '×1.5';
+          isReady = Boolean(dance1Hp || lowReady);
+          break;
+        }
+        case 'hero_12': {
+          const luckMax = (E.badLuckThresholdOf && this.battle) ? E.badLuckThresholdOf(this.battle) : ((fx.mods && fx.mods['厄运阈值'] < 0) ? 2 : 3);
+          const luckN = s.waveBadLuck != null ? s.waveBadLuck : (liveB.waveBadLuck || 0);
+          const pityFill = Math.min(1, luckN / Math.max(1, luckMax));
+          const armed = liveB.roundRerollArmed ? 1 : 0;
+          effectId = 'ace/dice-gauge';
+          opts = { pityFill, armed, highRoller: luckMax <= 2 ? 1 : 0, chosen: fx.fortuneTopExtra ? 1 : 0 };
+          label = pityFill >= 1 ? '必中!' : (armed ? '重掷待发' : `厄${luckN}/${luckMax}`);
+          isReady = Boolean(pityFill >= 1 || armed);
+          break;
+        }
+        default:
+          el.classList.add('hidden');
+          if (this._bladeGaugeUi) this._bladeGaugeUi.stop();
+          return false;
       }
       el.classList.remove('hidden');
-      const every = fx.bladeEvery || 3;
-      if (!this._bladeGaugeUi && window.MT.vfx && window.MT.vfx.mountUi) {
-        this._bladeGaugeUi = window.MT.vfx.mountUi(el.querySelector('.bbg-canvas'), 'ace/sakura-gauge', { fill: 0, count: 0, every, ready: 0, flash: 0 });
-      }
-      const ui = this._bladeGaugeUi;
+      const ui = this._mountHeroGaugeEffect(effectId, { ...opts, flash: 0 });
       if (ui) {
-        Object.assign(ui.opts, { fill: Math.min(1, count / every), count, every, ready: count >= every - 1 && count > 0 ? 1 : 0 });
-        if (slashed) ui.opts.flash = 1;
+        Object.assign(ui.opts, opts);
+        if (flashed) ui.opts.flash = 1;
         ui.start();
       }
       const num = el.querySelector('.bbg-num');
-      if (num) num.textContent = Math.round(power || 0).toLocaleString();
-      el.classList.toggle('ready', count >= every - 1 && count > 0);
-      if (slashed) { el.classList.remove('slash'); void el.offsetWidth; el.classList.add('slash'); }
+      if (num) num.textContent = label;
+      el.classList.toggle('ready', isReady);
+      if (flashed) { el.classList.remove('slash'); void el.offsetWidth; el.classList.add('slash'); }
+      return true;
+    }
+
+    _syncHiganGauge(st, flashed = false) {
+      return this._syncHeroGauge(st, flashed);
+    }
+
+    // 剑势槽（露西娅·剑舞连段）及其他 11 位主将专属挂件入口
+    _setBladeGauge(power, count, slashed = false) {
+      const hp = this.battle && this.battle.heroPassive;
+      if (hp && hp.id === 'hero_01') {
+        return this._syncHeroGauge({ ...(this.battle || {}), bladePower: power, bladeCount: count, heroPassive: hp }, slashed);
+      }
+      return this._syncHeroGauge(this.battle, slashed);
     }
 
     syncBattleHudOnly(overrideState = null) {
       const b = overrideState || this.battle;
       if (!b) return;
-      if (!overrideState) this._setBladeGauge(b.bladePower || 0, b.bladeCount || 0); // 播放中用快照同步时，剑势槽由出手事件逐段刷新
+      if (b.heroPassive && b.heroPassive.id !== 'hero_01') this._syncHeroGauge(b, false);
+      else if (!overrideState) this._setBladeGauge(b.bladePower || 0, b.bladeCount || 0); // 播放中用快照同步时，剑势槽由出手事件逐段刷新
       const heroLabel = (this.run && this.run.hero && this.run.hero.name)
         ? this._shortHeroLabel(this.run.hero.name)
         : '小队';
@@ -5617,9 +5940,11 @@
         const hasHolo = h.tier === 'A' || h.tier === 'S' || h.tier === 'SSS';
         const isSelected = this.inspectedCardUid === h.uid && (!isPickCapped || isPick || inSlot);
         const isSwapHidden = Boolean(this._swapHiddenUids && this._swapHiddenUids.has(h.uid));
+        const isShadowCard = Boolean(h.isShadow || h.isPhantom);
         return `
-          <div class="v14-card v14-card-tier-${h.tier} ${inSlot ? 'in-slot' : ''} ${isPick ? 'discard-pick' : ''} ${isCappedOut ? 'pick-capped' : ''} ${isSelected ? 'selected-card' : ''} ${isSwapHidden ? 'swap-fx-hidden' : ''} ${b.disarmedUid === h.uid ? 'is-disarmed' : ''} ${h.isCurse ? 'is-curse' : ''}" data-uid="${h.uid}" style="--fan-rot:${fanRot}deg;--fan-y:${fanY}px;--card-glow:${theme.bg};z-index:${10 + idx}">
+          <div class="v14-card v14-card-tier-${h.tier} ${inSlot ? 'in-slot' : ''} ${isPick ? 'discard-pick' : ''} ${isCappedOut ? 'pick-capped' : ''} ${isSelected ? 'selected-card' : ''} ${isSwapHidden ? 'swap-fx-hidden' : ''} ${b.disarmedUid === h.uid ? 'is-disarmed' : ''} ${h.isCurse ? 'is-curse' : ''} ${isShadowCard ? 'is-shadow-card' : ''}" data-uid="${h.uid}" style="--fan-rot:${fanRot}deg;--fan-y:${fanY}px;--card-glow:${theme.bg};z-index:${10 + idx}">
             ${this._unitCardInner(h, leftmostBadge)}
+            ${isShadowCard ? `<span class="v14-shadow-veil" aria-hidden="true"></span><span class="v14-shadow-tag">${h.isPhantom ? '残影' : '影'}</span>` : ''}
             ${b.disarmedUid === h.uid ? '<span class="v14-disarm-tag">缴械</span>' : ''}
             ${h.fortune && this._hasFortune(h) ? `<span class="v14-fortune-tag f${h.fortune}">运势 ${h.fortune}</span>` : ''}
           </div>
@@ -5707,7 +6032,8 @@
                   </div>
                 `).join('')}</div>`
               : '';
-            const combinedText = [target.desc || '', ...insList.map((x) => x.desc || '')].join(' ');
+            const combinedText = [target.desc || '', ...insList.map((x) => x.desc || ''), target.isShadow ? '影子牌' : ''].join(' ');
+            const tempTag = target.isShadow ? ' · <span style="color:#8ef4ff">影子牌</span>' : (target.isTemporary ? ' · 临时' : '');
             tipEl.innerHTML = `
               <div class="shg-bubble-head">
                 <div class="shg-bubble-title-row">
@@ -5715,7 +6041,7 @@
                   <span class="shg-bubble-title">${esc(target.shortName || this._plainName(target.name))}</span>
                   <i class="shg-bubble-rule is-r" aria-hidden="true"></i>
                 </div>
-                <div class="shg-bubble-sub"><span style="color:${th.color}">${esc(th.short)}</span> · ${esc(target.tier)}阶 · 攻 ${target.atk}${target.isTemporary ? ' · 临时' : ''}${bStr}</div>
+                <div class="shg-bubble-sub"><span style="color:${th.color}">${esc(th.short)}</span> · ${esc(target.tier)}阶 · 攻 ${target.atk}${tempTag}${bStr}</div>
               </div>
               <div class="shg-bubble-desc">${richText(target.desc || '无特殊效果。')}${insNotesHtml}${renderKeywordNotes(combinedText)}</div>
               ${this._shogunBubbleTailSvg()}
@@ -7911,6 +8237,10 @@
             const card = cands[Number(el.dataset.pick)];
             const evs = E.resolvePickDraw(b, card, this.run.roster) || [];
             evs.filter((e) => e.type === 'toast').forEach((e) => this.toast(e.text));
+            const stageEvs = evs.filter((e) => e && e.type !== 'toast');
+            if (stageEvs.length && this.battleStage && this.battleStage.playEvents) {
+              this.battleStage.playEvents(stageEvs, this.makePlayEventHooks(this.snapshotBattleHud())).catch(() => {});
+            }
             ov.remove();
             this.syncBattleUI();
             resolve();
@@ -9615,6 +9945,7 @@
               { term: '护盾', badge: '护盾', desc: '优先抵挡 Boss 攻击，回合末默认清零；部分主将、队员或秘宝可按比例跨回合保留。' },
               { term: '再动与追打', badge: '再动', desc: '同一回合内让指定队员额外再出手 1 次，可触发连段计数与再动类加成。' },
               { term: '飞刀', badge: '飞刀', desc: '换牌流派蓄积的额外投射物，随本回合出手自动齐射造成额外伤害。' },
+              { term: '影子牌', badge: '影子牌', desc: '仅本场战斗有效的临时幻影牌：携带【换牌】流派开战时，会按低阶优先权重（绝不复制 SSS）往抽牌堆随机混入 2 张【影子牌】（不继承铭文与永久成长）；部分换牌队员也能在战斗中复制影子。影子牌可正常上阵或被换牌弃置（照常触发被弃效果），进入离场区后在下次洗牌时消散。' },
               { term: '剑灵与残魂', badge: '临时卡', desc: '献祭流派召唤或生成的临时单位，仅本场战斗有效，离场即消失。' }
             ]
           },
@@ -9757,7 +10088,8 @@
       const allRelics = (D.RELICS || []);
       const allInscriptions = (D.INSCRIPTIONS || []);
       const allContracts = (D.CONTRACTS || []);
-      const activeThemes = new Set(['core', ...(this.meta.data.selectedThemes || [])]);
+      const pvThemes = this.meta.previewRunThemes ? this.meta.previewRunThemes().themes : ['discard', 'shield', 'poison'];
+      const activeThemes = new Set(['core', ...(this.run && this.run.activeThemes ? this.run.activeThemes : pvThemes)]);
       const themeOrder = ['all', 'core', 'discard', 'shield', 'poison', 'frost', 'hand', 'summon', 'blood', 'dice'];
 
       const filterTheme = this.codexFilterTheme || 'all';

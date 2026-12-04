@@ -2132,9 +2132,11 @@
             else if (hooks.onSyncHud) hooks.onSyncHud();
             await this.waitSec(0.06);
           } else if (ev.isGhost) {
-            // ── Phantom Shadow Follow-Up Striker ──
-            const ghostStartX = SLOT_X[2] - 40;
+            // ── Phantom Shadow / Lynn Lone-Eclipse Follow-Up Striker ──
+            const isLynnHero = Boolean(ev.isHeroUnit);
+            const ghostStartX = isLynnHero ? SLOT_X[Math.max(0, Math.min(2, ev.slotIdx || 0))] : (SLOT_X[2] - 40);
             const ghostStrikeX = BOSS_X - 150;
+            const ghostAccent = isLynnHero ? '#ff9a2e' : '#d48cff';
             this.ghostUnit = {
               unitId: ev.unitId || 'sword_w',
               x: ghostStartX,
@@ -2143,23 +2145,29 @@
               knockX: 0,
               squashX: 1.08,
               squashY: 0.92,
-              scale: 2.08,
+              scale: isLynnHero ? 2.18 : 2.08,
               anim: 'idle',
               animElapsed: 0,
               animDuration: 0.48,
               animSpeedMult: 1,
               animTimer: 0,
               flash: 0.14,
-              alpha: 0.82,
+              alpha: isLynnHero ? 0.94 : 0.82,
               phase: 0
             };
-            this.spawnVfx('pfx_spawn_portal', ghostStartX, BRIDGE_Y - 56, 1.25, { speedMult: 1.35 });
-            this.spawnPopup(ghostStartX, BRIDGE_Y - 126, `${ev.isHeroUnit ? "补位" : "影袭"} · ${ev.heroName}`, '#d48cff', 20);
+            if (isLynnHero) {
+              this.spawnShockwave(ghostStartX, BRIDGE_Y - 46, '#ff8a3d', 62, 0.22, 3.5);
+              this.spawnParticles(ghostStartX, BRIDGE_Y - 46, '#ffd24c', 12, 1);
+              if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
+            } else {
+              this.spawnVfx('pfx_spawn_portal', ghostStartX, BRIDGE_Y - 56, 1.25, { speedMult: 1.35 });
+            }
+            this.spawnPopup(ghostStartX, BRIDGE_Y - 126, `${isLynnHero ? '🐺 孤狼补位' : '影袭'} · ${ev.heroName}`, isLynnHero ? '#ffd24c' : '#d48cff', 20);
             if (audio) {
               if (audio.playGhostAppear) audio.playGhostAppear();
-              else audio.tone(360, 0.09, 'sine', 0.09, 0, 560);
+              else audio.tone(isLynnHero ? 420 : 360, 0.09, 'sine', 0.09, 0, isLynnHero ? 680 : 560);
             }
-            await this.tweenUnitX(this.ghostUnit, ghostStrikeX, 0.12, { ease: 'outCubic', trailColor: '#d48cff' });
+            await this.tweenUnitX(this.ghostUnit, ghostStrikeX, 0.12, { ease: 'outCubic', trailColor: ghostAccent });
             if (!this.running) break;
 
             const atk = this.startUnitAttack(this.ghostUnit, 0.46);
@@ -2178,24 +2186,32 @@
               shakeDur: 0.16,
               dirX: 1,
               target: 'boss',
-              flashColor: '#d48cff',
+              flashColor: ghostAccent,
               flashAlpha: 0.14
             });
             if (isHeavy) this.triggerZoomPunch(isMega ? 1.046 : 1.028, BOSS_X, BRIDGE_Y - 82, 0.22);
-            this.spawnVfx(ev.vfx || 'pfx_void_scythe', BOSS_X - 8, BRIDGE_Y - 82, isHeavy ? 1.85 : 1.55);
-            this.spawnShockwave(BOSS_X - 8, BRIDGE_Y - 82, '#d48cff', 66, 0.24, 4);
-            this.spawnParticles(BOSS_X - 6, BRIDGE_Y - 82, '#d48cff', 18, 1);
+            if (isLynnHero) {
+              this.spawnVfx('pfx_ace_eclipse_pounce', BOSS_X, BRIDGE_Y, isHeavy ? 1.92 : 1.78, { fx: { mode: Math.max(0, ev.lynnMode || 0) } });
+            } else {
+              this.spawnVfx(ev.vfx || 'pfx_void_scythe', BOSS_X - 8, BRIDGE_Y - 82, isHeavy ? 1.85 : 1.55);
+            }
+            this.spawnShockwave(BOSS_X - 8, BRIDGE_Y - 82, ghostAccent, 66, 0.24, 4);
+            this.spawnParticles(BOSS_X - 6, BRIDGE_Y - 82, isLynnHero ? '#ffd24c' : '#d48cff', 18, 1);
             if (audio) {
               if (audio.playBattleHit) audio.playBattleHit({ step: pitchStep, isHeavy, isMega, isGhost: true, heatLevel: this.scoring ? this.scoring.heatLevel : 0 });
               else audio.tone(180, 0.12, 'sawtooth', 0.10, 0, 88);
             }
-            this.spawnPopup(BOSS_X, BRIDGE_Y - 140, `-${ev.dmg}`, '#e5a8ff', isHeavy ? 34 : 28, { big: isHeavy });
+            this.spawnPopup(BOSS_X, BRIDGE_Y - 140, `-${ev.dmg}`, isLynnHero ? '#ffd978' : '#e5a8ff', isHeavy ? 34 : 28, { big: isHeavy });
             this._addScoringDamage(ev.dmg, hooks);
             if (hooks.onBossDamage) hooks.onBossDamage(ev.dmg, false);
             else if (hooks.onSyncHud) hooks.onSyncHud();
 
             await this.waitSec(Math.max(0.14, atk.dur - atk.impactAt));
-            this.spawnVfx('pfx_spawn_portal', this.ghostUnit.x, BRIDGE_Y - 56, 1.15, { speedMult: 1.5 });
+            if (isLynnHero) {
+              this.spawnParticles(this.ghostUnit.x, BRIDGE_Y - 48, '#ff8a3d', 10, -1);
+            } else {
+              this.spawnVfx('pfx_spawn_portal', this.ghostUnit.x, BRIDGE_Y - 56, 1.15, { speedMult: 1.5 });
+            }
             this.ghostUnit = null;
             await this.waitSec(0.05);
           } else if (actor) {
@@ -2258,13 +2274,66 @@
               this.triggerZoomPunch(1.024, BOSS_X - 10, BRIDGE_Y - 84, 0.20);
             }
 
-            const vfxKey = ev.vfx || (isMega ? 'pfx_spin_slash' : 'pfx_sword_slash');
-            this.spawnVfx(vfxKey, BOSS_X - 8, BRIDGE_Y - 84, isMega ? 1.95 : isHeavy ? 1.75 : 1.58);
-            if (isMega) {
-              this.spawnVfx('pfx_crit_hit', BOSS_X + 4, BRIDGE_Y - 82, 1.55, { speedMult: 1.1 });
+            if (ev.higanSlashLv > 0) {
+              const hLv = ev.higanSlashLv >= 2 ? 2 : 1;
+              if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
+              this.spawnVfx('pfx_ace_higan_slash', BOSS_X - 6, BRIDGE_Y - 86, hLv >= 2 ? 2.02 : 1.82, { fx: { level: hLv } });
+              this.spawnShockwave(BOSS_X - 6, BRIDGE_Y - 84, hLv >= 2 ? '#ffd078' : '#ef3230', hLv >= 2 ? 98 : 76, 0.24, hLv >= 2 ? 4.8 : 3.6);
+              this.spawnParticles(BOSS_X - 10, BRIDGE_Y - 84, hLv >= 2 ? '#ffd078' : '#ff4757', hLv >= 2 ? 26 : 18, 1);
+              if (hLv >= 2) {
+                this.heroSlashCue = {
+                  unitId: 'f2_onnabugeisha',
+                  x: 96,
+                  y: BRIDGE_Y - 4,
+                  scale: 2.38,
+                  t: 0,
+                  dur: 0.68,
+                  lv: 3,
+                  auraTop: 'rgba(239, 50, 48, 0.32)',
+                  auraMid: 'rgba(255, 208, 120, 0.52)',
+                  outline: '#ffd078'
+                };
+                this.triggerZoomPunch(1.045, BOSS_X - 10, BRIDGE_Y - 84, 0.28);
+                this.spawnPopup(BOSS_X - 16, BRIDGE_Y - 178, '刀尖起舞 ×2!', '#ffd078', 28, { stroke: '#4a0b12' });
+              }
+            } else {
+              if (ev.catalyzed) {
+                this.spawnVfx('pfx_ace_venom_catalyze', BOSS_X, BRIDGE_Y, 1.56);
+              } else {
+                const vfxKey = ev.vfx || (isMega ? 'pfx_spin_slash' : 'pfx_sword_slash');
+                this.spawnVfx(vfxKey, BOSS_X - 8, BRIDGE_Y - 84, isMega ? 1.95 : isHeavy ? 1.75 : 1.58);
+              }
+              if (ev.echoStrike) {
+                this.spawnVfx('pfx_ace_echo_crescendo', BOSS_X - 6, BRIDGE_Y - 84, 1.82, { fx: { trio: ev.echoTrio ? 1 : 0 } });
+                if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
+              }
+              if (ev.climaxStrike) {
+                this.spawnVfx('pfx_ace_deal_strike', BOSS_X - 6, BRIDGE_Y - 84, 1.82);
+                if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
+              }
+              if (ev.slotRuneTriggered) {
+                this.spawnVfx('pfx_ace_rune_leyline', actor.homeX, BRIDGE_Y, 1.66, { fx: { dual: ev.runeDual ? 1 : 0, formation: ev.runeFormation ? 1 : 0, amp: ev.runeAmp ? 1 : 0 } });
+                this.spawnVfx('pfx_ace_rune_strike', BOSS_X - 6, BRIDGE_Y - 84, 1.82, { fx: { amp: ev.runeAmp ? 1 : 0 } });
+                if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
+              }
+              if (ev.vaultStrike) {
+                this.spawnVfx('pfx_ace_vault_beam', BOSS_X - 6, BRIDGE_Y - 84, 1.80);
+                if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
+              }
+              if (ev.abyssStrike) {
+                this.spawnVfx('pfx_ace_abyss_reap', BOSS_X - 6, BRIDGE_Y - 84, 1.86);
+                if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
+              }
+              if (ev.jackpotStrike) {
+                this.spawnVfx('pfx_ace_dice_jackpot', BOSS_X - 6, BRIDGE_Y - 84, 1.90);
+                if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
+              }
+              if (isMega) {
+                this.spawnVfx('pfx_crit_hit', BOSS_X + 4, BRIDGE_Y - 82, 1.55, { speedMult: 1.1 });
+              }
+              this.spawnShockwave(BOSS_X - 6, BRIDGE_Y - 82, ev.catalyzed ? '#8cff7a' : ev.isRetrigger ? '#ff9a2e' : '#ffd966', isMega ? 92 : isHeavy ? 72 : 54, 0.22, isHeavy ? 4.5 : 3);
+              this.spawnParticles(BOSS_X - 10, BRIDGE_Y - 82, ev.catalyzed ? '#8cff7a' : ev.isRetrigger ? '#ff9a2e' : '#ffd966', isMega ? 26 : isHeavy ? 18 : 12, 1);
             }
-            this.spawnShockwave(BOSS_X - 6, BRIDGE_Y - 82, ev.isRetrigger ? '#ff9a2e' : '#ffd966', isMega ? 92 : isHeavy ? 72 : 54, 0.22, isHeavy ? 4.5 : 3);
-            this.spawnParticles(BOSS_X - 10, BRIDGE_Y - 82, ev.isRetrigger ? '#ff9a2e' : '#ffd966', isMega ? 26 : isHeavy ? 18 : 12, 1);
 
             if (audio) {
               if (audio.playBattleHit) {
@@ -2304,8 +2373,14 @@
             // Fallback strike with no slot actor
             if (this.boss) { this.boss.knockX = 18; this.boss.flash = 0.15; }
             this.triggerHitImpact({ hitstop: 0.048, shakeAmp: 5.5, shakeDur: 0.13, dirX: 1, target: 'boss' });
-            this.spawnVfx(ev.vfx || 'pfx_sword_slash', BOSS_X, BRIDGE_Y - 84, 1.6);
-            this.spawnParticles(BOSS_X, BRIDGE_Y - 80, '#ffd966', 14, 1);
+            if (ev.higanSlashLv > 0) {
+              const hLv = ev.higanSlashLv >= 2 ? 2 : 1;
+              this.spawnVfx('pfx_ace_higan_slash', BOSS_X - 6, BRIDGE_Y - 86, hLv >= 2 ? 2.02 : 1.82, { fx: { level: hLv } });
+              this.spawnParticles(BOSS_X, BRIDGE_Y - 80, hLv >= 2 ? '#ffd078' : '#ff4757', 18, 1);
+            } else {
+              this.spawnVfx(ev.vfx || 'pfx_sword_slash', BOSS_X, BRIDGE_Y - 84, 1.6);
+              this.spawnParticles(BOSS_X, BRIDGE_Y - 80, '#ffd966', 14, 1);
+            }
             this.spawnPopup(BOSS_X, BRIDGE_Y - 136, `-${ev.dmg}`, '#ffd966', 28);
             if (hooks.onBossDamage) hooks.onBossDamage(ev.dmg, false);
             else if (hooks.onSyncHud) hooks.onSyncHud();
@@ -2398,10 +2473,15 @@
             flashAlpha: 0.16
           });
           this.triggerZoomPunch(1.032, BOSS_X, BRIDGE_Y - 88, 0.24);
-          this.spawnVfx('pfx_spore_burst', BOSS_X, BRIDGE_Y - 88, 1.85);
-          this.spawnShockwave(BOSS_X, BRIDGE_Y - 88, '#7ef28a', 78, 0.24, 4);
+          if (ev.isWillow) {
+            this.spawnVfx('pfx_ace_venom_bloom', BOSS_X, BRIDGE_Y, 1.90, { fx: { root: ev.hasRoot ? 1 : 0, temper: ev.hasTemper ? 1 : 0 } });
+            if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
+          } else {
+            this.spawnVfx('pfx_spore_burst', BOSS_X, BRIDGE_Y - 88, 1.85);
+          }
+          this.spawnShockwave(BOSS_X, BRIDGE_Y - 88, ev.isWillow ? '#b86bff' : '#7ef28a', 78, 0.24, 4);
           this.spawnParticles(BOSS_X, BRIDGE_Y - 88, '#7ef28a', 24);
-          this.spawnPopup(BOSS_X, BRIDGE_Y - 150, `毒爆 -${ev.dmg}`, '#7ef28a', 34, { big: true });
+          this.spawnPopup(BOSS_X, BRIDGE_Y - 150, `${ev.isWillow ? '蔷薇毒爆' : '毒爆'} -${ev.dmg}`, '#7ef28a', 34, { big: true });
           if (audio) {
             if (audio.playPoisonDetonate) audio.playPoisonDetonate();
             else audio.tone(175, 0.16, 'sawtooth', 0.11, 0, 88);
@@ -2559,21 +2639,44 @@
             // 3) EXACT IMPACT: Hit-stop + directional shake + squad recoil / hex shield block VFX!
             const hitCenter = 405;
             const fullBlocked = ev.hpLost <= 0;
+            const isHiganLock = Boolean(ev.higanLock);
+            if (isHiganLock) {
+              this.heroSlashCue = {
+                unitId: 'f2_onnabugeisha',
+                x: 256,
+                y: BRIDGE_Y - 4,
+                scale: 2.38,
+                t: 0,
+                dur: 1.08,
+                lv: 3,
+                auraTop: 'rgba(239, 50, 48, 0.34)',
+                auraMid: 'rgba(255, 208, 120, 0.56)',
+                outline: '#ffd078'
+              };
+              const med = document.getElementById('bt-hero-medallion');
+              if (med) { med.classList.remove('is-triggered'); void med.offsetWidth; med.classList.add('is-triggered'); }
+              if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
+              this.triggerCutIn('☂ 彼岸红伞 ☂', '绝境庇护 · 锁住最后 1 血！', '#ff5268');
+            }
             this.triggerHitImpact({
-              hitstop: isUlt ? 0.095 : fullBlocked ? 0.056 : 0.072,
-              shakeAmp: isUlt ? 11 : fullBlocked ? 5.2 : 8.5,
-              shakeDur: isUlt ? 0.24 : 0.18,
+              hitstop: isHiganLock ? 0.105 : isUlt ? 0.095 : fullBlocked ? 0.056 : 0.072,
+              shakeAmp: isHiganLock ? 9.2 : isUlt ? 11 : fullBlocked ? 5.2 : 8.5,
+              shakeDur: isHiganLock ? 0.22 : isUlt ? 0.24 : 0.18,
               dirX: -1,
               target: 'squad',
-              flashColor: fullBlocked ? '#78b7ff' : '#ff4757',
-              flashAlpha: isUlt ? 0.30 : 0.20,
-              flashDur: 0.16
+              flashColor: isHiganLock ? '#ffd078' : fullBlocked ? '#78b7ff' : '#ff4757',
+              flashAlpha: isHiganLock ? 0.26 : isUlt ? 0.30 : 0.20,
+              flashDur: isHiganLock ? 0.18 : 0.16
             });
-            if (isUlt || !fullBlocked) {
-              this.triggerZoomPunch(isUlt ? 1.05 : 1.028, hitCenter, BRIDGE_Y - 76, isUlt ? 0.30 : 0.22);
+            if (isHiganLock || isUlt || !fullBlocked) {
+              this.triggerZoomPunch(isHiganLock ? 1.046 : isUlt ? 1.05 : 1.028, hitCenter, BRIDGE_Y - 76, isHiganLock ? 0.32 : isUlt ? 0.30 : 0.22);
             }
 
-            if (fullBlocked) {
+            if (isHiganLock) {
+              this.spawnVfx('pfx_ace_higan_parasol', hitCenter, BRIDGE_Y, 1.92);
+              this.spawnShockwave(hitCenter, BRIDGE_Y - 76, '#ffd078', 98, 0.28, 4.5);
+              this.spawnParticles(hitCenter, BRIDGE_Y - 76, '#ff5268', 22, -1);
+            } else if (fullBlocked) {
               this.spawnVfx('pfx_shield_block', hitCenter, BRIDGE_Y - 72, 1.9);
               this.spawnShockwave(hitCenter, BRIDGE_Y - 72, '#78b7ff', 82, 0.24, 4);
               this.spawnParticles(hitCenter, BRIDGE_Y - 72, '#7be8ff', 18, -1);
@@ -2584,7 +2687,10 @@
               this.spawnParticles(hitCenter, BRIDGE_Y - 76, '#ff5c72', isUlt ? 26 : 18, -1);
             }
             if (audio) {
-              if (audio.playBossSlam) audio.playBossSlam(isUlt, fullBlocked);
+              if (isHiganLock) {
+                audio.tone(587, 0.11, 'triangle', 0.11, 0, 880);
+                audio.tone(294, 0.16, 'sine', 0.09, 0, 220);
+              } else if (audio.playBossSlam) audio.playBossSlam(isUlt, fullBlocked);
               else if (fullBlocked) {
                 audio.tone(520, 0.09, 'triangle', 0.11, 0, 740);
                 audio.tone(240, 0.12, 'sine', 0.09, 0, 180);
@@ -2596,16 +2702,18 @@
             // Recoil all active bridge heroes on impact
             for (const u of this.slotUnits) {
               if (!u) continue;
-              u.knockX = fullBlocked ? -10 : (isUlt ? -26 : -18);
-              u.flash = fullBlocked ? 0.10 : 0.18;
-              u.squashX = fullBlocked ? 0.94 : 0.85;
-              u.squashY = fullBlocked ? 1.06 : 1.15;
+              u.knockX = isHiganLock ? -8 : fullBlocked ? -10 : (isUlt ? -26 : -18);
+              u.flash = isHiganLock ? 0.12 : fullBlocked ? 0.10 : 0.18;
+              u.squashX = isHiganLock ? 0.95 : fullBlocked ? 0.94 : 0.85;
+              u.squashY = isHiganLock ? 1.05 : fullBlocked ? 1.06 : 1.15;
             }
 
-            const msg = ev.hpLost > 0
-              ? `${sName} -${ev.hpLost} HP${ev.blocked > 0 ? ` (挡${ev.blocked})` : ''}`
-              : `完美格挡 ${ev.blocked} 伤!`;
-            this.spawnPopup(hitCenter, BRIDGE_Y - 134, msg, ev.hpLost > 0 ? '#ff5c72' : '#78b7ff', isUlt ? 32 : 28, { big: isUlt });
+            const msg = isHiganLock
+              ? '☂ 彼岸红伞 · 锁住 1 血!'
+              : ev.hpLost > 0
+                ? `${sName} -${ev.hpLost} HP${ev.blocked > 0 ? ` (挡${ev.blocked})` : ''}`
+                : `完美格挡 ${ev.blocked} 伤!`;
+            this.spawnPopup(hitCenter, BRIDGE_Y - 134, msg, isHiganLock ? '#ffd078' : ev.hpLost > 0 ? '#ff5c72' : '#78b7ff', (isHiganLock || isUlt) ? 32 : 28, { big: isHiganLock || isUlt, stroke: isHiganLock ? '#420912' : undefined });
             if (hooks.onSquadDamage) hooks.onSquadDamage(ev);
             else if (hooks.onSyncHud) hooks.onSyncHud();
 
@@ -2715,8 +2823,13 @@
         } else if (ev.type === 'pity') {
           const u = this.slotUnits[lastHeroSlotIdx] || this.slotUnits.find(Boolean);
           const px = u ? u.homeX : SLOT_X[1];
-          this.spawnVfx('pfx_ace_pity', px, BRIDGE_Y - 175, 1.65);
-          this.spawnPopup(px, BRIDGE_Y - 118, ev.dice ? '厄运满 · 必定 6 点！' : '厄运满 · 必中！', '#ffe066', 28, { big: true });
+          if (ev.lottieJackpot) {
+            this.spawnVfx('pfx_ace_dice_roll', px, BRIDGE_Y, 1.78, { fx: { chosen: 1 } });
+            if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
+          } else {
+            this.spawnVfx('pfx_ace_pity', px, BRIDGE_Y - 175, 1.65);
+          }
+          this.spawnPopup(px, BRIDGE_Y - 118, ev.lottieJackpot ? '🎲 天降鸿运 +100%!' : (ev.dice ? '厄运满 · 必定 6 点！' : '厄运满 · 必中！'), '#ffe066', 28, { big: true });
           if (audio) {
             if (audio.playCoin) audio.playCoin();
             audio.tone(1046, 0.08, 'triangle', 0.07, 0.04, 1568);
@@ -2754,14 +2867,79 @@
           if (hooks.onSyncHud) hooks.onSyncHud();
           await this.waitSec(0.3);
         } else if (ev.type === 'hero_skill') {
-          // 主将主动技能（盾击 / 金币雨 / 催化）：大字 + 特效，Main 负责立绘切入
-          const SK = { shieldBash: ['盾击', '#6be5ff', 'pfx_holy_pillar'], goldRain: ['金币雨', '#ffd966', 'pfx_star_fall'], catalyze: ['催化', '#8cff7a', 'pfx_acid_splash'] };
-          const k = SK[ev.kind];
-          if (k) {
-            this.spawnVfx(k[2], BOSS_X, BRIDGE_Y - 60, 1.6, { speedMult: 1.1 });
-            this.spawnPopup(BOSS_X, BRIDGE_Y - 190, ev.gold ? `${k[0]} · ${ev.gold}G` : k[0], k[1], 34, { big: true });
-            if (hooks.onHeroSkill) await hooks.onHeroSkill(ev);
-            await this.waitSec(0.28);
+          // 主将专属技能演出（克莱尔盾击 / 维奥拉金币雨 / 薇洛催化 / 莱拉洗牌高潮）：100% 独立定制 PixelFX，0 复用
+          if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
+          if (ev.kind === 'shieldBash') {
+            this.spawnVfx('pfx_ace_aegis_bash', BOSS_X, BRIDGE_Y, 1.90, { fx: { mode: ev.bashMode || 0 } });
+            this.spawnShockwave(BOSS_X - 10, BRIDGE_Y - 76, '#6be5ff', 94, 0.25, 4.5);
+            this.triggerHitImpact({ hitstop: 0.072, shakeAmp: 7.6, shakeDur: 0.18, dirX: 1, target: 'boss', flashColor: '#9ef2ff', flashAlpha: 0.18 });
+            this.spawnPopup(BOSS_X, BRIDGE_Y - 190, `🛡 盾击 -${ev.dmg}`, '#6be5ff', 34, { big: true });
+          } else if (ev.kind === 'goldRain') {
+            this.spawnVfx('pfx_ace_gilded_rain', BOSS_X, BRIDGE_Y, 1.92, { fx: { coins: ev.gold || 6, canBreak: ev.canBreak ? 1 : 0, debt: ev.debt ? 1 : 0 } });
+            this.spawnShockwave(BOSS_X, BRIDGE_Y - 76, ev.debt ? '#ff5268' : '#ffd966', 92, 0.25, 4);
+            this.triggerHitImpact({ hitstop: 0.068, shakeAmp: 6.8, shakeDur: 0.17, dirX: 1, target: 'boss', flashColor: '#ffe89c', flashAlpha: 0.16 });
+            this.spawnPopup(BOSS_X, BRIDGE_Y - 190, `${ev.debt ? '👑 透支金雨' : '👑 金币雨'} · ${ev.gold}G`, '#ffd966', 34, { big: true });
+          } else if (ev.kind === 'catalyze') {
+            this.spawnVfx('pfx_ace_venom_catalyze', BOSS_X, BRIDGE_Y, 1.88);
+            this.spawnShockwave(BOSS_X, BRIDGE_Y - 76, '#8cff7a', 82, 0.24, 3.8);
+            this.spawnPopup(BOSS_X, BRIDGE_Y - 190, '☣ 暗夜催化 · 伤害转毒', '#8cff7a', 32, { big: true });
+          } else if (ev.kind === 'climax') {
+            this.spawnVfx('pfx_ace_deal_shuffle', 405, BRIDGE_Y, 1.88, { fx: { encore: ev.encore ? 1 : 0 } });
+            this.spawnShockwave(405, BRIDGE_Y - 66, '#4ef0c4', 96, 0.26, 4);
+            this.spawnPopup(405, BRIDGE_Y - 168, ev.encore ? '🎴 洗牌高潮 · 满堂彩!' : '🃏 洗牌高潮!', '#4ef0c4', 32, { big: true });
+          }
+          if (hooks.onHeroSkill) await hooks.onHeroSkill(ev);
+          await this.waitSec(0.28);
+        } else if (ev.type === 'hero_fx') {
+          const slotX = SLOT_X[Math.max(0, Math.min(2, ev.slotIdx == null ? 1 : ev.slotIdx))];
+          const med = document.getElementById('bt-hero-medallion');
+          if (med) { med.classList.remove('is-triggered'); void med.offsetWidth; med.classList.add('is-triggered'); }
+          if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
+          if (ev.kind === 'aegis_ward') {
+            this.spawnVfx('pfx_ace_aegis_ward', 405, BRIDGE_Y, 1.78, { fx: { keepAll: ev.keepAll ? 1 : 0 } });
+            this.spawnPopup(405, BRIDGE_Y - 148, ev.keepAll ? `🛡 盾山永固 (${ev.shield})` : `🛡 霜晶留盾 (${ev.shield})`, '#7be8ff', 22);
+            if (audio) audio.tone(520, 0.10, 'triangle', 0.06, 0, 760);
+            await this.waitSec(0.18);
+          } else if (ev.kind === 'gilded_mint') {
+            this.spawnVfx('pfx_ace_gilded_mint', 405, BRIDGE_Y, 1.78, { fx: { debt: ev.debt ? 1 : 0 } });
+            this.spawnPopup(405, BRIDGE_Y - 148, ev.debt ? '👑 皇室借贷契印' : '👑 鎏金国库', '#ffd966', 22);
+            if (audio && audio.playCoin) audio.playCoin();
+            await this.waitSec(0.16);
+          } else if (ev.kind === 'eclipse_howl') {
+            this.spawnVfx('pfx_ace_eclipse_howl', slotX, BRIDGE_Y, 1.76);
+            this.spawnPopup(slotX, BRIDGE_Y - 150, '🐺 头狼号令 +1动!', '#ffd24c', 22);
+            if (audio) audio.tone(440, 0.10, 'sawtooth', 0.06, 0, 660);
+            await this.waitSec(0.16);
+          } else if (ev.kind === 'echo_ribbon' || ev.kind === 'echo_pick') {
+            const spanPx = Math.max(48, Math.round((SLOT_X[2] - slotX) / 2.05));
+            this.spawnVfx('pfx_ace_echo_ribbon', slotX, BRIDGE_Y, 1.76, { fx: { spanX: spanPx, trio: ev.trio ? 1 : 0 } });
+            if (ev.otherIdx >= 0) {
+              const ox = SLOT_X[Math.max(0, Math.min(2, ev.otherIdx))];
+              this.spawnVfx('pfx_ace_echo_ribbon', ox, BRIDGE_Y, 1.72, { fx: { spanX: Math.max(48, Math.round((SLOT_X[2] - ox) / 2.05)), trio: 1 } });
+            }
+            this.spawnPopup(slotX, BRIDGE_Y - 150, ev.kind === 'echo_pick' ? `🎵 定音 → ${ev.slotIdx + 1}号位` : (ev.trio ? '🎵 三重奏共鸣!' : '🎵 绯日回声 +1动'), '#ff9e66', 22);
+            if (audio) audio.tone(587, 0.10, 'triangle', 0.06, 0, 880);
+            await this.waitSec(0.16);
+          } else if (ev.kind === 'deal_shuffle') {
+            this.spawnVfx('pfx_ace_deal_shuffle', 405, BRIDGE_Y, 1.76, { fx: { encore: ev.encore ? 1 : 0 } });
+            if (audio) audio.tone(640, 0.08, 'triangle', 0.06, 0, 960);
+            await this.waitSec(0.14);
+          } else if (ev.kind === 'vault_rotate') {
+            this.spawnVfx('pfx_ace_vault_rotate', 405, BRIDGE_Y, 1.78, { fx: { count: ev.count || 2, pair: ev.pair ? 1 : 0 } });
+            this.spawnPopup(405, BRIDGE_Y - 150, ev.pair ? `⚙ 双轮值 ×${ev.count || 2}` : `⚙ 星盘轮值 ×${ev.count || 2}`, '#6be5ff', 22);
+            if (audio) audio.tone(660, 0.09, 'sine', 0.06, 0, 990);
+            await this.waitSec(0.14);
+          } else if (ev.kind === 'abyss_seal') {
+            this.spawnVfx('pfx_ace_abyss_seal', 405, BRIDGE_Y, 1.82, { fx: { atone: ev.atone ? 1 : 0 } });
+            this.spawnPopup(405, BRIDGE_Y - 152, ev.atone ? '👑 赎罪圣冠!' : '⛓ 深渊罪契激活', ev.atone ? '#ffe066' : '#ff5286', 22);
+            if (audio) audio.tone(ev.atone ? 660 : 294, 0.12, 'triangle', 0.06, 0, ev.atone ? 990 : 196);
+            await this.waitSec(0.16);
+          } else if (ev.kind === 'dice_roll' || ev.kind === 'dice_chosen') {
+            const chosen = ev.kind === 'dice_chosen' || Boolean(ev.chosen);
+            this.spawnVfx('pfx_ace_dice_roll', slotX, BRIDGE_Y, 1.78, { fx: { chosen: chosen ? 1 : 0 } });
+            this.spawnPopup(slotX, BRIDGE_Y - 150, ev.kind === 'dice_chosen' ? '🎲 天命所归 +1动!' : '🎲 星骰流转!', '#ffd166', 22);
+            if (audio) audio.tone(740, 0.09, 'triangle', 0.06, 0, 1108);
+            await this.waitSec(0.15);
           }
         } else if (ev.type === 'hero_slash') {
           // 露西娅·剑舞连段：樱花风冲刺（3 道绯红残影）→ 像素樱花刀光（一斩单刀 / 二斩交叉 / 三斩再补横向居合）→「一斩 / 二斩 / 三斩」金字
@@ -2781,6 +2959,27 @@
           this.spawnPopup(sx, BRIDGE_Y - 150, '剑灵', '#c684ff', 20);
           if (audio) audio.tone(660, 0.1, 'triangle', 0.05, 0, 990);
           await this.waitSec(0.35);
+        } else if (ev.type === 'higan_pact') {
+          const u = (ev.slotIdx >= 0 && this.slotUnits[ev.slotIdx]) || this.slotUnits.find((x) => x && x.uid === ev.heroUid);
+          const sx = u ? u.x : SLOT_X[Math.max(0, Math.min(2, ev.slotIdx >= 0 ? ev.slotIdx : 1))];
+          this.spawnVfx('pfx_ace_higan_pact', sx, BRIDGE_Y, ev.shield ? 1.82 : 1.72, { fx: { shield: ev.shield ? 1 : 0 } });
+          this.spawnPopup(sx, BRIDGE_Y - 148, ev.shield ? `☂ 血盾 +${ev.cost}` : '✦ 燃血凝刃 ×1.5', ev.shield ? '#ffd078' : '#ff5c72', 22, { stroke: '#3d0810' });
+          const med = document.getElementById('bt-hero-medallion');
+          if (med) { med.classList.remove('is-triggered'); void med.offsetWidth; med.classList.add('is-triggered'); }
+          if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
+          if (audio) audio.tone(ev.shield ? 520 : 392, 0.10, 'triangle', 0.07, 0, ev.shield ? 780 : 587);
+          if (hooks.onSyncHud) hooks.onSyncHud();
+          await this.waitSec(0.16);
+        } else if (ev.type === 'higan_extra_act') {
+          const u = (ev.slotIdx >= 0 && this.slotUnits[ev.slotIdx]) || this.slotUnits.find((x) => x && x.uid === ev.heroUid);
+          const sx = u ? u.x : SLOT_X[Math.max(0, Math.min(2, ev.slotIdx >= 0 ? ev.slotIdx : 0))];
+          this.spawnVfx('pfx_ace_higan_retrigger', sx, BRIDGE_Y, 1.78);
+          this.spawnPopup(sx, BRIDGE_Y - 154, '残血再动 +1动', '#ffd078', 22, { stroke: '#3d0810' });
+          const med = document.getElementById('bt-hero-medallion');
+          if (med) { med.classList.remove('is-triggered'); void med.offsetWidth; med.classList.add('is-triggered'); }
+          if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
+          if (audio) audio.tone(466, 0.09, 'triangle', 0.07, 0, 698);
+          await this.waitSec(0.16);
         } else if (ev.type === 'toast' && hooks.onToast) {
           hooks.onToast(ev.text);
         }
@@ -3662,9 +3861,9 @@
         // 主将脚下双层绯红樱花阵 + 上升剑气柱
         ctx.globalCompositeOperation = 'lighter';
         const auraH = Math.round(145 * Math.sin(Math.min(1, p * 1.4) * Math.PI * 0.5));
-        ctx.fillStyle = 'rgba(255, 58, 108, 0.28)';
+        ctx.fillStyle = hc.auraTop || 'rgba(255, 58, 108, 0.28)';
         ctx.fillRect(Math.round(hc.x + slideX - 46), Math.round(hc.y - auraH), 92, auraH);
-        ctx.fillStyle = 'rgba(255, 132, 168, 0.48)';
+        ctx.fillStyle = hc.auraMid || 'rgba(255, 132, 168, 0.48)';
         ctx.fillRect(Math.round(hc.x + slideX - 58), Math.round(hc.y - 8), 116, 12);
         ctx.fillStyle = 'rgba(255, 232, 158, 0.78)';
         ctx.fillRect(Math.round(hc.x + slideX - 34), Math.round(hc.y - 5), 68, 5);
@@ -3672,7 +3871,7 @@
         this.sprites.drawUnit(ctx, hc.unitId, 'attack', hc.t * 1.5, hc.x + slideX, hc.y, {
           scale: hc.scale,
           flipX: false,
-          outlineColor: hc.lv >= 3 ? '#ffe28a' : '#ff6b96'
+          outlineColor: hc.outline || (hc.lv >= 3 ? '#ffe28a' : '#ff6b96')
         });
         ctx.restore();
       }

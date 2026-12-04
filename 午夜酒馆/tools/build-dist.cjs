@@ -73,6 +73,7 @@ function loadGameManifestData(keepIds) {
   for (const rel of [
     'assets/duelyst/assets/manifest.js',
     'js/v14TapBridge.js',
+    'js/v14Rng.js',
     'js/v14Meta.js',
     'js/v14Effects.js',
     'js/content.gen.js',
@@ -165,17 +166,17 @@ function buildDist() {
     trackCopy(rel);
   }
 
-  // 5. Copy Hero Portraits & Cutouts ONLY for 10 playable + kept preview heroes
+  // 5. Copy Hero Portraits & Cutouts ONLY for playable + kept preview heroes
   for (const h of keptHeroMeta) {
-    for (const field of ['portrait', 'cutout']) {
+    for (const field of ['portrait', 'cutout', 'portraitBg', 'portraitChar']) {
       if (!h[field]) continue;
       const cleanRel = h[field].replace(/^\.\//, '').split('?')[0];
       trackCopy(cleanRel);
     }
   }
 
-  // 6. Copy referenced assets in battle, tavern, vfx, gear, icons
-  for (const dir of ['assets/battle', 'assets/tavern', 'assets/vfx', 'assets/gear', 'assets/icons']) {
+  // 6. Copy referenced assets in battle, tavern, vfx, gear, icons, ui, audio
+  for (const dir of ['assets/battle', 'assets/tavern', 'assets/vfx', 'assets/gear', 'assets/icons', 'assets/ui', 'assets/audio']) {
     const absDir = path.join(ROOT, dir);
     if (!fs.existsSync(absDir)) continue;
     for (const name of fs.readdirSync(absDir)) {
