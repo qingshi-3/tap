@@ -121,9 +121,9 @@
           button: '开始',
           ready: () => T._battleIdle(1)
         },
-        dragStep('st_blade', 0, '按住<b>【剑客】</b>，拖到桥上的 <b>1 号位</b>。'),
-        dragStep('st_blade', 1, '再拖一个<b>【剑客】</b>到 <b>2 号位</b>。'),
-        dragStep('st_guard', 2, '把<b>【盾卫】</b>放到 <b>3 号位</b>。<br>盾卫出手时给小队加 <b>40 护盾</b>。'),
+        dragStep('st_blade', 0, '按住<b>【追风剑客】</b>，拖到桥上的 <b>1 号位</b>。'),
+        dragStep('st_blade', 1, '再拖一个<b>【追风剑客】</b>到 <b>2 号位</b>。'),
+        dragStep('st_guard', 2, '把<b>【镜湖盾卫】</b>放到 <b>3 号位</b>。<br>镜湖盾卫出手时给小队加 <b>护盾</b>。'),
         {
           text: '队员会从 1 号位开始，<b>从左到右</b>依次出手。<br>看 Boss 头上：它这回合要<b>重击 22</b>，盾卫的护盾正好挡住。',
           target: () => [BOSS_RECT],
@@ -142,8 +142,8 @@
           button: '怎么打？'
         },
         dragStep('st_scout', 0, '先把<b>【破甲斥候】</b>放 <b>1 号位</b>：<br>它命中后让 Boss <b>易伤</b>，后面的队员打得更痛。'),
-        dragStep('st_blade', 1, '<b>【剑客】</b>放 <b>2 号位</b>。'),
-        dragStep('st_drummer', 2, '<b>【复读鼓手】</b>放 <b>3 号位</b>：<br>它出手后，让<b>左边的剑客再出手一次</b>！'),
+        dragStep('st_blade', 1, '<b>【追风剑客】</b>放 <b>2 号位</b>。'),
+        dragStep('st_drummer', 2, '<b>【催阵鼓手】</b>放 <b>3 号位</b>：<br>它出手后，让<b>左边的追风剑客再出手一次</b>！'),
         {
           text: '底部会预告这一手的伤害。<b>出手顺序</b>决定了组合能不能打出来。<br>点<b>【出击】</b>破招！',
           target: () => [document.querySelector('#fc-core-content .v14-fc-metrics') || $('bt-forecast-bar'), $('btn-bt-strike')],
@@ -157,7 +157,7 @@
           skipIf: () => T._visible('payout-modal')
         },
         {
-          text: '点一下手里的<b>【剑客】</b>选中它。',
+          text: '点一下手里的<b>【追风剑客】</b>选中它。',
           target: () => { const h = T._handCard('st_blade') || (T.b && T.b.hand[0]); return [T._cardEl(h && h.uid)]; },
           finger: () => { const h = T._handCard('st_blade') || (T.b && T.b.hand[0]); return { tap: T._cardEl(h && h.uid) }; },
           allowCards: () => { const h = T._handCard('st_blade') || (T.b && T.b.hand[0]); return h ? [h.uid] : []; },
@@ -518,7 +518,7 @@
       if (!this.el) {
         this.el = document.createElement('div');
         this.el.className = 'tip-bubble hidden';
-        this.el.innerHTML = '<span class="tip-badge">提示</span><span class="tip-text"></span><button type="button" class="tip-ok">知道了</button>';
+        this.el.innerHTML = '<span class="tip-text"></span><button type="button" class="tip-ok">知道了</button>';
         (this.app.stage || document.body).appendChild(this.el);
         this.el.querySelector('.tip-ok').onclick = () => this._close();
       }

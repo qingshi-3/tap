@@ -106,10 +106,12 @@
       const tabCards = document.getElementById('ps-tab-cards');
       const tabHero = document.getElementById('ps-tab-hero');
       const tabSkill = document.getElementById('ps-tab-skill');
+      const tabCardBack = document.getElementById('ps-tab-cardback');
       if (tabSkill) tabSkill.onclick = () => this.switchTab('skill');
       if (tabScene) tabScene.onclick = () => this.switchTab('scene');
       if (tabCards) tabCards.onclick = () => this.switchTab('cards');
       if (tabHero) tabHero.onclick = () => this.switchTab('hero');
+      if (tabCardBack) tabCardBack.onclick = () => this.switchTab('cardback');
       this.modal.addEventListener('click', (ev) => {
         if (ev.target === this.modal) this.close();
       });
@@ -138,11 +140,15 @@
     }
 
     switchTab(tab) {
-      this.tab = (tab === 'cards' || tab === 'hero' || tab === 'skill') ? tab : 'scene';
+      this.tab = (tab === 'cards' || tab === 'hero' || tab === 'skill' || tab === 'cardback') ? tab : 'scene';
       const tabSkill = document.getElementById('ps-tab-skill');
       const paneSkill = document.getElementById('ps-pane-skill');
       if (tabSkill) tabSkill.classList.toggle('active', this.tab === 'skill');
       if (paneSkill) paneSkill.classList.toggle('hidden', this.tab !== 'skill');
+      const tabCardBack = document.getElementById('ps-tab-cardback');
+      const paneCardBack = document.getElementById('ps-pane-cardback');
+      if (tabCardBack) tabCardBack.classList.toggle('active', this.tab === 'cardback');
+      if (paneCardBack) paneCardBack.classList.toggle('hidden', this.tab !== 'cardback');
       if (this.tab !== 'skill' && this._gaugeUi) this._gaugeUi.stop();
       const tabScene = document.getElementById('ps-tab-scene');
       const tabCards = document.getElementById('ps-tab-cards');
@@ -164,9 +170,63 @@
         this._renderCardsPane();
       } else if (this.tab === 'skill') {
         this._renderSkillPane();
+      } else if (this.tab === 'cardback') {
+        this._renderCardBackPane();
       } else {
         this._renderHeroShowcasePane();
       }
+    }
+
+    _renderCardBackPane() {
+      const pane = document.getElementById('ps-pane-cardback');
+      if (!pane) return;
+      const list = window.MT.CARD_BACKS || [];
+      const curId = (window.MT.getCardBackId && window.MT.getCardBackId()) || (list[0] && list[0].id) || 'obsidian_crown';
+      pane.innerHTML = `
+        <div class="ps-cb-bar">
+          <div class="ps-cb-bar-left">
+            <span class="ps-cb-title">开包卡背挑选（点击任意一款立即设为当前开包卡背）</span>
+          </div>
+        </div>
+        <div class="ps-cb-grid">
+          ${list.map((b) => {
+            const active = b.id === curId;
+            return `
+              <div class="ps-cb-item ${active ? 'is-active' : ''}" data-cb-pick="${b.id}">
+                <div class="ps-cb-card-wrap">
+                  <div class="ps-cb-back">
+                    <img class="ps-cb-art" src="${b.src}" alt="${b.name}" draggable="false" />
+                    <i class="ps-cb-sheen" aria-hidden="true"></i>
+                    <i class="ps-cb-rim" aria-hidden="true"></i>
+                  </div>
+                </div>
+                <div class="ps-cb-meta">
+                  <div class="ps-cb-name-row">
+                    <strong>${b.name}</strong>
+                    <span class="ps-cb-tag">${b.tag}</span>
+                  </div>
+                  <p class="ps-cb-desc">${b.desc}</p>
+                  <button type="button" class="ps-cb-use-btn ${active ? 'is-active' : ''}" data-cb-pick="${b.id}">
+                    ${active ? '✓ 当前使用中' : '选用此卡背'}
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+      pane.querySelectorAll('[data-cb-pick]').forEach((el) => {
+        el.onclick = (e) => {
+          e.stopPropagation();
+          const id = el.dataset.cbPick;
+          if (window.MT.setCardBackId) window.MT.setCardBackId(id);
+          if (this.app && this.app.toast) {
+            const obj = window.MT.getCardBackObj && window.MT.getCardBackObj(id);
+            this.app.toast(`已切换卡背：${obj ? obj.name : id}`);
+          }
+          this._renderCardBackPane();
+        };
+      });
     }
 
     _renderHeroShowcasePane() {

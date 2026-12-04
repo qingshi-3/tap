@@ -31,6 +31,57 @@
   };
   const tierOf = (t) => TIER[t] || TIER.B;
 
+  const CARD_BACKS = [
+    {
+      id: 'obsidian_crown',
+      name: '黑金荆棘王冠',
+      tag: '王冠',
+      desc: '黑曜菱格 + 双金边角框 + 居中红宝石荆棘王冠',
+      src: './assets/ui/card_back_obsidian_crown.png?v=1'
+    },
+    {
+      id: 'obsidian_spade',
+      name: '黑金王牌战戟',
+      tag: '黑桃王牌',
+      desc: '黑曜菱格 + 双金边角框 + 黑桃战戟与切面红宝石',
+      src: './assets/ui/card_back_obsidian_spade.png?v=1'
+    },
+    {
+      id: 'obsidian_wing',
+      name: '黑金炽翼大剑',
+      tag: '翼剑',
+      desc: '黑曜菱格 + 双金边角框 + 笔直金剑与几何双翼',
+      src: './assets/ui/card_back_obsidian_wing.png?v=1'
+    },
+    {
+      id: 'obsidian_spears',
+      name: '黑金双戟红盾',
+      tag: '战戟盾徽',
+      desc: '黑曜菱格 + 双金边角框 + 交叉双战戟与红宝石盾徽',
+      src: './assets/ui/card_back_obsidian_spears.png?v=1'
+    }
+  ];
+  function getCardBackId() {
+    try {
+      const saved = localStorage.getItem('mt_card_back');
+      if (saved && CARD_BACKS.some((b) => b.id === saved)) return saved;
+    } catch (_) {}
+    return CARD_BACKS[0].id;
+  }
+  function setCardBackId(id) {
+    const valid = CARD_BACKS.some((b) => b.id === id) ? id : CARD_BACKS[0].id;
+    try { localStorage.setItem('mt_card_back', valid); } catch (_) {}
+    return valid;
+  }
+  function getCardBackObj(id) {
+    const key = id || getCardBackId();
+    return CARD_BACKS.find((b) => b.id === key) || CARD_BACKS[0];
+  }
+  window.MT.CARD_BACKS = CARD_BACKS;
+  window.MT.getCardBackId = getCardBackId;
+  window.MT.setCardBackId = setCardBackId;
+  window.MT.getCardBackObj = getCardBackObj;
+
   class PackReveal {
     constructor(stage, audio, sprites) {
       this.stage = stage;
@@ -162,6 +213,7 @@
       const wrapScale = total > W - 64 ? Math.min(1, (W - 64) / total) : 1;
       wrap.style.transform = wrapScale < 1 ? `scale(${wrapScale.toFixed(3)})` : '';
       wrap.style.transformOrigin = '640px 354px';
+      const backSrc = getCardBackObj().src;
       wrap.innerHTML = cards.map((c, i) => {
         const x = Math.round(x0 + i * (CARD_W + gap));
         const dx = PACK_CX - (x + CARD_W / 2);
@@ -174,7 +226,9 @@
             <div class="pr-card-rays" aria-hidden="true"></div>
             <div class="pr-inner">
               <div class="pr-back">
-                <div class="pr-back-frame"><span class="pr-back-emblem">A</span></div>
+                <img class="pr-back-art" src="${backSrc}" alt="" draggable="false" />
+                <i class="pr-back-sheen" aria-hidden="true"></i>
+                <i class="pr-back-rim" aria-hidden="true"></i>
               </div>
               <div class="pr-front">${c.frontHtml}</div>
             </div>

@@ -457,6 +457,13 @@ html.shogun-ui .shg-pixel-bubble.shg-dir-below .shg-bubble-tail {
   bottom: auto !important;
   transform: translateX(-50%) scaleY(-1) !important;
 }
+html.shogun-ui .shg-pixel-bubble.shg-dir-left .shg-bubble-tail {
+  left: auto !important;
+  right: -15px !important;
+  top: var(--tip-arrow-y, 50%) !important;
+  bottom: auto !important;
+  transform: translateY(-50%) rotate(-90deg) !important;
+}
 
 html.shogun-ui .shg-bubble-head {
   display: flex !important;
@@ -569,7 +576,7 @@ html.shogun-ui #stage #tavern-view #top-hud.camp-top {
   padding-right: calc(16px + var(--stage-safe-r, 0px)) !important;
 }
 html.shogun-ui #stage #tavern-view #squad-ledger-strip.camp-squad-head {
-  left: calc(40px + var(--stage-safe-l, 0px)) !important;
+  left: calc(134px + var(--stage-safe-l, 0px)) !important;
 }
 html.shogun-ui #tavern-view .camp-gold {
   background: transparent !important;
@@ -593,7 +600,8 @@ html.shogun-ui #tavern-view .camp-tool:hover {
 
 /* ── 商店保留项 ②：中右首领悬赏暗框 + 矩形「挑战首领」按钮 ───────────────── */
 html.shogun-ui #tavern-view .camp-vs {
-  top: 68px !important;
+  top: 102px !important;
+  bottom: auto !important;
   left: 644px !important;
   width: 286px !important;
 }
@@ -738,27 +746,27 @@ html.shogun-ui #tavern-view .camp-shelf-tools .camp-btn.gold {
   color: #f4f6fa !important;
 }
 
-/* ── 整排货架比例均分（零中间断层空洞：左秘宝/强化 · 中双卡包 · 右首领契约铺满全宽） ── */
+/* ── 整排货架比例均分（零中间断层空洞：左秘宝/强化 · 中三卡包 · 右首领契约铺满全宽） ── */
 html.shogun-ui #tavern-view .camp-shelf-row {
-  gap: 16px !important;
+  gap: 14px !important;
   align-items: stretch !important;
 }
 html.shogun-ui #tavern-view .camp-group.relics {
-  flex: 3.12 1 0 !important;
+  flex: 2.92 1 0 !important;
   min-width: 0 !important;
 }
 html.shogun-ui #tavern-view .camp-group.relics:has(.cols-4) {
-  flex: 3.68 1 0 !important;
+  flex: 3.48 1 0 !important;
 }
 html.shogun-ui #tavern-view .camp-relics-row {
   display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  gap: 10px !important;
+  gap: 8px !important;
   width: 100% !important;
 }
 html.shogun-ui #tavern-view .camp-relics-row.cols-4 {
   grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-  gap: 8px !important;
+  gap: 6px !important;
 }
 html.shogun-ui #tavern-view .camp-relic,
 html.shogun-ui #tavern-view .relic-altar,
@@ -770,22 +778,22 @@ html.shogun-ui #tavern-view .relic-altar canvas.lv-fx {
 }
 
 html.shogun-ui #tavern-view #shop-packs-row.camp-lower {
-  flex: 3.0 1 0 !important;
+  flex: 3.45 1 0 !important;
   min-width: 0 !important;
   height: 100% !important;
-  gap: 16px !important;
+  gap: 14px !important;
   align-items: flex-end !important;
   padding-bottom: 14px !important;
 }
 html.shogun-ui #tavern-view .camp-group.packs {
-  flex: 1.78 1 0 !important;
+  flex: 2.30 1 0 !important;
   min-width: 0 !important;
   height: auto !important;
 }
 html.shogun-ui #tavern-view .camp-packs {
   display: grid !important;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 12px !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 10px !important;
   width: 100% !important;
   height: auto !important;
   align-items: end !important;
@@ -800,42 +808,43 @@ html.shogun-ui #tavern-view .camp-pack-foil {
   height: 230px !important;
 }
 html.shogun-ui #tavern-view .camp-pack-crimp {
-  height: 10px !important;
+  height: 13px !important;
 }
 html.shogun-ui #tavern-view .camp-pack-face,
 html.shogun-ui #tavern-view .camp-pack-sheen {
-  inset: 10px 0 !important;
+  inset: 12px 0 !important;
+  border-radius: 0 !important;
 }
 html.shogun-ui #tavern-view .camp-pack-face {
-  padding: 12px 8px 11px !important;
+  padding: 10px 6px 10px !important;
   justify-content: space-between !important;
 }
 html.shogun-ui #tavern-view .camp-pack-emblem {
-  width: 84px !important;
-  height: 84px !important;
+  width: 68px !important;
+  height: 68px !important;
 }
 html.shogun-ui #tavern-view .camp-pack-svg {
-  width: 80px !important;
-  height: 80px !important;
+  width: 64px !important;
+  height: 64px !important;
 }
 html.shogun-ui #tavern-view .camp-pack-banner {
-  padding: 5px 5px 4px !important;
+  padding: 4px 4px 3px !important;
 }
 html.shogun-ui #tavern-view .camp-pack-name {
-  font-size: 15px !important;
-  letter-spacing: 1.5px !important;
+  font-size: 13px !important;
+  letter-spacing: 0.8px !important;
   white-space: nowrap !important;
 }
 html.shogun-ui #tavern-view .camp-pack-sub {
-  font-size: 10px !important;
-  letter-spacing: 1.2px !important;
+  font-size: 9.5px !important;
+  letter-spacing: 0.8px !important;
 }
 html.shogun-ui #tavern-view .camp-pack .camp-price {
   margin-top: 4px !important;
 }
 
 html.shogun-ui #tavern-view .camp-group.contract {
-  flex: 1.22 1 0 !important;
+  flex: 1.15 1 0 !important;
   min-width: 0 !important;
   padding: 0 !important;
   height: auto !important;
@@ -854,7 +863,7 @@ html.shogun-ui #tavern-view .camp-contract-altar {
   height: 92px !important;
 }
 html.shogun-ui #tavern-view .camp-contract-plate {
-  padding: 8px 12px 10px !important;
+  padding: 8px 10px 10px !important;
   background: rgba(12, 12, 18, 0.72) !important;
   border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
 }
@@ -1057,9 +1066,9 @@ html.shogun-ui #payout-modal .v16-po-cta.lose {
   justify-content: center;
 }
 .v16-cc-ins-svg {
-  width: 40px;
-  height: 40px;
-  filter: drop-shadow(0 2px 0 #07060b);
+  width: 56px;
+  height: 56px;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.72));
 }
 .v16-cc-ins-mini {
   width: 13px;

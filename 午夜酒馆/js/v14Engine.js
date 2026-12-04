@@ -252,12 +252,25 @@
   // ---------------------------------------------------------------------------
   // 预估用的状态副本
   // ---------------------------------------------------------------------------
-  function cloneUnit(h) { return h ? { ...h, fx: JSON.parse(JSON.stringify(h.fx || {})) } : null; }
+  function cloneUnit(h) {
+    if (!h) return null;
+    return {
+      ...h,
+      fx: JSON.parse(JSON.stringify(h.fx || {})),
+      unitMods: Array.isArray(h.unitMods) ? h.unitMods.slice() : []
+    };
+  }
 
   function cloneStateForDryRun(state) {
     ensureBattleUid(state);
     const c = { ...state };
     c.slotLevels = { ...(state.slotLevels || {}) };
+    c.slotMods = state.slotMods ? {
+      slot1: (state.slotMods.slot1 || []).slice(),
+      slot2: (state.slotMods.slot2 || []).slice(),
+      slot3: (state.slotMods.slot3 || []).slice(),
+      hand: (state.slotMods.hand || []).slice()
+    } : null;
     c.relics = (state.relics || []).map((r) => ({ ...r, state: JSON.parse(JSON.stringify(r.state || {})) }));
     c.pendingKnives = (state.pendingKnives || []).map((pk) => ({ hero: cloneUnit(pk.hero), shots: pk.shots }));
     c.pendingScavengers = (state.pendingScavengers || []).map(cloneUnit);
@@ -415,10 +428,31 @@
       if (before - state.squadHp > 0) bv.api.hpLoss(before - state.squadHp);
       insPct += (IN.bloodPct || 0.5) * insK;
     }
-    if (!isKnife && !ctx.noSlot) {
-      if (ctx.slotIdx === 0 && lv1 > 0) { bv.api.addShield(lv1 * 12, '1号位强化'); extraHeroAtk += lv1 * 15; }
-      if (ctx.slotIdx === 1 && lv2 > 0) extraHeroAtk += lv2 * 28;
-      if (ctx.slotIdx === 2 && lv3 > 0) heroMult *= +(1 + lv3 * 0.25).toFixed(2);
+    const D_MOD = window.MT.V14_DATA;
+    if (!isKnife && !ctx.noSlot && ctx.slotIdx >= 0 && ctx.slotIdx <= 2) {
+      const slotKey = `slot${ctx.slotIdx + 1}`;
+      const fallbackLv = (state.slotLevels && state.slotLevels[slotKey]) || 1;
+      const sm = D_MOD && D_MOD.aggregateSlotMods
+        ? D_MOD.aggregateSlotMods(state.slotMods, slotKey, fallbackLv)
+        : null;
+      if (sm) {
+        if (sm.atk > 0) extraHeroAtk += sm.atk;
+        if (sm.mult > 0) heroMult *= +(1 + sm.mult).toFixed(2);
+        if (sm.shield > 0) bv.api.addShield(sm.shield, `${ctx.slotIdx + 1}号位强化`);
+        if (sm.poison > 0) bv.api.addPoison(sm.poison);
+        if (sm.frost > 0) bv.api.addFrost(sm.frost);
+        if (sm.knife > 0 && bv.api.queueKnives) bv.api.queueKnives(hero, sm.knife);
+        if (sm.rally > 0 && ctx.slotIdx < 2) {
+          state.curSlotAtk = state.curSlotAtk || [0, 0, 0];
+          for (let j = ctx.slotIdx + 1; j <= 2; j++) state.curSlotAtk[j] = (state.curSlotAtk[j] || 0) + sm.rally;
+        }
+        if (sm.bloodPct > 0) {
+          const before = state.squadHp || 0;
+          state.squadHp = Math.max(1, before - (sm.bloodCost || 5));
+          if (before - state.squadHp > 0) bv.api.hpLoss(before - state.squadHp);
+          insPct += sm.bloodPct;
+        }
+      }
       const cur = state.curSlotAtk || [0, 0, 0];
       if (ctx.slotIdx >= 0 && cur[ctx.slotIdx] > 0) extraHeroAtk += cur[ctx.slotIdx];
       if (ctx.slotIdx === 0 && sSeal === 's_vanguard') {
@@ -430,6 +464,20 @@
           state.curSlotAtk[2] = (state.curSlotAtk[2] || 0) + IN.vanguardAtk;
           pushEv(bv, { type: 'toast', text: `⚔ 先锋印：2、3 号位本回合 +${IN.vanguardAtk} 攻击！` });
         }
+      }
+    }
+    if (!isKnife && !ctx.isHeroSlash && hero && Array.isArray(hero.unitMods) && hero.unitMods.length > 0 && D_MOD && D_MOD.aggregateHeroUnitMods) {
+      const um = D_MOD.aggregateHeroUnitMods(hero);
+      if (um.mult > 0) heroMult *= +(1 + um.mult).toFixed(2);
+      if (um.shield > 0) bv.api.addShield(um.shield, `${hero.shortName || hero.name}·强化`);
+      if (um.poison > 0) bv.api.addPoison(um.poison);
+      if (um.frost > 0) bv.api.addFrost(um.frost);
+      if (um.knife > 0 && bv.api.queueKnives) bv.api.queueKnives(hero, um.knife);
+      if (um.bloodPct > 0) {
+        const before = state.squadHp || 0;
+        state.squadHp = Math.max(1, before - (um.bloodCost || 5));
+        if (before - state.squadHp > 0) bv.api.hpLoss(before - state.squadHp);
+        insPct += um.bloodPct;
       }
     }
     // 赏金印：体系重做移出（按事件产金不符合经济层规则），旧存档里的赏金印不再产金
@@ -965,18 +1013,37 @@
         bv.api.damage(vDmg, { label: `${h.shortName || h.name}·援护` });
       }
     }
-    const handLvBonus = (((workState.slotLevels && workState.slotLevels.hand) || 1) - 1) * 6;
-    if (handLvBonus > 0) {
+    const D_HAND = window.MT.V14_DATA;
+    const handFallbackLv = (workState.slotLevels && workState.slotLevels.hand) || 1;
+    const hm = D_HAND && D_HAND.aggregateSlotMods
+      ? D_HAND.aggregateSlotMods(workState.slotMods, 'hand', handFallbackLv)
+      : { handAtk: Math.max(0, handFallbackLv - 1) * 6, handShield: 0, handPoison: 0, handKnife: 0 };
+    if (hm.handAtk > 0) {
       for (const h of workHand) {
-        h.atk += handLvBonus;
-        pushEv(bv, { type: 'hand_grow', heroUid: h.uid, amount: handLvBonus });
+        if (!h || h.isCurse) continue;
+        h.atk += hm.handAtk;
+        pushEv(bv, { type: 'hand_grow', heroUid: h.uid, amount: hm.handAtk });
       }
     }
+    const validHand = workHand.filter((h) => h && !h.isCurse);
+    if (validHand.length > 0) {
+      if (hm.handShield > 0) bv.api.addShield(hm.handShield * validHand.length, '手牌区强化');
+      if (hm.handPoison > 0) bv.api.addPoison(hm.handPoison * validHand.length);
+      if (hm.handKnife > 0 && bv.api.queueKnives) bv.api.queueKnives(validHand[0], hm.handKnife * validHand.length);
+    }
     for (const h of workHand) {
-      if (h && h.soulSeal === 's_temper' && !h.isCurse) {
+      if (!h || h.isCurse) continue;
+      if (h.soulSeal === 's_temper') {
         const ta = window.MT.V14_DATA.INS_NUM.temperAtk;
         h.atk = (h.atk || 0) + ta;
         pushEv(bv, { type: 'hand_grow', heroUid: h.uid, amount: ta });
+      }
+      if (Array.isArray(h.unitMods) && h.unitMods.length > 0 && D_HAND && D_HAND.aggregateHeroUnitMods) {
+        const um = D_HAND.aggregateHeroUnitMods(h);
+        if (um.handSelfAtk > 0) {
+          h.atk = (h.atk || 0) + um.handSelfAtk;
+          pushEv(bv, { type: 'hand_grow', heroUid: h.uid, amount: um.handSelfAtk });
+        }
       }
     }
     FX().fire(bv, '手末', {});

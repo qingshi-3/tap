@@ -21,8 +21,8 @@
   const TIER_RANK = { C: 0, B: 1, A: 2, S: 3, SSS: 4 };
   const TIER_RGB = { C: [196, 204, 222], B: [121, 210, 255], A: [201, 156, 255], S: [255, 211, 107], SSS: [255, 107, 139] };
   const THEME_RGB = {
-    core: [255, 217, 102], discard: [107, 229, 255], shield: [120, 183, 255], poison: [126, 242, 138],
-    frost: [156, 244, 255], hand: [240, 184, 91], summon: [226, 136, 255], blood: [255, 92, 114], dice: [255, 224, 102]
+    core: [255, 217, 102], attack: [255, 166, 76], discard: [107, 229, 255], shield: [120, 183, 255], poison: [126, 242, 138],
+    frost: [156, 244, 255], hand: [240, 184, 91], summon: [226, 136, 255], blood: [255, 76, 98], dice: [255, 224, 102]
   };
   const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -31,7 +31,7 @@
   // An arched niche: theme-coloured air, a halo behind the floating icon (DOM),
   // a stone plinth, and a school-specific motif. Tier adds layers:
   // B glint · A motes · S light shafts · SSS eclipse ring + orbiting runes.
-  const MOTIF_COUNT = { core: 14, discard: 7, shield: 0, poison: 10, frost: 16, hand: 3, summon: 6, blood: 6, dice: 4 };
+  const MOTIF_COUNT = { core: 14, attack: 14, discard: 7, shield: 6, poison: 12, frost: 16, hand: 3, summon: 6, blood: 8, dice: 4 };
 
   function initMotif(e, w, h) {
     const n = Math.round((MOTIF_COUNT[e.theme] ?? 10) * (0.6 + e.rank * 0.25));
@@ -113,28 +113,88 @@
           g.fillRect(x, Math.round(p.y) + 4, flip ? 3 : 1, 1);
         }
         break;
-      case 'shield': // ripples spreading from the icon
-        e.rt = (e.rt || 0) - dt * sp;
-        if (e.rt <= 0) { e.rt = 1.1 - rank * 0.12; e.rings.push({ r: 8, a: 0.8 }); }
-        for (let k = e.rings.length - 1; k >= 0; k--) {
-          const rg = e.rings[k];
-          rg.r += 16 * dt * sp; rg.a -= 0.45 * dt * sp;
-          if (rg.a <= 0) { e.rings.splice(k, 1); continue; }
-          g.fillStyle = rgba(tc, rg.a * energy * 0.8);
-          for (let a = 0; a < 6; a++) { // hexagon
-            const a0 = (a / 6) * Math.PI * 2 + Math.PI / 6;
-            const a1 = ((a + 1) / 6) * Math.PI * 2 + Math.PI / 6;
-            for (let s = 0; s <= 8; s++) {
-              const u = s / 8;
-              const x = cx + (Math.cos(a0) * (1 - u) + Math.cos(a1) * u) * rg.r;
-              const y = cy + (Math.sin(a0) * (1 - u) + Math.sin(a1) * u) * rg.r * 0.86;
-              g.fillRect(Math.round(x), Math.round(y), 1, 1);
+      case 'shield': // steel-blue hexagonal barrier pulses + steady ward arc
+        {
+          // Subtle inner protective dome arc framing the icon
+          const domeA = (0.24 + 0.12 * Math.sin(t * 2.4)) * energy;
+          g.fillStyle = rgba([185, 224, 255], domeA);
+          for (let a = -12; a <= 12; a++) {
+            const ang = (a / 12) * Math.PI * 0.72 - Math.PI / 2;
+            const sx = Math.round(cx + Math.cos(ang) * 23);
+            const sy = Math.round(cy + Math.sin(ang) * 20);
+            g.fillRect(sx, sy, 1, 1);
+          }
+          e.rt = (e.rt || 0) - dt * sp;
+          if (e.rt <= 0) { e.rt = 0.92 - rank * 0.08; e.rings.push({ r: 9, a: 0.95 }); }
+          for (let k = e.rings.length - 1; k >= 0; k--) {
+            const rg = e.rings[k];
+            rg.r += 18 * dt * sp; rg.a -= 0.48 * dt * sp;
+            if (rg.a <= 0) { e.rings.splice(k, 1); continue; }
+            for (let a = 0; a < 6; a++) { // crisp hexagon barrier
+              const a0 = (a / 6) * Math.PI * 2 + Math.PI / 6;
+              const a1 = ((a + 1) / 6) * Math.PI * 2 + Math.PI / 6;
+              g.fillStyle = rgba([218, 240, 255], rg.a * energy * 0.95);
+              g.fillRect(Math.round(cx + Math.cos(a0) * rg.r), Math.round(cy + Math.sin(a0) * rg.r * 0.86), 2, 2);
+              g.fillStyle = rgba(tc, rg.a * energy * 0.88);
+              for (let s = 1; s < 9; s++) {
+                const u = s / 9;
+                const x = cx + (Math.cos(a0) * (1 - u) + Math.cos(a1) * u) * rg.r;
+                const y = cy + (Math.sin(a0) * (1 - u) + Math.sin(a1) * u) * rg.r * 0.86;
+                g.fillRect(Math.round(x), Math.round(y), 1, 1);
+              }
+            }
+          }
+          // Ward runes drifting gently upward along the shield perimeter
+          for (const p of pts) {
+            p.y -= 6 * p.v * sp * dt;
+            if (p.y < 14) { p.y = h - 14; p.x = cx + (p.i % 2 ? 1 : -1) * rnd(16, 30); }
+            const tw = 0.45 + 0.55 * Math.sin(t * 3.2 + p.ph);
+            g.fillStyle = rgba([195, 232, 255], 0.72 * tw * energy);
+            g.fillRect(Math.round(p.x), Math.round(p.y), 2, 2);
+          }
+        }
+        break;
+      case 'attack': // blazing diagonal sword-slash streaks + rising forge sparks
+        {
+          // Periodic crisp diagonal slash streak across the altar
+          const slashCycle = (t * 0.95 * sp + e.seed * 3.7) % 1;
+          if (slashCycle < 0.24) {
+            const p0 = slashCycle / 0.24;
+            const alpha = Math.sin(p0 * Math.PI) * 0.92 * energy;
+            const dir = Math.floor(t * 0.95 * sp + e.seed * 3.7) % 2 === 0 ? 1 : -1;
+            const len = 28;
+            for (let s = 0; s < len; s++) {
+              const u = s / len;
+              const head = p0 * 1.15;
+              const dist = head - u;
+              if (dist < 0 || dist > 0.55) continue;
+              const fade = (1 - dist / 0.55) * alpha;
+              const x = Math.round(cx + dir * (-18 + u * 36));
+              const y = Math.round(cy + 15 - u * 30);
+              g.fillStyle = rgba([255, 246, 206], fade);
+              g.fillRect(x, y, 2, 1);
+              g.fillStyle = rgba([255, 134, 54], fade * 0.8);
+              g.fillRect(x - dir, y + 1, 2, 1);
+            }
+          }
+          // Rising hot embers & sparks
+          for (const p of pts) {
+            p.y -= (14 + (p.i % 3) * 5) * p.v * sp * dt;
+            p.x += Math.sin(t * 4.5 + p.ph) * 6 * dt;
+            if (p.y < 10) { p.y = h - 12; p.x = rnd(10, w - 10); }
+            const hot = p.i % 3 === 0;
+            g.fillStyle = rgba(hot ? [255, 240, 186] : [255, 132, 52], (hot ? 0.9 : 0.78) * energy);
+            const x = Math.round(p.x), y = Math.round(p.y);
+            g.fillRect(x, y, hot ? 2 : 1, hot ? 2 : 1);
+            if (hot) {
+              g.fillStyle = rgba([255, 110, 40], 0.45 * energy);
+              g.fillRect(x, y + 2, 1, 2);
             }
           }
         }
         break;
       case 'poison': // bubbles rising from a mist band, popping near the top
-        g.fillStyle = rgba(tc, 0.18 * energy);
+        g.fillStyle = rgba(tc, 0.22 * energy);
         for (let x = 0; x < w; x += 2) g.fillRect(x, Math.round(h - 16 + Math.sin(x * 0.3 + t * 2) * 2), 2, 4);
         for (const p of pts) {
           p.y -= 11 * p.v * sp * dt;
@@ -142,22 +202,51 @@
           if (p.y < 14 + p.ph * 3) { p.y = h - 14; p.x = rnd(8, w - 8); }
           const x = Math.round(p.x + Math.sin(t * 2 + p.ph) * 2);
           const y = Math.round(p.y);
-          g.fillStyle = rgba(tc, 0.7 * energy);
+          g.fillStyle = rgba(tc, 0.78 * energy);
           if (r === 2) { g.fillRect(x - 1, y - 2, 3, 1); g.fillRect(x - 1, y + 2, 3, 1); g.fillRect(x - 2, y - 1, 1, 3); g.fillRect(x + 2, y - 1, 1, 3); }
           else g.fillRect(x, y, 2, 2);
         }
         break;
-      case 'frost': // snow falling, frost creeping at the corners
-        for (const p of pts) {
-          p.y += 7 * p.v * sp * dt;
-          if (p.y > h - 12) { p.y = 22; p.x = rnd(4, w - 4); }
-          const x = Math.round(p.x + Math.sin(t + p.ph) * 3);
-          g.fillStyle = rgba([230, 252, 255], 0.65 * energy);
-          if (p.i % 4 === 0) { g.fillRect(x - 1, Math.round(p.y), 3, 1); g.fillRect(x, Math.round(p.y) - 1, 1, 3); }
-          else g.fillRect(x, Math.round(p.y), 1, 1);
+      case 'frost': // crisp falling ice-crystal snowflakes + frost mist + bottom icicle shards
+        // Cold mist band along bottom
+        g.fillStyle = rgba([156, 244, 255], 0.2 * energy);
+        for (let x = 0; x < w; x += 2) g.fillRect(x, Math.round(h - 15 + Math.cos(x * 0.25 + t * 1.4) * 1.5), 2, 3);
+        // Jagged ice crystal spikes growing up from bottom left/right
+        for (let k = 0; k < 4; k++) {
+          const lx = 10 + k * 7;
+          const lh = 5 + ((k * 3) % 5);
+          g.fillStyle = rgba([190, 248, 255], 0.42 * energy);
+          g.fillRect(lx, h - 12 - lh, 2, lh);
+          g.fillStyle = rgba([255, 255, 255], 0.65 * energy);
+          g.fillRect(lx, h - 12 - lh, 1, 2);
+          const rx = w - 12 - k * 7;
+          g.fillStyle = rgba([190, 248, 255], 0.42 * energy);
+          g.fillRect(rx, h - 12 - lh, 2, lh);
+          g.fillStyle = rgba([255, 255, 255], 0.65 * energy);
+          g.fillRect(rx, h - 12 - lh, 1, 2);
         }
-        g.fillStyle = rgba(tc, 0.3 * energy);
-        for (let k = 0; k < 8; k++) { g.fillRect(1, h - 2 - k * 2, 8 - k, 1); g.fillRect(w - 9 + k, h - 2 - k * 2, 8 - k, 1); }
+        // Falling pixel snowflakes & glittering ice crystals
+        for (const p of pts) {
+          p.y += 8 * p.v * sp * dt;
+          if (p.y > h - 12) { p.y = 14; p.x = rnd(6, w - 6); }
+          const x = Math.round(p.x + Math.sin(t * 1.4 + p.ph) * 3.5);
+          const y = Math.round(p.y);
+          const tw = 0.6 + 0.4 * Math.sin(t * 4 + p.ph);
+          if (p.i % 4 === 0) {
+            // 5x5 pixel ice star
+            g.fillStyle = rgba([235, 253, 255], 0.9 * tw * energy);
+            g.fillRect(x - 2, y, 5, 1); g.fillRect(x, y - 2, 1, 5);
+            g.fillStyle = rgba(tc, 0.72 * tw * energy);
+            g.fillRect(x - 1, y - 1, 1, 1); g.fillRect(x + 1, y + 1, 1, 1);
+            g.fillRect(x + 1, y - 1, 1, 1); g.fillRect(x - 1, y + 1, 1, 1);
+          } else if (p.i % 2 === 0) {
+            g.fillStyle = rgba([220, 252, 255], 0.78 * tw * energy);
+            g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3);
+          } else {
+            g.fillStyle = rgba(tc, 0.7 * energy);
+            g.fillRect(x, y, 2, 2);
+          }
+        }
         break;
       case 'hand': // three held cards orbiting slowly behind the icon
         for (let k = 0; k < 3; k++) {
@@ -185,19 +274,40 @@
           }
         }
         break;
-      case 'blood': // drops falling, splashing on the plinth; a slow heartbeat
+      case 'blood': // crimson heartbeat pulse + falling blood droplets splashing into crimson mist
         {
-          const beat = Math.max(0, Math.sin(t * 3.2)) ** 6;
-          g.fillStyle = rgba(tc, 0.12 * beat * energy);
+          const beat = Math.max(0, Math.sin(t * 3.4)) ** 5;
+          g.fillStyle = rgba([220, 28, 56], (0.08 + 0.16 * beat) * energy);
           g.fillRect(0, 0, w, h);
-        }
-        for (const p of pts) {
-          p.y += 16 * p.v * sp * dt;
-          if (p.y > h - 14) { p.y = 22 + rnd(0, 10); p.x = rnd(14, w - 14); }
-          const x = Math.round(p.x);
-          const y = Math.round(p.y);
-          g.fillStyle = rgba(tc, 0.75 * energy);
-          g.fillRect(x, y, 1, 2); g.fillRect(x - 1, y + 2, 3, 2);
+          // Crimson blood-mist band along the bottom
+          g.fillStyle = rgba([255, 58, 82], (0.18 + 0.14 * beat) * energy);
+          for (let x = 0; x < w; x += 2) g.fillRect(x, Math.round(h - 15 + Math.sin(x * 0.28 - t * 2.2) * 1.5), 2, 3);
+          e.splashes = e.splashes || [];
+          for (const p of pts) {
+            p.y += 19 * p.v * sp * dt;
+            if (p.y > h - 14) {
+              // Spawn 2 tiny crimson splash droplets on impact
+              e.splashes.push(
+                { x: p.x, y: h - 14, vx: -10 - rnd(0, 10), vy: -18 - rnd(0, 10), life: 0.32 },
+                { x: p.x, y: h - 14, vx: 10 + rnd(0, 10), vy: -18 - rnd(0, 10), life: 0.32 }
+              );
+              p.y = 14 + rnd(0, 10); p.x = rnd(12, w - 12);
+            }
+            const x = Math.round(p.x);
+            const y = Math.round(p.y);
+            // Crisp crimson teardrop
+            g.fillStyle = rgba([255, 62, 86], 0.9 * energy);
+            g.fillRect(x, y, 1, 2); g.fillRect(x - 1, y + 2, 3, 2); g.fillRect(x, y + 4, 1, 1);
+            g.fillStyle = rgba([255, 195, 204], 0.72 * energy);
+            g.fillRect(x, y + 2, 1, 1);
+          }
+          for (let k = e.splashes.length - 1; k >= 0; k--) {
+            const s = e.splashes[k];
+            s.life -= dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 85 * dt;
+            if (s.life <= 0) { e.splashes.splice(k, 1); continue; }
+            g.fillStyle = rgba([255, 76, 98], s.life * 2.8 * energy);
+            g.fillRect(Math.round(s.x), Math.round(s.y), 2, 1);
+          }
         }
         break;
       case 'dice': // dice tumbling up and falling back
@@ -326,7 +436,16 @@
       e.painter(e.g, e.cv.width, e.cv.height, t, dt, e);
       if (isLow) e._staticPainted = true;
     }
-    if (isLow) { raf = 0; return; }
+    if (isLow) {
+      const pending = Array.from(entries.values()).some((e) => e.cv.isConnected && !e._staticPainted);
+      if (pending && (tick._lowRetry = (tick._lowRetry || 0) + 1) < 60) {
+        raf = requestAnimationFrame(tick);
+      } else {
+        tick._lowRetry = 0;
+        raf = 0;
+      }
+      return;
+    }
     // spotlight: one idle element at a time gets a flare
     if (now > nextFlareAt && vis.length) {
       nextFlareAt = now + rnd(2600, 4200);

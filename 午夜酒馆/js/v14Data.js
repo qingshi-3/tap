@@ -179,21 +179,168 @@
     return INSCRIPTION_MAP[id] || INSCRIPTION_MAP[LEGACY_INSCRIPTION_ALIAS[id]] || null;
   }
 
-  // === 4 Slot Upgrades (Replaces Poker Hand Level-Ups; now single-purchase shop goods) ===
+  // === 4 Slot Upgrades (Rare left-shelf goods; each appearance rolls a random stackable slot mod) ===
   const SLOT_UPGRADES = [
-    { id: 'slot1', name: '1号位 · 先锋', cost: 4, color: '#78b7ff', short: '升级 +15攻 +12盾',
-      desc: '每升 1 级：1 号位出手 +15 攻击、+12 护盾。' },
-    { id: 'slot2', name: '2号位 · 中军', cost: 4, color: '#ffd966', short: '升级 +28攻',
-      desc: '每升 1 级：2 号位出手 +28 攻击。' },
-    { id: 'slot3', name: '3号位 · 压轴', cost: 4, color: '#ff7b6b', short: '升级 +0.25×伤',
-      desc: '每升 1 级：3 号位出手 +0.25× 伤害倍率。' },
-    { id: 'hand',  name: '手牌区 · 待命', cost: 4, color: '#7ef28a', short: '升级 留手+6攻',
-      desc: '每升 1 级：回合结束时留在手牌的队员永久 +6 攻击。' }
+    { id: 'slot1', name: '1号位', cost: 5, color: '#78b7ff', short: '站位随机强化',
+      desc: '为 1 号位永久叠加 1 条随机站位强化词条（每回合稳定生效）。' },
+    { id: 'slot2', name: '2号位', cost: 5, color: '#ffd966', short: '站位随机强化',
+      desc: '为 2 号位永久叠加 1 条随机站位强化词条（每回合稳定生效）。' },
+    { id: 'slot3', name: '3号位', cost: 5, color: '#ff7b6b', short: '站位随机强化',
+      desc: '为 3 号位永久叠加 1 条随机站位强化词条（每回合稳定生效）。' },
+    { id: 'hand',  name: '手牌区', cost: 5, color: '#7ef28a', short: '手牌区随机强化',
+      desc: '为手牌区永久叠加 1 条随机留手强化词条（每回合末稳定生效）。' }
   ];
+
+  // Random effect pool for combat slots (slot1/2/3) & hand zone (hand)
+  const SLOT_MODS = [
+    // Combat slot mods
+    { id: 'sm_atk',    scope: 'combat', theme: 'attack', name: '猛攻', color: '#ffb84d', short: '出手 +24 攻',
+      desc: '该站位每次出手额外 +24 攻击。', fx: { atk: 24 } },
+    { id: 'sm_mult',   scope: 'combat', theme: 'attack', name: '破军', color: '#ff8a4c', short: '出手 +0.22× 伤',
+      desc: '该站位每次出手伤害倍率 +0.22×。', fx: { mult: 0.22 } },
+    { id: 'sm_shield', scope: 'combat', theme: 'shield', name: '铁壁', color: '#78b7ff', short: '出手 +20 盾',
+      desc: '该站位每次出手获得 +20 护盾。', fx: { shield: 20 } },
+    { id: 'sm_poison', scope: 'combat', theme: 'poison', name: '淬毒', color: '#7ef28a', short: '出手 +4 毒',
+      desc: '该站位每次出手对敌人叠加 +4 层【剧毒】。', fx: { poison: 4 } },
+    { id: 'sm_frost',  scope: 'combat', theme: 'frost',  name: '凝霜', color: '#9cf4ff', short: '出手 +3 冰',
+      desc: '该站位每次出手对敌人叠加 +3 层【冰霜】。', fx: { frost: 3 } },
+    { id: 'sm_knife',  scope: 'combat', theme: 'attack', name: '飞刀', color: '#ffb84d', short: '出手 +2 飞刀',
+      desc: '该站位每次出手额外射出 +2 枚飞刀。', fx: { knife: 2 } },
+    { id: 'sm_rally',  scope: 'combat', theme: 'attack', slots: ['slot1', 'slot2'], name: '号令', color: '#ffd966', short: '后续位 +16 攻',
+      desc: '该站位出手时，使后方出战位本回合临时 +16 攻击。', fx: { rally: 16 } },
+    { id: 'sm_blood',  scope: 'combat', theme: 'blood',  slots: ['slot3'], name: '血怒', color: '#ff5c72', short: '扣5血 +45% 伤',
+      desc: '该站位出手时小队扣 5 HP，本次伤害 +45%。', fx: { bloodCost: 5, bloodPct: 0.45 } },
+    // Hand zone mods
+    { id: 'hm_atk',    scope: 'hand',   theme: 'attack', name: '磨锋', color: '#ffb84d', short: '留手 +6 攻',
+      desc: '回合末留在手牌区的队员永久 +6 攻击。', fx: { handAtk: 6 } },
+    { id: 'hm_shield', scope: 'hand',   theme: 'shield', name: '备甲', color: '#78b7ff', short: '每留 +8 盾',
+      desc: '回合末每留在手牌区 1 张牌，获得 +8 护盾。', fx: { handShield: 8 } },
+    { id: 'hm_poison', scope: 'hand',   theme: 'poison', name: '蓄毒', color: '#7ef28a', short: '每留 +3 毒',
+      desc: '回合末每留在手牌区 1 张牌，对敌人叠加 +3 层【剧毒】。', fx: { handPoison: 3 } },
+    { id: 'hm_knife',  scope: 'hand',   theme: 'attack', name: '暗刃', color: '#ffb84d', short: '每留 +1 飞刀',
+      desc: '回合末每留在手牌区 1 张牌，射出 +1 枚飞刀。', fx: { handKnife: 1 } }
+  ];
+  const SLOT_MOD_MAP = Object.fromEntries(SLOT_MODS.map((m) => [m.id, m]));
+
+  // Rich pool of permanent stackable Unit Card Upgrades (80% share — exclusively inside 强化包)
+  const UNIT_UPGRADES = [
+    { id: 'uu_atk',    tier: 'B', name: '百炼锋刃', color: '#ffd966', glyph: '⚔', short: '永久 +38 攻',
+      desc: '选定 1 名队员：基础攻击永久 +38（可无限叠加，不占铭文槽）。', fx: { atk: 38 } },
+    { id: 'uu_shield', tier: 'A', name: '重甲淬炼', color: '#78b7ff', glyph: '🛡', short: '出手 +32 盾',
+      desc: '选定 1 名队员：每次出手额外获得 +32 护盾（可叠加）。', fx: { shield: 32 } },
+    { id: 'uu_mult',   tier: 'A', name: '破甲重击', color: '#ff7b6b', glyph: '💥', short: '出手 +0.35× 伤',
+      desc: '选定 1 名队员：每次出手伤害倍率 +0.35×（可叠加）。', fx: { mult: 0.35 } },
+    { id: 'uu_poison', tier: 'A', name: '剧毒涂装', color: '#7ef28a', glyph: '☠', short: '出手 +7 毒',
+      desc: '选定 1 名队员：每次出手对敌人叠加 +7 层【剧毒】（可叠加）。', fx: { poison: 7 } },
+    { id: 'uu_frost',  tier: 'A', name: '寒霜附魔', color: '#9cf4ff', glyph: '❄', short: '出手 +4 冰',
+      desc: '选定 1 名队员：每次出手对敌人叠加 +4 层【冰霜】（可叠加）。', fx: { frost: 4 } },
+    { id: 'uu_knife',  tier: 'A', name: '袖箭暗器', color: '#ffb84d', glyph: '🗡', short: '出手 +3 飞刀',
+      desc: '选定 1 名队员：每次出手额外射出 +3 枚飞刀（可叠加）。', fx: { knife: 3 } },
+    { id: 'uu_blood',  tier: 'S', name: '血祭狂怒', color: '#ff5c72', glyph: '🩸', short: '扣5血 +65% 伤',
+      desc: '选定 1 名队员：每次出手小队扣 5 HP，本次伤害 +65%（可叠加）。', fx: { bloodCost: 5, bloodPct: 0.65 } },
+    { id: 'uu_hand',   tier: 'A', name: '潜龙蓄势', color: '#6be5ff', glyph: '✦', short: '留手自身 +14 攻',
+      desc: '选定 1 名队员：回合末留在手牌时，自身基础攻击永久 +14（可叠加）。', fx: { handSelfAtk: 14 } }
+  ];
+  const UNIT_UPGRADE_MAP = Object.fromEntries(UNIT_UPGRADES.map((u) => [u.id, u]));
+
+  function rollSlotMod(slotId) {
+    const isHand = slotId === 'hand';
+    const pool = SLOT_MODS.filter((m) => (isHand ? m.scope === 'hand' : m.scope === 'combat' && (!m.slots || m.slots.includes(slotId))));
+    return pool[Math.floor(Math.random() * pool.length)] || SLOT_MODS[0];
+  }
+
+  function getSlotModById(modId) {
+    return SLOT_MOD_MAP[modId] || null;
+  }
+
+  function getUnitUpgradeById(id) {
+    return UNIT_UPGRADE_MAP[id] || null;
+  }
+
+  function aggregateSlotMods(slotMods, slotKey, fallbackLv = 1) {
+    const out = { atk: 0, mult: 0, shield: 0, poison: 0, frost: 0, knife: 0, rally: 0, bloodCost: 0, bloodPct: 0, handAtk: 0, handShield: 0, handPoison: 0, handKnife: 0 };
+    const list = slotMods && Array.isArray(slotMods[slotKey]) ? slotMods[slotKey] : null;
+    if (list && list.length > 0) {
+      for (const id of list) {
+        const m = SLOT_MOD_MAP[id];
+        if (!m || !m.fx) continue;
+        for (const [k, v] of Object.entries(m.fx)) out[k] = (out[k] || 0) + v;
+      }
+      return out;
+    }
+    // Backward compatibility for legacy saves with only slotLevels
+    const upg = Math.max(0, (fallbackLv || 1) - 1);
+    if (upg > 0) {
+      if (slotKey === 'slot1') { out.atk += upg * 15; out.shield += upg * 12; }
+      else if (slotKey === 'slot2') { out.atk += upg * 28; }
+      else if (slotKey === 'slot3') { out.mult += upg * 0.25; }
+      else if (slotKey === 'hand') { out.handAtk += upg * 6; }
+    }
+    return out;
+  }
+
+  function formatSlotModsSummary(slotMods, slotKey, fallbackLv = 1) {
+    const a = aggregateSlotMods(slotMods, slotKey, fallbackLv);
+    const parts = [];
+    if (a.atk > 0) parts.push(`+${a.atk}攻`);
+    if (a.mult > 0) parts.push(`+${Number(a.mult.toFixed(2))}×伤`);
+    if (a.shield > 0) parts.push(`+${a.shield}盾`);
+    if (a.poison > 0) parts.push(`+${a.poison}毒`);
+    if (a.frost > 0) parts.push(`+${a.frost}冰`);
+    if (a.knife > 0) parts.push(`+${a.knife}飞刀`);
+    if (a.rally > 0) parts.push(`后续+${a.rally}攻`);
+    if (a.bloodPct > 0) parts.push(`扣${a.bloodCost}血+${Math.round(a.bloodPct * 100)}%`);
+    if (a.handAtk > 0) parts.push(`留手+${a.handAtk}攻`);
+    if (a.handShield > 0) parts.push(`每留+${a.handShield}盾`);
+    if (a.handPoison > 0) parts.push(`每留+${a.handPoison}毒`);
+    if (a.handKnife > 0) parts.push(`每留+${a.handKnife}飞刀`);
+    return parts.join(' · ');
+  }
+
+  function applyUnitUpgradeToHero(hero, modId) {
+    const m = UNIT_UPGRADE_MAP[modId];
+    if (!hero || !m) return false;
+    hero.unitMods = Array.isArray(hero.unitMods) ? hero.unitMods : [];
+    hero.unitMods.push(modId);
+    if (m.fx && m.fx.atk) {
+      hero.atk = (hero.atk || 0) + m.fx.atk;
+    }
+    return true;
+  }
+
+  function aggregateHeroUnitMods(hero) {
+    const out = { shield: 0, mult: 0, poison: 0, frost: 0, knife: 0, bloodCost: 0, bloodPct: 0, handSelfAtk: 0, atkCount: 0 };
+    const list = hero && Array.isArray(hero.unitMods) ? hero.unitMods : [];
+    for (const id of list) {
+      const m = UNIT_UPGRADE_MAP[id];
+      if (!m || !m.fx) continue;
+      if (m.fx.atk) out.atkCount += 1;
+      for (const [k, v] of Object.entries(m.fx)) {
+        if (k !== 'atk') out[k] = (out[k] || 0) + v;
+      }
+    }
+    return out;
+  }
+
+  function formatHeroUnitMods(hero) {
+    const list = hero && Array.isArray(hero.unitMods) ? hero.unitMods : [];
+    if (!list.length) return '';
+    const a = aggregateHeroUnitMods(hero);
+    const parts = [];
+    if (a.atkCount > 0) parts.push(`强化+${a.atkCount * 38}攻`);
+    if (a.shield > 0) parts.push(`+${a.shield}盾`);
+    if (a.mult > 0) parts.push(`+${Number(a.mult.toFixed(2))}×伤`);
+    if (a.poison > 0) parts.push(`+${a.poison}毒`);
+    if (a.frost > 0) parts.push(`+${a.frost}冰`);
+    if (a.knife > 0) parts.push(`+${a.knife}飞刀`);
+    if (a.bloodPct > 0) parts.push(`扣${a.bloodCost}血+${Math.round(a.bloodPct * 100)}%`);
+    if (a.handSelfAtk > 0) parts.push(`留手+${a.handSelfAtk}攻`);
+    return parts.join(' · ');
+  }
 
   function getSlotUpgradeCost(slotId, currentLv = 1) {
     const u = SLOT_UPGRADES.find((x) => x.id === slotId);
-    const base = u ? u.cost : 4;
+    const base = u ? u.cost : 5;
     return base + Math.max(0, (currentLv || 1) - 1);
   }
 
@@ -220,9 +367,9 @@
       desc: '4 选 1 铭文强化小队（首格保底 S / SSS 阶）：涵盖全系兵纹、魂印与秘卷。'
     },
     {
-      id: 'pack_upgrade', kind: 'upgrade', size: 'normal', name: '强化包', subtitle: '2选1 站位强化', cost: 4, count: 2,
+      id: 'pack_upgrade', kind: 'upgrade', size: 'normal', name: '强化包', subtitle: '3选1 队员强化', cost: 4, count: 3,
       icon: 'icon-466a5b65794d8ccb2a0b2c48', accent: '#7ef28a', glow: '#38c76a', burstVfx: 'fx_f6_winterswake',
-      desc: '从随机 2 个站位强化中 2 选 1，立刻提升对应站位等级。'
+      desc: '从随机 3 个队员强化中 3 选 1，选定 1 名队员永久强化（可叠加，不占铭文槽）。'
     }
   ];
 
@@ -240,36 +387,51 @@
   function rollShopPackIds(chapter = 1, guaranteeRecruit = false) {
     const weights = getPackWeightsForChapter(chapter);
     const entries = PACKS.map((p) => ({ id: p.id, w: weights[p.id] || 10 }));
-    const totalW = entries.reduce((s, e) => s + e.w, 0);
-    const pickOne = () => {
+    const pickOne = (excludeKinds = null) => {
+      const filtered = excludeKinds
+        ? entries.filter((e) => {
+          const pk = PACKS.find((p) => p.id === e.id);
+          return pk && !excludeKinds.has(pk.kind);
+        })
+        : entries;
+      const pool = filtered.length > 0 ? filtered : entries;
+      const totalW = pool.reduce((s, e) => s + e.w, 0);
       let r = Math.random() * totalW;
-      for (const e of entries) {
+      for (const e of pool) {
         r -= e.w;
         if (r <= 0) return e.id;
       }
-      return entries[0].id;
+      return pool[0].id;
     };
     const res = [];
+    const seenKinds = new Set();
+    const pushId = (id) => {
+      res.push(id);
+      const pk = PACKS.find((p) => p.id === id);
+      if (pk) seenKinds.add(pk.kind);
+    };
     if (guaranteeRecruit) {
-      res.push(Math.random() < 0.8 ? 'pack_hero' : 'pack_hero_deluxe');
+      pushId(Math.random() < 0.8 ? 'pack_hero' : 'pack_hero_deluxe');
     } else {
-      res.push(pickOne());
+      pushId(pickOne());
     }
-    res.push(pickOne());
+    // 2nd pack favors a different kind (e.g. upgrade or inscription), 3rd pack rolls freely with mild variety
+    pushId(pickOne(seenKinds));
+    pushId(Math.random() < 0.65 ? pickOne(seenKinds) : pickOne());
     return res;
   }
 
   // === 5 Tavern Contracts (Balatro Vouchers — Boss-shop only, max 1 purchase per run) ===
   const CONTRACTS = [
-    { id: 'c_extra_shelf',      name: '扩充货架',   cost: 9,  color: '#ffd966', icon: 'icon-869de204d8fbc7464e607644',
+    { id: 'c_extra_shelf',      name: '扩充货架',   cost: 9,  color: '#ffd966', icon: './assets/icons/contract_extra_shelf.png',
       short: '商品格 +1',     desc: '每家商店的货架商品格永久 +1（3 格 → 4 格），本局立即生效。' },
-    { id: 'c_regular_discount', name: '熟客折扣',   cost: 8,  color: '#6be5ff', icon: 'icon-d7fb4a7519b997571b4ff455',
+    { id: 'c_regular_discount', name: '熟客折扣',   cost: 8,  color: '#6be5ff', icon: './assets/icons/contract_regular_discount.png',
       short: '刷新基础价 -1G', desc: '商店刷新基础价格永久 -1G（最低 1G），本局立即生效。' },
-    { id: 'c_compound_ledger',  name: '复利账本',   cost: 9,  color: '#7ef28a', icon: 'icon-e4ce3c3a0cb7e1c7a1cc0927',
+    { id: 'c_compound_ledger',  name: '复利账本',   cost: 9,  color: '#7ef28a', icon: './assets/icons/contract_compound_ledger.png',
       short: '利息上限 +2G',   desc: '每场战斗结算的金币利息上限永久 +2G（如 5G → 7G）。' },
-    { id: 'c_thick_pack',       name: '加厚包装',   cost: 8,  color: '#df7dff', icon: 'icon-c73309688fafee8ff6bcb5cd',
+    { id: 'c_thick_pack',       name: '加厚包装',   cost: 8,  color: '#df7dff', icon: './assets/icons/contract_thick_pack.png',
       short: '卡包选项 +1',    desc: '本局开启任意卡包时，可选牌数永久 +1。' },
-    { id: 'c_relic_cabinet',    name: '秘宝陈列柜', cost: 10, color: '#ff8a6b', icon: 'icon-585d48d205e145d530bfa722',
+    { id: 'c_relic_cabinet',    name: '秘宝陈列柜', cost: 10, color: '#ff8a6b', icon: './assets/icons/contract_relic_cabinet.png',
       short: '秘宝槽 +1',      desc: '可同时装备的秘宝上限永久 +1，立即生效。' }
   ];
 
@@ -1083,10 +1245,10 @@
   };
 
   const INS_GLYPHS_8 = {
-    w_blood:  ['...21...', '...21...', '..2113..', '.212113.', '21211113', '21111113', '.111113.', '..3113..'],
+    w_blood:  ['.....221', '....211.', '...211..', '..2113..', '.311.1..', '33..213.', '3...113.', '.....3..'],
     w_solar:  ['.2.22.2.', '2.2112.2', '.212213.', '21222213', '21222213', '.312213.', '3.3113.3', '.3.33.3.'],
     s_volley: ['..22..22', '.211..11', '211.211.', '..3.11..', '...31...', '..3..3..', '.3....3.', '........'],
-    s_exit:   ['.2222...', '21112.2.', '21113212', '21113111', '.3333.2.', '..22221.', '..31113.', '........'],
+    s_exit:   ['...22...', '..2112..', '.212212.', '.211113.', '..2113..', '...11...', '..2..3..', '.3....3.'],
     // 兵纹 8 枚
     w_hone:   ['......22', '.....212', '....211.', '...211..', '..311...', '.331....', '33..1111', '3...3333'],
     w_iron:   ['.221111.', '21122113', '21222213', '11122113', '11122113', '.112213.', '..1113..', '...13...'],
@@ -1117,10 +1279,18 @@
     sc_fuse:    ['2......2', '12....21', '.12..21.', '..1221..', '...22...', '..2112..', '.211113.', '..3333..']
   };
 
+  const INS_PNG_IDS = new Set([
+    'w_hone', 'w_iron', 'w_vuln', 'w_lucky', 'w_poison', 'w_frost', 'w_glass', 'w_blood', 'w_solar',
+    's_vanguard', 's_tactic', 's_temper', 's_frenzy', 's_double', 's_phantom', 's_volley', 's_exit', 's_bounty',
+    'sc_banish', 'sc_drill', 'sc_convert', 'sc_rubbing', 'sc_fuse', 'sc_inherit', 'sc_mirror', 'sc_promote', 'sc_dismiss'
+  ]);
   const _insSvgBodyCache = {};
   function renderInscriptionSvg(insOrId, cls = '') {
     const ins = typeof insOrId === 'string' ? getInscription(insOrId) : insOrId;
     if (!ins) return '';
+    if (INS_PNG_IDS.has(ins.id)) {
+      return `<img class="ins-px-svg ${cls}" src="./assets/icons/ins_${ins.id}.png?v=1" alt="" draggable="false" style="object-fit:contain;image-rendering:pixelated;" />`;
+    }
     if (!_insSvgBodyCache[ins.id]) {
       const slot = ins.slot || 'soul';
       const frame = INS_FRAMES[slot] || INS_FRAMES.soul;
@@ -1283,6 +1453,18 @@
     INS_NUM,
     PROMOTE_NEXT_TIER,
     SLOT_UPGRADES,
+    SLOT_MODS,
+    SLOT_MOD_MAP,
+    UNIT_UPGRADES,
+    UNIT_UPGRADE_MAP,
+    rollSlotMod,
+    getSlotModById,
+    getUnitUpgradeById,
+    aggregateSlotMods,
+    formatSlotModsSummary,
+    applyUnitUpgradeToHero,
+    aggregateHeroUnitMods,
+    formatHeroUnitMods,
     PACKS,
     CONTRACTS,
     SKIP_TAGS,
