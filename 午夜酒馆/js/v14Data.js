@@ -985,13 +985,24 @@
 
   // 晋升卷跳两阶（2026-12-02 平衡第二批；原 C→B、B→A、A→S，实测随机换掉好卡后是负收益）
   const PROMOTE_NEXT_TIER = { C: 'A', B: 'S', A: 'SSS', S: 'SSS' };
+  // 单位只显示三档（docs/设计-单位重做.md R1）：S 和 SSS 都是「传说」，样式统一用 SSS 那一套
+  const UNIT_TIER_VIEW = {
+    C: { label: '基础', cls: 'C' }, B: { label: '普通', cls: 'B' }, A: { label: '稀有', cls: 'A' },
+    S: { label: '传说', cls: 'SSS' }, SSS: { label: '传说', cls: 'SSS' }
+  };
+  function unitTierLabel(t) { return (UNIT_TIER_VIEW[t] && UNIT_TIER_VIEW[t].label) || t || ''; }
+  function unitTierCls(t) { return (UNIT_TIER_VIEW[t] && UNIT_TIER_VIEW[t].cls) || t || 'B'; }
+  const isLegendTier = (t) => t === 'S' || t === 'SSS';
+
   function getPromoteCandidates(h) {
     if (!h) return [];
     const nextTier = PROMOTE_NEXT_TIER[h.tier];
     if (!nextTier) return [];
     const th = h.customTheme || h.theme || 'core';
-    const sameTheme = SHOP_HEROES.filter((t) => t.tier === nextTier && t.theme === th && t.id !== h.tplId);
-    return sameTheme.length > 0 ? sameTheme : SHOP_HEROES.filter((t) => t.tier === nextTier && t.id !== h.tplId);
+    // 晋升到传说：S、SSS 都算（三档后有的流派没有 S 档）
+    const fits = (t) => (isLegendTier(nextTier) ? isLegendTier(t.tier) && t.tier !== h.tier : t.tier === nextTier);
+    const sameTheme = SHOP_HEROES.filter((t) => fits(t) && t.theme === th && t.id !== h.tplId);
+    return sameTheme.length > 0 ? sameTheme : SHOP_HEROES.filter((t) => fits(t) && t.id !== h.tplId);
   }
 
   // 熔铸卷（docs/设计-铭文重写.md 第 7 节）：两张同名队员合成一张，攻击相加、铭文合并、升一档
@@ -1362,8 +1373,14 @@
     return up;
   }
 
+  // 单位（招募包）按三档权重 × 通用系数抽（docs/设计-单位重做.md R5）；秘宝等其他池仍按 TIERS 权重
+  function unitPickWeight(x) {
+    const P = (RNG && RNG.PROFILES) || {};
+    const w = (P.shopUnit && P.shopUnit[x.tier]) || 0;
+    return w * (x.theme === 'core' ? (P.shopUnitCoreMult == null ? 1 : P.shopUnitCoreMult) : 1);
+  }
   function weightedPick(pool, count, excludeIds = new Set()) {
-    return RNG.pickWeighted(pool, (x) => (TIERS[x.tier] && TIERS[x.tier].weight) || 20, count, { exclude: excludeIds });
+    return RNG.pickWeighted(pool, (x) => (x && x.kind === 'shop' ? unitPickWeight(x) : ((TIERS[x.tier] && TIERS[x.tier].weight) || 20)), count, { exclude: excludeIds });
   }
 
   function getActiveShopHeroes(activeThemes = ['discard', 'shield', 'poison']) {
@@ -1432,6 +1449,9 @@
     INSCRIPTION_MAP,
     INS_NUM,
     PROMOTE_NEXT_TIER,
+    UNIT_TIER_VIEW,
+    unitTierLabel,
+    unitTierCls,
     SLOT_UPGRADES,
     SLOT_MODS,
     SLOT_MOD_MAP,

@@ -43,10 +43,11 @@
     return Boolean(t && t.includes(id));
   }
   // 冻结阈值：基础（冰心 11 / 普通 8）+ 每场每冻结一次 +4（Boss 越来越抗寒）
-  function freezeAt(state) {
+  function freezeAt(state, bv) {
     const N = window.MT.V14_DATA.TRAIT_NUM || {};
     const base = bossHasTrait(state, 'icy') ? (N.icyFreezeAt || 11) : (N.baseFreezeAt || 8);
-    return base + (N.freezeStep || 4) * ((state && state.waveFreezeCount) || 0);
+    const at = base + (N.freezeStep || 4) * ((state && state.waveFreezeCount) || 0);
+    return bv && FX().queryMod(bv, '冻结阈值减半') > 0 ? Math.max(1, Math.ceil(at / 2)) : at; // 狼灵冰剑姬
   }
   // 厄运阈值：默认 3，修正「厄运阈值」可减（最低 1）
   function badLuckThreshold(bv) {
@@ -126,11 +127,11 @@
       },
       // 主动冻结（冰封时间，docs/设计-流派重写-极寒.md 1.3b 节）：
       // 消耗 阈值 × costRatio 层冰霜；Boss 跳过本回合行动、打断蓄力；本回合不计入狂暴倒计时；冰封持续到下一手结束。
-      freezeAtNow() { return freezeAt(st); },
-      frostReady(costRatio = 1) { return !st.bossFrozen && (st.bossFrost || 0) >= Math.max(1, Math.ceil(freezeAt(st) * (costRatio > 0 ? costRatio : 1))); },
+      freezeAtNow() { return freezeAt(st, bv); },
+      frostReady(costRatio = 1) { return !st.bossFrozen && (st.bossFrost || 0) >= Math.max(1, Math.ceil(freezeAt(st, bv) * (costRatio > 0 ? costRatio : 1))); },
       freezeBoss(costRatio = 1) {
         if (st.bossFrozen || !(st.bossHp > 0)) return false;
-        const need = Math.max(1, Math.ceil(freezeAt(st) * (costRatio > 0 ? costRatio : 1)));
+        const need = Math.max(1, Math.ceil(freezeAt(st, bv) * (costRatio > 0 ? costRatio : 1)));
         if ((st.bossFrost || 0) < need) return false;
         st.bossFrost -= need;
         st.bossFrozen = true;
@@ -140,7 +141,7 @@
         pushEv(bv, { type: 'ach_trigger', id: 'ach_freeze_boss' });
         const brokeCharge = Boolean(st.bossCharging);
         if (brokeCharge) st.bossCharging = false;
-        pushEv(bv, { type: 'freeze', brokeCharge, timeFrozen: true, nextAt: freezeAt(st) });
+        pushEv(bv, { type: 'freeze', brokeCharge, timeFrozen: true, nextAt: freezeAt(st, bv) });
         FX().fire(bv, '冻结', {});
         return true;
       },
@@ -1735,6 +1736,10 @@
   }
 
   // 界面用：当前厄运阈值（含命运之轮等修正）
+  // 冻结阈值（含「冻结阈值减半」等修正），给 UI 显示用
+  function freezeAtOf(state) {
+    return freezeAt(state, makeBV(state, state.slots, state.hand, null, [], true));
+  }
   function badLuckThresholdOf(state) {
     return badLuckThreshold(makeBV(state, state.slots, state.hand, null, [], true));
   }
@@ -1742,6 +1747,7 @@
   window.MT.V14_ENGINE = {
     freezeAt,
     badLuckThresholdOf,
+    freezeAtOf,
     bossHasTrait,
     freezeAt,
     getPoisonPerStack,

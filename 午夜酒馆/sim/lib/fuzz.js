@@ -11,6 +11,7 @@ const NON_NEG = ['squadShield', 'bossPoison', 'bossFrost', 'discardsLeft', 'squa
 const ATK_EXPLODE = 1e7;      // 单卡攻击超过这个数：数值爆炸
 const ROSTER_BLOAT = 60;      // 牌组超过这个张数：牌组膨胀
 const HAND_BLOAT = 6;         // 手牌比上限多出这么多：手牌膨胀
+const LIMIT_RE = /^每(手|回合|波|局)\s*(\d+)?\s*次?$/; // 和 js/v14Effects.js 的限次写法一致
 
 function now() { return Number(process.hrtime.bigint() / 1000000n); }
 
@@ -73,6 +74,24 @@ class CheckedRun extends SimRun {
       this.checkCards(b[zone], zone);
     }
     if (b.handLimit && (b.hand || []).length > b.handLimit + HAND_BLOAT) this.vio('手牌膨胀', `手牌 ${b.hand.length} 张，上限 ${b.handLimit}`);
+    // 单位重做 B 批的新机制
+    const FX = this.G.FX;
+    for (const zone of ['hand', 'drawPile', 'discardPile', 'exhaustPile']) {
+      for (const h of b[zone] || []) {
+        if (!h || !h.fx) continue;
+        FX.effectsOf(h).forEach((e, i) => {
+          const m = e.limit && LIMIT_RE.exec(String(e.limit).trim());
+          if (!m) return;
+          const max = m[2] ? Number(m[2]) : 1;
+          const used = FX.getCounter({ kind: 'unit', ref: h }, (m[1] === '局' ? '' : m[1] + '.') + '#' + i, b);
+          if (used > max) this.vio('限次超出', `${h.tplId} 第 ${i + 1} 条效果「${e.limit}」用了 ${used} 次`);
+        });
+      }
+    }
+    if (this.E.freezeAtOf) {
+      const fa = this.E.freezeAtOf(b);
+      if (!Number.isFinite(fa) || fa < 1) this.vio('非数值或无穷', `冻结阈值 = ${fa}`);
+    }
   }
 
   checkRun() {

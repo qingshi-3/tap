@@ -716,6 +716,80 @@ function cmdCheck(args) {
   console.log(`冒烟测试：${n} 局，报错 ${errs} 局`);
 }
 
+// ========== sweep themes：流派全组合 / 专精扫描，流程见 docs/设计-测试流程.md 第 5 节 ==========
+// 默认：56 个流派三元组各跑 --runs 局（常规 AI 快速档），看有没有离谱的组合和流派。
+// --focus：8 个流派各跑 --runs 局，专精 AI 只拿本流派（+ 随机 2 个搭档流派），压出每个流派的天花板。
+async function cmdSweep(args) {
+  const what = args._[1] || 'themes';
+  if (what !== 'themes') throw new Error('sweep 目前只支持 themes');
+  const cfg0 = baseCfg(args);
+  if (args.fast !== 'false') cfg0.aiParams = { topK: 3, discardSamples: 1, ...cfg0.aiParams };
+  const runs = Number(args.runs || 100);
+  const seed = Number(args.seed || 1);
+  const focus = Boolean(args.focus);
+  const G = loadGame({ overrides: cfg0.overrides });
+  const all = Object.keys(G.D.THEMES).filter((t) => t !== 'core');
+  const label = (t) => (G.D.THEMES[t] && G.D.THEMES[t].short) || t;
+  const jobs = [];
+  if (focus) for (const t of all) jobs.push({ key: t, themes: 'with:' + t, aiParams: { ...cfg0.aiParams, focusTheme: t } });
+  else {
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) for (let k = j + 1; k < all.length; k++) {
+      jobs.push({ key: [all[i], all[j], all[k]].join('/'), themes: [all[i], all[j], all[k]], aiParams: cfg0.aiParams });
+    }
+  }
+  const pool = makePool(args);
+  const t0 = Date.now();
+  const rows = [];
+  let n = 0;
+  for (const jb of jobs) {
+    n++;
+    const res = await pool.run({ ...cfg0, themes: jb.themes, aiParams: jb.aiParams }, runs, seed, progress(`[${n}/${jobs.length}] ${jb.key}`));
+    const ok = res.filter((r) => !r.error);
+    const prog = ok.map((r) => r.progress);
+    const m = S.avg(prog);
+    const se = Math.sqrt(S.avg(prog.map((x) => (x - m) ** 2)) / Math.max(1, prog.length));
+    const peaks = ok.map((r) => r.peakHit || 0).sort((a, b) => a - b);
+    rows.push({
+      key: jb.key, themes: jb.themes, runs: ok.length, errors: res.length - ok.length,
+      clear: ok.length ? ok.filter((r) => r.won).length / ok.length : 0,
+      waves: S.avg(ok.map((r) => r.wavesCleared)), prog: m, se,
+      peak50: peaks[Math.floor(peaks.length / 2)] || 0, peak99: peaks[Math.min(peaks.length - 1, Math.floor(peaks.length * 0.99))] || 0
+    });
+  }
+  pool.close();
+  const overall = S.avg(rows.map((r) => r.prog));
+  const spread = Math.sqrt(S.avg(rows.map((r) => (r.prog - overall) ** 2)));
+  // 离谱：偏离全体均值超过 max(1 个进度分, 2 个标准误 + 组间离散)
+  const flag = (r) => {
+    const d = r.prog - overall;
+    const thr = Math.max(1, 2 * r.se + spread);
+    return d > thr ? '偏强' : d < -thr ? '偏弱' : '';
+  };
+  const fmt = (r) => [focus ? label(r.key) : r.key.split('/').map(label).join(' + '), r.runs, S.pct(r.clear), r.waves.toFixed(2), `${r.prog.toFixed(2)} ±${(1.96 * r.se).toFixed(2)}`, r.peak50, r.peak99, flag(r), r.errors || ''];
+  const head = [focus ? '专精流派' : '流派组合', '局数', '通关率', '平均通过章数', '进度分（95%）', '峰值中位', '峰值 99%', '判断', '报错'];
+  const sorted = rows.slice().sort((a, b) => b.prog - a.prog);
+  const md = [
+    `# 流派${focus ? '专精' : '全组合'}扫描 · ${cfgLabel({ ...cfg0, themes: [focus ? '专精 8 流派' : '全组合 56 组'] })}`,
+    '',
+    `生成时间 ${new Date().toLocaleString('zh-CN')}，每组 ${runs} 局，种子 ${seed}~${seed + runs - 1}，${focus ? '专精 AI（只拿本流派 + 2 个随机搭档流派）' : '常规 AI'}${cfg0.aiParams && cfg0.aiParams.topK === 3 ? '快速档' : ''}`,
+    '',
+    `全体平均进度分 ${overall.toFixed(2)}，组间标准差 ${spread.toFixed(2)}。「判断」= 偏离全体均值超过 max(1, 2×标准误 + 组间标准差)。`,
+    '',
+    S.mdTable(head, sorted.map(fmt))
+  ];
+  if (!focus) {
+    const per = all.map((t) => {
+      const rs = rows.filter((r) => r.themes.includes(t));
+      return [label(t), rs.length, S.pct(S.avg(rs.map((r) => r.clear))), S.avg(rs.map((r) => r.prog)).toFixed(2), Math.max(...rs.map((r) => r.peak99))];
+    }).sort((a, b) => Number(b[3]) - Number(a[3]));
+    md.push('', '## 按流派汇总（含该流派的所有组合取平均）', '', S.mdTable(['流派', '组合数', '平均通关率', '平均进度分', '最高峰值 99%'], per));
+  }
+  md.push('', `耗时 ${((Date.now() - t0) / 60000).toFixed(1)} 分钟`);
+  const text = md.join('\n');
+  console.log(text);
+  if (!args['no-report']) saveReport(args.name || (focus ? 'sweep-focus' : 'sweep-themes'), text, { cfg: { ...cfg0, overrides: cfg0.overrides || null }, runs, seed, focus, rows });
+}
+
 // ========== fuzz：正确性冒烟（随机策略 + 规则检查），流程见 docs/设计-测试流程.md ==========
 async function cmdFuzz(args) {
   const cfg = baseCfg(args);
@@ -837,6 +911,7 @@ const HELP = `
   node sim/cli.js tune  --knob card.c_lone_wolf.atk --force-card c_lone_wolf --target-delta 0.03
   node sim/cli.js tune-curve --target 0.98,0.95,0.9,0.8,0.7,0.6,0.5,0.35
   node sim/cli.js check [--accept]      校验游戏流程是否改动 + 冒烟测试
+  node sim/cli.js sweep themes [--runs 100] [--focus] [--hero hero_01] [--fast false]   流派全组合（56 组）/ 专精（8 流派）扫描
   node sim/cli.js fuzz  [--runs 1000] [--policy mix|random|chaos|heuristic|novice] [--themes random|a,b,c] [--hero random|hero_01]
                         [--slow-ms 300] [--seed 1] [--workers N]   正确性冒烟：随机策略 + 规则检查，有问题时退出码为 1
   node sim/cli.js list  cards|relics|heroes|bosses|waves
@@ -854,6 +929,7 @@ async function main() {
   if (cmd === 'economy') return cmdEconomy(args);
   if (cmd === 'list') return cmdList(args);
   if (cmd === 'fuzz') return cmdFuzz(args);
+  if (cmd === 'sweep') return cmdSweep(args);
   console.log(HELP);
 }
 

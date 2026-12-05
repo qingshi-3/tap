@@ -1,0 +1,922 @@
+{
+ "cfg": {
+  "heroId": "hero_01",
+  "ascension": 0,
+  "themes": [
+   "discard",
+   "shield",
+   "poison"
+  ],
+  "ads": false,
+  "forceCards": [],
+  "forceRelics": [],
+  "banCards": [],
+  "noEvo": false,
+  "overrides": null,
+  "aiParams": {
+   "topK": 3,
+   "discardSamples": 1
+  }
+ },
+ "runs": 100,
+ "seed": 1,
+ "focus": false,
+ "rows": [
+  {
+   "key": "discard/shield/poison",
+   "themes": [
+    "discard",
+    "shield",
+    "poison"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.01,
+   "waves": 4,
+   "prog": 9.2845257824719,
+   "se": 0.19826426726860308,
+   "peak50": 1199,
+   "peak99": 36295
+  },
+  {
+   "key": "discard/shield/frost",
+   "themes": [
+    "discard",
+    "shield",
+    "frost"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.01,
+   "waves": 4.11,
+   "prog": 9.49492889477046,
+   "se": 0.19715374727639984,
+   "peak50": 1289,
+   "peak99": 23241
+  },
+  {
+   "key": "discard/shield/hand",
+   "themes": [
+    "discard",
+    "shield",
+    "hand"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.03,
+   "waves": 4.1,
+   "prog": 9.521772338769283,
+   "se": 0.22537135342461803,
+   "peak50": 1610,
+   "peak99": 55374
+  },
+  {
+   "key": "discard/shield/summon",
+   "themes": [
+    "discard",
+    "shield",
+    "summon"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0,
+   "waves": 3.8,
+   "prog": 8.84078881209591,
+   "se": 0.20803776688383635,
+   "peak50": 1083,
+   "peak99": 34704
+  },
+  {
+   "key": "discard/shield/blood",
+   "themes": [
+    "discard",
+    "shield",
+    "blood"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.01,
+   "waves": 3.89,
+   "prog": 9.086476242738803,
+   "se": 0.25006199958930125,
+   "peak50": 1176,
+   "peak99": 61866
+  },
+  {
+   "key": "discard/shield/dice",
+   "themes": [
+    "discard",
+    "shield",
+    "dice"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.03,
+   "waves": 3.97,
+   "prog": 9.16766595939098,
+   "se": 0.2165129314897659,
+   "peak50": 1160,
+   "peak99": 32205
+  },
+  {
+   "key": "discard/poison/frost",
+   "themes": [
+    "discard",
+    "poison",
+    "frost"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0,
+   "waves": 3.99,
+   "prog": 9.20896454814708,
+   "se": 0.1840112006115926,
+   "peak50": 1378,
+   "peak99": 29244
+  },
+  {
+   "key": "discard/poison/hand",
+   "themes": [
+    "discard",
+    "poison",
+    "hand"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.02,
+   "waves": 3.96,
+   "prog": 9.227731807787181,
+   "se": 0.20316436128720436,
+   "peak50": 1410,
+   "peak99": 28277
+  },
+  {
+   "key": "discard/poison/summon",
+   "themes": [
+    "discard",
+    "poison",
+    "summon"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.01,
+   "waves": 3.83,
+   "prog": 8.91353986782751,
+   "se": 0.19664833971534768,
+   "peak50": 1282,
+   "peak99": 42887
+  },
+  {
+   "key": "discard/poison/blood",
+   "themes": [
+    "discard",
+    "poison",
+    "blood"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.01,
+   "waves": 3.84,
+   "prog": 8.909054364683797,
+   "se": 0.1943350383845306,
+   "peak50": 1207,
+   "peak99": 36482
+  },
+  {
+   "key": "discard/poison/dice",
+   "themes": [
+    "discard",
+    "poison",
+    "dice"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0,
+   "waves": 3.87,
+   "prog": 9.018007656192019,
+   "se": 0.18119351531121927,
+   "peak50": 1260,
+   "peak99": 41877
+  },
+  {
+   "key": "discard/frost/hand",
+   "themes": [
+    "discard",
+    "frost",
+    "hand"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.03,
+   "waves": 4.17,
+   "prog": 9.605077615522076,
+   "se": 0.22766635760755888,
+   "peak50": 1594,
+   "peak99": 33130
+  },
+  {
+   "key": "discard/frost/summon",
+   "themes": [
+    "discard",
+    "frost",
+    "summon"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0,
+   "waves": 4.12,
+   "prog": 9.470857360748203,
+   "se": 0.2216134058250099,
+   "peak50": 1391,
+   "peak99": 37990
+  },
+  {
+   "key": "discard/frost/blood",
+   "themes": [
+    "discard",
+    "frost",
+    "blood"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.01,
+   "waves": 3.93,
+   "prog": 9.174183121667307,
+   "se": 0.22841832013521582,
+   "peak50": 1723,
+   "peak99": 49374
+  },
+  {
+   "key": "discard/frost/dice",
+   "themes": [
+    "discard",
+    "frost",
+    "dice"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.01,
+   "waves": 4.08,
+   "prog": 9.439292451256277,
+   "se": 0.1901205156982471,
+   "peak50": 1508,
+   "peak99": 40509
+  },
+  {
+   "key": "discard/hand/summon",
+   "themes": [
+    "discard",
+    "hand",
+    "summon"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.02,
+   "waves": 3.54,
+   "prog": 8.419521414799098,
+   "se": 0.18703623664923433,
+   "peak50": 1010,
+   "peak99": 46799
+  },
+  {
+   "key": "discard/hand/blood",
+   "themes": [
+    "discard",
+    "hand",
+    "blood"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0,
+   "waves": 3.79,
+   "prog": 8.943034752032224,
+   "se": 0.20487346391519037,
+   "peak50": 1450,
+   "peak99": 20219
+  },
+  {
+   "key": "discard/hand/dice",
+   "themes": [
+    "discard",
+    "hand",
+    "dice"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.01,
+   "waves": 3.73,
+   "prog": 8.741056333989546,
+   "se": 0.17405696935489506,
+   "peak50": 1361,
+   "peak99": 48221
+  },
+  {
+   "key": "discard/summon/blood",
+   "themes": [
+    "discard",
+    "summon",
+    "blood"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0,
+   "waves": 3.42,
+   "prog": 8.205202621038552,
+   "se": 0.22190202038856494,
+   "peak50": 1047,
+   "peak99": 41846
+  },
+  {
+   "key": "discard/summon/dice",
+   "themes": [
+    "discard",
+    "summon",
+    "dice"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0,
+   "waves": 3.54,
+   "prog": 8.321904599314344,
+   "se": 0.16614510748905925,
+   "peak50": 1042,
+   "peak99": 26345
+  },
+  {
+   "key": "discard/blood/dice",
+   "themes": [
+    "discard",
+    "blood",
+    "dice"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0,
+   "waves": 3.6,
+   "prog": 8.483703686059137,
+   "se": 0.1934911148252035,
+   "peak50": 1152,
+   "peak99": 48928
+  },
+  {
+   "key": "shield/poison/frost",
+   "themes": [
+    "shield",
+    "poison",
+    "frost"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.04,
+   "waves": 4.23,
+   "prog": 9.661661909401786,
+   "se": 0.2115234997812628,
+   "peak50": 1334,
+   "peak99": 54249
+  },
+  {
+   "key": "shield/poison/hand",
+   "themes": [
+    "shield",
+    "poison",
+    "hand"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.03,
+   "waves": 4.09,
+   "prog": 9.524200430237165,
+   "se": 0.2076892662548601,
+   "peak50": 1275,
+   "peak99": 30837
+  },
+  {
+   "key": "shield/poison/summon",
+   "themes": [
+    "shield",
+    "poison",
+    "summon"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.02,
+   "waves": 3.9,
+   "prog": 9.044041287382136,
+   "se": 0.19498924082383848,
+   "peak50": 915,
+   "peak99": 18822
+  },
+  {
+   "key": "shield/poison/blood",
+   "themes": [
+    "shield",
+    "poison",
+    "blood"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.01,
+   "waves": 3.86,
+   "prog": 9.000384980033955,
+   "se": 0.2091175376130639,
+   "peak50": 1200,
+   "peak99": 30407
+  },
+  {
+   "key": "shield/poison/dice",
+   "themes": [
+    "shield",
+    "poison",
+    "dice"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.02,
+   "waves": 3.95,
+   "prog": 9.16106765609253,
+   "se": 0.20488956171726547,
+   "peak50": 1008,
+   "peak99": 30272
+  },
+  {
+   "key": "shield/frost/hand",
+   "themes": [
+    "shield",
+    "frost",
+    "hand"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.08,
+   "waves": 4.57,
+   "prog": 10.300106513734704,
+   "se": 0.2673763123631252,
+   "peak50": 1509,
+   "peak99": 36648
+  },
+  {
+   "key": "shield/frost/summon",
+   "themes": [
+    "shield",
+    "frost",
+    "summon"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.03,
+   "waves": 3.94,
+   "prog": 9.158036381772957,
+   "se": 0.23217428453550423,
+   "peak50": 1100,
+   "peak99": 35162
+  },
+  {
+   "key": "shield/frost/blood",
+   "themes": [
+    "shield",
+    "frost",
+    "blood"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.03,
+   "waves": 3.99,
+   "prog": 9.272834141663896,
+   "se": 0.23459966424947812,
+   "peak50": 1286,
+   "peak99": 44467
+  },
+  {
+   "key": "shield/frost/dice",
+   "themes": [
+    "shield",
+    "frost",
+    "dice"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.04,
+   "waves": 4.13,
+   "prog": 9.397165578872354,
+   "se": 0.22615002074443577,
+   "peak50": 1196,
+   "peak99": 24225
+  },
+  {
+   "key": "shield/hand/summon",
+   "themes": [
+    "shield",
+    "hand",
+    "summon"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.02,
+   "waves": 3.88,
+   "prog": 8.926121554893928,
+   "se": 0.18790831311577852,
+   "peak50": 1010,
+   "peak99": 41877
+  },
+  {
+   "key": "shield/hand/blood",
+   "themes": [
+    "shield",
+    "hand",
+    "blood"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.04,
+   "waves": 4.01,
+   "prog": 9.296323184952065,
+   "se": 0.2499490605045931,
+   "peak50": 1172,
+   "peak99": 63928
+  },
+  {
+   "key": "shield/hand/dice",
+   "themes": [
+    "shield",
+    "hand",
+    "dice"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0,
+   "waves": 3.91,
+   "prog": 9.091575557930966,
+   "se": 0.15987507718814137,
+   "peak50": 1258,
+   "peak99": 17473
+  },
+  {
+   "key": "shield/summon/blood",
+   "themes": [
+    "shield",
+    "summon",
+    "blood"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.01,
+   "waves": 3.72,
+   "prog": 8.699056223962536,
+   "se": 0.20681836581232024,
+   "peak50": 1086,
+   "peak99": 17722
+  },
+  {
+   "key": "shield/summon/dice",
+   "themes": [
+    "shield",
+    "summon",
+    "dice"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.01,
+   "waves": 3.66,
+   "prog": 8.622165250255177,
+   "se": 0.18294846099344447,
+   "peak50": 798,
+   "peak99": 33386
+  },
+  {
+   "key": "shield/blood/dice",
+   "themes": [
+    "shield",
+    "blood",
+    "dice"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.03,
+   "waves": 3.84,
+   "prog": 8.945875052938003,
+   "se": 0.2169624132543273,
+   "peak50": 1091,
+   "peak99": 41724
+  },
+  {
+   "key": "poison/frost/hand",
+   "themes": [
+    "poison",
+    "frost",
+    "hand"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.03,
+   "waves": 4.17,
+   "prog": 9.544052696213926,
+   "se": 0.2105188804089455,
+   "peak50": 1576,
+   "peak99": 25789
+  },
+  {
+   "key": "poison/frost/summon",
+   "themes": [
+    "poison",
+    "frost",
+    "summon"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.01,
+   "waves": 3.97,
+   "prog": 9.212260551748038,
+   "se": 0.21067445501013674,
+   "peak50": 1172,
+   "peak99": 26694
+  },
+  {
+   "key": "poison/frost/blood",
+   "themes": [
+    "poison",
+    "frost",
+    "blood"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.02,
+   "waves": 3.97,
+   "prog": 9.172758702946096,
+   "se": 0.23341082519484652,
+   "peak50": 1260,
+   "peak99": 25793
+  },
+  {
+   "key": "poison/frost/dice",
+   "themes": [
+    "poison",
+    "frost",
+    "dice"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.03,
+   "waves": 3.97,
+   "prog": 9.176600298806319,
+   "se": 0.20533550295569206,
+   "peak50": 1013,
+   "peak99": 28458
+  },
+  {
+   "key": "poison/hand/summon",
+   "themes": [
+    "poison",
+    "hand",
+    "summon"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.01,
+   "waves": 3.76,
+   "prog": 8.672495451341957,
+   "se": 0.17240381559958004,
+   "peak50": 940,
+   "peak99": 16868
+  },
+  {
+   "key": "poison/hand/blood",
+   "themes": [
+    "poison",
+    "hand",
+    "blood"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0,
+   "waves": 3.82,
+   "prog": 8.8645750471539,
+   "se": 0.17330757065459565,
+   "peak50": 1010,
+   "peak99": 34233
+  },
+  {
+   "key": "poison/hand/dice",
+   "themes": [
+    "poison",
+    "hand",
+    "dice"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.01,
+   "waves": 3.8,
+   "prog": 8.889539546686136,
+   "se": 0.18040630664372018,
+   "peak50": 1035,
+   "peak99": 16999
+  },
+  {
+   "key": "poison/summon/blood",
+   "themes": [
+    "poison",
+    "summon",
+    "blood"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.01,
+   "waves": 3.63,
+   "prog": 8.542017133081286,
+   "se": 0.21973571608277034,
+   "peak50": 988,
+   "peak99": 31286
+  },
+  {
+   "key": "poison/summon/dice",
+   "themes": [
+    "poison",
+    "summon",
+    "dice"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.01,
+   "waves": 3.67,
+   "prog": 8.567047345214824,
+   "se": 0.17026397222609738,
+   "peak50": 861,
+   "peak99": 18400
+  },
+  {
+   "key": "poison/blood/dice",
+   "themes": [
+    "poison",
+    "blood",
+    "dice"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0,
+   "waves": 3.79,
+   "prog": 8.84479115598762,
+   "se": 0.16845336844278394,
+   "peak50": 1119,
+   "peak99": 43567
+  },
+  {
+   "key": "frost/hand/summon",
+   "themes": [
+    "frost",
+    "hand",
+    "summon"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.02,
+   "waves": 3.86,
+   "prog": 9.065128064970532,
+   "se": 0.21141149946038928,
+   "peak50": 958,
+   "peak99": 51592
+  },
+  {
+   "key": "frost/hand/blood",
+   "themes": [
+    "frost",
+    "hand",
+    "blood"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.02,
+   "waves": 4.09,
+   "prog": 9.375290546678027,
+   "se": 0.21921782243253193,
+   "peak50": 1449,
+   "peak99": 32535
+  },
+  {
+   "key": "frost/hand/dice",
+   "themes": [
+    "frost",
+    "hand",
+    "dice"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.01,
+   "waves": 3.8,
+   "prog": 8.89425381057813,
+   "se": 0.16153263512782906,
+   "peak50": 1041,
+   "peak99": 43496
+  },
+  {
+   "key": "frost/summon/blood",
+   "themes": [
+    "frost",
+    "summon",
+    "blood"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.02,
+   "waves": 4,
+   "prog": 9.18115778697874,
+   "se": 0.23682012125279667,
+   "peak50": 1230,
+   "peak99": 30570
+  },
+  {
+   "key": "frost/summon/dice",
+   "themes": [
+    "frost",
+    "summon",
+    "dice"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0,
+   "waves": 3.67,
+   "prog": 8.578067132782595,
+   "se": 0.16483137250743046,
+   "peak50": 854,
+   "peak99": 16768
+  },
+  {
+   "key": "frost/blood/dice",
+   "themes": [
+    "frost",
+    "blood",
+    "dice"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.01,
+   "waves": 3.98,
+   "prog": 9.259474038772678,
+   "se": 0.23680448658334663,
+   "peak50": 1251,
+   "peak99": 40617
+  },
+  {
+   "key": "hand/summon/blood",
+   "themes": [
+    "hand",
+    "summon",
+    "blood"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.01,
+   "waves": 3.6,
+   "prog": 8.439025726056503,
+   "se": 0.22688393591087744,
+   "peak50": 831,
+   "peak99": 31610
+  },
+  {
+   "key": "hand/summon/dice",
+   "themes": [
+    "hand",
+    "summon",
+    "dice"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.01,
+   "waves": 3.53,
+   "prog": 8.391217204417101,
+   "se": 0.17482886340584528,
+   "peak50": 947,
+   "peak99": 33417
+  },
+  {
+   "key": "hand/blood/dice",
+   "themes": [
+    "hand",
+    "blood",
+    "dice"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0,
+   "waves": 3.75,
+   "prog": 8.75606818381026,
+   "se": 0.204883068221278,
+   "peak50": 1207,
+   "peak99": 27232
+  },
+  {
+   "key": "summon/blood/dice",
+   "themes": [
+    "summon",
+    "blood",
+    "dice"
+   ],
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.02,
+   "waves": 3.59,
+   "prog": 8.454246225646857,
+   "se": 0.21464692022437165,
+   "peak50": 876,
+   "peak99": 51871
+  }
+ ]
+}

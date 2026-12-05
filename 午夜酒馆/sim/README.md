@@ -102,6 +102,16 @@ node sim/cli.js tune-curve --target 0.98,0.95,0.9,0.8,0.7,0.6,0.5,0.35
 8 个数 = 打过第 1~8 波的累计比例。从第 1 波开始逐波二分血量，最后换一批种子复测，
 新血量存成 `sim/reports/tuned-wave-hp.json`，可以 `--override` 带上它再跑别的测试，确认后再改 v14Data.js。
 
+### sweep themes：流派全组合 / 专精扫描
+
+```bash
+node sim/cli.js sweep themes --runs 100            # 56 个流派三元组各跑 100 局（常规 AI 快速档），约 40 分钟
+node sim/cli.js sweep themes --focus --runs 200    # 专精 AI：8 个流派各跑 200 局，只拿本流派 + 2 个随机搭档流派
+```
+
+输出每个组合（或每个专精流派）的通关率、平均通过章数、进度分（95% 区间）、峰值伤害中位数和 99%，并标出偏离全体均值超过 max(1, 2×标准误 + 组间标准差) 的「偏强 / 偏弱」。
+全组合模式另附「按流派汇总」。专精 AI 在 `sim/lib/ai.js` 的 `focusMult`：本流派 ×2.5、通用 ×0.8、别的流派 ×0.15。`--themes with:poison` 也可以单独用在 run 上。
+
 ### fuzz：正确性冒烟（随机策略 + 规则检查）
 
 ```bash

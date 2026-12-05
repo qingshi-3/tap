@@ -173,6 +173,7 @@
     '冻结':       { id: 'freeze',       scope: 'all', desc: 'Boss 冰霜叠满 10 层被冻结的瞬间。' },
     '退场':       { id: 'exhaust',      scope: 'all', cat: '退场时', desc: '任意队员退场时（被吞噬、玻璃刃、献祭等）。' },
     '掉血':       { id: 'hp_loss',      scope: 'all', desc: '小队掉血（含自扣与挨打）。变量 lost=掉血量。' },
+    '自扣血':     { id: 'self_hp_loss', scope: 'all', desc: '队员主动扣血（动作「扣血」真的扣到血）后。挨打不算。变量 lost=扣血量。（单位重做：紫袍焰杖巫）' },
     '奇运':       { id: 'gamble',       scope: 'all', desc: '每次抛币/掷骰判定后。变量 win=1/0。' },
     '再动':       { id: 'retrigger',    scope: 'all', desc: '每次发生再动/跟打/追打/召灵。' },
     '过波':       { id: 'wave_clear',   scope: 'deck', desc: '打赢一波后结算奖励时。动作 金币 计入过波收入。' },
@@ -203,6 +204,9 @@
     is_outpost: '本场是前哨战=1（首领战=0）',
     fortune: '拥有者本回合的运势 1~6（掷运势后才有）', adj: '拥有者相邻出战位上的队员数 0~2', max_atk: '场上和手牌中最高的攻击', aura_cards: '手牌中其他「在手时」卡的张数', held: '拥有者本场在手里留过的回合数', prev_dealt: '本手时间轴上一段出手的实际伤害（飞刀、追斩不算；剑客·跟斩）', choice: '玩家在出战位上点选的模式（殉爆死士：1 = 这次不退场）', heal: '[回血] 实际回复量', exile: '离场区张数', climax: '本回合换牌把抽牌堆换空了（洗牌高潮）=1', lv: '基础卡等级 1~8（每打赢一个首领升 1 级）', hand_dealt: '本手到目前为止造成的伤害', intent_dmg: 'Boss 本回合意图的伤害', freeze_at: '当前冻结阈值', fight_strikes: '本场已出手段数（连段计数）', frost_ready: 'Boss 冰霜达到冻结阈值=1',
     dmg: '[受击] Boss 原始伤害', blocked: '[受击] 护盾挡下的伤害', lost: '[受击/掉血] 实际掉血',
+    held_cards: '剩余手牌中上回合就在手里（本场留过 ≥1 回合）的张数（单位重做：双月金戟姬）',
+    wave_discard_fx: '本波「被弃时」效果触发的次数（被弃的牌有被弃时效果才算；单位重做：青焰双刃将）',
+    heal_raw: '[回血] 本次想回复的量（含血满溢出的部分）',
     dealt: '[命中] 本次造成的伤害', spend: '[商店花费] 金额', stacks: '[获得护盾/施毒/叠冰] 数量', tick: '[毒结算] 实际扣血',
     cards: '[换牌] 本次弃牌数', win: '[抛币/掷骰之后] 是否正面 1/0', roll: '[掷骰之后] 点数 1~6',
     last: '同一拥有者本次触发里，上一个动作的返回值（耗盾量、吞毒量、连抛正面数……）'
@@ -222,6 +226,8 @@
     '开打时触发': { mode: 'add', def: 0, desc: '第 2 层·鸣响：所有开打时效果多触发 1 次' },
     '回合末触发': { mode: 'add', def: 0, desc: '第 2 层·长夜：所有回合末效果（含毒结算）多触发 1 次' },
     '退场时触发': { mode: 'add', def: 0, desc: '第 2 层·安魂：所有退场时效果多触发 1 次' },
+    '在手时触发': { mode: 'add', def: 0, desc: '所有「在手时」效果（拥有者在手牌里、条件写了 in_hand 的效果）多触发 1 次（单位重做：黑金炽刃王）' },
+    '冻结阈值减半': { mode: 'flag', def: 0, desc: '冻结阈值减半（冻结要的冰霜层数和消耗都减半；单位重做：狼灵冰剑姬）' },
     '负面翻倍': { mode: 'add', def: 0, desc: '第 2 层·深寒剧毒：施加的剧毒、冰霜翻倍，易伤额外 +20%' },
     '护盾翻倍': { mode: 'add', def: 0, desc: '第 2 层·坚壁：获得的护盾翻倍' },
     '血誓': { mode: 'add', def: 0, desc: '第 2 层·血誓：自扣血翻倍，那次出手伤害也翻倍' },
@@ -288,6 +294,18 @@
     const m = LIMIT_RE.exec(String(limit).trim());
     if (!m) return null;
     return { scope: m[1] === '局' ? '' : m[1] + '.', max: m[2] ? Number(m[2]) : 1 };
+  }
+
+  // 卡面计数格子（docs/设计-单位重做.md R6 第 4 条）：带限次的「再动 / 额外出手」显示 已用 / 上限
+  function limitPips(ref, st) {
+    const out = [];
+    effectsOf(ref).forEach((e, i) => {
+      if (!e.limit || (e.action !== '再动' && e.action !== '额外出手')) return;
+      const lim = limitScopeName(e.limit);
+      if (!lim || lim.max < 2) return;
+      out.push({ used: Math.min(lim.max, getCounter({ kind: 'unit', ref }, lim.scope + '#' + i, st)), max: lim.max });
+    });
+    return out;
   }
 
   // ---------------------------------------------------------------------------
@@ -395,6 +413,9 @@
         case 'prev_dealt': return bv.prevDealt || 0;
         case 'choice': return owner && owner.ref ? (owner.ref.battleChoice || 0) : 0;
         case 'heal': return ev && ev.heal ? ev.heal : 0;
+        case 'heal_raw': return ev && ev.heal_raw ? ev.heal_raw : 0;
+        case 'held_cards': return hand.filter((h) => h && (h.heldRounds || 0) >= 1).length;
+        case 'wave_discard_fx': return st.waveDiscardFxCount || 0;
         case 'climax': return st.roundClimax ? 1 : 0;
         case 'hand_dealt': return bv.totalDealt || 0;
         case 'intent_dmg': return st.intent && st.intent.dmg ? st.intent.dmg : 0;
@@ -556,19 +577,21 @@
     '回血': { desc: '小队回血（触发「回血」时机）', run(bv, o, v) {
       const st = bv.state; const before = st.squadHp;
       const noheal = st.bossCfg && st.bossCfg.traits && st.bossCfg.traits.includes('noheal'); // 禁疗：回血减半
-      st.squadHp = Math.min(st.squadMaxHp, st.squadHp + Math.round(v * (noheal ? 0.5 : 1)));
+      const raw = Math.max(0, Math.round(v * (noheal ? 0.5 : 1)));
+      st.squadHp = Math.min(st.squadMaxHp, st.squadHp + raw);
       const healed = st.squadHp - before;
-      if (healed > 0) fire(bv, '回血', { heal: healed });
+      if (healed > 0 || raw > 0) fire(bv, '回血', { heal: healed, heal_raw: raw }); // heal_raw 含血满溢出（血转刃）
       return healed;
     } },
-    '扣血': { desc: '小队扣血（至少留 1 血），会触发「掉血」', run(bv, o, v) {
+    '扣血': { desc: '小队扣血（至少留 1 血），会触发「掉血」「自扣血」。参数「至」：扣到最大血量的 数值 比例为止（血誓、红叶不再放大扣血量，只放大伤害；收割姬）', run(bv, o, v, p) {
       const st = bv.state;
-      let want = Math.round(v);
-      if (queryMod(bv, '血誓') > 0) { want *= 2; if (bv.strike) bv.strike.bloodOath = true; } // 第 2 层·血誓
+      const toFloor = String(p || '') === '至';
+      let want = toFloor ? Math.max(0, st.squadHp - Math.ceil(st.squadMaxHp * v)) : Math.round(v);
+      if (queryMod(bv, '血誓') > 0) { if (!toFloor) want *= 2; if (bv.strike) bv.strike.bloodOath = true; } // 第 2 层·血誓
       const hfx = (st.heroPassive && st.heroPassive.evoFx) || {};
-      if (hfx.bloodMult > 1) { want = Math.round(want * hfx.bloodMult); if (bv.strike) bv.strike.bloodHero = hfx.bloodMult; } // 红叶·燃血凝刃
+      if (hfx.bloodMult > 1) { if (!toFloor) want = Math.round(want * hfx.bloodMult); if (bv.strike) bv.strike.bloodHero = hfx.bloodMult; } // 红叶·燃血凝刃
       const cost = Math.min(Math.max(0, st.squadHp - 1), want);
-      if (cost > 0) { st.squadHp -= cost; bv.api.hpLoss(cost); }
+      if (cost > 0) { st.squadHp -= cost; bv.api.hpLoss(cost); fire(bv, '自扣血', { lost: cost }); }
       if (cost > 0 && hfx.bloodShield) bv.api.addShield(cost, '血盾'); // 红叶 Ⅲ·血盾
       if (cost > 0 && hfx.bloodMult > 1) {
         pushEv(bv, {
@@ -800,17 +823,29 @@
         }
       }
       if (e.cond && !compile(e.cond).fn(get)) continue;
-      const v = e.value === '' || e.value == null ? 1 : compile(e.value).fn(get);
       const act = ACTIONS[e.action];
       if (!act) continue;
-      const ret = act.run(bv, owner, v, e.param, ev, chain);
-      if (ret === HALT) break;
-      chain.last = typeof ret === 'number' ? ret : 0;
-      if (limitKey) setCounter(owner, limitKey, getCounter(owner, limitKey, bv.state) + 1, bv.state);
+      // 黑金炽刃王：拥有者在手牌里、条件写了 in_hand 的效果多触发（每次都重新读数值、重新检查限次）
+      const inHandFx = owner.kind === 'unit' && owner.handIdx >= 0 && e.cond && /\bin_hand\b/.test(e.cond);
+      const times = inHandFx ? 1 + Math.max(0, Math.min(1, Math.round(queryMod(bv, '在手时触发')))) : 1;
+      let halted = false;
+      for (let t = 0; t < times; t++) {
+        if (t > 0 && limitKey && getCounter(owner, limitKey, bv.state) >= lim.max) break;
+        const v = e.value === '' || e.value == null ? 1 : compile(e.value).fn(get);
+        const ret = act.run(bv, owner, v, e.param, ev, chain);
+        if (ret === HALT) { halted = true; break; }
+        chain.last = typeof ret === 'number' ? ret : 0;
+        if (limitKey) setCounter(owner, limitKey, getCounter(owner, limitKey, bv.state) + 1, bv.state);
+      }
+      if (halted) break;
     }
   }
 
   function fireOwner(bv, trigLabel, owner, ev) {
+    // 青焰双刃将：统计本波「被弃时」效果触发次数（被弃的牌自己有被弃时效果才算）
+    if (trigLabel === '被弃' && owner && owner.ref && bv.state && effectsOf(owner.ref).some((e) => e.trigger === '被弃')) {
+      bv.state.waveDiscardFxCount = (bv.state.waveDiscardFxCount || 0) + 1;
+    }
     runOwner(bv, owner, trigLabel, ev);
   }
 
@@ -1007,6 +1042,6 @@
   window.MT.V14_FX = {
     TRIGGERS, TRIGGER_BY_ID, VARS, ACTIONS, MODS, TARGET_WORDS,
     compile, register, tplOf, effectsOf, fire, fireOwner, ownerFromUnit, ownerFromRelic, listOwners,
-    queryMod, unitHasMod, unitModValue, getCounter, setCounter, deriveUi, statusText, initCounters, validateEffect, gambleRate
+    queryMod, unitHasMod, unitModValue, getCounter, setCounter, limitPips, deriveUi, statusText, initCounters, validateEffect, gambleRate
   };
 })();

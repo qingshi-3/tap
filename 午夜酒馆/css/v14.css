@@ -12761,6 +12761,10 @@ button, input, select, textarea, optgroup, option {
 .v14-card .v14-fortune-tag { position: absolute; right: 4px; top: 4px; padding: 1px 5px; font-size: 12px; color: #2a1a00; background: linear-gradient(180deg, #ffe89e, #e0a93a); box-shadow: 0 0 0 1px #6b4a12, 0 2px 4px rgba(0,0,0,0.6); border-radius: 3px; pointer-events: none; z-index: 5; }
 .v14-card .v14-fortune-tag.f5, .v14-card .v14-fortune-tag.f6 { background: linear-gradient(180deg, #fff6c8, #ffc94a); box-shadow: 0 0 0 1px #8a5a00, 0 0 8px rgba(255, 210, 90, 0.8); }
 .v14-card .v14-fortune-tag.f1, .v14-card .v14-fortune-tag.f2 { background: linear-gradient(180deg, #c9c4d6, #8d86a3); color: #1a1626; }
+/* 卡面计数格子（单位重做 R6）：带限次的追打 / 额外出手 */
+.v14-card .v14-limit-pips { position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); display: flex; gap: 3px; padding: 2px 4px; background: rgba(10, 8, 18, 0.72); box-shadow: 0 0 0 1px rgba(255, 217, 102, 0.45); border-radius: 3px; pointer-events: none; z-index: 5; }
+.v14-card .v14-limit-pips i { width: 7px; height: 7px; background: #3a3548; box-shadow: inset 0 0 0 1px #6b6380; }
+.v14-card .v14-limit-pips i.on { background: #ffd966; box-shadow: inset 0 0 0 1px #8a5a00, 0 0 4px rgba(255, 217, 102, 0.8); }
 .v14-card .v14-disarm-tag { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) rotate(-12deg); padding: 1px 6px; white-space: nowrap; filter: none; font-size: 13px; color: #fff; background: rgba(120, 20, 40, 0.9); box-shadow: 0 0 0 1px #ff9aa8; pointer-events: none; z-index: 5; }
 .v14-card.is-curse { filter: hue-rotate(220deg) saturate(0.6); }
 

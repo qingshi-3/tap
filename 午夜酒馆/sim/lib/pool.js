@@ -32,6 +32,11 @@ function runOne(G, cfg, seed) {
   if (cfg.themes === 'random') {
     const all = Object.keys(G.D.THEMES).filter((t) => t !== 'core');
     runCfg.themes = G.shuffle(all).slice(0, 3);
+  } else if (typeof cfg.themes === 'string' && cfg.themes.startsWith('with:')) {
+    // with:poison = 剧毒 + 随机 2 个别的流派（专精扫描用）
+    const must = cfg.themes.slice(5);
+    const others = Object.keys(G.D.THEMES).filter((t) => t !== 'core' && t !== must);
+    runCfg.themes = [must, ...G.shuffle(others).slice(0, 2)];
   }
   const sim = new SimRun(G, runCfg);
   try {

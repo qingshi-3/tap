@@ -8,7 +8,8 @@
 
   // 集中品阶/场景权重档案表（支持模拟器 overrides 热覆盖）
   const PROFILES = {
-    shopUnit:            { C: 0,  B: 36, A: 32, S: 22, SSS: 10 },
+    shopUnit:            { C: 0,  B: 40, A: 30, S: 12, SSS: 12 }, // 单位三档：普通 40 / 稀有 30 / 传说 12（docs/设计-单位重做.md R5）
+    shopUnitCoreMult:    0.6,                                       // 通用卡权重系数（R5）
     shopRelic:           { C: 0,  B: 36, A: 32, S: 22, SSS: 10 },
     inscriptionNormal:   { B: 36, A: 40, S: 18, SSS: 6 },
     inscriptionBigFirst: { S: 75, SSS: 25 },

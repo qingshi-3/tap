@@ -1,0 +1,122 @@
+{
+ "cfg": {
+  "heroId": "hero_01",
+  "ascension": 0,
+  "themes": [
+   "discard",
+   "shield",
+   "poison"
+  ],
+  "ads": false,
+  "forceCards": [],
+  "forceRelics": [],
+  "banCards": [],
+  "noEvo": false,
+  "overrides": null,
+  "aiParams": {
+   "topK": 3,
+   "discardSamples": 1
+  }
+ },
+ "runs": 200,
+ "seed": 1,
+ "focus": true,
+ "rows": [
+  {
+   "key": "discard",
+   "themes": "with:discard",
+   "runs": 200,
+   "errors": 0,
+   "clear": 0.015,
+   "waves": 4.275,
+   "prog": 9.757205500558523,
+   "se": 0.14564159261624146,
+   "peak50": 2255,
+   "peak99": 37857
+  },
+  {
+   "key": "shield",
+   "themes": "with:shield",
+   "runs": 200,
+   "errors": 0,
+   "clear": 0.04,
+   "waves": 4.39,
+   "prog": 9.883859753358863,
+   "se": 0.15031217818752937,
+   "peak50": 1161,
+   "peak99": 24037
+  },
+  {
+   "key": "poison",
+   "themes": "with:poison",
+   "runs": 200,
+   "errors": 0,
+   "clear": 0.005,
+   "waves": 3.735,
+   "prog": 8.647716602073963,
+   "se": 0.11014438054308685,
+   "peak50": 810,
+   "peak99": 18481
+  },
+  {
+   "key": "frost",
+   "themes": "with:frost",
+   "runs": 200,
+   "errors": 0,
+   "clear": 0.005,
+   "waves": 3.86,
+   "prog": 8.958316339314392,
+   "se": 0.13618534331863077,
+   "peak50": 1086,
+   "peak99": 17937
+  },
+  {
+   "key": "hand",
+   "themes": "with:hand",
+   "runs": 200,
+   "errors": 0,
+   "clear": 0.005,
+   "waves": 3.8,
+   "prog": 8.78752087596952,
+   "se": 0.12590839694527176,
+   "peak50": 1062,
+   "peak99": 16739
+  },
+  {
+   "key": "summon",
+   "themes": "with:summon",
+   "runs": 200,
+   "errors": 0,
+   "clear": 0.01,
+   "waves": 3.345,
+   "prog": 8.009003849491087,
+   "se": 0.132315006222516,
+   "peak50": 667,
+   "peak99": 18908
+  },
+  {
+   "key": "blood",
+   "themes": "with:blood",
+   "runs": 200,
+   "errors": 0,
+   "clear": 0.015,
+   "waves": 3.945,
+   "prog": 9.124839365520922,
+   "se": 0.14564660209079597,
+   "peak50": 1212,
+   "peak99": 27151
+  },
+  {
+   "key": "dice",
+   "themes": "with:dice",
+   "runs": 200,
+   "errors": 0,
+   "clear": 0,
+   "waves": 3.45,
+   "prog": 8.122485973537565,
+   "se": 0.10037495404844583,
+   "peak50": 783,
+   "peak99": 19482
+  }
+ ]
+}

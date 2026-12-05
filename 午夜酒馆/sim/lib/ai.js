@@ -363,6 +363,7 @@ class HeuristicAI {
     let v = p.tierValue[tpl.tier] || 3;
     if (tpl.theme && tpl.theme !== 'core') v *= 0.55 + p.themeSynergy * this.themeCount(sim, tpl.theme);
     if (sim.cfg.focusRelic === tpl.id) v *= 3;
+    if (p.focusTheme) v *= this.focusMult(tpl.theme);
     return v;
   }
 
@@ -375,7 +376,16 @@ class HeuristicAI {
     if (h.weaponRune === 'w_volley' || h.weaponRune === 'w_iron' || h.weaponRune === 'w_vuln') v += 1.6;
     else if (h.weaponRune) v += 1.1;
     if (sim.cfg.focusCard === h.tplId) v *= 3;
+    if (p.focusTheme) v *= this.focusMult(h.theme);
     return v;
+  }
+
+  // 专精 AI（p.focusTheme）：只认本流派（含带本流派的双流派秘宝），通用卡打折，别的流派几乎不拿。
+  // 用来压出一个流派的天花板，见 docs/设计-测试流程.md 第 2 节。
+  focusMult(theme) {
+    const f = this.p.focusTheme;
+    if (!theme || theme === 'core') return 0.8;
+    return String(theme).split('+').includes(f) ? 2.5 : 0.15;
   }
 
   slotUpValue(sim, id) {

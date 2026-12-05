@@ -232,7 +232,7 @@
               </div>
               <div class="pr-front">${c.frontHtml}</div>
             </div>
-            <div class="pr-stamp" aria-hidden="true">${c.tier}</div>
+            <div class="pr-stamp" aria-hidden="true">${c.label || c.tier}</div>
           </div>
         `;
       }).join('');

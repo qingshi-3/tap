@@ -19,6 +19,8 @@ const UNIT_XLSX = path.join(SHEET_DIR, '单位.xlsx');
 const RELIC_XLSX = path.join(SHEET_DIR, '秘宝.xlsx');
 const GEN_JS = path.join(ROOT, 'js', 'content.gen.js');
 const EFFECT_GROUPS = 5;
+// 单位品阶的显示名：玩家只看到 普通 / 稀有 / 传说，内部 B/A/S/SSS 仍作预算标尺（docs/设计-单位重做.md R1）
+const UNIT_TIER_LABEL = { C: '基础', B: '普通', A: '稀有', S: '传说', SSS: '传说' };
 
 // ---------------------------------------------------------------- 载入词典（与游戏共用一份代码）
 function loadRuntime() {
@@ -126,7 +128,7 @@ function build({ write }) {
     const u = {
       id, kind, enabled: enabledCell === '' || enabledCell === undefined ? true : yes(enabledCell),
       theme, tier, shortName,
-      name: `${themeNameOf(theme)} ${tier} · ${shortName}`,
+      name: `${themeNameOf(theme)} ${UNIT_TIER_LABEL[tier] || tier} · ${shortName}`, // 单位只显示三档（docs/设计-单位重做.md R1）
       atk: num(g('攻击')) || 0, cost: num(g('价格')) || 3,
       tag: str(g('标签')), short: str(g('短描述')), desc: str(g('描述')),
       isBridge: yes(g('联动')), unitId: str(g('素材')), vfx: str(g('特效')) || 'pfx_sword_slash',

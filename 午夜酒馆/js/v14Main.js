@@ -2657,7 +2657,7 @@
       const defaultHero = tpHeroes[0];
       const renderLoreHero = (h) => `
         <div class="v18-lore-id">
-          <span class="v18-rank-gem tier-${h.tier}">${h.tier}</span>
+          <span class="v18-rank-gem tier-${D.unitTierCls(h.tier)}">${D.unitTierLabel(h.tier)}</span>
           <div class="v18-lore-titles">
             <span class="v18-lore-kind">流派队员</span>
             <b class="v18-lore-name">${esc(h.shortName)}</b>
@@ -2748,7 +2748,7 @@
                     <button type="button" class="v18-live-hero ${i === 0 ? 'is-inspected' : ''}" data-ts-hero-idx="${i}">
                       <span class="v18-lh-spotlight" aria-hidden="true"></span>
                       <span class="v18-lh-cursor">${cursorSvg}</span>
-                      <span class="v18-rank-gem sm tier-${h.tier}">${h.tier}</span>
+                      <span class="v18-rank-gem sm tier-${D.unitTierCls(h.tier)}">${D.unitTierLabel(h.tier)}</span>
                       <canvas class="v18-live-canvas" width="96" height="96"
                         data-live-unit="${esc(h.unitId)}"
                         data-live-flip="${i >= 2 ? '1' : '0'}"
@@ -3835,6 +3835,14 @@
     // - opts.noReshuffle：换牌时补牌不能触发洗牌，抽牌堆空了就补不上，这一手手牌少于上限。
     // 返回本次新抽到的牌（给「被抽到时」时机用）。
     // 卡上有「掷运势」才显示运势角标
+    // 卡面计数格子：带限次的追打 / 额外出手，显示本回合已用几次（R6）
+    _limitPipsHtml(h, b) {
+      const FXm = window.MT.V14_FX;
+      const pips = FXm && FXm.limitPips ? FXm.limitPips(h, b) : [];
+      if (!pips.length) return '';
+      return pips.map((p) => `<span class="v14-limit-pips" title="本回合已用 ${p.used}/${p.max} 次">${Array.from({ length: p.max }, (_, i) => `<i class="${i < p.used ? 'on' : ''}"></i>`).join('')}</span>`).join('');
+    }
+
     _hasFortune(h) {
       try { return (window.MT.V14_FX.effectsOf(h) || []).some((e) => e.action === '掷运势'); } catch (e) { return false; }
     }
@@ -5968,11 +5976,12 @@
         const isSwapHidden = Boolean(this._swapHiddenUids && this._swapHiddenUids.has(h.uid));
         const isShadowCard = Boolean(h.isShadow || h.isPhantom);
         return `
-          <div class="v14-card v14-card-tier-${h.tier} ${inSlot ? 'in-slot' : ''} ${isPick ? 'discard-pick' : ''} ${isCappedOut ? 'pick-capped' : ''} ${isSelected ? 'selected-card' : ''} ${isSwapHidden ? 'swap-fx-hidden' : ''} ${b.disarmedUid === h.uid ? 'is-disarmed' : ''} ${h.isCurse ? 'is-curse' : ''} ${isShadowCard ? 'is-shadow-card' : ''}" data-uid="${h.uid}" style="--fan-rot:${fanRot}deg;--fan-y:${fanY}px;--card-glow:${theme.bg};z-index:${10 + idx}">
+          <div class="v14-card v14-card-tier-${D.unitTierCls(h.tier)} ${inSlot ? 'in-slot' : ''} ${isPick ? 'discard-pick' : ''} ${isCappedOut ? 'pick-capped' : ''} ${isSelected ? 'selected-card' : ''} ${isSwapHidden ? 'swap-fx-hidden' : ''} ${b.disarmedUid === h.uid ? 'is-disarmed' : ''} ${h.isCurse ? 'is-curse' : ''} ${isShadowCard ? 'is-shadow-card' : ''}" data-uid="${h.uid}" style="--fan-rot:${fanRot}deg;--fan-y:${fanY}px;--card-glow:${theme.bg};z-index:${10 + idx}">
             ${this._unitCardInner(h, leftmostBadge)}
             ${isShadowCard ? `<span class="v14-shadow-veil" aria-hidden="true"></span><span class="v14-shadow-tag">${h.isPhantom ? '残影' : '影'}</span>` : ''}
             ${b.disarmedUid === h.uid ? '<span class="v14-disarm-tag">缴械</span>' : ''}
             ${h.fortune && this._hasFortune(h) ? `<span class="v14-fortune-tag f${h.fortune}">运势 ${h.fortune}</span>` : ''}
+            ${this._limitPipsHtml(h, b)}
           </div>
         `;
       }).join('');
@@ -6439,7 +6448,7 @@
       if (b.bossVuln) statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#ff9ce6;border-color:#ff9ce688">易伤</span><span>本回合受到的直伤 ×1.4</span></div>`);
       if ((b.bossPoison || 0) > 0) statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#7ef28a;border-color:#7ef28a88">中毒 ${b.bossPoison}</span><span>回合结束受到层数对应毒伤（无视护盾），结算后保留 60% 层数</span></div>`);
       if ((b.bossFrost || 0) > 0 || b.bossFrozen) {
-        const need = E.freezeAt ? E.freezeAt(b) : ((cfg.traits || []).includes('icy') ? 13 : 10);
+        const need = E.freezeAtOf ? E.freezeAtOf(b) : (E.freezeAt ? E.freezeAt(b) : ((cfg.traits || []).includes('icy') ? 13 : 10));
         statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#9ef2ff;border-color:#9ef2ff88">${b.bossFrozen ? '冻结' : `冰霜 ${b.bossFrost}/${need}`}</span><span>${b.bossFrozen ? '冰封中：本回合跳过行动、不计入狂暴倒计时，冰封持续到下一手结束' : `冰霜达到 ${need} 层后，冻结卡可以消耗冰霜冻结 Boss（冰封时间）`}</span></div>`);
       }
 
@@ -7489,10 +7498,10 @@
         grid.innerHTML = instances.map((h, i) => {
           const th = D.themeOf(h.theme);
           return `
-            <div class="v14-shop-card v15-shop-3d v152-deal-card tier-border-${h.tier} ${h.tier === 'S' || h.tier === 'SSS' ? 'v15-idle-tilt v15-gentle-tilt' : ''}" data-pidx="${i}" style="--deal-delay:${i * 105}ms">
+            <div class="v14-shop-card v15-shop-3d v152-deal-card tier-border-${D.unitTierCls(h.tier)} ${h.tier === 'S' || h.tier === 'SSS' ? 'v15-idle-tilt v15-gentle-tilt' : ''}" data-pidx="${i}" style="--deal-delay:${i * 105}ms">
               ${renderCardTierOrnament(h.tier, 72, 92)}
               <div class="v14-shop-card-head">
-                <span class="v14-tier tier-${h.tier}">${h.tier}</span>
+                <span class="v14-tier tier-${D.unitTierCls(h.tier)}">${D.unitTierLabel(h.tier)}</span>
                 <span class="v14-theme-pill" style="background:${th.bg};color:${th.color}">${th.short}</span>
                 <span style="color:#ffd966;font-weight:900;font-size:15px;display:inline-flex;align-items:center;gap:2px;">${pxIcon('atk')}${h.atk}</span>
               </div>
@@ -7609,7 +7618,7 @@
             ${renderCardTierOrnament(h.tier)}
             ${extraTop}
             <div class="v14-card-top">
-              ${h.kind === 'starter' ? `<span class="v14-tier tier-base" title="基础卡：每打赢一个首领升 1 级">Lv${h.baseLv || 1}</span>` : `<span class="v14-tier tier-${h.tier}">${h.tier}</span>`}
+              ${h.kind === 'starter' ? `<span class="v14-tier tier-base" title="基础卡：每打赢一个首领升 1 级">Lv${h.baseLv || 1}</span>` : `<span class="v14-tier tier-${D.unitTierCls(h.tier)}">${D.unitTierLabel(h.tier)}</span>`}
               <span class="v14-theme-pill" data-theme-id="${esc(h.theme || 'core')}" style="background:${theme.bg};color:${theme.color}">${theme.short}</span>
               <span class="v14-card-atk ${grown ? 'grown' : ''}">${pxIcon('atk')}${h.atk}</span>
             </div>
@@ -7664,7 +7673,7 @@
 
     _prHeroFront(h) {
       const theme = D.themeOf(h.theme);
-      return `<div class="v14-card v14-card-tier-${h.tier} pr-hero-card" style="--card-glow:${theme.bg}">${this._unitCardInner(h, '', { packMode: true })}</div>`;
+      return `<div class="v14-card v14-card-tier-${D.unitTierCls(h.tier)} pr-hero-card" style="--card-glow:${theme.bg}">${this._unitCardInner(h, '', { packMode: true })}</div>`;
     }
 
     _prInsFront(ins) {
@@ -7700,7 +7709,7 @@
       const isHero = st.type === 'hero';
       const isUpgrade = st.type === 'upgrade';
       const cards = isHero
-        ? st.instances.map((h) => ({ tier: h.tier, frontHtml: this._prHeroFront(h) }))
+        ? st.instances.map((h) => ({ tier: D.unitTierCls(h.tier), label: D.unitTierLabel(h.tier), frontHtml: this._prHeroFront(h) }))
         : isUpgrade
         ? st.picks.map((u) => ({ tier: 'A', frontHtml: this._prUpgradeFront(u) }))
         : st.picks.map((ins) => ({ tier: this._packInsTier(ins), frontHtml: this._prInsFront(ins) }));
@@ -7863,7 +7872,7 @@
           ? `<span class="pack-slot-tag is-selected" title="${esc(existing)}">已强化×${(h.unitMods || []).length} · 可叠加</span>`
           : `<span class="pack-slot-tag is-open">点选注入</span>`;
         return `
-          <button type="button" class="v14-card v14-card-tier-${h.tier} pr-hero-card pack-target-card" data-hidx="${i}" style="--card-glow:${theme.bg}">
+          <button type="button" class="v14-card v14-card-tier-${D.unitTierCls(h.tier)} pr-hero-card pack-target-card" data-hidx="${i}" style="--card-glow:${theme.bg}">
             ${this._unitCardInner(h, tag, { packMode: true })}
           </button>
         `;
@@ -7957,7 +7966,7 @@
               ? `<span class="pack-slot-tag is-selected">${isDismiss ? '已选 · 遣散+4G' : `已选 · +${D.INS_NUM.drillAtk}攻`}</span>`
               : `<span class="pack-slot-tag is-open">${isDismiss ? '点选遣散' : '点选操练'}</span>`;
             return `
-              <button type="button" class="v14-card v14-card-tier-${h.tier} pr-hero-card pack-target-card ${isSel ? 'is-picked' : ''}" data-hidx="${i}" style="--card-glow:${theme.bg}">
+              <button type="button" class="v14-card v14-card-tier-${D.unitTierCls(h.tier)} pr-hero-card pack-target-card ${isSel ? 'is-picked' : ''}" data-hidx="${i}" style="--card-glow:${theme.bg}">
                 ${this._unitCardInner(h, tag, { packMode: true })}
               </button>
             `;
@@ -8029,7 +8038,7 @@
               ? `<span class="pack-slot-tag is-open">转职 · ${esc(destTh.short)} ${destTier}阶</span>`
               : `<span class="pack-slot-tag is-same">已是${esc(destTh.short)}</span>`;
             return `
-              <button type="button" class="v14-card v14-card-tier-${h.tier} pr-hero-card pack-target-card ${ok ? '' : 'is-disabled'}" data-hidx="${i}" ${ok ? '' : 'disabled'} style="--card-glow:${theme.bg}">
+              <button type="button" class="v14-card v14-card-tier-${D.unitTierCls(h.tier)} pr-hero-card pack-target-card ${ok ? '' : 'is-disabled'}" data-hidx="${i}" ${ok ? '' : 'disabled'} style="--card-glow:${theme.bg}">
                 ${this._unitCardInner(h, tag, { packMode: true })}
               </button>
             `;
@@ -8070,7 +8079,7 @@
                 ? `<span class="pack-slot-tag is-open">可拓印源</span>`
                 : `<span class="pack-slot-tag is-same">无可拓印空槽目标</span>`;
               return `
-                <button type="button" class="v14-card v14-card-tier-${h.tier} pr-hero-card pack-target-card ${ok ? '' : 'is-disabled'}" data-hidx="${i}" ${ok ? '' : 'disabled'} style="--card-glow:${theme.bg}">
+                <button type="button" class="v14-card v14-card-tier-${D.unitTierCls(h.tier)} pr-hero-card pack-target-card ${ok ? '' : 'is-disabled'}" data-hidx="${i}" ${ok ? '' : 'disabled'} style="--card-glow:${theme.bg}">
                   ${this._unitCardInner(h, tag, { packMode: true })}
                 </button>
               `;
@@ -8111,7 +8120,7 @@
                 tag = `<span class="pack-slot-tag is-same">对应槽位已满</span>`;
               }
               return `
-                <button type="button" class="v14-card v14-card-tier-${h.tier} pr-hero-card pack-target-card ${isSrc ? 'is-picked' : ''} ${ok ? '' : 'is-disabled'}" data-hidx="${i}" ${ok ? '' : 'disabled'} style="--card-glow:${theme.bg}">
+                <button type="button" class="v14-card v14-card-tier-${D.unitTierCls(h.tier)} pr-hero-card pack-target-card ${isSrc ? 'is-picked' : ''} ${ok ? '' : 'is-disabled'}" data-hidx="${i}" ${ok ? '' : 'disabled'} style="--card-glow:${theme.bg}">
                   ${this._unitCardInner(h, tag, { packMode: true })}
                 </button>
               `;
@@ -8173,7 +8182,7 @@
             else { tag = `<span class="pack-slot-tag is-open">空魂印槽</span>`; }
           } else if (ins.id === 'sc_promote') {
             if (D.canPromoteHero && D.canPromoteHero(h)) {
-              tag = `<span class="pack-slot-tag is-open">${h.tier} → ${D.PROMOTE_NEXT_TIER[h.tier]}阶 (${esc(theme.short)})</span>`;
+              tag = `<span class="pack-slot-tag is-open">${D.unitTierLabel(h.tier)} → ${D.unitTierLabel(D.PROMOTE_NEXT_TIER[h.tier])} (${esc(theme.short)})</span>`;
             } else {
               disabled = true;
               tag = `<span class="pack-slot-tag is-same">已至高阶</span>`;
@@ -8188,7 +8197,7 @@
             else { disabled = true; tag = `<span class="pack-slot-tag is-same">没有同名队员</span>`; }
           }
           return `
-            <button type="button" class="v14-card v14-card-tier-${h.tier} pr-hero-card pack-target-card ${disabled ? 'is-disabled' : ''}" data-hidx="${i}" ${disabled ? 'disabled' : ''} style="--card-glow:${theme.bg}">
+            <button type="button" class="v14-card v14-card-tier-${D.unitTierCls(h.tier)} pr-hero-card pack-target-card ${disabled ? 'is-disabled' : ''}" data-hidx="${i}" ${disabled ? 'disabled' : ''} style="--card-glow:${theme.bg}">
               ${this._unitCardInner(h, tag, { packMode: true })}
             </button>
           `;
@@ -8227,14 +8236,14 @@
             } else if (ins.id === 'sc_fuse') {
               const mate = D.fuseHeroes(roster, h);
               if (!mate) return;
-              this._finishInscriptionApply(ins, `🔥 熔铸成功：两名【${hName}】合成一名，攻击 ${h.atk}，升为 ${h.tier} 阶！`, targetId);
+              this._finishInscriptionApply(ins, `🔥 熔铸成功：两名【${hName}】合成一名，攻击 ${h.atk}，升为${D.unitTierLabel(h.tier)}！`, targetId);
             } else if (ins.id === 'sc_banish' || ins.id === 'm_banish') {
               roster.splice(idx, 1);
               this._finishInscriptionApply(ins, `已将【${hName}】驱逐离队！`, targetId);
             } else if (ins.id === 'sc_promote') {
               const promoted = D.promoteHeroInstance(h);
               const newName = promoted ? (promoted.shortName || this._plainName(promoted.name)) : (h.shortName || h.name);
-              this._finishInscriptionApply(ins, `✦ 晋升成功：【${hName}】蜕变为 ${h.tier} 阶【${newName}】！`, h.tplId);
+              this._finishInscriptionApply(ins, `✦ 晋升成功：【${hName}】蜕变为${D.unitTierLabel(h.tier)}【${newName}】！`, h.tplId);
             }
           };
         });
@@ -8254,7 +8263,7 @@
           <div class="v14-pickdraw-sub">烧掉的牌这一手打不出去，但会算进洗牌高潮的离场攻击</div>
           <div class="v14-pickdraw-grid">${cands.map((h, i) => {
             const th = D.themeOf(h.theme);
-            return `<button type="button" class="v14-card v14-card-tier-${h.tier} pr-hero-card pack-target-card" data-pick="${i}" style="--card-glow:${th.bg}">${this._unitCardInner(h, `<span class="pack-slot-tag is-replace">烧掉</span>`, { packMode: true })}</button>`;
+            return `<button type="button" class="v14-card v14-card-tier-${D.unitTierCls(h.tier)} pr-hero-card pack-target-card" data-pick="${i}" style="--card-glow:${th.bg}">${this._unitCardInner(h, `<span class="pack-slot-tag is-replace">烧掉</span>`, { packMode: true })}</button>`;
           }).join('')}</div></div>`;
         document.body.appendChild(ov);
         mountSprites(ov);
@@ -8915,8 +8924,8 @@
       $('squad-roam-zone').innerHTML = spots.map((sp, i) => {
         const h = run.roster[i];
         const buffed = h.atk > (h.baseAtk || h.atk);
-        return `<div class="camp-hit tier-${h.tier} ${sp.back ? 'back' : ''}" style="left:${sp.x}px;top:${sp.y}px">
-          <span class="camp-hit-tag"><i class="camp-tier tier-${h.tier}">${h.tier}</i>${esc(h.shortName || this._plainName(h.name))}<b class="${buffed ? 'up' : ''}">${h.atk}</b></span>
+        return `<div class="camp-hit tier-${D.unitTierCls(h.tier)} ${sp.back ? 'back' : ''}" style="left:${sp.x}px;top:${sp.y}px">
+          <span class="camp-hit-tag"><i class="camp-tier tier-${D.unitTierCls(h.tier)}">${D.unitTierLabel(h.tier)}</i>${esc(h.shortName || this._plainName(h.name))}<b class="${buffed ? 'up' : ''}">${h.atk}</b></span>
         </div>`;
       }).join('') + (run.roster.length > 10 ? `<div class="camp-more">+${run.roster.length - 10}</div>` : '');
       $('squad-roam-zone').querySelectorAll('.camp-hit').forEach((hit) => {
@@ -10098,9 +10107,9 @@
           const grown = h.atk > h.baseAtk;
           const insList = D.getHeroInscriptions ? D.getHeroInscriptions(h) : [];
           return `
-            <article class="v16-codex-card is-unit tier-${h.tier}" style="--th-col:${th.color};--th-bg:${th.bg};">
+            <article class="v16-codex-card is-unit tier-${D.unitTierCls(h.tier)}" style="--th-col:${th.color};--th-bg:${th.bg};">
               <div class="v16-cc-top">
-                <span class="v14-tier tier-${h.tier}">${h.tier}</span>
+                <span class="v14-tier tier-${D.unitTierCls(h.tier)}">${D.unitTierLabel(h.tier)}</span>
                 <span class="v16-cc-theme" style="color:${th.color}">${th.short}</span>
                 <span class="v16-cc-stat ${grown ? 'grown' : ''}">${pxIcon('atk')}${h.atk}</span>
               </div>
@@ -10175,9 +10184,9 @@
           const th = D.themeOf(h.theme);
           const shortTitle = (h.name || '').includes('·') ? h.name.split('·').pop().trim() : h.name;
           return `
-            <article class="v16-codex-card is-unit tier-${h.tier}" style="--th-col:${th.color};--th-bg:${th.bg};">
+            <article class="v16-codex-card is-unit tier-${D.unitTierCls(h.tier)}" style="--th-col:${th.color};--th-bg:${th.bg};">
               <div class="v16-cc-top">
-                <span class="v14-tier tier-${h.tier}">${h.tier}</span>
+                <span class="v14-tier tier-${D.unitTierCls(h.tier)}">${D.unitTierLabel(h.tier)}</span>
                 <span class="v16-cc-theme" style="color:${th.color}">${th.short}</span>
                 <span class="v16-cc-stat">${pxIcon('atk')}${h.atk}</span>
               </div>

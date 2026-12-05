@@ -1,7 +1,7 @@
 // 由 tools/content.cjs 从 数据表/*.xlsx 生成，请勿手改（改表后运行 node tools/content.cjs build）
 window.MT = window.MT || {};
 window.MT.CONTENT = {
- "version": 1796363318203,
+ "version": 1796405749801,
  "units": [
   {
    "id": "st_blade",
@@ -10,7 +10,7 @@ window.MT.CONTENT = {
    "theme": "core",
    "tier": "B",
    "shortName": "追风剑客",
-   "name": "通用 B · 追风剑客",
+   "name": "通用 普通 · 追风剑客",
    "atk": 40,
    "cost": 3,
    "tag": "基础/跟斩",
@@ -40,7 +40,7 @@ window.MT.CONTENT = {
    "theme": "core",
    "tier": "B",
    "shortName": "镜湖盾卫",
-   "name": "通用 B · 镜湖盾卫",
+   "name": "通用 普通 · 镜湖盾卫",
    "atk": 30,
    "cost": 3,
    "tag": "基础/护盾",
@@ -70,7 +70,7 @@ window.MT.CONTENT = {
    "theme": "core",
    "tier": "B",
    "shortName": "破甲斥候",
-   "name": "通用 B · 破甲斥候",
+   "name": "通用 普通 · 破甲斥候",
    "atk": 30,
    "cost": 3,
    "tag": "基础/易伤",
@@ -108,7 +108,7 @@ window.MT.CONTENT = {
    "theme": "core",
    "tier": "B",
    "shortName": "催阵鼓手",
-   "name": "通用 B · 催阵鼓手",
+   "name": "通用 普通 · 催阵鼓手",
    "atk": 20,
    "cost": 4,
    "tag": "基础/再动",
@@ -146,7 +146,7 @@ window.MT.CONTENT = {
    "theme": "core",
    "tier": "B",
    "shortName": "伙计",
-   "name": "通用 B · 伙计",
+   "name": "通用 普通 · 伙计",
    "atk": 30,
    "cost": 3,
    "tag": "基础",
@@ -184,7 +184,7 @@ window.MT.CONTENT = {
    "theme": "core",
    "tier": "A",
    "shortName": "浮空舞刃",
-   "name": "通用 A · 浮空舞刃",
+   "name": "通用 稀有 · 浮空舞刃",
    "atk": 42,
    "cost": 4,
    "tag": "跟打/养成",
@@ -221,8 +221,8 @@ window.MT.CONTENT = {
    "theme": "core",
    "tier": "S",
    "shortName": "孤战重甲",
-   "name": "通用 S · 孤战重甲",
-   "atk": 55,
+   "name": "通用 传说 · 孤战重甲",
+   "atk": 45,
    "cost": 5,
    "tag": "孤狼",
    "short": "每空位 +80%",
@@ -241,7 +241,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "c_veteran",
@@ -250,7 +250,7 @@ window.MT.CONTENT = {
    "theme": "hand",
    "tier": "A",
    "shortName": "苍蓝雄狮",
-   "name": "留手 A · 苍蓝雄狮",
+   "name": "留手 稀有 · 苍蓝雄狮",
    "atk": 40,
    "cost": 4,
    "tag": "留手/养成",
@@ -279,7 +279,7 @@ window.MT.CONTENT = {
    "theme": "core",
    "tier": "S",
    "shortName": "环符白袍巫",
-   "name": "通用 S · 环符白袍巫",
+   "name": "通用 传说 · 环符白袍巫",
    "atk": 0,
    "cost": 5,
    "tag": "增幅",
@@ -316,7 +316,7 @@ window.MT.CONTENT = {
    "theme": "core",
    "tier": "A",
    "shortName": "金盾岚剑",
-   "name": "通用 A · 金盾岚剑",
+   "name": "通用 稀有 · 金盾岚剑",
    "atk": 42,
    "cost": 4,
    "tag": "经济/养成",
@@ -359,22 +359,30 @@ window.MT.CONTENT = {
    "kind": "shop",
    "enabled": true,
    "theme": "core",
-   "tier": "SSS",
+   "tier": "A",
    "shortName": "双盾炎剑将",
-   "name": "通用 SSS · 双盾炎剑将",
-   "atk": 35,
+   "name": "通用 稀有 · 双盾炎剑将",
+   "atk": 0,
    "cost": 7,
    "tag": "复读",
-   "short": "左右各再动 +50%",
-   "desc": "行动后：让左右两侧队员各再出手 1 次；它们每次再出手 +50%。",
+   "short": "2号位 左右各再动",
+   "desc": "站 2 号位出手时：自身不攻击，让左右两侧队员各再出手 1 次。",
    "isBridge": false,
    "unitId": "f1_altgeneraltier2",
    "vfx": "pfx_spin_slash",
    "placeholder": false,
    "effects": [
     {
+     "trigger": "自身出手",
+     "cond": "slot==2",
+     "action": "不攻击",
+     "value": "",
+     "param": "",
+     "limit": ""
+    },
+    {
      "trigger": "自身行动后",
-     "cond": "",
+     "cond": "slot==2",
      "action": "再动",
      "value": "",
      "param": "左",
@@ -382,31 +390,23 @@ window.MT.CONTENT = {
     },
     {
      "trigger": "自身行动后",
-     "cond": "",
+     "cond": "slot==2",
      "action": "再动",
      "value": "",
      "param": "右",
      "limit": ""
-    },
-    {
-     "trigger": "任意出手",
-     "cond": "retrig && slot>0 && (striker==slot-1 || striker==slot+1)",
-     "action": "增伤",
-     "value": "0.5",
-     "param": "",
-     "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "t_disc_knife",
    "kind": "shop",
    "enabled": true,
    "theme": "discard",
-   "tier": "S",
+   "tier": "A",
    "shortName": "青刃绯披风",
-   "name": "换牌 S · 青刃绯披风",
+   "name": "换牌 稀有 · 青刃绯披风",
    "atk": 40,
    "cost": 5,
    "tag": "弃牌/养成",
@@ -434,7 +434,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "t_disc_sharp",
@@ -443,7 +443,7 @@ window.MT.CONTENT = {
    "theme": "discard",
    "tier": "B",
    "shortName": "金轮扇影客",
-   "name": "换牌 B · 金轮扇影客",
+   "name": "换牌 普通 · 金轮扇影客",
    "atk": 38,
    "cost": 4,
    "tag": "弃牌/养成",
@@ -480,7 +480,7 @@ window.MT.CONTENT = {
    "theme": "discard",
    "tier": "A",
    "shortName": "赤焰雀鹰使",
-   "name": "换牌 A · 赤焰雀鹰使",
+   "name": "换牌 稀有 · 赤焰雀鹰使",
    "atk": 42,
    "cost": 5,
    "tag": "追打",
@@ -509,12 +509,12 @@ window.MT.CONTENT = {
    "theme": "discard",
    "tier": "SSS",
    "shortName": "青焰双刃将",
-   "name": "换牌 SSS · 青焰双刃将",
-   "atk": 52,
+   "name": "换牌 传说 · 青焰双刃将",
+   "atk": 40,
    "cost": 7,
    "tag": "终结",
-   "short": "本场每弃1张 +20%",
-   "desc": "出手时：本场每弃掉 1 张牌，本次 +20%。",
+   "short": "每次被弃时效果 +25%",
+   "desc": "出手时：本场每触发 1 次「被弃时」效果，本次 +25%。",
    "isBridge": false,
    "unitId": "f2_altgeneraltier2",
    "vfx": "pfx_scythe_reap",
@@ -522,14 +522,14 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "自身出手",
-     "cond": "wave_discards>0",
+     "cond": "wave_discard_fx>0",
      "action": "增伤",
-     "value": "wave_discards*0.2",
+     "value": "wave_discard_fx*0.25",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-04 换牌流优化：弃牌数值底盘改为本场持续"
+   "note": "2026-12-04 单位重做 B 批（docs/设计-单位重做.md）"
   },
   {
    "id": "t_shd_bastion",
@@ -538,7 +538,7 @@ window.MT.CONTENT = {
    "theme": "shield",
    "tier": "A",
    "shortName": "巨刃金铠将",
-   "name": "盾反 A · 巨刃金铠将",
+   "name": "盾反 稀有 · 巨刃金铠将",
    "atk": 40,
    "cost": 4,
    "tag": "叠盾/养成",
@@ -583,7 +583,7 @@ window.MT.CONTENT = {
    "theme": "shield",
    "tier": "B",
    "shortName": "紫翼冥影",
-   "name": "盾反 B · 紫翼冥影",
+   "name": "盾反 普通 · 紫翼冥影",
    "atk": 42,
    "cost": 4,
    "tag": "盾击",
@@ -618,9 +618,9 @@ window.MT.CONTENT = {
    "kind": "shop",
    "enabled": true,
    "theme": "shield",
-   "tier": "S",
+   "tier": "A",
    "shortName": "吐火棘蜥",
-   "name": "盾反 S · 吐火棘蜥",
+   "name": "盾反 稀有 · 吐火棘蜥",
    "atk": 38,
    "cost": 5,
    "tag": "蓄力",
@@ -664,7 +664,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "t_shd_colossus",
@@ -673,8 +673,8 @@ window.MT.CONTENT = {
    "theme": "shield",
    "tier": "SSS",
    "shortName": "双盾圣铠骑",
-   "name": "盾反 SSS · 双盾圣铠骑",
-   "atk": 52,
+   "name": "盾反 传说 · 双盾圣铠骑",
+   "atk": 40,
    "cost": 7,
    "tag": "终结/养成",
    "short": "耗全盾 每点+6 ×1.5",
@@ -725,7 +725,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "t_poi_fang",
@@ -734,7 +734,7 @@ window.MT.CONTENT = {
    "theme": "poison",
    "tier": "B",
    "shortName": "熔棘沼兽",
-   "name": "剧毒 B · 熔棘沼兽",
+   "name": "剧毒 普通 · 熔棘沼兽",
    "atk": 36,
    "cost": 4,
    "tag": "挂毒",
@@ -771,7 +771,7 @@ window.MT.CONTENT = {
    "theme": "poison",
    "tier": "A",
    "shortName": "古沼暴龙",
-   "name": "剧毒 A · 古沼暴龙",
+   "name": "剧毒 稀有 · 古沼暴龙",
    "atk": 34,
    "cost": 5,
    "tag": "翻毒/养成",
@@ -816,12 +816,12 @@ window.MT.CONTENT = {
    "theme": "poison",
    "tier": "S",
    "shortName": "绿焰剑龙",
-   "name": "剧毒 S · 绿焰剑龙",
-   "atk": 38,
+   "name": "剧毒 传说 · 绿焰剑龙",
+   "atk": 32,
    "cost": 5,
    "tag": "吞毒/养成",
-   "short": "无毒+12 有毒吞半加攻",
-   "desc": "出手时：Boss 没有剧毒就挂 12 层；有就吞掉一半，每层让自身永久 +3 攻、本回合全队 +5 攻。",
+   "short": "吞半毒 加攻",
+   "desc": "出手时：吞掉 Boss 一半剧毒，每吞 1 层，自身永久 +3 攻、本回合全队 +5 攻。",
    "isBridge": true,
    "unitId": "f5_kolossus",
    "vfx": "pfx_venom_bolt",
@@ -858,17 +858,9 @@ window.MT.CONTENT = {
      "value": "手.吞*5",
      "param": "",
      "limit": ""
-    },
-    {
-     "trigger": "自身出手",
-     "cond": "手.吞==0",
-     "action": "挂毒",
-     "value": "12",
-     "param": "",
-     "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "t_poi_lord",
@@ -877,8 +869,8 @@ window.MT.CONTENT = {
    "theme": "poison",
    "tier": "SSS",
    "shortName": "翠角戟酋",
-   "name": "剧毒 SSS · 翠角戟酋",
-   "atk": 48,
+   "name": "剧毒 传说 · 翠角戟酋",
+   "atk": 36,
    "cost": 7,
    "tag": "终结",
    "short": "立刻结算 2次剧毒",
@@ -897,7 +889,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "t_frz_shard",
@@ -906,7 +898,7 @@ window.MT.CONTENT = {
    "theme": "frost",
    "tier": "B",
    "shortName": "寒林树妖",
-   "name": "极寒 B · 寒林树妖",
+   "name": "极寒 普通 · 寒林树妖",
    "atk": 38,
    "cost": 4,
    "tag": "叠冰",
@@ -935,7 +927,7 @@ window.MT.CONTENT = {
    "theme": "frost",
    "tier": "A",
    "shortName": "霜角巨犀",
-   "name": "极寒 A · 霜角巨犀",
+   "name": "极寒 稀有 · 霜角巨犀",
    "atk": 44,
    "cost": 5,
    "tag": "碎冰/养成",
@@ -978,9 +970,9 @@ window.MT.CONTENT = {
    "kind": "shop",
    "enabled": true,
    "theme": "frost",
-   "tier": "S",
+   "tier": "A",
    "shortName": "霜角铁枷骑",
-   "name": "极寒 S · 霜角铁枷骑",
+   "name": "极寒 稀有 · 霜角铁枷骑",
    "atk": 40,
    "cost": 5,
    "tag": "盾转冰",
@@ -1008,7 +1000,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "t_frz_lord",
@@ -1017,8 +1009,8 @@ window.MT.CONTENT = {
    "theme": "frost",
    "tier": "SSS",
    "shortName": "寒角巨剑骑",
-   "name": "极寒 SSS · 寒角巨剑骑",
-   "atk": 52,
+   "name": "极寒 传说 · 寒角巨剑骑",
+   "atk": 40,
    "cost": 7,
    "tag": "终结",
    "short": "耗全冰 每层+10 ×1.6",
@@ -1053,7 +1045,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "t_hnd_steel",
@@ -1062,7 +1054,7 @@ window.MT.CONTENT = {
    "theme": "hand",
    "tier": "B",
    "shortName": "白霜晶豹",
-   "name": "留手 B · 白霜晶豹",
+   "name": "留手 普通 · 白霜晶豹",
    "atk": 36,
    "cost": 4,
    "tag": "留手",
@@ -1091,7 +1083,7 @@ window.MT.CONTENT = {
    "theme": "hand",
    "tier": "A",
    "shortName": "藏金养成",
-   "name": "留手 A · 藏金养成",
+   "name": "留手 稀有 · 藏金养成",
    "atk": 38,
    "cost": 5,
    "tag": "留手/养成",
@@ -1128,8 +1120,8 @@ window.MT.CONTENT = {
    "theme": "hand",
    "tier": "S",
    "shortName": "金面胡狼祭",
-   "name": "留手 S · 金面胡狼祭",
-   "atk": 42,
+   "name": "留手 传说 · 金面胡狼祭",
+   "atk": 30,
    "cost": 5,
    "tag": "追打",
    "short": "留手 每次再动追打",
@@ -1148,7 +1140,7 @@ window.MT.CONTENT = {
      "limit": "每手2"
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "t_hnd_lord",
@@ -1157,12 +1149,12 @@ window.MT.CONTENT = {
    "theme": "hand",
    "tier": "SSS",
    "shortName": "双月金戟姬",
-   "name": "留手 SSS · 双月金戟姬",
-   "atk": 50,
+   "name": "留手 传说 · 双月金戟姬",
+   "atk": 38,
    "cost": 7,
    "tag": "终结",
-   "short": "每张手牌 +35%",
-   "desc": "出手时：手牌每有 1 张，本次 +35%。",
+   "short": "每张留过的手牌 +40%",
+   "desc": "出手时：手牌中每有 1 张上回合就在手里的牌，本次 +40%。",
    "isBridge": false,
    "unitId": "f3_altgeneral",
    "vfx": "pfx_gold_cleave",
@@ -1170,14 +1162,14 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "自身出手",
-     "cond": "hand>0",
+     "cond": "held_cards>0",
      "action": "增伤",
-     "value": "hand*0.35",
+     "value": "held_cards*0.4",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做 B 批（docs/设计-单位重做.md）"
   },
   {
    "id": "t_sac_devour",
@@ -1186,7 +1178,7 @@ window.MT.CONTENT = {
    "theme": "summon",
    "tier": "B",
    "shortName": "绯环影巫",
-   "name": "献祭 B · 绯环影巫",
+   "name": "献祭 普通 · 绯环影巫",
    "atk": 42,
    "cost": 4,
    "tag": "吞噬/养成",
@@ -1223,7 +1215,7 @@ window.MT.CONTENT = {
    "theme": "summon",
    "tier": "A",
    "shortName": "黑角骨剑骑",
-   "name": "献祭 A · 黑角骨剑骑",
+   "name": "献祭 稀有 · 黑角骨剑骑",
    "atk": 48,
    "cost": 5,
    "tag": "退场时",
@@ -1252,8 +1244,8 @@ window.MT.CONTENT = {
    "theme": "summon",
    "tier": "S",
    "shortName": "幽核巨岩魔",
-   "name": "献祭 S · 幽核巨岩魔",
-   "atk": 40,
+   "name": "献祭 传说 · 幽核巨岩魔",
+   "atk": 34,
    "cost": 5,
    "tag": "召灵",
    "short": "有空位 召剑灵",
@@ -1272,7 +1264,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "t_sac_lord",
@@ -1281,8 +1273,8 @@ window.MT.CONTENT = {
    "theme": "summon",
    "tier": "SSS",
    "shortName": "提灯冥女巫",
-   "name": "献祭 SSS · 提灯冥女巫",
-   "atk": 55,
+   "name": "献祭 传说 · 提灯冥女巫",
+   "atk": 40,
    "cost": 7,
    "tag": "终结",
    "short": "每退场1人 +1出手",
@@ -1301,7 +1293,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "t_bld_slash",
@@ -1310,7 +1302,7 @@ window.MT.CONTENT = {
    "theme": "blood",
    "tier": "B",
    "shortName": "紫甲噬蟹",
-   "name": "燃血 B · 紫甲噬蟹",
+   "name": "燃血 普通 · 紫甲噬蟹",
    "atk": 46,
    "cost": 4,
    "tag": "扣血/养成",
@@ -1355,7 +1347,7 @@ window.MT.CONTENT = {
    "theme": "blood",
    "tier": "A",
    "shortName": "裂爪紫魔",
-   "name": "燃血 A · 裂爪紫魔",
+   "name": "燃血 稀有 · 裂爪紫魔",
    "atk": 42,
    "cost": 5,
    "tag": "吸血/残血",
@@ -1390,9 +1382,9 @@ window.MT.CONTENT = {
    "kind": "shop",
    "enabled": true,
    "theme": "blood",
-   "tier": "S",
+   "tier": "A",
    "shortName": "赤拳武僧",
-   "name": "燃血 S · 赤拳武僧",
+   "name": "燃血 稀有 · 赤拳武僧",
    "atk": 44,
    "cost": 5,
    "tag": "转盾",
@@ -1428,7 +1420,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "t_bld_lord",
@@ -1437,12 +1429,12 @@ window.MT.CONTENT = {
    "theme": "blood",
    "tier": "SSS",
    "shortName": "幽镰收割姬",
-   "name": "燃血 SSS · 幽镰收割姬",
-   "atk": 54,
+   "name": "燃血 传说 · 幽镰收割姬",
+   "atk": 38,
    "cost": 7,
    "tag": "终结",
-   "short": "每损失1% +3%",
-   "desc": "小队每损失 1% 血量，本次 +3%；命中后回复本次伤害 1% 的血（每次最多 20）。",
+   "short": "扣到30%血 每1% +5%",
+   "desc": "出手时：把小队血量扣到最大血量的 30%，每扣掉 1% 最大血量，本次 +5%；命中后回复本次伤害的 2%（最多 40）。血量已在 30% 以下时不扣血，本次没有加成。",
    "isBridge": false,
    "unitId": "f4_altgeneraltier2",
    "vfx": "pfx_blood_cleave",
@@ -1450,22 +1442,30 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "自身出手",
-     "cond": "lost_pct>0",
+     "cond": "hp_pct>0.3",
+     "action": "扣血",
+     "value": "0.3",
+     "param": "至",
+     "limit": ""
+    },
+    {
+     "trigger": "自身出手",
+     "cond": "last>0",
      "action": "增伤",
-     "value": "lost_pct*0.03",
+     "value": "last*5/max_hp",
      "param": "",
      "limit": ""
     },
     {
      "trigger": "自身命中",
-     "cond": "dealt>=100",
+     "cond": "dealt>=50",
      "action": "回血",
-     "value": "min(20,floor(dealt*0.01))",
+     "value": "min(40,floor(dealt*0.02))",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做 B 批（docs/设计-单位重做.md）"
   },
   {
    "id": "t_dic_coin",
@@ -1474,7 +1474,7 @@ window.MT.CONTENT = {
    "theme": "dice",
    "tier": "B",
    "shortName": "风柱石碑",
-   "name": "奇运 B · 风柱石碑",
+   "name": "奇运 普通 · 风柱石碑",
    "atk": 45,
    "cost": 4,
    "tag": "抛币",
@@ -1519,7 +1519,7 @@ window.MT.CONTENT = {
    "theme": "dice",
    "tier": "A",
    "shortName": "金刃白虎卫",
-   "name": "奇运 A · 金刃白虎卫",
+   "name": "奇运 稀有 · 金刃白虎卫",
    "atk": 42,
    "cost": 5,
    "tag": "掷骰/养成",
@@ -1570,9 +1570,9 @@ window.MT.CONTENT = {
    "kind": "shop",
    "enabled": true,
    "theme": "core",
-   "tier": "S",
+   "tier": "A",
    "shortName": "金轮绯武士",
-   "name": "通用 S · 金轮绯武士",
+   "name": "通用 稀有 · 金轮绯武士",
    "atk": 44,
    "cost": 5,
    "tag": "赏金",
@@ -1616,7 +1616,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "t_dic_lord",
@@ -1625,8 +1625,8 @@ window.MT.CONTENT = {
    "theme": "dice",
    "tier": "SSS",
    "shortName": "双刃星冠巫",
-   "name": "奇运 SSS · 双刃星冠巫",
-   "atk": 52,
+   "name": "奇运 传说 · 双刃星冠巫",
+   "atk": 38,
    "cost": 7,
    "tag": "终结",
    "short": "每次正面 +45%",
@@ -1645,16 +1645,16 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "u_core_pikeman",
    "kind": "shop",
-   "enabled": true,
+   "enabled": false,
    "theme": "core",
    "tier": "B",
    "shortName": "金翼晨曦女",
-   "name": "通用 B · 金翼晨曦女",
+   "name": "通用 普通 · 金翼晨曦女",
    "atk": 44,
    "cost": 4,
    "tag": "站位",
@@ -1674,7 +1674,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "u_core_archer",
@@ -1683,7 +1683,7 @@ window.MT.CONTENT = {
    "theme": "core",
    "tier": "B",
    "shortName": "独眼铁哨兽",
-   "name": "通用 B · 独眼铁哨兽",
+   "name": "通用 普通 · 独眼铁哨兽",
    "atk": 38,
    "cost": 4,
    "tag": "站位",
@@ -1712,7 +1712,7 @@ window.MT.CONTENT = {
    "theme": "core",
    "tier": "B",
    "shortName": "红袍药巫",
-   "name": "通用 B · 红袍药巫",
+   "name": "通用 普通 · 红袍药巫",
    "atk": 30,
    "cost": 4,
    "tag": "辅助",
@@ -1741,7 +1741,7 @@ window.MT.CONTENT = {
    "theme": "core",
    "tier": "B",
    "shortName": "白甲火枪手",
-   "name": "通用 B · 白甲火枪手",
+   "name": "通用 普通 · 白甲火枪手",
    "atk": 32,
    "cost": 4,
    "tag": "经济",
@@ -1770,7 +1770,7 @@ window.MT.CONTENT = {
    "theme": "core",
    "tier": "B",
    "shortName": "青翼梦灵",
-   "name": "通用 B · 青翼梦灵",
+   "name": "通用 普通 · 青翼梦灵",
    "atk": 30,
    "cost": 4,
    "tag": "养成",
@@ -1799,7 +1799,7 @@ window.MT.CONTENT = {
    "theme": "core",
    "tier": "A",
    "shortName": "金狮骑将",
-   "name": "通用 A · 金狮骑将",
+   "name": "通用 稀有 · 金狮骑将",
    "atk": 40,
    "cost": 5,
    "tag": "站位/辅助",
@@ -1836,7 +1836,7 @@ window.MT.CONTENT = {
    "theme": "core",
    "tier": "A",
    "shortName": "金甲巨岩卫",
-   "name": "通用 A · 金甲巨岩卫",
+   "name": "通用 稀有 · 金甲巨岩卫",
    "atk": 32,
    "cost": 5,
    "tag": "连击",
@@ -1863,14 +1863,14 @@ window.MT.CONTENT = {
    "kind": "shop",
    "enabled": true,
    "theme": "core",
-   "tier": "S",
+   "tier": "A",
    "shortName": "炽焰白衣剑",
-   "name": "通用 S · 炽焰白衣剑",
-   "atk": 44,
+   "name": "通用 稀有 · 炽焰白衣剑",
+   "atk": 40,
    "cost": 5,
    "tag": "连击",
-   "short": "每段出手 +45%",
-   "desc": "出手时：本回合每已出手 1 次，本次 +45%。",
+   "short": "每段出手 +25%",
+   "desc": "出手时：本回合每已出手 1 次，本次 +25%。",
    "isBridge": false,
    "unitId": "neutral_arrowwhistler",
    "vfx": "pfx_double_slash",
@@ -1880,12 +1880,12 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "hit>1",
      "action": "增伤",
-     "value": "(hit-1)*0.45",
+     "value": "(hit-1)*0.25",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "u_core_conductor",
@@ -1894,12 +1894,12 @@ window.MT.CONTENT = {
    "theme": "core",
    "tier": "SSS",
    "shortName": "赤氅青剑骑",
-   "name": "通用 SSS · 赤氅青剑骑",
-   "atk": 38,
+   "name": "通用 传说 · 赤氅青剑骑",
+   "atk": 30,
    "cost": 7,
    "tag": "复读",
-   "short": "每次再动 全队+35%",
-   "desc": "在场或在手时：本回合每发生 1 次再动，全队 +35%。",
+   "short": "3次再动后 全队+60%",
+   "desc": "在场或在手时：本回合第 3 次再动发生后，全队本回合每次出手 +60%。",
    "isBridge": false,
    "unitId": "neutral_astralcrusader",
    "vfx": "pfx_holy_pillar",
@@ -1909,20 +1909,28 @@ window.MT.CONTENT = {
      "trigger": "再动",
      "cond": "in_hand || slot>0",
      "action": "计数",
-     "value": "0.35",
-     "param": "手.指挥",
+     "value": "1",
+     "param": "回合.指挥",
      "limit": ""
     },
     {
      "trigger": "任意出手",
-     "cond": "手.指挥>0",
+     "cond": "回合.指挥>=3",
      "action": "增伤",
-     "value": "手.指挥",
+     "value": "0.6",
+     "param": "",
+     "limit": ""
+    },
+    {
+     "trigger": "自身出手",
+     "cond": "回合.指挥>=3",
+     "action": "增伤",
+     "value": "0.6",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "u_disc_herald",
@@ -1931,7 +1939,7 @@ window.MT.CONTENT = {
    "theme": "discard",
    "tier": "B",
    "shortName": "铁牙战猪",
-   "name": "换牌 B · 铁牙战猪",
+   "name": "换牌 普通 · 铁牙战猪",
    "atk": 34,
    "cost": 4,
    "tag": "弃牌",
@@ -1968,7 +1976,7 @@ window.MT.CONTENT = {
    "theme": "discard",
    "tier": "B",
    "shortName": "赤尾蝎刺客",
-   "name": "换牌 B · 赤尾蝎刺客",
+   "name": "换牌 普通 · 赤尾蝎刺客",
    "atk": 36,
    "cost": 4,
    "tag": "弃牌/飞刀",
@@ -2005,7 +2013,7 @@ window.MT.CONTENT = {
    "theme": "discard",
    "tier": "B",
    "shortName": "青环幽灵灯",
-   "name": "换牌 B · 青环幽灵灯",
+   "name": "换牌 普通 · 青环幽灵灯",
    "atk": 32,
    "cost": 4,
    "tag": "弃牌/养成",
@@ -2034,7 +2042,7 @@ window.MT.CONTENT = {
    "theme": "discard",
    "tier": "A",
    "shortName": "赤肤拳魔",
-   "name": "换牌 A · 赤肤拳魔",
+   "name": "换牌 稀有 · 赤肤拳魔",
    "atk": 38,
    "cost": 5,
    "tag": "弃牌/养成",
@@ -2063,12 +2071,12 @@ window.MT.CONTENT = {
    "theme": "discard",
    "tier": "A",
    "shortName": "双弯刃红卫",
-   "name": "换牌 A · 双弯刃红卫",
+   "name": "换牌 稀有 · 双弯刃红卫",
    "atk": 36,
    "cost": 5,
    "tag": "弃牌/护盾",
    "short": "被弃 护盾翻倍",
-   "desc": "被弃时：小队护盾翻倍（最多 +60）。",
+   "desc": "被弃时：小队护盾翻倍；没有护盾时获得 20 护盾。",
    "isBridge": true,
    "unitId": "f2_general",
    "vfx": "pfx_parry",
@@ -2078,7 +2086,7 @@ window.MT.CONTENT = {
      "trigger": "被弃",
      "cond": "shield>0",
      "action": "护盾",
-     "value": "min(shield,60)",
+     "value": "shield",
      "param": "",
      "limit": ""
     },
@@ -2091,7 +2099,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "u_disc_bladestorm",
@@ -2100,12 +2108,12 @@ window.MT.CONTENT = {
    "theme": "discard",
    "tier": "S",
    "shortName": "烈焰黑蝗",
-   "name": "换牌 S · 烈焰黑蝗",
-   "atk": 36,
+   "name": "换牌 传说 · 烈焰黑蝗",
+   "atk": 28,
    "cost": 5,
    "tag": "飞刀",
-   "short": "飞刀×1.6 被弃2刀",
-   "desc": "在场或在手时：所有飞刀 ×1.6。被弃时：蓄 2 把飞刀。",
+   "short": "飞刀×1.6",
+   "desc": "在场或在手时：所有飞刀 ×1.6。",
    "isBridge": false,
    "unitId": "neutral_blacklocust",
    "vfx": "pfx_dagger_flurry",
@@ -2118,17 +2126,9 @@ window.MT.CONTENT = {
      "value": "1.6",
      "param": "",
      "limit": ""
-    },
-    {
-     "trigger": "被弃",
-     "cond": "",
-     "action": "飞刀",
-     "value": "2",
-     "param": "",
-     "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "u_disc_maelstrom",
@@ -2137,7 +2137,7 @@ window.MT.CONTENT = {
    "theme": "discard",
    "tier": "SSS",
    "shortName": "青镰绯刃将",
-   "name": "换牌 SSS · 青镰绯刃将",
+   "name": "换牌 传说 · 青镰绯刃将",
    "atk": 44,
    "cost": 7,
    "tag": "弃牌/终结",
@@ -2174,7 +2174,7 @@ window.MT.CONTENT = {
    "theme": "shield",
    "tier": "B",
    "shortName": "青苔石像卫",
-   "name": "盾反 B · 青苔石像卫",
+   "name": "盾反 普通 · 青苔石像卫",
    "atk": 32,
    "cost": 4,
    "tag": "护盾",
@@ -2211,7 +2211,7 @@ window.MT.CONTENT = {
    "theme": "shield",
    "tier": "B",
    "shortName": "叠岩门魔像",
-   "name": "盾反 B · 叠岩门魔像",
+   "name": "盾反 普通 · 叠岩门魔像",
    "atk": 26,
    "cost": 4,
    "tag": "护盾/站位",
@@ -2248,7 +2248,7 @@ window.MT.CONTENT = {
    "theme": "shield",
    "tier": "B",
    "shortName": "黑铁红心卫",
-   "name": "盾反 B · 黑铁红心卫",
+   "name": "盾反 普通 · 黑铁红心卫",
    "atk": 36,
    "cost": 4,
    "tag": "护盾/回复",
@@ -2285,7 +2285,7 @@ window.MT.CONTENT = {
    "theme": "shield",
    "tier": "A",
    "shortName": "白发耀金剑",
-   "name": "盾反 A · 白发耀金剑",
+   "name": "盾反 稀有 · 白发耀金剑",
    "atk": 36,
    "cost": 5,
    "tag": "反击",
@@ -2322,7 +2322,7 @@ window.MT.CONTENT = {
    "theme": "shield",
    "tier": "A",
    "shortName": "双杖圣殿骑",
-   "name": "盾反 A · 双杖圣殿骑",
+   "name": "盾反 稀有 · 双杖圣殿骑",
    "atk": 34,
    "cost": 5,
    "tag": "护盾/留手",
@@ -2359,12 +2359,12 @@ window.MT.CONTENT = {
    "theme": "shield",
    "tier": "S",
    "shortName": "白镰死神",
-   "name": "盾反 S · 白镰死神",
-   "atk": 38,
+   "name": "盾反 传说 · 白镰死神",
+   "atk": 30,
    "cost": 5,
    "tag": "护盾",
-   "short": "护盾翻倍 上限+80",
-   "desc": "出手时：小队护盾翻倍（最多 +80）。",
+   "short": "护盾翻倍 每回合1次",
+   "desc": "出手时：小队护盾翻倍（每回合 1 次）。",
    "isBridge": false,
    "unitId": "neutral_dilotas_attack",
    "vfx": "pfx_zap_hit",
@@ -2374,12 +2374,12 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "shield>0",
      "action": "护盾",
-     "value": "min(shield,80)",
+     "value": "shield",
      "param": "",
-     "limit": ""
+     "limit": "每回合1"
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "u_shd_titan",
@@ -2388,12 +2388,12 @@ window.MT.CONTENT = {
    "theme": "shield",
    "tier": "SSS",
    "shortName": "紫骨幽灵将",
-   "name": "盾反 SSS · 紫骨幽灵将",
-   "atk": 30,
+   "name": "盾反 传说 · 紫骨幽灵将",
+   "atk": 26,
    "cost": 7,
    "tag": "护盾/终结",
-   "short": "获盾全队+6 盾×1.5攻",
-   "desc": "在场或在手时：小队每获得 1 次护盾，本回合全队 +6 攻。出手时：本次 + 当前护盾 1.5 倍的攻击。",
+   "short": "每次获盾 全队+6攻",
+   "desc": "在场或在手时：小队每获得 1 次护盾，本回合全队 +6 攻。",
    "isBridge": false,
    "unitId": "neutral_bonereaper",
    "vfx": "pfx_hammer_smash",
@@ -2417,14 +2417,14 @@ window.MT.CONTENT = {
     },
     {
      "trigger": "自身出手",
-     "cond": "",
+     "cond": "回合.泰坦>0",
      "action": "加攻",
-     "value": "回合.泰坦+shield*1.5",
+     "value": "回合.泰坦",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "u_poi_dart",
@@ -2433,7 +2433,7 @@ window.MT.CONTENT = {
    "theme": "poison",
    "tier": "B",
    "shortName": "苔背短鳄",
-   "name": "剧毒 B · 苔背短鳄",
+   "name": "剧毒 普通 · 苔背短鳄",
    "atk": 34,
    "cost": 4,
    "tag": "挂毒",
@@ -2470,7 +2470,7 @@ window.MT.CONTENT = {
    "theme": "poison",
    "tier": "B",
    "shortName": "长尾毒蜥",
-   "name": "剧毒 B · 长尾毒蜥",
+   "name": "剧毒 普通 · 长尾毒蜥",
    "atk": 28,
    "cost": 4,
    "tag": "挂毒/留手",
@@ -2507,7 +2507,7 @@ window.MT.CONTENT = {
    "theme": "poison",
    "tier": "B",
    "shortName": "暗脊刺兽",
-   "name": "剧毒 B · 暗脊刺兽",
+   "name": "剧毒 普通 · 暗脊刺兽",
    "atk": 30,
    "cost": 4,
    "tag": "挂毒/弃牌",
@@ -2544,7 +2544,7 @@ window.MT.CONTENT = {
    "theme": "poison",
    "tier": "A",
    "shortName": "碧晶石魔",
-   "name": "剧毒 A · 碧晶石魔",
+   "name": "剧毒 稀有 · 碧晶石魔",
    "atk": 40,
    "cost": 5,
    "tag": "毒伤转化",
@@ -2573,7 +2573,7 @@ window.MT.CONTENT = {
    "theme": "poison",
    "tier": "A",
    "shortName": "獠牙毒犀",
-   "name": "剧毒 A · 獠牙毒犀",
+   "name": "剧毒 稀有 · 獠牙毒犀",
    "atk": 32,
    "cost": 5,
    "tag": "毒爆/站位",
@@ -2610,35 +2610,27 @@ window.MT.CONTENT = {
    "theme": "poison",
    "tier": "S",
    "shortName": "青环巨角龙",
-   "name": "剧毒 S · 青环巨角龙",
-   "atk": 36,
+   "name": "剧毒 传说 · 青环巨角龙",
+   "atk": 30,
    "cost": 5,
    "tag": "毒伤转化",
-   "short": "每层毒 +2%",
-   "desc": "出手时：Boss 每有 1 层剧毒，本次 +2%。命中后：Boss +8 层剧毒。",
+   "short": "剧毒翻倍 每回合1次",
+   "desc": "命中后：Boss 剧毒层数翻倍（每回合 1 次）。",
    "isBridge": false,
    "unitId": "f5_kujata",
    "vfx": "pfx_acid_splash",
    "placeholder": false,
    "effects": [
     {
-     "trigger": "自身出手",
-     "cond": "poison>0",
-     "action": "增伤",
-     "value": "poison*0.02",
-     "param": "",
-     "limit": ""
-    },
-    {
      "trigger": "自身命中",
-     "cond": "",
+     "cond": "poison>0",
      "action": "挂毒",
-     "value": "8",
+     "value": "poison",
      "param": "",
-     "limit": ""
+     "limit": "每回合1"
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "u_poi_venomlord",
@@ -2647,12 +2639,12 @@ window.MT.CONTENT = {
    "theme": "poison",
    "tier": "SSS",
    "shortName": "碧甲裂爪龙",
-   "name": "剧毒 SSS · 碧甲裂爪龙",
-   "atk": 40,
+   "name": "剧毒 传说 · 碧甲裂爪龙",
+   "atk": 30,
    "cost": 7,
    "tag": "剧毒/规则",
    "short": "剧毒不衰减 每层+5",
-   "desc": "在场或在手时：剧毒结算后不再衰减，每层剧毒伤害 +5。命中后：Boss +6 层剧毒。",
+   "desc": "在场或在手时：剧毒结算后不再衰减，每层剧毒伤害 +5。",
    "isBridge": false,
    "unitId": "f5_altgeneraltier2",
    "vfx": "pfx_venom_blast",
@@ -2673,17 +2665,9 @@ window.MT.CONTENT = {
      "value": "5",
      "param": "单层毒伤",
      "limit": ""
-    },
-    {
-     "trigger": "自身命中",
-     "cond": "",
-     "action": "挂毒",
-     "value": "6",
-     "param": "",
-     "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "u_frz_whisper",
@@ -2692,7 +2676,7 @@ window.MT.CONTENT = {
    "theme": "frost",
    "tier": "B",
    "shortName": "蓝毛冰小鬼",
-   "name": "极寒 B · 蓝毛冰小鬼",
+   "name": "极寒 普通 · 蓝毛冰小鬼",
    "atk": 32,
    "cost": 4,
    "tag": "叠冰",
@@ -2729,7 +2713,7 @@ window.MT.CONTENT = {
    "theme": "frost",
    "tier": "B",
    "shortName": "幽蓝雪狼",
-   "name": "极寒 B · 幽蓝雪狼",
+   "name": "极寒 普通 · 幽蓝雪狼",
    "atk": 28,
    "cost": 4,
    "tag": "叠冰/护盾",
@@ -2766,7 +2750,7 @@ window.MT.CONTENT = {
    "theme": "frost",
    "tier": "B",
    "shortName": "冰晶岩魔",
-   "name": "极寒 B · 冰晶岩魔",
+   "name": "极寒 普通 · 冰晶岩魔",
    "atk": 36,
    "cost": 4,
    "tag": "冻结",
@@ -2803,7 +2787,7 @@ window.MT.CONTENT = {
    "theme": "frost",
    "tier": "B",
    "shortName": "白翼霜龙",
-   "name": "极寒 B · 白翼霜龙",
+   "name": "极寒 普通 · 白翼霜龙",
    "atk": 22,
    "cost": 4,
    "tag": "叠冰/留手",
@@ -2832,7 +2816,7 @@ window.MT.CONTENT = {
    "theme": "frost",
    "tier": "A",
    "shortName": "黑甲霜魔将",
-   "name": "极寒 A · 黑甲霜魔将",
+   "name": "极寒 稀有 · 黑甲霜魔将",
    "atk": 40,
    "cost": 5,
    "tag": "冰霜转化",
@@ -2861,7 +2845,7 @@ window.MT.CONTENT = {
    "theme": "frost",
    "tier": "A",
    "shortName": "蓝焰狂蛮",
-   "name": "极寒 A · 蓝焰狂蛮",
+   "name": "极寒 稀有 · 蓝焰狂蛮",
    "atk": 34,
    "cost": 5,
    "tag": "叠冰/弃牌",
@@ -2898,12 +2882,12 @@ window.MT.CONTENT = {
    "theme": "frost",
    "tier": "S",
    "shortName": "冰环霜女巫",
-   "name": "极寒 S · 冰环霜女巫",
-   "atk": 44,
+   "name": "极寒 传说 · 冰环霜女巫",
+   "atk": 34,
    "cost": 5,
    "tag": "冻结爆发",
    "short": "冻结时 扣8%最大血",
-   "desc": "命中后：Boss +3 层冰霜。在场或在手时：Boss 被冻结的瞬间，受到它最大血量 8% 的伤害。",
+   "desc": "在场或在手时：Boss 被冻结的瞬间，受到它最大血量 8% 的伤害。",
    "isBridge": false,
    "unitId": "f6_justice",
    "vfx": "pfx_ice_shatter",
@@ -2916,17 +2900,9 @@ window.MT.CONTENT = {
      "value": "boss_max_hp*0.08",
      "param": "真伤",
      "limit": ""
-    },
-    {
-     "trigger": "自身命中",
-     "cond": "",
-     "action": "叠冰",
-     "value": "3",
-     "param": "",
-     "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "u_frz_queen",
@@ -2935,35 +2911,27 @@ window.MT.CONTENT = {
    "theme": "frost",
    "tier": "SSS",
    "shortName": "狼灵冰剑姬",
-   "name": "极寒 SSS · 狼灵冰剑姬",
-   "atk": 40,
+   "name": "极寒 传说 · 狼灵冰剑姬",
+   "atk": 30,
    "cost": 7,
-   "tag": "冻结/终结",
-   "short": "半冰冻结 否则+5冰",
-   "desc": "出手时：如果 Boss 冰霜达到冻结所需层数的一半，消耗这些层数冻结 Boss；否则 Boss +5 层冰霜。",
+   "tag": "冻结/规则",
+   "short": "冻结阈值减半",
+   "desc": "在场或在手时：冻结阈值减半。",
    "isBridge": false,
    "unitId": "f6_tier2general",
    "vfx": "pfx_frost_nova",
    "placeholder": false,
    "effects": [
     {
-     "trigger": "自身出手",
-     "cond": "",
-     "action": "冻结",
-     "value": "0.5",
-     "param": "",
-     "limit": ""
-    },
-    {
-     "trigger": "自身出手",
-     "cond": "last==0",
-     "action": "叠冰",
-     "value": "5",
-     "param": "",
+     "trigger": "常驻",
+     "cond": "in_hand || slot>0",
+     "action": "修正",
+     "value": "1",
+     "param": "冻结阈值减半",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做 B 批（docs/设计-单位重做.md）"
   },
   {
    "id": "u_hnd_bard",
@@ -2972,7 +2940,7 @@ window.MT.CONTENT = {
    "theme": "hand",
    "tier": "B",
    "shortName": "沙暴方尖碑",
-   "name": "留手 B · 沙暴方尖碑",
+   "name": "留手 普通 · 沙暴方尖碑",
    "atk": 24,
    "cost": 4,
    "tag": "留手",
@@ -3001,7 +2969,7 @@ window.MT.CONTENT = {
    "theme": "hand",
    "tier": "B",
    "shortName": "金轮机偶",
-   "name": "留手 B · 金轮机偶",
+   "name": "留手 普通 · 金轮机偶",
    "atk": 34,
    "cost": 4,
    "tag": "留手/养成",
@@ -3030,7 +2998,7 @@ window.MT.CONTENT = {
    "theme": "core",
    "tier": "B",
    "shortName": "沙骨荒兽",
-   "name": "通用 B · 沙骨荒兽",
+   "name": "通用 普通 · 沙骨荒兽",
    "atk": 20,
    "cost": 4,
    "tag": "留手/经济",
@@ -3059,7 +3027,7 @@ window.MT.CONTENT = {
    "theme": "hand",
    "tier": "A",
    "shortName": "赤发火术士",
-   "name": "留手 A · 赤发火术士",
+   "name": "留手 稀有 · 赤发火术士",
    "atk": 30,
    "cost": 5,
    "tag": "留手/养成",
@@ -3088,7 +3056,7 @@ window.MT.CONTENT = {
    "theme": "hand",
    "tier": "A",
    "shortName": "黄金法老卫",
-   "name": "留手 A · 黄金法老卫",
+   "name": "留手 稀有 · 黄金法老卫",
    "atk": 40,
    "cost": 5,
    "tag": "场下追打",
@@ -3115,14 +3083,14 @@ window.MT.CONTENT = {
    "kind": "shop",
    "enabled": true,
    "theme": "hand",
-   "tier": "S",
+   "tier": "A",
    "shortName": "紫翼蚀月灵",
-   "name": "留手 S · 紫翼蚀月灵",
+   "name": "留手 稀有 · 紫翼蚀月灵",
    "atk": 34,
    "cost": 5,
    "tag": "留手转化",
-   "short": "借王牌 90%攻",
-   "desc": "出手时：本次 + 手牌中最高攻击的 90%。",
+   "short": "借王牌 60%攻",
+   "desc": "出手时：本次 + 手牌中最高攻击的 60%。",
    "isBridge": false,
    "unitId": "neutral_eclipse",
    "vfx": "pfx_double_slash",
@@ -3132,12 +3100,12 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "hand_max_atk>0",
      "action": "加攻",
-     "value": "round(hand_max_atk*0.9)",
+     "value": "round(hand_max_atk*0.6)",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "u_hnd_hiddenking",
@@ -3146,35 +3114,27 @@ window.MT.CONTENT = {
    "theme": "hand",
    "tier": "SSS",
    "shortName": "黑金炽刃王",
-   "name": "留手 SSS · 黑金炽刃王",
-   "atk": 45,
+   "name": "留手 传说 · 黑金炽刃王",
+   "atk": 30,
    "cost": 7,
-   "tag": "留手/终结",
-   "short": "留手 全队×1.4",
-   "desc": "在手时：场上队员每次出手 ×1.4；本回合每空 1 个出战位，再 +20%。",
+   "tag": "留手/规则",
+   "short": "在手效果触发2次",
+   "desc": "在场或在手时：所有「在手时」效果触发 2 次。",
    "isBridge": false,
    "unitId": "f3_tier2general",
    "vfx": "pfx_gold_cleave",
    "placeholder": false,
    "effects": [
     {
-     "trigger": "任意出手",
-     "cond": "in_hand",
-     "action": "倍率",
-     "value": "1.4",
-     "param": "",
-     "limit": ""
-    },
-    {
-     "trigger": "任意出手",
-     "cond": "in_hand && empty>0",
-     "action": "增伤",
-     "value": "empty*0.2",
-     "param": "",
+     "trigger": "常驻",
+     "cond": "in_hand || slot>0",
+     "action": "修正",
+     "value": "1",
+     "param": "在手时触发",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做 B 批（docs/设计-单位重做.md）"
   },
   {
    "id": "u_sac_fodder",
@@ -3183,7 +3143,7 @@ window.MT.CONTENT = {
    "theme": "summon",
    "tier": "B",
    "shortName": "蓝焰影魔",
-   "name": "献祭 B · 蓝焰影魔",
+   "name": "献祭 普通 · 蓝焰影魔",
    "atk": 30,
    "cost": 4,
    "tag": "退场时",
@@ -3212,7 +3172,7 @@ window.MT.CONTENT = {
    "theme": "summon",
    "tier": "B",
    "shortName": "白发红匕客",
-   "name": "献祭 B · 白发红匕客",
+   "name": "献祭 普通 · 白发红匕客",
    "atk": 26,
    "cost": 4,
    "tag": "养成",
@@ -3241,7 +3201,7 @@ window.MT.CONTENT = {
    "theme": "summon",
    "tier": "B",
    "shortName": "独角大刀鬼",
-   "name": "献祭 B · 独角大刀鬼",
+   "name": "献祭 普通 · 独角大刀鬼",
    "atk": 36,
    "cost": 4,
    "tag": "献祭/金币",
@@ -3278,7 +3238,7 @@ window.MT.CONTENT = {
    "theme": "summon",
    "tier": "A",
    "shortName": "双角红镰女",
-   "name": "献祭 A · 双角红镰女",
+   "name": "献祭 稀有 · 双角红镰女",
    "atk": 40,
    "cost": 5,
    "tag": "退场时",
@@ -3307,7 +3267,7 @@ window.MT.CONTENT = {
    "theme": "summon",
    "tier": "A",
    "shortName": "粉刃影舞女",
-   "name": "献祭 A · 粉刃影舞女",
+   "name": "献祭 稀有 · 粉刃影舞女",
    "atk": 34,
    "cost": 5,
    "tag": "亡者归来",
@@ -3334,14 +3294,14 @@ window.MT.CONTENT = {
    "kind": "shop",
    "enabled": true,
    "theme": "summon",
-   "tier": "S",
+   "tier": "A",
    "shortName": "炎颅祭徒",
-   "name": "献祭 S · 炎颅祭徒",
+   "name": "献祭 稀有 · 炎颅祭徒",
    "atk": 36,
    "cost": 5,
    "tag": "吞噬",
-   "short": "吞左25% 退场×2",
-   "desc": "开打时：吞掉左侧队友，永久继承它 25% 的攻击；被吞者的退场时效果触发 2 次。",
+   "short": "吞左 继承25%",
+   "desc": "开打时：吞掉左侧队友，永久继承它 25% 的攻击。",
    "isBridge": false,
    "unitId": "neutral_firestarter",
    "vfx": "pfx_void_scythe",
@@ -3360,11 +3320,11 @@ window.MT.CONTENT = {
      "cond": "has_left",
      "action": "吞噬",
      "value": "0.25",
-     "param": "退场时×2",
+     "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "u_sac_lich",
@@ -3373,35 +3333,27 @@ window.MT.CONTENT = {
    "theme": "summon",
    "tier": "SSS",
    "shortName": "蓝角冥魔后",
-   "name": "献祭 SSS · 蓝角冥魔后",
-   "atk": 44,
+   "name": "献祭 传说 · 蓝角冥魔后",
+   "atk": 32,
    "cost": 7,
    "tag": "退场/终结",
-   "short": "每退场 全队×1.4",
-   "desc": "在场或在手时：本场每有 1 名队员退场，全队 ×1.4（最多按 4 人算）。",
+   "short": "退场时效果触发2次",
+   "desc": "在场或在手时：所有「退场时」效果触发 2 次。",
    "isBridge": false,
    "unitId": "f4_3rdgeneral",
    "vfx": "pfx_hex_sigil",
    "placeholder": false,
    "effects": [
     {
-     "trigger": "任意出手",
-     "cond": "wave_exhaust>0",
-     "action": "倍率",
-     "value": "1.4^min(4,wave_exhaust)",
-     "param": "",
-     "limit": ""
-    },
-    {
-     "trigger": "自身出手",
-     "cond": "wave_exhaust>0",
-     "action": "倍率",
-     "value": "1.4^min(4,wave_exhaust)",
-     "param": "",
+     "trigger": "常驻",
+     "cond": "in_hand || slot>0",
+     "action": "修正",
+     "value": "1",
+     "param": "退场时触发",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "u_sac_bomber",
@@ -3410,7 +3362,7 @@ window.MT.CONTENT = {
    "theme": "summon",
    "tier": "B",
    "shortName": "绯衣轻刃女",
-   "name": "献祭 B · 绯衣轻刃女",
+   "name": "献祭 普通 · 绯衣轻刃女",
    "atk": 40,
    "cost": 4,
    "tag": "自爆/退场",
@@ -3447,7 +3399,7 @@ window.MT.CONTENT = {
    "theme": "summon",
    "tier": "A",
    "shortName": "招魂师",
-   "name": "献祭 A · 招魂师",
+   "name": "献祭 稀有 · 招魂师",
    "atk": 34,
    "cost": 5,
    "tag": "招魂/换牌",
@@ -3476,7 +3428,7 @@ window.MT.CONTENT = {
    "theme": "blood",
    "tier": "B",
    "shortName": "青鳞龙女",
-   "name": "燃血 B · 青鳞龙女",
+   "name": "燃血 普通 · 青鳞龙女",
    "atk": 44,
    "cost": 4,
    "tag": "燃血",
@@ -3513,7 +3465,7 @@ window.MT.CONTENT = {
    "theme": "blood",
    "tier": "B",
    "shortName": "翠甲重炮机",
-   "name": "燃血 B · 翠甲重炮机",
+   "name": "燃血 普通 · 翠甲重炮机",
    "atk": 24,
    "cost": 4,
    "tag": "回复",
@@ -3550,7 +3502,7 @@ window.MT.CONTENT = {
    "theme": "blood",
    "tier": "B",
    "shortName": "赤金机甲兵",
-   "name": "燃血 B · 赤金机甲兵",
+   "name": "燃血 普通 · 赤金机甲兵",
    "atk": 38,
    "cost": 4,
    "tag": "残血",
@@ -3579,7 +3531,7 @@ window.MT.CONTENT = {
    "theme": "blood",
    "tier": "A",
    "shortName": "紫影星傀",
-   "name": "燃血 A · 紫影星傀",
+   "name": "燃血 稀有 · 紫影星傀",
    "atk": 36,
    "cost": 5,
    "tag": "燃血/养成",
@@ -3608,7 +3560,7 @@ window.MT.CONTENT = {
    "theme": "blood",
    "tier": "A",
    "shortName": "赤瞳黑影犬",
-   "name": "燃血 A · 赤瞳黑影犬",
+   "name": "燃血 稀有 · 赤瞳黑影犬",
    "atk": 32,
    "cost": 5,
    "tag": "燃血/辅助",
@@ -3643,14 +3595,14 @@ window.MT.CONTENT = {
    "kind": "shop",
    "enabled": true,
    "theme": "blood",
-   "tier": "S",
+   "tier": "A",
    "shortName": "青鬃红魔猿",
-   "name": "燃血 S · 青鬃红魔猿",
+   "name": "燃血 稀有 · 青鬃红魔猿",
    "atk": 46,
    "cost": 5,
    "tag": "吸血/残血",
-   "short": "残血+100% 吸血",
-   "desc": "小队血量 ≤ 70% 时：本次 +100%；命中后回复 8 + 本次伤害 3% 的血（最多 18）。",
+   "short": "残血+80% 吸血",
+   "desc": "小队血量 ≤ 70% 时：本次 +80%；命中后回复 8 + 本次伤害 3% 的血（最多 18）。",
    "isBridge": false,
    "unitId": "neutral_hollowgrovekeeper",
    "vfx": "pfx_blood_drain",
@@ -3660,7 +3612,7 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "hp_pct<=0.7",
      "action": "增伤",
-     "value": "1",
+     "value": "0.8",
      "param": "",
      "limit": ""
     },
@@ -3673,7 +3625,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "u_bld_martyr",
@@ -3682,43 +3634,56 @@ window.MT.CONTENT = {
    "theme": "blood",
    "tier": "SSS",
    "shortName": "紫袍焰杖巫",
-   "name": "燃血 SSS · 紫袍焰杖巫",
-   "atk": 50,
+   "name": "燃血 传说 · 紫袍焰杖巫",
+   "atk": 34,
    "cost": 7,
    "tag": "燃血/终结",
-   "short": "扣12血 失血全队+1.5%",
-   "desc": "出手时：小队扣 12 血。在场或在手时：小队每损失 1% 血量，全队 +1.5%。",
+   "short": "每次自扣血 全队本场+8%",
+   "desc": "在场或在手时：本场队员每主动扣 1 次血，全队本场 +8%。",
    "isBridge": false,
    "unitId": "f4_tier2general",
    "vfx": "pfx_blood_smite",
    "placeholder": false,
    "effects": [
     {
-     "trigger": "自身出手",
-     "cond": "",
-     "action": "扣血",
-     "value": "12",
-     "param": "",
-     "limit": ""
-    },
-    {
-     "trigger": "自身出手",
-     "cond": "lost_pct>0",
-     "action": "增伤",
-     "value": "lost_pct*0.015",
-     "param": "",
-     "limit": ""
-    },
-    {
-     "trigger": "任意出手",
-     "cond": "lost_pct>0",
-     "action": "增伤",
-     "value": "lost_pct*0.015",
+     "trigger": "自扣血",
+     "cond": "in_hand || slot>0",
+     "action": "本场增伤",
+     "value": "0.08",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做 B 批（docs/设计-单位重做.md）"
+  },
+  {
+   "id": "u_bld_healblade",
+   "kind": "shop",
+   "enabled": true,
+   "theme": "blood",
+   "tier": "S",
+   "shortName": "炽焰血傀",
+   "name": "燃血 传说 · 炽焰血傀",
+   "atk": 30,
+   "cost": 5,
+   "tag": "回血/规则",
+   "short": "回血转伤害 ×3",
+   "desc": "在场或在手时：小队每回复 1 点血，对 Boss 造成 3 点伤害（血满时溢出的回复也算）。这份伤害不算命中。",
+   "isBridge": false,
+   "unitId": "neutral_mercflamebloodwarlock",
+   "vfx": "pfx_blood_cleave",
+   "placeholder": false,
+   "effects": [
+    {
+     "trigger": "回血",
+     "cond": "(in_hand || slot>0) && heal_raw>0",
+     "action": "伤害",
+     "value": "heal_raw*3",
+     "param": "",
+     "limit": ""
+    }
+   ],
+   "note": "2026-12-04 单位重做 B 批（docs/设计-单位重做.md）"
   },
   {
    "id": "u_dic_cardsharp",
@@ -3727,7 +3692,7 @@ window.MT.CONTENT = {
    "theme": "dice",
    "tier": "B",
    "shortName": "红莲巨剑机",
-   "name": "奇运 B · 红莲巨剑机",
+   "name": "奇运 普通 · 红莲巨剑机",
    "atk": 36,
    "cost": 4,
    "tag": "抛币",
@@ -3772,7 +3737,7 @@ window.MT.CONTENT = {
    "theme": "core",
    "tier": "B",
    "shortName": "紫翼机甲卫",
-   "name": "通用 B · 紫翼机甲卫",
+   "name": "通用 普通 · 紫翼机甲卫",
    "atk": 22,
    "cost": 4,
    "tag": "抛币/留手",
@@ -3809,7 +3774,7 @@ window.MT.CONTENT = {
    "theme": "dice",
    "tier": "B",
    "shortName": "青火武道家",
-   "name": "奇运 B · 青火武道家",
+   "name": "奇运 普通 · 青火武道家",
    "atk": 40,
    "cost": 4,
    "tag": "运势",
@@ -3854,7 +3819,7 @@ window.MT.CONTENT = {
    "theme": "core",
    "tier": "A",
    "shortName": "金铠守门将",
-   "name": "通用 A · 金铠守门将",
+   "name": "通用 稀有 · 金铠守门将",
    "atk": 38,
    "cost": 5,
    "tag": "耗金",
@@ -3907,7 +3872,7 @@ window.MT.CONTENT = {
    "theme": "dice",
    "tier": "A",
    "shortName": "白面红袍巫",
-   "name": "奇运 A · 白面红袍巫",
+   "name": "奇运 稀有 · 白面红袍巫",
    "atk": 30,
    "cost": 5,
    "tag": "奇运/养成",
@@ -3934,14 +3899,14 @@ window.MT.CONTENT = {
    "kind": "shop",
    "enabled": true,
    "theme": "dice",
-   "tier": "S",
+   "tier": "A",
    "shortName": "碧钢重装机",
-   "name": "奇运 S · 碧钢重装机",
+   "name": "奇运 稀有 · 碧钢重装机",
    "atk": 40,
    "cost": 5,
    "tag": "连抛",
-   "short": "连抛 正面+50%",
-   "desc": "出手时连续抛币直到反面（最多 4 次），每次正面本次 +50%。",
+   "short": "连抛3次 正面+50%",
+   "desc": "出手时连续抛币直到反面（最多 3 次），每次正面本次 +50%。",
    "isBridge": false,
    "unitId": "neutral_mechaz0rsuper",
    "vfx": "pfx_star_fall",
@@ -3951,7 +3916,7 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "",
      "action": "连抛",
-     "value": "4",
+     "value": "3",
      "param": "",
      "limit": ""
     },
@@ -3964,7 +3929,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
   },
   {
    "id": "u_dic_rebound",
@@ -3973,7 +3938,7 @@ window.MT.CONTENT = {
    "theme": "dice",
    "tier": "A",
    "shortName": "金白星灵使",
-   "name": "奇运 A · 金白星灵使",
+   "name": "奇运 稀有 · 金白星灵使",
    "atk": 38,
    "cost": 5,
    "tag": "厄运",
@@ -4010,12 +3975,12 @@ window.MT.CONTENT = {
    "theme": "dice",
    "tier": "SSS",
    "shortName": "赤焰铁魔像",
-   "name": "奇运 SSS · 赤焰铁魔像",
+   "name": "奇运 传说 · 赤焰铁魔像",
    "atk": 44,
    "cost": 7,
    "tag": "奇运/终结",
    "short": "厄运满2层必中",
-   "desc": "在场或在手时：厄运满 2 层就必中；每次正面，本回合全队 +40 攻。",
+   "desc": "在场或在手时：厄运满 2 层就必中（原来 3 层）。",
    "isBridge": false,
    "unitId": "neutral_chaoselemental",
    "vfx": "pfx_royal_crit",
@@ -4028,33 +3993,38 @@ window.MT.CONTENT = {
      "value": "-1",
      "param": "厄运阈值",
      "limit": ""
-    },
+    }
+   ],
+   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
+  },
+  {
+   "id": "u_dic_chaser",
+   "kind": "shop",
+   "enabled": true,
+   "theme": "dice",
+   "tier": "S",
+   "shortName": "赤发银弓姬",
+   "name": "奇运 传说 · 赤发银弓姬",
+   "atk": 34,
+   "cost": 5,
+   "tag": "追打",
+   "short": "每次正面 追打1次",
+   "desc": "在场或在手时：队员每抛出 1 次正面，自身追打 1 次（每回合最多 3 次）。",
+   "isBridge": false,
+   "unitId": "f1_ranged",
+   "vfx": "pfx_royal_crit",
+   "placeholder": false,
+   "effects": [
     {
      "trigger": "奇运",
      "cond": "win && (in_hand || slot>0)",
-     "action": "计数",
-     "value": "40",
-     "param": "回合.命运",
-     "limit": ""
-    },
-    {
-     "trigger": "任意出手",
-     "cond": "回合.命运>0",
-     "action": "加攻",
-     "value": "回合.命运",
-     "param": "",
-     "limit": ""
-    },
-    {
-     "trigger": "自身出手",
-     "cond": "回合.命运>0",
-     "action": "加攻",
-     "value": "回合.命运",
-     "param": "",
-     "limit": ""
+     "action": "再动",
+     "value": "",
+     "param": "自身",
+     "limit": "每回合3"
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-04 单位重做 B 批（docs/设计-单位重做.md）"
   },
   {
    "id": "st_app_discard",
@@ -4063,7 +4033,7 @@ window.MT.CONTENT = {
    "theme": "discard",
    "tier": "B",
    "shortName": "棘背弯刀手",
-   "name": "换牌 B · 棘背弯刀手",
+   "name": "换牌 普通 · 棘背弯刀手",
    "atk": 30,
    "cost": 3,
    "tag": "学徒",
@@ -4093,7 +4063,7 @@ window.MT.CONTENT = {
    "theme": "hand",
    "tier": "B",
    "shortName": "蓝骨幽影客",
-   "name": "留手 B · 蓝骨幽影客",
+   "name": "留手 普通 · 蓝骨幽影客",
    "atk": 30,
    "cost": 3,
    "tag": "学徒",
@@ -4123,7 +4093,7 @@ window.MT.CONTENT = {
    "theme": "summon",
    "tier": "B",
    "shortName": "白鳞长颈蛇",
-   "name": "献祭 B · 白鳞长颈蛇",
+   "name": "献祭 普通 · 白鳞长颈蛇",
    "atk": 26,
    "cost": 3,
    "tag": "学徒",
@@ -4153,7 +4123,7 @@ window.MT.CONTENT = {
    "theme": "shield",
    "tier": "B",
    "shortName": "白甲誓盾兵",
-   "name": "盾反 B · 白甲誓盾兵",
+   "name": "盾反 普通 · 白甲誓盾兵",
    "atk": 32,
    "cost": 3,
    "tag": "学徒",
@@ -4183,7 +4153,7 @@ window.MT.CONTENT = {
    "theme": "blood",
    "tier": "B",
    "shortName": "赤螯双斧女",
-   "name": "燃血 B · 赤螯双斧女",
+   "name": "燃血 普通 · 赤螯双斧女",
    "atk": 36,
    "cost": 3,
    "tag": "学徒",
@@ -4221,7 +4191,7 @@ window.MT.CONTENT = {
    "theme": "poison",
    "tier": "B",
    "shortName": "绿杖沼泽婆",
-   "name": "剧毒 B · 绿杖沼泽婆",
+   "name": "剧毒 普通 · 绿杖沼泽婆",
    "atk": 30,
    "cost": 3,
    "tag": "学徒",
@@ -4251,7 +4221,7 @@ window.MT.CONTENT = {
    "theme": "frost",
    "tier": "B",
    "shortName": "寒戟冰蛇女",
-   "name": "极寒 B · 寒戟冰蛇女",
+   "name": "极寒 普通 · 寒戟冰蛇女",
    "atk": 32,
    "cost": 3,
    "tag": "学徒",
@@ -4289,7 +4259,7 @@ window.MT.CONTENT = {
    "theme": "dice",
    "tier": "B",
    "shortName": "紫铠青火卫",
-   "name": "奇运 B · 紫铠青火卫",
+   "name": "奇运 普通 · 紫铠青火卫",
    "atk": 34,
    "cost": 3,
    "tag": "学徒",
@@ -4335,7 +4305,7 @@ window.MT.CONTENT = {
    "theme": "summon",
    "tier": "B",
    "shortName": "游荡残魂",
-   "name": "献祭 B · 游荡残魂",
+   "name": "献祭 普通 · 游荡残魂",
    "atk": 10,
    "cost": 3,
    "tag": "衍生/祭品",
@@ -4364,7 +4334,7 @@ window.MT.CONTENT = {
    "theme": "core",
    "tier": "B",
    "shortName": "蓝浪歌姬",
-   "name": "通用 B · 蓝浪歌姬",
+   "name": "通用 普通 · 蓝浪歌姬",
    "atk": 24,
    "cost": 4,
    "tag": "连携/再动",
@@ -4393,7 +4363,7 @@ window.MT.CONTENT = {
    "theme": "core",
    "tier": "A",
    "shortName": "双盾银卫骑",
-   "name": "通用 A · 双盾银卫骑",
+   "name": "通用 稀有 · 双盾银卫骑",
    "atk": 44,
    "cost": 5,
    "tag": "王牌/站位",
@@ -4422,7 +4392,7 @@ window.MT.CONTENT = {
    "theme": "core",
    "tier": "B",
    "shortName": "绿氅冰弓手",
-   "name": "通用 B · 绿氅冰弓手",
+   "name": "通用 普通 · 绿氅冰弓手",
    "atk": 34,
    "cost": 4,
    "tag": "易伤/铺垫",
@@ -4459,7 +4429,7 @@ window.MT.CONTENT = {
    "theme": "core",
    "tier": "A",
    "shortName": "巨剑赤巾客",
-   "name": "通用 A · 巨剑赤巾客",
+   "name": "通用 稀有 · 巨剑赤巾客",
    "atk": 42,
    "cost": 5,
    "tag": "易伤/收割",
@@ -4496,7 +4466,7 @@ window.MT.CONTENT = {
    "theme": "hand",
    "tier": "A",
    "shortName": "双球蓝角巫",
-   "name": "留手 A · 双球蓝角巫",
+   "name": "留手 稀有 · 双球蓝角巫",
    "atk": 30,
    "cost": 5,
    "tag": "在手/指挥",
@@ -4525,7 +4495,7 @@ window.MT.CONTENT = {
    "theme": "hand",
    "tier": "A",
    "shortName": "白角长枪骑",
-   "name": "留手 A · 白角长枪骑",
+   "name": "留手 稀有 · 白角长枪骑",
    "atk": 38,
    "cost": 5,
    "tag": "蓄养/兑现",
@@ -4554,7 +4524,7 @@ window.MT.CONTENT = {
    "theme": "discard",
    "tier": "A",
    "shortName": "彩珠幻术师",
-   "name": "换牌 A · 彩珠幻术师",
+   "name": "换牌 稀有 · 彩珠幻术师",
    "atk": 30,
    "cost": 5,
    "tag": "影子牌",
@@ -4583,7 +4553,7 @@ window.MT.CONTENT = {
    "theme": "summon",
    "tier": "B",
    "shortName": "捧颅苦行僧",
-   "name": "献祭 B · 捧颅苦行僧",
+   "name": "献祭 普通 · 捧颅苦行僧",
    "atk": 26,
    "cost": 4,
    "tag": "吞噬/祭品",
@@ -4612,7 +4582,7 @@ window.MT.CONTENT = {
    "theme": "poison",
    "tier": "A",
    "shortName": "斗笠绯刀客",
-   "name": "剧毒 A · 斗笠绯刀客",
+   "name": "剧毒 稀有 · 斗笠绯刀客",
    "atk": 40,
    "cost": 5,
    "tag": "毒转攻",
@@ -4641,7 +4611,7 @@ window.MT.CONTENT = {
    "theme": "dice",
    "tier": "B",
    "shortName": "骨刀鬃毛怪",
-   "name": "奇运 B · 骨刀鬃毛怪",
+   "name": "奇运 普通 · 骨刀鬃毛怪",
    "atk": 40,
    "cost": 4,
    "tag": "厄运",
@@ -4670,7 +4640,7 @@ window.MT.CONTENT = {
    "theme": "dice",
    "tier": "A",
    "shortName": "绯刃夜行贼",
-   "name": "奇运 A · 绯刃夜行贼",
+   "name": "奇运 稀有 · 绯刃夜行贼",
    "atk": 34,
    "cost": 5,
    "tag": "运势/站位",
@@ -4715,7 +4685,7 @@ window.MT.CONTENT = {
    "theme": "dice",
    "tier": "B",
    "shortName": "金刃夜行贼",
-   "name": "奇运 B · 金刃夜行贼",
+   "name": "奇运 普通 · 金刃夜行贼",
    "atk": 28,
    "cost": 4,
    "tag": "运势/在手",
