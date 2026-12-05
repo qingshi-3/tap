@@ -4358,7 +4358,19 @@
               frameCol = '#d8b448';
             } else {
               const k = this.bossIntent.kind;
-              if (k === 'ult') {
+              const ICAT = { hand: 'stun', slot: 'frost', self: 'shield' };
+              const ISELF = { thorns: 'thorns', rage: 'skull', weak: 'vuln', channel: 'poison', charge: 'flame', prep: 'stun', shield: 'shield' };
+              if (this.bossIntent.cat === 'hit') { // 核心循环 v2：出伤回合显示伤害 + 招式名
+                mainNum = `${this.bossIntent.dmg}`;
+                mainIcon = 'atk';
+                subTag = k === 'heavy' ? '' : (this.bossIntent.skillName || '');
+                frameCol = '#e64258';
+              } else if (this.bossIntent.cat) { // 出题 / 自身回合：不攻击，只显示招式名
+                mainNum = '';
+                mainIcon = this.bossIntent.cat === 'self' ? (ISELF[k] || 'shield') : (ICAT[this.bossIntent.cat] || 'stun');
+                subTag = this.bossIntent.skillName || '';
+                frameCol = '#5c7fa8';
+              } else if (k === 'ult') {
                 mainNum = `${this.bossIntent.dmg}`;
                 mainIcon = 'skull';
                 subTag = '大招';
@@ -4471,7 +4483,9 @@
             parts.push({ icon: 'stun', text: '眩晕 · 跳过行动', color: '#ffe266' });
           } else {
             const k = this.bossIntent.kind;
-            if (k === 'ult') parts.push({ icon: 'skull', text: `大招 ${this.bossIntent.dmg}`, color: '#ff477e' });
+            if (this.bossIntent.cat === 'hit') parts.push({ icon: 'atk', text: `${this.bossIntent.skillName || '出伤'} ${this.bossIntent.dmg}`, color: this.bossIntent.color || '#ff667d' });
+            else if (this.bossIntent.cat) parts.push({ icon: this.bossIntent.cat === 'self' ? 'shield' : 'stun', text: `${this.bossIntent.skillName || ''} · 不攻击`, color: this.bossIntent.color || '#9fb4ff' });
+            else if (k === 'ult') parts.push({ icon: 'skull', text: `大招 ${this.bossIntent.dmg}`, color: '#ff477e' });
             else if (k === 'charge') parts.push({ icon: 'flame', text: `蓄力 · 破招 ${this.bossIntent.breakNeed || ''}`, color: '#ff9a2e' });
             else if (k === 'shield') {
               parts.push({ icon: 'shield', text: `加盾 +${this.bossIntent.shieldGain}`, color: '#7be8ff' });

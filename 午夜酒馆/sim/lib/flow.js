@@ -183,6 +183,16 @@ class SimRun {
       pendingUltNextTurn: false,
       slot3Locked: false,
       intent: null,
+      // 核心循环 v2（镜像 v14Main）
+      hitCount: 0,
+      hitsLanded: 0,
+      nextHitBonusPct: 0,
+      bossRagePct: 0,
+      bossShieldGained: 0,
+      chargeDealt: 0,
+      channelDealt: 0,
+      roundDealt: 0,
+      robbedCard: null,
       slotLevels: this.run.slotLevels,
       slotMods: this.run.slotMods || { slot1: [], slot2: [], slot3: [], hand: [] },
       relics: this.run.relics,
@@ -233,7 +243,6 @@ class SimRun {
   discard(uids) {
     const b = this.battle;
     if (b.discardsLeft <= 0 || b.discardSealed || !uids.length) return 'continue';
-    if ((b.drawPile || []).length === 0) return 'continue'; // 离场区：抽牌堆空时不能换牌（镜像 v14Main）
     const picked = new Set(uids);
     const discarded = b.hand.filter((h) => picked.has(h.uid));
     const prevHandUidsSim = new Set(b.hand.map((h) => h.uid));
@@ -245,17 +254,18 @@ class SimRun {
     b.discardsLeft -= 1;
     const hpBefore = b.bossHp;
     const discRes = this.E.onDiscard(b, discarded, remainingHand, this.run.roster);
-    // 离场区（镜像 v14Main 换牌）：弃掉的非诅咒牌进离场区（诅咒直接净化移除）；换牌补牌不能触发洗牌
-    b.exhaustPile.push(...discarded.filter((h) => h && !h.isCurse));
-    this.drawToHandSize({ noReshuffle: true });
-    if ((b.drawPile || []).length === 0) b.roundClimax = 1; // 洗牌高潮：换牌把抽牌堆换空
+    // 核心循环 v2（镜像 v14Main 换牌）：换掉的非诅咒牌进弃牌堆（诅咒直接净化移除）；抽牌堆空了照常洗牌
+    const rs0 = b.reshuffleCount || 0;
+    b.discardPile.push(...discarded.filter((h) => h && !h.isCurse));
+    this.drawToHandSize();
     if (b.extraDrawPending > 0) {
       const lim0 = b.handLimit;
       b.handLimit = Math.max(lim0, b.hand.length) + b.extraDrawPending;
       b.extraDrawPending = 0;
-      this.drawToHandSize({ noReshuffle: true });
+      this.drawToHandSize();
       b.handLimit = lim0;
     }
+    if ((b.reshuffleCount || 0) > rs0) b.roundClimax = 1; // 洗牌高潮：本回合换牌触发了洗牌
     if (this.E.afterSwap) this.E.afterSwap(b, discarded, prevHandUidsSim, this.run.roster);
     this.run.gold = b.gold;
     this.waveStat.discards += 1;
@@ -275,8 +285,7 @@ class SimRun {
     const remainingHand = this.getRemainingHand();
     const ws = this.waveStat;
     ws.rounds = b.round;
-    if (b.intent && b.intent.berserk) ws.berserkRounds += 1;
-    if (b.intent && b.intent.kind === 'ult') ws.ultTaken += 1;
+    if (b.intent && b.intent.cat === 'hit') ws.hitRounds = (ws.hitRounds || 0) + 1;
     const wasCharging = b.bossCharging;
     const hpBefore = b.bossHp;
 
@@ -287,10 +296,6 @@ class SimRun {
     if (wasCharging && b.bossStunned) ws.breaks += 1;
 
     if (b.bossHp <= 0) { ws.dmgDealt += hpBefore; return this.finishBattle(true); }
-
-    if (b.bossCharging && !b.bossStunned) {
-      b.pendingUltNextTurn = true;
-    }
 
     const hpPre = b.squadHp;
     const bossEvents = E.onBossActAndRoundEnd(b, slotted, remainingHand, b.intent, this.run.roster);
@@ -338,7 +343,7 @@ class SimRun {
       const baseReward = Math.max(1, b.bossCfg.reward + (this.run.hero.rewardDelta || 0));
       const maxInt = (this.run.hero.maxInterest || 5) + (this.hasContract('c_compound_ledger') ? 2 : 0);
       const interest = Math.min(maxInt, Math.floor(this.run.gold / 5));
-      const roundBonus = Math.max(0, (b.baseMaxRounds || b.maxRounds) - b.round);
+      const roundBonus = D.speedBonusOf ? D.speedBonusOf(b) : 0; // 速胜金（镜像 v14Main）
       const totalEarn = baseReward + interest + roundBonus + fxWaveGold;
       this.run.gold += totalEarn;
       // 前哨战不回血；首领战回 30%（+进化加成）

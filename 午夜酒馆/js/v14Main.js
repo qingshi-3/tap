@@ -19,10 +19,11 @@
     { key: '易伤', cls: 'kw-vuln',   note: '本回合 Boss 后续受伤 ×1.4' },
     { key: '剧毒', cls: 'kw-poison', note: '回合末每层扣 10 血（无视护盾，结算后保留 60% 层数）' },
     { key: '冰霜', cls: 'kw-frost',  note: '每层降低 Boss 攻击伤害 5%（最多降 45%，回合末保留 80%）；需配合【冻结】卡主动消耗层数触发冰封' },
-    { key: '冻结', cls: 'kw-frost',  note: '由冻结卡在冰霜达标（初始 8 层，每冻 1 次 +4）时主动消耗层数触发：Boss 跳过本回合行动（打断蓄力）、暂停狂暴倒计时，冰封持续到下一手结束' },
+    { key: '冻结', cls: 'kw-frost',  note: '由冻结卡在冰霜达标（初始 8 层，每冻 1 次 +4）时主动消耗层数触发：Boss 跳过本回合行动（出伤回合被冻结＝这次出伤落空），冰封持续到下一手结束' },
     { key: '厄运', cls: 'kw-luck',   note: '抛币/掷骰每输 1 次 +1 层；满 3 层时下一次判定必定正面，然后清零' },
     { key: '退场', cls: 'kw-exhaust', note: '进入离场区，到下一次洗牌回来（触发退场时效果）' },
-    { key: '离场区', cls: 'kw-exhaust', note: '换牌弃掉的非诅咒牌和退场的牌都进这里；抽牌堆空、补牌洗牌时一起洗回。换牌时不会洗牌' },
+    { key: '离场区', cls: 'kw-exhaust', note: '退场的牌进这里；抽牌堆空、洗牌时一起洗回。换牌弃掉的牌进弃牌堆，不进离场区' },
+    { key: '守值', cls: 'kw-vuln', note: '每个队员印的防御数：上场时加进本回合护盾，Boss 出伤时先扣护盾再扣血；不参与任何伤害计算' },
     { key: '诅咒', cls: 'kw-exhaust', note: 'Boss 塞进牌堆的 0 攻占位废牌；用【换牌】弃掉可直接净化移除，不会洗回牌堆' },
     { key: '影子牌', cls: 'kw-shadow', note: '本场战斗临时生成的幻影牌：绝不复制 SSS、不继承魂印与永久成长；被弃照常触发被弃效果，进入离场区后在下次洗牌时消散' },
     { key: '眩晕', cls: 'kw-stun',   note: 'Boss 跳过本回合行动，本回合受伤 ×1.5' }
@@ -3900,6 +3901,16 @@
         pendingUltNextTurn: false,
         slot3Locked: false,
         intent: null,
+        // 核心循环 v2：出伤计数、一次性加成、按比例削弱类动作的记账
+        hitCount: 0,
+        hitsLanded: 0,
+        nextHitBonusPct: 0,
+        bossRagePct: 0,
+        bossShieldGained: 0,
+        chargeDealt: 0,
+        channelDealt: 0,
+        roundDealt: 0,
+        robbedCard: null,
         slotLevels: this.run.slotLevels,
         slotMods: this.run.slotMods || { slot1: [], slot2: [], slot3: [], hand: [] },
         relics: this.run.relics,
@@ -3977,81 +3988,74 @@
     }
 
     prepareBossIntent() {
+      // 核心循环 v2（docs/设计-核心循环v2.md 第 1、3 节）：按 Boss 的循环出招；出题回合不攻击，出伤回合打一次大的。
       const b = this.battle;
+      const R = D.RHYTHM || {};
+      const A = D.BOSS_ACTIONS || {};
       b.bossStunned = false;
       b.bossBreakProgress = 0;
       b.bossCharging = false;
       b.bossThorns = false;
       b.slot3Locked = false;
       b.discardSealed = false;
+      b.roundMarkIdx = -1;
+      b.roundWeak = false;
+      b.roundDealt = 0;
       const cfg = b.bossCfg;
       const TN = D.TRAIT_NUM || {};
-      const IN = D.INTENT_NUM || {};
-      // 激怒：血量低于一半后伤害 ×1.4
       const enraged = Boolean(cfg.traits && cfg.traits.includes('enrage') && b.bossHp < b.bossMaxHp * (TN.enrageBelow || 0.5));
       b.bossEnraged = enraged;
       const em = enraged ? (TN.enrageMult || 1.4) : 1;
-      const H = Math.round(cfg.heavyDmg * em);
+      const cyc = (Array.isArray(cfg.cycle) && cfg.cycle.length) ? cfg.cycle : (Array.isArray(cfg.pattern) && cfg.pattern.length ? cfg.pattern : ['prep', 'heavy']);
+      const pos = ((b.round || 1) - 1) % cyc.length;
+      let kind = cyc[pos];
+      if (!A[kind]) kind = 'heavy';
+      const nextKind = cyc[(pos + 1) % cyc.length];
+      const prevKind = pos > 0 ? cyc[pos - 1] : cyc[cyc.length - 1];
+      b.nextIntentKind = A[nextKind] ? nextKind : 'heavy';
+      // 本次（或下一次）出伤的基础值：第 k 次出伤 = 重击基数 × hitMult × growth^(k-1) × (1 + 蓄怒)
+      const hitBase = (k) => Math.round((cfg.heavyDmg || 0) * em * (cfg.hitMult || R.hitMult || 2) * Math.pow(R.growth || 1.5, Math.max(0, k - 1)) * (1 + (b.bossRagePct || 0)));
+      const act = A[kind];
       const tagE = enraged ? '😡' : '';
-
-      if (b.pendingUltNextTurn) {
-        b.pendingUltNextTurn = false;
-        const u = Math.round(cfg.ultDmg * em);
-        b.intent = { kind: 'ult', dmg: u, skillName: '灭世大招', compact: `${tagE}💀 ${u}`, label: `💀 灭世大招 · ${u} 巨伤`, color: '#ff477e' };
-        return;
-      }
-
-      b.bossBerserk = b.round > b.maxRounds;
-      if (b.bossBerserk) {
-        const d = Math.round(H * D.BERSERK_MULT);
-        b.intent = { kind: 'heavy', berserk: true, dmg: d, skillName: '日蚀狂暴', compact: `🔥狂暴 ⚔ ${d}`, label: `🔥 日蚀狂暴 · 重击 ×${D.BERSERK_MULT} · ${d} 伤`, color: '#ff3b5c' };
-        return;
-      }
-
-      const pat = cfg.pattern || ['heavy', 'charge', 'heavy', 'heavy'];
-      let kind = pat[(b.round - 1) % pat.length];
-      if (kind === 'charge' && b.round >= 3) kind = 'heavy';
-      const dm = (k, def) => Math.round(H * (IN[k] || def));
-
-      if (kind === 'charge') {
-        b.bossCharging = true;
-        b.intent = { kind: 'charge', dmg: 0, breakNeed: cfg.breakThreshold, skillName: '灭世蓄力', label: `破招 ${cfg.breakThreshold}`, color: '#ff9a2e' };
-      } else if (kind === 'shield') {
-        const d = dm('shield', 0.65);
-        b.intent = { kind: 'shield', dmg: d, shieldGain: cfg.shieldGain, skillName: '魔盾壁垒', compact: `🛡+${cfg.shieldGain}  ⚔ ${d}`, label: `🛡 魔盾 +${cfg.shieldGain} · 击 ${d} 伤`, color: '#6be5ff' };
-      } else if (kind === 'lock3') {
-        const d = dm('lock3', 0.72);
-        b.slot3Locked = true;
-        b.intent = { kind: 'lock3', dmg: d, skillName: '极寒封阵', compact: `❄封3  ⚔ ${d}`, label: `❄ 封锁3号位 · 击 ${d} 伤`, color: '#8ef0ff' };
-      } else if (kind === 'thorns') {
-        const d = dm('thorns', 0.7);
-        b.bossThorns = true;
-        b.intent = { kind: 'thorns', dmg: d, skillName: '荆棘反甲', compact: `🌵反4  ⚔ ${d}`, label: `🌵 反伤荆棘(每段4伤) · 击 ${d} 伤`, color: '#a8ff78' };
-      } else if (kind === 'pierce') {
-        const d = dm('pierce', 0.85);
-        b.intent = { kind: 'pierce', pierce: true, dmg: d, skillName: '破甲击', compact: `🗡破甲 ⚔ ${d}`, label: `🗡 破甲击 · 无视护盾 · ${d} 伤`, color: '#ff8a6b' };
-      } else if (kind === 'cleanse') {
-        const d = dm('cleanse', 0.5);
-        b.intent = { kind: 'cleanse', dmg: d, skillName: '净化', compact: `✨净化 ⚔ ${d}`, label: `✨ 净化 · 毒和冰各清一半 · ${d} 伤`, color: '#e8fff0' };
-      } else if (kind === 'drain') {
-        const d = dm('drain', 0.9);
-        const heal = Math.round(b.bossMaxHp * (IN.drainHealPct || 0.1));
-        b.intent = { kind: 'drain', dmg: d, healMax: heal, skillName: '吸血', compact: `🩸吸血 ⚔ ${d}`, label: `🩸 吸血 · ${d} 伤 · 没被挡住时最多回 ${heal}`, color: '#ff4d6d' };
-      } else if (kind === 'burn') {
-        const d = dm('burn', 0.6);
-        b.intent = { kind: 'burn', dmg: d, skillName: '焚手', compact: `🔥焚手 ⚔ ${d}`, label: `🔥 焚手 · 烧掉 ${IN.burnCards || 2} 张手牌 · ${d} 伤`, color: '#ff9a2e' };
-      } else if (kind === 'seal') {
-        const d = dm('seal', 0.8);
-        b.discardSealed = true;
-        b.intent = { kind: 'seal', dmg: d, skillName: '禁换', compact: `🚫禁换 ⚔ ${d}`, label: `🚫 禁换 · 本回合不能换牌 · ${d} 伤`, color: '#c9a0ff' };
-      } else if (kind === 'disarm') {
-        const d = dm('disarm', 0.75);
-        b.intent = { kind: 'disarm', dmg: d, skillName: '缴械', compact: `⛓缴械 ⚔ ${d}`, label: `⛓ 缴械 · 最高攻手牌不能上场 · ${d} 伤`, color: '#c9d3e6' };
-      } else if (kind === 'curse') {
-        const d = dm('curse', 0.6);
-        b.intent = { kind: 'curse', dmg: d, skillName: '诅咒', compact: `☠诅咒 ⚔ ${d}`, label: `☠ 诅咒 · 塞 ${IN.curseCards || 2} 张废牌进抽牌堆 · ${d} 伤`, color: '#b07cff' };
+      const mk = (extra) => Object.assign({ kind, cat: act.cat, dmg: 0, skillName: act.name, color: act.color }, extra);
+      if (act.cat === 'hit') {
+        const k = (b.hitCount || 0) + 1;
+        b.hitCount = k;
+        let d = hitBase(k);
+        let note = '';
+        if (kind === 'chargehit') {
+          const remain = Math.max(0, Math.min(1, 1 - (b.chargeDealt || 0) / Math.max(1, b.bossBreakThreshold || cfg.breakThreshold || 1)));
+          d = Math.round(d * (R.chargeMult || 1.5) * remain);
+          note = remain < 1 ? `（蓄力被削到 ${Math.round(remain * 100)}%）` : '（满蓄力）';
+        }
+        if (kind === 'mark') {
+          const choices = [0, 1, 2];
+          b.roundMarkIdx = choices[Math.floor(Math.random() * choices.length)];
+          note = `· 点名 ${b.roundMarkIdx + 1} 号位`;
+        }
+        const extras = [];
+        if ((b.nextHitBonusPct || 0) > 0) extras.push(`围堵/抢夺 +${Math.round(b.nextHitBonusPct * 100)}%`);
+        if ((b.bossRagePct || 0) > 0) extras.push(`怒 +${Math.round(b.bossRagePct * 100)}%`);
+        const icon = act.icon || '⚔';
+        b.intent = mk({
+          dmg: d, hitNo: k, markIdx: b.roundMarkIdx,
+          compact: `${tagE}${icon} ${d}`,
+          label: `${icon} ${act.name}（第 ${k} 次出伤）· ${d} 伤 ${note}${extras.length ? ' · ' + extras.join(' · ') : ''}`
+        });
       } else {
-        b.intent = { kind: 'heavy', dmg: H, skillName: '裂空重击', compact: `${tagE}⚔ ${H}`, label: `⚔ 裂空重击 · ${H} 伤`, color: '#ff667d' };
+        if (kind === 'charge') b.chargeDealt = 0;
+        if (kind === 'channel' && prevKind !== 'channel') b.channelDealt = 0;
+        if (kind === 'lock3') b.slot3Locked = true;
+        if (kind === 'seal') b.discardSealed = true;
+        if (kind === 'thorns') b.bossThorns = true;
+        if (kind === 'weak') b.roundWeak = true;
+        const nextHit = hitBase((b.hitCount || 0) + 1);
+        const nextAct = A[b.nextIntentKind] || A.heavy;
+        b.intent = mk({
+          dmg: 0, shieldGain: kind === 'shield' ? cfg.shieldGain : 0, channelEnd: kind === 'channel' && nextKind !== 'channel', counterBase: kind === 'weak' ? nextHit : 0,
+          compact: `${tagE}${act.icon || ''}${act.name}`,
+          label: `${act.icon || ''} ${act.name} · 本回合不攻击 · 下回合：${nextAct.name}${nextAct.cat === 'hit' ? `（约 ${nextHit}）` : ''}`
+        });
       }
       if (enraged && b.intent) b.intent.label = `😡 激怒 · ${b.intent.label}`;
     }
@@ -4177,8 +4181,15 @@
       if (tr.includes('dodge')) T.show('trait_dodge', '敌人<b>灵巧</b>：每回合第一段攻击会落空，先用便宜的攻击骗掉闪避。');
       if (tr.includes('bulwark')) T.show('trait_bulwark', '敌人有<b>壁垒</b>：每回合受到的伤害有上限，一次爆发打不死，要稳定输出。');
       if (tr.includes('regen')) T.show('trait_regen', '敌人会<b>再生</b>：每回合结束回血，拖得越久越难打。');
-      if (b.round === b.maxRounds) T.show('last_round', `这是第 ${b.maxRounds} 回合：从下回合起 Boss <b>狂暴</b>，伤害 ×${D.BERSERK_MULT}，尽量在这回合内解决。`);
-      if (b.squadHp > 0 && b.squadHp / b.squadMaxHp < 0.3) T.show('low_hp', '小队<b>血量很低</b>了：优先上盾卫这类能给护盾的队员。');
+      if (b.intent && b.intent.cat === 'hit') T.show('boss_hit', `这回合 Boss 会<b>出伤</b>：上场队员的<b>守值</b>加起来就是本回合护盾，挡不住的部分扣血。想少掉血就派守值高的队员，或者在它出手前打死它。`);
+      if (b.intent && b.intent.cat && b.intent.cat !== 'hit') T.show('boss_quiet', 'Boss 这回合<b>不攻击</b>：放心输出、攒组合，留意它下回合要做什么。');
+      if (k === 'mark') T.show('boss_mark', 'Boss 要<b>点名斩</b>：被点名的号位上的队员本手不出手，但守值 ×1.5，小队只受一半伤害；空着就全额挨打。');
+      if (k === 'mirror') T.show('boss_mirror', 'Boss 用了<b>扰阵</b>：这回合 1 号位和 3 号位会互换后出手，看位置的连携要重新摆。');
+      if (k === 'weak') T.show('boss_weak', 'Boss 露出<b>破绽</b>：这回合它受到的伤害 ×1.5，但回合末会按你打的伤害反击，可以用护盾挡。');
+      if (k === 'channel') T.show('boss_channel', 'Boss 在<b>读条回复</b>：读条期间打得越多，它最后回的血越少。');
+      if (k === 'rage') T.show('boss_rage', 'Boss 在<b>蓄怒</b>：之后的出伤会变高；这回合打得越多，叠上的怒气越少。');
+      if (k === 'charge') T.show('boss_charge2', 'Boss 在<b>蓄力</b>：下回合放蓄力斩；这回合每打一点伤害，蓄力斩就弱一分。');
+      if (b.squadHp > 0 && b.squadHp / b.squadMaxHp < 0.3) T.show('low_hp', '小队<b>血量很低</b>了：Boss 出伤回合多派守值高的队员。');
     }
 
     getRemainingHand() {
@@ -4312,11 +4323,6 @@
         this.toast('🚫 Boss 施放了禁换：本回合不能换牌');
         return;
       }
-      // 离场区：换牌不能触发洗牌。抽牌堆空了，这一轮就换不了（下次补牌洗牌后恢复）
-      if ((b.drawPile || []).length === 0) {
-        this.toast('抽牌堆已空：弃掉的牌在离场区，下次洗牌前不能换牌');
-        return;
-      }
 
       // Ad #7: Emergency Pure Filter (when discardsLeft === 0 and adFilterLeft > 0)
       if (b.discardsLeft <= 0 && !this.pureFilterMode) {
@@ -4355,9 +4361,11 @@
             b.hand = b.hand.filter((h) => !pickedUids.has(h.uid));
             const keptUids = new Set(b.hand.map((h) => h.uid));
             b.slots = b.slots.map((s) => (s && pickedUids.has(s.uid) ? null : s));
-            b.exhaustPile.push(...moved.filter((h) => h && !h.isCurse));
-            this.drawToHandSize({ noReshuffle: true });
-            if ((b.drawPile || []).length === 0) b.roundClimax = 1; // 洗牌高潮：换牌把抽牌堆换空
+            // 核心循环 v2（docs/设计-核心循环v2.md 2.3 节）：换掉的牌进弃牌堆；抽牌堆空了照常洗牌
+            const rs0 = b.reshuffleCount || 0;
+            b.discardPile.push(...moved.filter((h) => h && !h.isCurse));
+            this.drawToHandSize();
+            if ((b.reshuffleCount || 0) > rs0) b.roundClimax = 1; // 洗牌高潮：本回合换牌触发了洗牌
             if (L) L.onDiscard(this.run, b, moved, { pure: true, isAdFilter: true });
             this.pureFilterMode = false;
             this.discardPicks.clear();
@@ -4407,19 +4415,20 @@
           const preDiscSnap = this.snapshotBattleHud();
           const res = E.onDiscard(b, discarded, remainingHand, this.run.roster);
           if (L) L.onDiscard(this.run, b, discarded, { pure: false });
-          // 离场区：换牌弃掉的非诅咒牌进离场区（诅咒牌直接净化移除，不进离场区也不洗回）
+          // 核心循环 v2（docs/设计-核心循环v2.md 2.3 节）：换掉的非诅咒牌进弃牌堆（诅咒牌直接净化移除）；抽牌堆空了照常洗牌
           const purifiedCurses = discarded.filter((h) => h && h.isCurse).length;
-          b.exhaustPile.push(...discarded.filter((h) => h && !h.isCurse));
+          const rs0 = b.reshuffleCount || 0;
+          b.discardPile.push(...discarded.filter((h) => h && !h.isCurse));
           if (purifiedCurses > 0) this.toast(`✨ 换牌净化了 ${purifiedCurses} 张【诅咒】！`);
-          this.drawToHandSize({ noReshuffle: true });
-          if ((b.drawPile || []).length === 0) b.roundClimax = 1; // 洗牌高潮：换牌把抽牌堆换空
+          this.drawToHandSize();
           if (b.extraDrawPending > 0) {
             const lim0 = b.handLimit;
             b.handLimit = Math.max(lim0, b.hand.length) + b.extraDrawPending;
             b.extraDrawPending = 0;
-            this.drawToHandSize({ noReshuffle: true });
+            this.drawToHandSize();
             b.handLimit = lim0;
           }
+          if ((b.reshuffleCount || 0) > rs0) b.roundClimax = 1; // 洗牌高潮：本回合换牌触发了洗牌
           // 莱拉：洗牌高潮 / 挑牌 / 满堂彩（引擎共用）
           let extraSwapStageEvs = [];
           if (E.afterSwap) {
@@ -4939,11 +4948,6 @@
         return;
       }
 
-      if (b.bossCharging && !b.bossStunned) {
-        b.pendingUltNextTurn = true;
-        this.toast('⚠ 未能破招！Boss 下回合将释放灭世大招！');
-      }
-
       const preBossSnap = this.snapshotBattleHud();
       const bossEvents = E.onBossActAndRoundEnd(b, slotted, remainingHand, b.intent, this.run.roster);
       if (L) L.onBossRoundEnd(this.run, b, bossEvents);
@@ -4963,7 +4967,7 @@
         this.finishBattle(true);
         return;
       }
-      // 只在血条归零时判负；第 4 回合后进入日蚀狂暴，HARD_ROUND_CAP 仅为防卡死的安全上限
+      // 只在血条归零时判负；没有狂暴（出伤逐次递增就是时钟），HARD_ROUND_CAP 仅为防卡死的安全上限
       if (b.squadHp <= 0 || b.round >= D.HARD_ROUND_CAP) {
         if (this.battleStage && this.battleStage.playDefeatPause) {
           await this.battleStage.playDefeatPause();
@@ -4982,7 +4986,6 @@
       }
       b.hand = b.hand.filter((h) => !slottedUids.has(h.uid));
       b.round += 1;
-      if (b.round === b.maxRounds + 1) this.toast('🔥 日蚀狂暴！Boss 重击 ×' + D.BERSERK_MULT + '，护盾仍可抵挡');
       this.beginRound();
     }
 
@@ -5186,7 +5189,7 @@
         const baseReward = Math.max(1, b.bossCfg.reward + (this.run.hero.rewardDelta || 0));
         const maxInt = (this.run.hero.maxInterest || 5) + (this.hasContract('c_compound_ledger') ? 2 : 0);
         const interest = Math.min(maxInt, Math.floor(this.run.gold / 5));
-        const roundBonus = Math.max(0, (b.baseMaxRounds || b.maxRounds) - b.round);
+        const roundBonus = D.speedBonusOf ? D.speedBonusOf(b) : 0; // 速胜金：每提前一次出伤击杀 +2G
         const totalEarn = baseReward + interest + roundBonus + fxWaveGold;
         this.run.gold += totalEarn;
         if (L) L.onWaveEnd(this.run, b, 'win', { base: baseReward, interest, roundBonus, fxWaveGold, total: totalEarn, stage: b.stage || 'boss' });
@@ -5255,7 +5258,7 @@
           ? `击败 ${b.bossCfg.name} · 全章通关`
           : `击败 ${b.bossCfg.name}`;
 
-        const roundTxt = b.round > b.maxRounds ? `${b.round} 回合（狂暴）` : `${b.round}/${b.maxRounds} 回合`;
+        const roundTxt = `${b.round} 回合 · 出伤 ${b.hitsLanded || 0} 次`;
         const hpTxt = (!isFinalClear && !isOutpost && restGained > 0)
           ? `生命 <b>${Math.max(1, hpBeforeRest)} → ${this.run.squadHp}/${this.run.squadMaxHp}</b> <em class="po-stat-heal">(+${restGained})</em>`
           : `生命 <b>${this.run.squadHp}/${this.run.squadMaxHp}</b>`;
@@ -5652,7 +5655,7 @@
           b.skillCutInShown = b.skillCutInShown || {};
           if (b.skillCutInShown[ev.kind]) return;
           b.skillCutInShown[ev.kind] = true;
-          const sub = ev.kind === 'goldRain' ? `花 ${ev.gold}G` : ev.kind === 'shieldBash' ? `${ev.dmg} 伤害` : ev.kind === 'climax' ? (ev.encore ? '满堂彩重放' : '离场增伤') : '伤害化毒';
+          const sub = ev.kind === 'goldRain' ? `花 ${ev.gold}G` : ev.kind === 'shieldBash' ? '守值翻倍' : ev.kind === 'climax' ? (ev.encore ? '满堂彩重放' : '离场增伤') : '伤害化毒';
           this.triggerHeroCutIn(hp.skillName || '主将技', sub, { color: hp.accent || '#ffd966', color2: hp.uiAccent || hp.accent2 || '#b8323f' });
         },
         onRelicPulse: (uid, lbl, meta) => this.pulseRelicChip(uid, lbl, meta),
@@ -5728,10 +5731,10 @@
           const sh = Math.max(0, s.squadShield || 0);
           const armed = liveB.skillArmed && left > 0 ? 1 : 0;
           const keepAll = (fx.mods && fx.mods['护盾保留'] >= 1) || fx.bashKeep ? 1 : 0;
-          const doubleBreak = fx.bashChargeDouble && liveB.bossCharging ? 1 : 0;
+          const doubleBreak = 0;
           effectId = 'ace/aegis-gauge';
           opts = { shieldFill: Math.min(1, sh / 120), armed, keepAll, charges: left, maxCharges: Math.min(2, maxCh), doubleBreak };
-          label = armed ? '盾击就绪' : (sh > 0 ? `🛡${sh}·${left}次` : `余${left}次`);
+          label = armed ? '壁垒就绪' : `壁垒·余${left}次`;
           isReady = Boolean(armed || doubleBreak);
           break;
         }
@@ -5900,10 +5903,12 @@
       const maxWaves = (this.run && this.run.maxWaves) || 8;
       if (waveEl) waveEl.textContent = `第 ${b.wave} / ${maxWaves} 章 · ${b.isOutpost ? '前哨' : '首领'}`;
       if (roundEl) {
-        roundEl.textContent = b.round > b.maxRounds
-          ? `第 ${b.round} 回合 · 狂暴 ×${D.BERSERK_MULT}`
-          : `第 ${b.round} / ${b.maxRounds} 回合`;
-        roundEl.classList.toggle('final-round', b.round >= b.maxRounds);
+        { // 核心循环 v2：没有回合上限；显示已出伤次数和速胜线
+          const need = (b.bossCfg && b.bossCfg.speedHits) || 2;
+          const landed = b.hitsLanded || 0;
+          roundEl.textContent = `第 ${b.round} 回合 · 已出伤 ${landed} 次${landed < need ? ` · 第 ${need} 次前击杀=速胜` : ''}`;
+          roundEl.classList.toggle('final-round', Boolean(b.intent && b.intent.cat === 'hit'));
+        }
       }
       if (pipsEl) {
         if (window.MT.SHOGUN_UI) {
@@ -6178,7 +6183,9 @@
               <span class="fc-dmg-num">${prevDmg > 0 && dmgDelta !== 0 ? prevDmg : fc.directDmg}</span>${fc.willDirectKill ? '<span class="fc-kill-tag"> 斩杀!</span>' : ''}
             </span>
             ${fc.poisonEndDmg > 0 ? `<span class="v14-fc-pill poison ${fc.willPoisonKill ? 'is-lethal' : ''}">${pxIcon('poison')} ${fc.poisonEndDmg}${fc.willPoisonKill ? '<span class="fc-kill-tag"> 毒杀!</span>' : (poisonWarnBeforeTick ? '<span class="fc-warn-tag" style="color:#ff8a8a;font-size:11px;margin-left:3px;">(先受击!)</span>' : '')}</span>` : ''}
-            ${fc.shieldTotal > 0 ? `<span class="v14-fc-pill shield">${pxIcon('shield')} ${fc.shieldTotal}</span>` : ''}
+            ${(b.intent && b.intent.cat === 'hit')
+              ? `<span class="v14-fc-pill shield ${fc.incomingLost > 0 ? 'is-leak' : ''}" title="护盾（守值合计等）/ 本回合来袭">${pxIcon('shield')} ${fc.shieldTotal} / 来袭 ${fc.incomingDmg || 0}${fc.incomingLost > 0 ? ` · 掉 ${fc.incomingLost}` : ' · 全挡'}</span>`
+              : (fc.shieldTotal > 0 ? `<span class="v14-fc-pill shield" title="本回合 Boss 不攻击">${pxIcon('shield')} ${fc.shieldTotal}</span>` : '')}
             <span class="v14-fc-pill hits ${hitBumpCls}"><span class="fc-bolt-ico">${pxIcon('hit')}</span> ${fc.hits}段</span>
             ${fc.willBreak ? `<span class="v14-fc-pill break">可破招</span>` : ''}
           </div>
@@ -6664,50 +6671,16 @@
       if (b.bossStunned) {
         intentTitle = '眩晕';
         intentDesc = '已被打断并陷入眩晕，本回合跳过行动，不会攻击。';
-      } else if (intent.berserk) {
-        intentTitle = `狂暴重击 · ${intent.dmg} 伤`;
-        intentDesc = `超出速胜回合进入狂暴（伤害 ×${D.BERSERK_MULT || 1.5}），本回合造成 ${intent.dmg} 点伤害。`;
       } else {
-        const k = intent.kind;
-        if (k === 'ult') {
-          intentTitle = `蓄力大招 · ${intent.dmg} 伤`;
-          intentDesc = `上一回合未被破招，本回合将造成 ${intent.dmg} 点高额伤害。`;
-        } else if (k === 'charge') {
-          intentTitle = `蓄力 · 需 ${intent.breakNeed} 伤破招`;
-          intentDesc = `本回合不攻击；若本回合对其造成至少 ${intent.breakNeed} 点直伤即可打断并使其眩晕（当前已打 ${b.bossBreakProgress || 0}/${intent.breakNeed}），否则下回合释放高伤大招。`;
-        } else if (k === 'pierce') {
-          intentTitle = `破甲 · ${intent.dmg} 伤`;
-          intentDesc = `造成 ${intent.dmg} 点伤害，无视我方护盾直接扣除小队生命。`;
-        } else if (k === 'shield') {
-          intentTitle = `加盾 +${intent.shieldGain} · ${intent.dmg} 伤`;
-          intentDesc = `先给自己增加 ${intent.shieldGain} 点护盾，再对我方造成 ${intent.dmg} 点伤害。`;
-        } else if (k === 'lock3') {
-          intentTitle = `封3号位 · ${intent.dmg} 伤`;
-          intentDesc = `本回合封锁我方 3 号位（无法上人），回合结束造成 ${intent.dmg} 点伤害。`;
-        } else if (k === 'thorns') {
-          intentTitle = `反伤 · ${intent.dmg} 伤`;
-          intentDesc = `本回合我方队员每命中 1 段受到 4 点反伤，回合结束再造成 ${intent.dmg} 点伤害。`;
-        } else if (k === 'cleanse') {
-          intentTitle = `净化 · ${intent.dmg} 伤`;
-          intentDesc = `回合结束结算毒伤前清空自身全部中毒与冰霜层数，并造成 ${intent.dmg} 点伤害。`;
-        } else if (k === 'drain') {
-          intentTitle = `吸血 · ${intent.dmg} 伤`;
-          intentDesc = `造成 ${intent.dmg} 点伤害；若有伤害未被护盾挡住，按比例最多回复 ${intent.healMax || 0} 点生命。`;
-        } else if (k === 'burn') {
-          intentTitle = `焚手 · ${intent.dmg} 伤`;
-          intentDesc = `回合开始烧掉我方 ${IN.burnCards || 2} 张手牌（本场移出），回合结束造成 ${intent.dmg} 点伤害。`;
-        } else if (k === 'seal') {
-          intentTitle = `禁换 · ${intent.dmg} 伤`;
-          intentDesc = `本回合禁止我方使用换牌，回合结束造成 ${intent.dmg} 点伤害。`;
-        } else if (k === 'disarm') {
-          intentTitle = `缴械 · ${intent.dmg} 伤`;
-          intentDesc = `本回合封锁我方手牌中攻击最高的 1 张牌（无法上阵），并造成 ${intent.dmg} 点伤害。`;
-        } else if (k === 'curse') {
-          intentTitle = `诅咒 · ${intent.dmg} 伤`;
-          intentDesc = `向我方抽牌堆塞入 ${IN.curseCards || 2} 张 0 攻废牌（本场有效），并造成 ${intent.dmg} 点伤害。`;
-        } else if (intent.dmg !== undefined) {
-          intentTitle = `重击 · ${intent.dmg} 伤`;
-          intentDesc = `本回合结束后造成 ${intent.dmg} 点伤害（可被护盾抵挡）。`;
+        // 核心循环 v2：动作说明统一取 D.BOSS_ACTIONS
+        const act = (D.BOSS_ACTIONS || {})[intent.kind];
+        const nextAct = (D.BOSS_ACTIONS || {})[b.nextIntentKind];
+        if (act) {
+          intentTitle = intent.label || act.name;
+          intentDesc = act.cat === 'hit'
+            ? `${act.desc} 本回合结束造成 ${intent.dmg || 0} 点伤害（第 ${intent.hitNo || 1} 次出伤）；上场队员的守值合计就是护盾，挡不住的部分扣血。`
+            : `${act.desc} 本回合 Boss 不攻击。`;
+          if (nextAct) intentDesc += ` 下回合：${nextAct.name}。`;
         }
       }
 
@@ -6729,7 +6702,7 @@
       if ((b.bossPoison || 0) > 0) statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#7ef28a;border-color:#7ef28a88">中毒 ${b.bossPoison}</span><span>回合结束受到层数对应毒伤（无视护盾），结算后保留 60% 层数</span></div>`);
       if ((b.bossFrost || 0) > 0 || b.bossFrozen) {
         const need = E.freezeAtOf ? E.freezeAtOf(b) : (E.freezeAt ? E.freezeAt(b) : ((cfg.traits || []).includes('icy') ? 13 : 10));
-        statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#9ef2ff;border-color:#9ef2ff88">${b.bossFrozen ? '冻结' : `冰霜 ${b.bossFrost}/${need}`}</span><span>${b.bossFrozen ? '冰封中：本回合跳过行动、不计入狂暴倒计时，冰封持续到下一手结束' : `冰霜达到 ${need} 层后，冻结卡可以消耗冰霜冻结 Boss（冰封时间）`}</span></div>`);
+        statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#9ef2ff;border-color:#9ef2ff88">${b.bossFrozen ? '冻结' : `冰霜 ${b.bossFrost}/${need}`}</span><span>${b.bossFrozen ? '冰封中：本回合跳过行动（出伤回合被冻结＝这次出伤落空），冰封持续到下一手结束' : `冰霜达到 ${need} 层后，冻结卡可以消耗冰霜冻结 Boss（冰封时间）`}</span></div>`);
       }
 
       const extraHtml = (traitNotes.length || statusNotes.length)
@@ -7910,6 +7883,7 @@
             </div>
             <div class="v14-card-hero-stage">
               <div class="v14-card-sprite" data-unit="${h.unitId}"></div>
+              ${h.isCurse ? '' : `<span class="v14-card-def" title="守值：上场时加进本回合护盾，Boss 出伤时先扣护盾再扣血">${pxIcon('shield')}${D.unitDefOf ? D.unitDefOf(h, this.battle || { chapter: (this.run && (this.run.chapter || this.run.wave)) || 1 }) : (h.def || 0)}</span>`}
               <div class="v14-card-name">${esc(h.shortName || this._plainName(h.name))}</div>
             </div>
             <div class="v14-card-perk ${isPack ? 'is-full-desc' : ''} ${isPlain ? 'is-plain' : ''}"><span class="v14-perk-flow">${isPack && (h.desc || h.descTpl) ? this._unitDescHtml(h, opts.previewIns || null) : (perkText ? richText(perkText) : '')}</span></div>
@@ -10378,7 +10352,7 @@
             title: '基础规则',
             items: [
               { term: '出战位', badge: '1号位 2号位 3号位', desc: '每回合最多派 3 名队员上阵，按 1 号位 → 2 号位 → 3 号位依次出手。1 号位承受 Boss 攻击；留空出战位可触发空位类效果。' },
-              { term: '换牌与离场区', badge: '换牌', desc: '点选手牌再点【换牌】可弃掉并补抽新牌。换牌弃掉和「退场」的牌都会进入离场区，等抽牌堆抽空、补牌洗牌时一起洗回（换牌本身不洗牌）。' },
+              { term: '换牌', badge: '换牌', desc: '点选手牌再点【换牌】可弃掉并补抽新牌。换牌次数每场一共 5 次，自己分配到各回合；弃掉的牌进弃牌堆，抽牌堆空了会照常洗牌。' },
               { term: '洗牌高潮', badge: '高潮', desc: '通过【换牌】恰好把抽牌堆换空时，本回合进入「洗牌高潮」，激活对应主将与秘宝的爆发加成。' },
               { term: '破招与蓄力', badge: '破招', desc: 'Boss 蓄力准备高伤技能时，本回合伤害达到破招线即可打断蓄力并削弱攻势。' },
               { term: '基础卡升级', badge: 'Lv1→Lv5', desc: '带 Lv 标记的基础卡与学徒卡，每击败 1 名首领自动升 1 级（Lv5 解锁质变）。战斗手牌直接显示当前等级的实际数值。' },

@@ -9,7 +9,7 @@
 
   const HEROES_META = [
     { id: 'hero_01', code: '01', codename: 'CRIMSON BLADE', group: '主力主将', accent: '#ffd966', accent2: '#ff5c8a', uiAccent: '#b8323f', portrait: './assets/heroes/hero_01.webp?v=252', cutout: './assets/heroes/cutout/hero_01.webp?v=278', slicePos: '50% 20%', artScale: 0.98, artY: -30, avatarPos: '50% 22%', title: '绯红之刃', name: '露西娅', cost: 0,  unitId: 'f1_spellbladeadept', skillType: '被动', skillName: '剑舞连段', desc: '每 3 次出手，露西娅亲自冲上场追斩一刀：伤害 = 剑势（每一段出手把实际伤害的 30% 存进剑里）；同一手里第 2 刀 ×1.5、第 3 刀 ×2，依次递增。', baseFx: { bladeDance: true, bladePct: 0.3, bladeEvery: 3, bladeEscStep: 0.5 } },
-    { id: 'hero_02', code: '02', codename: 'AEGIS MAIDEN',  group: '主力主将', coreTheme: 'shield', accent: '#6be5ff', accent2: '#3a88ff', uiAccent: '#5fb6d6', portrait: './assets/heroes/hero_02.webp?v=263', cutout: './assets/heroes/cutout/hero_02.webp?v=281', slicePos: '50% 22%', artScale: 0.99, artY: -34, avatarPos: '50% 22%', title: '霜晶壁垒', name: '克莱尔', cost: 0,  unlockMilestone: { ascLv: 1, label: '通关进阶 1 免费解锁', shortLabel: '阶1' }, unitId: 'f1_3rdgeneral',      skillType: '主动', skillName: '盾击', desc: '回合末保留 50% 护盾。【盾击】出手前按下：把全部护盾砸向 Boss，造成护盾量 ×2 的伤害，护盾清空（每场 1 次）。', baseFx: { mods: { '护盾保留': 0.5 }, skill: 'shieldBash', bashMult: 2, bashCharges: 1 } },
+    { id: 'hero_02', code: '02', codename: 'AEGIS MAIDEN',  group: '主力主将', coreTheme: 'frost', accent: '#6be5ff', accent2: '#3a88ff', uiAccent: '#5fb6d6', portrait: './assets/heroes/hero_02.webp?v=263', cutout: './assets/heroes/cutout/hero_02.webp?v=281', slicePos: '50% 22%', artScale: 0.99, artY: -34, avatarPos: '50% 22%', title: '霜晶壁垒', name: '克莱尔', cost: 0,  unlockMilestone: { ascLv: 1, label: '通关进阶 1 免费解锁', shortLabel: '阶1' }, unitId: 'f1_3rdgeneral',      skillType: '主动', skillName: '壁垒', desc: '回合末保留 50% 护盾。【壁垒】出手前按下：本回合上场队员的守值翻倍（每场 1 次）。纯防御，不加伤害。', baseFx: { mods: { '护盾保留': 0.5 }, skill: 'shieldBash', bashCharges: 1 } },
     { id: 'hero_05', code: '04', codename: 'LONE ECLIPSE',  group: '主力主将', accent: '#ff7a52', accent2: '#ffd24c', uiAccent: '#d0782a', portrait: './assets/heroes/hero_05.webp?v=252', cutout: './assets/heroes/cutout/hero_05.webp?v=278', slicePos: '52% 20%', artScale: 0.98, artY: -18, avatarPos: '55% 26%', title: '孤狼日蚀', name: '琳恩',   cost: 0,  unlockMilestone: { ascLv: 3, label: '通关进阶 3 免费解锁', shortLabel: '阶3' }, unitId: 'f5_rancour',         skillType: '被动', skillName: '补位', desc: '每个空出战位，由琳恩本人从场下出手 1 次（攻击 40，每章 +24）。', baseFx: { lynn: true, lynnBase: 40, lynnPerWave: 24 } },
     { id: 'hero_04', code: '09', codename: 'GILDED QUEEN',  group: '主力主将', accent: '#f5b841', accent2: '#fff2a6', uiAccent: '#b07a3a', portrait: './assets/heroes/hero_04.webp?v=263', cutout: './assets/heroes/cutout/hero_04.webp?v=281', slicePos: '50% 22%', artScale: 0.99, artY: -36, avatarPos: '48% 24%', title: '鎏金女王', name: '维奥拉', cost: 30, unitId: 'f3_allomancer',      skillType: '主动', skillName: '金币雨', desc: '开局自带 8G，每场胜利赏金 +2G。【金币雨】出手前按下：花掉最多 6G，每 1G 对 Boss 造成它最大血量 2% 的伤害（每回合 1 次；不算本回合伤害，不能破招）。', startGold: 8, rewardDelta: 2, baseFx: { skill: 'goldRain', rainMax: 6, rainPct: 0.02 } },
     { id: 'hero_06', code: '10', codename: 'ECHO DANCER',   group: '主力主将', accent: '#ff8c42', accent2: '#ff5286', uiAccent: '#c9577f', portrait: './assets/heroes/hero_06.jpg?v=260',  cutout: './assets/heroes/cutout/hero_06.webp?v=278', slicePos: '50% 20%', artScale: 0.96, artY: -8,  avatarPos: '36% 28%', title: '绯日舞者', name: '尤莉',   cost: 42, unitId: 'f2_grandmasterzendo',skillType: '被动', skillName: '回声', desc: '每回合 3 号位首次出手后，2 号位再出手 1 次。', slot3TriggersSlot2: true },
@@ -74,9 +74,8 @@
 
   const THEME_PACKS_META = [
     { id: 'discard', name: '主题包 · 换牌', cost: 0,  live: true,  desc: '免费开放 · 弃牌飞刀、弃牌加攻与免费追打' },
-    { id: 'shield',  name: '主题包 · 盾反', cost: 0,  live: true,  desc: '免费开放 · 叠盾抗伤、借势蓄力与护盾反击' },
     { id: 'poison',  name: '主题包 · 剧毒', cost: 0,  live: true,  desc: '免费开放 · 叠毒翻倍、吞毒加攻与毒伤产金' },
-    { id: 'frost',   name: '主题包 · 极寒', cost: 24, live: true,  desc: '可解锁 · 叠冰降攻、主动冰封与碎冰爆发' },
+    { id: 'frost',   name: '主题包 · 极寒', cost: 0,  live: true,  desc: '免费开放 · 叠冰降攻、主动冰封与碎冰爆发' }, // 核心循环 v2：盾反删除后极寒改为免费
     { id: 'hand',    name: '主题包 · 留手', cost: 40, live: true,  desc: '可解锁 · 留手增伤、场下追打与满手爆发' },
     { id: 'summon',  name: '主题包 · 献祭', cost: 46, live: true,  desc: '可解锁 · 吞噬继承、空位招剑灵与退场爆发' },
     { id: 'dice',    name: '主题包 · 奇运', cost: 78, live: true,  grantHeroId: 'hero_12', desc: '同捆解锁 · 含主将【洛蒂】 · 抛币掷骰、幸运改命与赏金再动' },
@@ -85,9 +84,9 @@
 
   // 双流派桥接秘宝连携对（抽随机流派槽时权重 ×1.5；同时自动读取 CONTENT.relics 动态扩展）
   const DEFAULT_BRIDGE_PAIRS = [
-    ['discard', 'summon'], ['hand', 'summon'], ['shield', 'blood'],
+    ['discard', 'summon'], ['hand', 'summon'],
     ['discard', 'hand'], ['discard', 'poison'], ['discard', 'frost'],
-    ['poison', 'frost'], ['shield', 'frost'], ['dice', 'shield'], ['dice', 'hand']
+    ['poison', 'frost'], ['dice', 'hand']
   ];
   function hasBridgeRelic(a, b) {
     if (!a || !b || a === b) return false;
@@ -156,7 +155,7 @@
       shards: 0,
       unlockedHeroes: ['hero_01'],
       trialedHeroes: [],
-      unlockedThemes: ['discard', 'shield', 'poison'],
+      unlockedThemes: ['discard', 'poison', 'frost'],
       bannedThemeId: null,          // 解锁 >=5 个流派后可屏蔽 1 个不进随机池
       guaranteedNextThemes: [],     // 新购流派包下一局必进池（打完至少 1 场战斗后消除）
       pendingThemeOrder: [],        // 当前待出征酒馆流派队列（切英雄/0战秒退不刷新）
@@ -216,7 +215,16 @@
       data.unlockedHeroes = Array.isArray(data.unlockedHeroes)
         ? data.unlockedHeroes.filter((id) => playableIds.has(id))
         : ['hero_01'];
-      if (!Array.isArray(data.unlockedThemes)) data.unlockedThemes = ['discard', 'shield', 'poison'];
+      if (!Array.isArray(data.unlockedThemes)) data.unlockedThemes = ['discard', 'poison', 'frost'];
+      // 核心循环 v2：盾反流派删除——旧存档里的盾反换成极寒（免费），并清掉所有指向盾反的选择
+      if (data.unlockedThemes.includes('shield')) {
+        data.unlockedThemes = data.unlockedThemes.filter((t) => t !== 'shield');
+        if (!data.unlockedThemes.includes('frost')) data.unlockedThemes.push('frost');
+      }
+      if (data.bannedThemeId === 'shield') data.bannedThemeId = null;
+      if (data.prepWishTheme === 'shield') data.prepWishTheme = null;
+      if (Array.isArray(data.guaranteedNextThemes)) data.guaranteedNextThemes = data.guaranteedNextThemes.filter((t) => t !== 'shield');
+      if (Array.isArray(data.pendingThemeOrder)) data.pendingThemeOrder = data.pendingThemeOrder.filter((t) => t !== 'shield');
       // 同捆一致性：已解锁同捆流派包则确保对应专属主将同步解锁；反之亦然
       for (const tp of THEME_PACKS_META) {
         if (!tp.grantHeroId) continue;
@@ -798,10 +806,10 @@
       quoteW3: '「阵线已经筑牢，盾面所向即是锋芒。」',
       quoteW6: '「无人能破此壁垒，反击之时已至。」',
       excludeGen: ['gen_start_shield'],
-      w3: { id: 'evo_h02_w3', kind: 'exclusive', tier: 2, name: '盾势', shortTag: '盾势·Ⅱ', desc: '盾击每场 2 次；Boss 蓄力的回合，盾击伤害翻倍。', fx: { bashChargesBonus: 1, bashChargeDouble: true } },
+      w3: { id: 'evo_h02_w3', kind: 'exclusive', tier: 2, name: '盾势', shortTag: '盾势·Ⅱ', desc: '壁垒每场 2 次。', fx: { bashChargesBonus: 1 } },
       w6: [
-        { id: 'evo_h02_w6', kind: 'exclusive', tier: 3, route: 'A', name: '盾山', shortTag: '盾山·Ⅲ', desc: '路线 A（囤盾）：护盾不再衰减；盾击只消耗一半护盾。', fx: { mods: { '护盾保留': 1 }, bashHalf: true } },
-        { id: 'evo_h02_w6b', kind: 'exclusive', tier: 3, route: 'B', name: '盾转攻', shortTag: '盾转攻·Ⅲ', desc: '路线 B（盾转攻）：盾击不再清空护盾；每场盾击次数 +1。', fx: { bashKeep: true, bashChargesBonus: 1 } }
+        { id: 'evo_h02_w6', kind: 'exclusive', tier: 3, route: 'A', name: '盾山', shortTag: '盾山·Ⅲ', desc: '路线 A（囤盾）：护盾不再衰减，出题回合攒下的护盾都留到 Boss 出伤。', fx: { mods: { '护盾保留': 1 } } },
+        { id: 'evo_h02_w6b', kind: 'exclusive', tier: 3, route: 'B', name: '回春', shortTag: '回春·Ⅲ', desc: '路线 B（续航）：Boss 出伤时，护盾挡下的伤害有 25% 回复为小队血量；壁垒每场次数 +1。', fx: { blockHealPct: 0.25, bashChargesBonus: 1 } }
       ]
     },
     hero_04: {
@@ -890,7 +898,7 @@
       w3: { id: 'evo_h11_w3', kind: 'exclusive', tier: 2, name: '残血再动', shortTag: '残血·Ⅱ', desc: '小队血量 ≤ 30% 时，每回合第一位出手的队员再出手 1 次。', fx: { bloodLowExtraAct: 0.3 } },
       w6: [
         { id: 'evo_h11_w6', kind: 'exclusive', tier: 3, route: 'A', name: '刀尖起舞', shortTag: '起舞·Ⅲ', desc: '路线 A：每场第一次致命伤锁 1 血；小队处于 1 血时，全队伤害 ×2。', fx: { bloodLock: true, oneHpMult: 2 } },
-        { id: 'evo_h11_w6b', kind: 'exclusive', tier: 3, route: 'B', name: '血盾', shortTag: '血盾·Ⅲ', desc: '路线 B（接盾反）：自扣血时，同时获得等量护盾。', fx: { bloodShield: true } }
+        { id: 'evo_h11_w6b', kind: 'exclusive', tier: 3, route: 'B', name: '血盾', shortTag: '血盾·Ⅲ', desc: '路线 B（续航）：自扣血时，同时获得等量护盾。', fx: { bloodShield: true } }
       ]
     },
     hero_12: {
@@ -951,7 +959,7 @@
     { id: 'gen_all_slots_lv1',   kind: 'general', name: '全阵', shortTag: '全阵', desc: '2 号与 3 号战位立刻各 +1 级。', fx: { immediateSlotsUp: { slot2: 1, slot3: 1 } } },
     { id: 'gen_full_squad_mult', kind: 'general', name: '三军齐发', shortTag: '齐发', desc: '派满 3 名队员出战时，全队 +30%。', fx: { fullSquadPct: 0.3 } },
     { id: 'gen_few_squad',       kind: 'general', name: '孤军', shortTag: '孤军', desc: '只派 1–2 名队员出战时，全队 +30%。', fx: { fewSquadPct: 0.3 } },
-    { id: 'gen_start_shield',    kind: 'general', name: '铁壁', shortTag: '铁壁', desc: '每场开局获得 90 护盾。', fx: { extraStartShield: 90 } },
+    { id: 'gen_start_shield',    kind: 'general', name: '铁壁', shortTag: '铁壁', desc: '上场队员守值各 +4（纯防御）。', fx: { defPerUnit: 4 } },
     { id: 'gen_boss_vuln_open',  kind: 'general', name: '破甲', shortTag: '破甲', desc: '每场前 3 回合，Boss 处于易伤。', fx: { startBossVuln: true, bossVulnRounds: 3 } },
     { id: 'gen_max_hp_heal',     kind: 'general', name: '坚韧', shortTag: '坚韧', desc: '小队血量上限 +45，并立刻回满。', fx: { maxHpBonus: 45, immediateHeal: 999 } },
     { id: 'gen_wave_bounty',     kind: 'general', name: '战利', shortTag: '战利', desc: '此后每场胜利赏金 +1G。', fx: { rewardDeltaBonus: 1 } }
@@ -1051,6 +1059,7 @@
       if (f.extraDrawPerPlay) fx.extraDrawPerPlay = (fx.extraDrawPerPlay || 0) + f.extraDrawPerPlay;
       if (f.handLimitBonus) fx.handLimitBonus = (fx.handLimitBonus || 0) + f.handLimitBonus;
       if (f.extraStartShield) h.startShield = (h.startShield || 0) + f.extraStartShield;
+      if (f.defPerUnit) h.defPerUnit = (h.defPerUnit || 0) + f.defPerUnit;
       if (f.rewardDeltaBonus) h.rewardDelta = (h.rewardDelta || 0) + f.rewardDeltaBonus;
       if (f.extraDiscards) h.extraDiscards = (h.extraDiscards || 0) + f.extraDiscards;
       if (f.poisonFloor) fx.poisonFloor = Math.max(fx.poisonFloor || 0, f.poisonFloor);
@@ -1067,7 +1076,7 @@
       // 体系重做第二版英雄
       for (const k of ['bashChargeDouble', 'bashHalf', 'bashKeep', 'rainBreak', 'noInterestCap', 'lynnPack', 'lynnSoloTriple', 'lynnPackRetrig', 'echoPick', 'echoAll', 'echoTrio',
         'pickDraw', 'climaxReplay', 'rotationPair', 'allowDupRelics', 'bloodLock', 'bloodShield', 'fortuneTopExtra', 'bladeIgnoreArmor']) if (f[k]) fx[k] = true;
-      for (const k of ['bashChargesBonus', 'lynnLonePct', 'rainDebt', 'slotEngraveBonus', 'bonusInscripOption', 'fullEngravePct', 'poisonCarry', 'poisonTemper', 'bloodLowExtraAct', 'forcedWinPct', 'abyssPct', 'curseCards', 'bossDmgPct']) {
+      for (const k of ['bashChargesBonus', 'lynnLonePct', 'rainDebt', 'slotEngraveBonus', 'bonusInscripOption', 'fullEngravePct', 'poisonCarry', 'poisonTemper', 'bloodLowExtraAct', 'forcedWinPct', 'abyssPct', 'curseCards', 'bossDmgPct', 'blockHealPct']) {
         if (f[k]) fx[k] = (fx[k] || 0) + f[k];
       }
       if (f.rotationK) fx.rotationK = Math.max(fx.rotationK || 2, f.rotationK);

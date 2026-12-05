@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 'use strict';
+// 已从游戏里删除、但数据表里还留着停用行的流派
+const LEGACY_THEMES = { shield: '盾反' };
 // 数据表 ⇄ 游戏数据
 //
 //   node tools/content.cjs build    读 数据表/单位.xlsx、数据表/秘宝.xlsx → 校验 → 生成 js/content.gen.js
@@ -94,6 +96,8 @@ function build({ write }) {
   const { FX, D } = loadRuntime();
   const themeByCn = {};
   Object.values(D.THEMES).forEach((t) => { themeByCn[t.name] = t.id; themeByCn[t.id] = t.id; });
+  // 已删除的流派（核心循环 v2 删除盾反）：表里的停用行仍可读写
+  Object.entries(LEGACY_THEMES).forEach(([id, name]) => { themeByCn[name] = id; themeByCn[id] = id; });
   // 双流派秘宝：流派写成「换牌+献祭」，两个都选了才出现（docs/设计-体系框架.md 6.4 节）
   const parseTheme = (cell) => {
     const v = str(cell);
@@ -101,7 +105,7 @@ function build({ write }) {
     const parts = v.split('+').map((x) => themeByCn[x.trim()]);
     return parts.every(Boolean) ? parts.join('+') : undefined;
   };
-  const themeNameOf = (id) => String(id || '').split('+').map((x) => (D.THEMES[x] || {}).name || '').join('+');
+  const themeNameOf = (id) => String(id || '').split('+').map((x) => (D.THEMES[x] || {}).name || LEGACY_THEMES[x] || '').join('+');
   const tiers = new Set(Object.keys(D.TIERS));
   const errs = [];
   const warns = [];
@@ -304,7 +308,7 @@ function exportSheets() {
   }
   const { FX, D } = loadRuntime();
   const C = loadGen();
-  const themeCn = (id) => String(id || '').split('+').map((x) => (D.THEMES[x] || {}).name || x).join('+');
+  const themeCn = (id) => String(id || '').split('+').map((x) => (D.THEMES[x] || {}).name || LEGACY_THEMES[x] || x).join('+');
   const themeNames = Object.values(D.THEMES).map((t) => t.name);
   const tierList = Object.keys(D.TIERS);
 

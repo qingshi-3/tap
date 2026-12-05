@@ -13293,3 +13293,26 @@ button, input, select, textarea, optgroup, option {
   0%   { transform: translate(0, 0) scale(1); opacity: 1; }
   100% { transform: translate(calc((var(--ei) - 3.5) * 9px), -86px) scale(0.2); opacity: 0; }
 }
+
+/* 核心循环 v2 · 防御层：卡面守值角标（docs/设计-核心循环v2.md 7.5 节） */
+.v14-card-hero-stage { position: relative; }
+.v14-card-def {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(14, 24, 44, 0.86);
+  border: 1px solid rgba(120, 183, 255, 0.55);
+  color: #9fd0ff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.3;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+.v14-fc-pill.shield.is-leak { color: #ff9a9a !important; border-color: rgba(255, 120, 120, 0.6) !important; }

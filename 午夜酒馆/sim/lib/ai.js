@@ -145,11 +145,21 @@ class HeuristicAI {
     const est = Math.max(1, dmgNow, this.dmgMemo * 0.85);
     let rounds = bossLeft / est;
     const heavy = b.bossCfg.heavyDmg;
+    // 核心循环 v2：按 Boss 循环估计之后哪几回合出伤，第 k 次出伤 = 重击 × hitMult × growth^(k-1)
+    const R = D.RHYTHM || {};
+    const cyc = (b.bossCfg.cycle && b.bossCfg.cycle.length) ? b.bossCfg.cycle : ['prep', 'heavy'];
+    const isHitKind = (k) => (D.HIT_ACTIONS || ['heavy']).includes(k);
+    let k = b.hitCount || 0;
     let loss = 0;
     let r = roundFrom;
     while (rounds > 0) {
       const frac = Math.min(1, rounds);
-      const raw = r > b.maxRounds ? Math.round(heavy * D.BERSERK_MULT) : heavy * 0.85;
+      const kind = cyc[(r - 1) % cyc.length];
+      let raw = 0;
+      if (isHitKind(kind)) {
+        k += 1;
+        raw = heavy * (b.bossCfg.hitMult || R.hitMult || 2) * Math.pow(R.growth || 1.5, k - 1) * (1 + (b.bossRagePct || 0)) * (kind === 'chargehit' ? 1.2 : 1);
+      }
       loss += Math.max(0, raw - this.shieldMemo) * frac;
       rounds -= 1;
       r += 1;
@@ -163,10 +173,7 @@ class HeuristicAI {
     const fc = sim.E.forecast(b, slots, rem);
     const bossTotal = b.bossHp + b.bossShield;
     if (fc.willDirectKill) return { score: b.squadHp + 0.01 * fc.directDmg, fc, kill: true };
-    let incoming = b.intent ? (b.intent.dmg || 0) : 0;
-    if (fc.willBreak || b.bossFrozen) incoming = 0;
-    if (incoming > 0 && b.bossFrost > 0) incoming = Math.round(incoming * Math.max(0.4, 1 - b.bossFrost * 0.05));
-    const hpLoss = Math.max(0, incoming - fc.shieldTotal);
+    const hpLoss = Math.max(0, fc.incomingLost || 0); // 核心循环 v2：引擎直接给出本回合出伤预计掉血
     const hpAfter = b.squadHp - hpLoss;
     if (hpAfter <= 0 && !b.relics.some((r) => sim.G.FX.effectsOf(r).some((e) => e.action === '锁血'))) return { score: -1000 + fc.directDmg / bossTotal, fc };
     const dealt = fc.directDmg + fc.poisonEndDmg;

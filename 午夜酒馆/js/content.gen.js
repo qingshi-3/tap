@@ -1,7 +1,7 @@
 // 由 tools/content.cjs 从 数据表/*.xlsx 生成，请勿手改（改表后运行 node tools/content.cjs build）
 window.MT = window.MT || {};
 window.MT.CONTENT = {
- "version": 1796454462234,
+ "version": 1796492284773,
  "units": [
   {
    "id": "st_blade",
@@ -537,7 +537,7 @@ window.MT.CONTENT = {
   {
    "id": "t_shd_bastion",
    "kind": "shop",
-   "enabled": true,
+   "enabled": false,
    "theme": "shield",
    "tier": "A",
    "shortName": "巨刃金铠将",
@@ -577,12 +577,12 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-05 核心循环 v2：删除盾反、防御与进攻互不联动"
   },
   {
    "id": "t_shd_spike",
    "kind": "shop",
-   "enabled": true,
+   "enabled": false,
    "theme": "shield",
    "tier": "B",
    "shortName": "紫翼冥影",
@@ -614,12 +614,12 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-05 核心循环 v2：删除盾反、防御与进攻互不联动"
   },
   {
    "id": "t_shd_borrow",
    "kind": "shop",
-   "enabled": true,
+   "enabled": false,
    "theme": "shield",
    "tier": "A",
    "shortName": "吐火棘蜥",
@@ -667,12 +667,12 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
+   "note": "2026-12-05 核心循环 v2：删除盾反、防御与进攻互不联动"
   },
   {
    "id": "t_shd_colossus",
    "kind": "shop",
-   "enabled": true,
+   "enabled": false,
    "theme": "shield",
    "tier": "SSS",
    "shortName": "双盾圣铠骑",
@@ -728,7 +728,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）",
+   "note": "2026-12-05 核心循环 v2：删除盾反、防御与进攻互不联动",
    "descTpl": "出手时：消耗全部护盾，每点 +{3:6} 攻，本次 ×{4:×1.5}；每消耗 20 护盾，自身永久 +5 攻。"
   },
   {
@@ -981,8 +981,8 @@ window.MT.CONTENT = {
    "atk": 40,
    "cost": 5,
    "tag": "盾转冰",
-   "short": "1号+22盾 8盾+1冰",
-   "desc": "站 1 号位出手时：获得 22 护盾；当前每有 8 护盾，Boss +1 层冰霜。",
+   "short": "1号位 +22盾 +4冰",
+   "desc": "站 1 号位出手时：获得 22 护盾；命中后 Boss +4 层冰霜。",
    "isBridge": true,
    "unitId": "f6_altgeneral",
    "vfx": "pfx_snowflake_burst",
@@ -998,14 +998,14 @@ window.MT.CONTENT = {
     },
     {
      "trigger": "自身命中",
-     "cond": "shield>=8",
+     "cond": "slot==1",
      "action": "叠冰",
-     "value": "floor(shield/8)",
+     "value": "4",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
+   "note": "2026-12-05 核心循环 v2：删除盾反、防御与进攻互不联动"
   },
   {
    "id": "t_frz_lord",
@@ -2183,7 +2183,7 @@ window.MT.CONTENT = {
   {
    "id": "u_shd_squire",
    "kind": "shop",
-   "enabled": true,
+   "enabled": false,
    "theme": "shield",
    "tier": "B",
    "shortName": "青苔石像卫",
@@ -2215,12 +2215,12 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-05 核心循环 v2：删除盾反、防御与进攻互不联动"
   },
   {
    "id": "u_shd_tower",
    "kind": "shop",
-   "enabled": true,
+   "enabled": false,
    "theme": "shield",
    "tier": "B",
    "shortName": "叠岩门魔像",
@@ -2252,12 +2252,12 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-05 核心循环 v2：删除盾反、防御与进攻互不联动"
   },
   {
    "id": "u_shd_paladin",
    "kind": "shop",
-   "enabled": true,
+   "enabled": false,
    "theme": "shield",
    "tier": "B",
    "shortName": "黑铁红心卫",
@@ -2289,12 +2289,12 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-05 核心循环 v2：删除盾反、防御与进攻互不联动"
   },
   {
    "id": "u_shd_mirror",
    "kind": "shop",
-   "enabled": true,
+   "enabled": false,
    "theme": "shield",
    "tier": "A",
    "shortName": "白发耀金剑",
@@ -2326,12 +2326,12 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-05 核心循环 v2：删除盾反、防御与进攻互不联动"
   },
   {
    "id": "u_shd_hoarder",
    "kind": "shop",
-   "enabled": true,
+   "enabled": false,
    "theme": "shield",
    "tier": "A",
    "shortName": "双杖圣殿骑",
@@ -2363,12 +2363,12 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-05 核心循环 v2：删除盾反、防御与进攻互不联动"
   },
   {
    "id": "u_shd_aegis",
    "kind": "shop",
-   "enabled": true,
+   "enabled": false,
    "theme": "shield",
    "tier": "S",
    "shortName": "白镰死神",
@@ -2392,12 +2392,12 @@ window.MT.CONTENT = {
      "limit": "每回合1"
     }
    ],
-   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
+   "note": "2026-12-05 核心循环 v2：删除盾反、防御与进攻互不联动"
   },
   {
    "id": "u_shd_titan",
    "kind": "shop",
-   "enabled": true,
+   "enabled": false,
    "theme": "shield",
    "tier": "SSS",
    "shortName": "紫骨幽灵将",
@@ -2437,7 +2437,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-05 铭文与传说（docs/设计-铭文与传说.md）",
+   "note": "2026-12-05 核心循环 v2：删除盾反、防御与进攻互不联动",
    "descTpl": "在场或在手时：小队每获得 1 次护盾，本回合全队 + 本次获得量的 {2:10}% 攻。"
   },
   {
@@ -2770,7 +2770,7 @@ window.MT.CONTENT = {
    "cost": 4,
    "tag": "冻结",
    "short": "满冰冻结 否则+4冰",
-   "desc": "出手时：如果 Boss 冰霜达到冻结所需层数，消耗对应层数，冻结 Boss（本回合跳过行动、不计入狂暴倒计时）；否则 Boss +4 层冰霜。",
+   "desc": "出手时：如果 Boss 冰霜达到冻结所需层数，消耗对应层数，冻结 Boss（本回合跳过行动；出伤回合被冻结＝这次出伤落空）；否则 Boss +4 层冰霜。",
    "isBridge": false,
    "unitId": "f6_seismicelemental",
    "vfx": "pfx_ice_spikes",
@@ -4166,7 +4166,7 @@ window.MT.CONTENT = {
   {
    "id": "st_app_shield",
    "kind": "starter",
-   "enabled": true,
+   "enabled": false,
    "theme": "shield",
    "tier": "B",
    "shortName": "白甲誓盾兵",
@@ -4190,7 +4190,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-03 基础卡第二版：一卡一事、相对量（docs/设计-基础卡.md）",
+   "note": "2026-12-05 核心循环 v2：删除盾反、防御与进攻互不联动",
    "isStarter": true
   },
   {
@@ -5317,7 +5317,7 @@ window.MT.CONTENT = {
   },
   {
    "id": "r_shd_keep",
-   "enabled": true,
+   "enabled": false,
    "theme": "shield",
    "tier": "A",
    "shortName": "固垒金锁",
@@ -5341,11 +5341,11 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-05 核心循环 v2：删除盾反、防御与进攻互不联动"
   },
   {
    "id": "r_shd_crown",
-   "enabled": true,
+   "enabled": false,
    "theme": "shield",
    "tier": "SSS",
    "shortName": "荆棘战盾",
@@ -5377,11 +5377,11 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-05 核心循环 v2：删除盾反、防御与进攻互不联动"
   },
   {
    "id": "r_shd_scale",
-   "enabled": true,
+   "enabled": false,
    "theme": "shield",
    "tier": "B",
    "shortName": "铸盾战锤",
@@ -5405,11 +5405,11 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-05 核心循环 v2：删除盾反、防御与进攻互不联动"
   },
   {
    "id": "r_shd_revenge",
-   "enabled": true,
+   "enabled": false,
    "theme": "shield",
    "tier": "S",
    "shortName": "雷鸣反震盾",
@@ -5433,11 +5433,11 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-05 核心循环 v2：删除盾反、防御与进攻互不联动"
   },
   {
    "id": "r_shd_mult",
-   "enabled": true,
+   "enabled": false,
    "theme": "shield",
    "tier": "S",
    "shortName": "晨曦圣盾",
@@ -5461,7 +5461,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-05 核心循环 v2：删除盾反、防御与进攻互不联动"
   },
   {
    "id": "r_poi_furnace",
@@ -6500,7 +6500,7 @@ window.MT.CONTENT = {
   },
   {
    "id": "r_shd_break",
-   "enabled": true,
+   "enabled": false,
    "theme": "shield",
    "tier": "S",
    "shortName": "裂锋反击盾",
@@ -6524,7 +6524,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+   "note": "2026-12-05 核心循环 v2：删除盾反、防御与进攻互不联动"
   },
   {
    "id": "r_bld_beat",
@@ -6721,7 +6721,7 @@ window.MT.CONTENT = {
   },
   {
    "id": "r_duo_painshield",
-   "enabled": true,
+   "enabled": false,
    "theme": "shield+blood",
    "tier": "A",
    "shortName": "血纹圆盾",
@@ -6745,11 +6745,11 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+   "note": "2026-12-05 核心循环 v2：删除盾反、防御与进攻互不联动"
   },
   {
    "id": "r_duo_vanwall",
-   "enabled": true,
+   "enabled": false,
    "theme": "core+shield",
    "tier": "A",
    "shortName": "先锋金枪盾",
@@ -6781,7 +6781,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+   "note": "2026-12-05 核心循环 v2：删除盾反、防御与进攻互不联动"
   },
   {
    "id": "r_duo_oldnew",
@@ -6897,7 +6897,7 @@ window.MT.CONTENT = {
   },
   {
    "id": "r_duo_coldiron",
-   "enabled": true,
+   "enabled": false,
    "theme": "shield+frost",
    "tier": "A",
    "shortName": "寒铁冰盾",
@@ -6937,15 +6937,15 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+   "note": "2026-12-05 核心循环 v2：删除盾反、防御与进攻互不联动"
   },
   {
    "id": "r_duo_gamblershield",
    "enabled": true,
-   "theme": "dice+shield",
+   "theme": "dice",
    "tier": "A",
    "shortName": "赌徒骰盾",
-   "name": "奇运+盾反 A · 赌徒骰盾",
+   "name": "奇运 A · 赌徒骰盾",
    "cost": 5,
    "cat": "rule",
    "short": "反面 +15盾",
@@ -6965,7 +6965,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+   "note": "2026-12-05 核心循环 v2：删除盾反、防御与进攻互不联动"
   },
   {
    "id": "r_duo_starstay",

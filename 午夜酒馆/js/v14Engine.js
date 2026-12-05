@@ -65,7 +65,9 @@
   }
 
   function dealDamageToBoss(state, dmg, opts, events, isDryRun) {
-    const amount = Math.max(0, Math.round(dmg));
+    // 破绽（核心循环 v2 动作 19）：本回合 Boss 受到的伤害 ×1.5
+    const weakMult = state.roundWeak ? ((((window.MT.V14_DATA || {}).RHYTHM) || {}).weakTakenMult || 1.5) : 1;
+    const amount = Math.max(0, Math.round(dmg * weakMult));
     if (amount <= 0) return 0;
     let remaining = amount;
     if (!opts.ignoreShield && state.bossShield > 0) {
@@ -86,6 +88,11 @@
       state.roundDmgTaken = (state.roundDmgTaken || 0) + remaining;
     }
     state.bossHp = Math.max(0, state.bossHp - remaining);
+    // 按比例削弱类动作（蓄力斩 / 读条回复 / 蓄怒 / 破绽反击）记账：本回合打出去的伤害
+    state.roundDealt = (state.roundDealt || 0) + remaining;
+    const ik = state.intent && state.intent.kind;
+    if (ik === 'charge') state.chargeDealt = (state.chargeDealt || 0) + remaining;
+    if (ik === 'channel') state.channelDealt = (state.channelDealt || 0) + remaining;
     if (state.bossCharging && !state.bossStunned && !opts.isEndPoison) {
       state.bossBreakProgress += amount;
       if (state.bossBreakProgress >= state.bossBreakThreshold) {
@@ -128,7 +135,7 @@
         // 体系重做（极寒第三版）：叠冰到阈值不再自动冻结，冻结由冻结卡主动执行（freezeBoss）
       },
       // 主动冻结（冰封时间，docs/设计-流派重写-极寒.md 1.3b 节）：
-      // 消耗 阈值 × costRatio 层冰霜；Boss 跳过本回合行动、打断蓄力；本回合不计入狂暴倒计时；冰封持续到下一手结束。
+      // 消耗 阈值 × costRatio 层冰霜；Boss 跳过本回合行动（出伤回合被冻结 = 这次出伤落空）；冰封持续到下一手结束。
       freezeAtNow() { return freezeAt(st, bv); },
       frostReady(costRatio = 1) { return !st.bossFrozen && (st.bossFrost || 0) >= Math.max(1, Math.ceil(freezeAt(st, bv) * (costRatio > 0 ? costRatio : 1))); },
       freezeBoss(costRatio = 1) {
@@ -139,7 +146,6 @@
         st.bossFrozen = true;
         st.frozenSkip = true;
         st.waveFreezeCount = (st.waveFreezeCount || 0) + 1;
-        st.maxRounds = (st.maxRounds || 4) + 1;
         pushEv(bv, { type: 'ach_trigger', id: 'ach_freeze_boss' });
         const brokeCharge = Boolean(st.bossCharging);
         if (brokeCharge) st.bossCharging = false;
@@ -362,6 +368,17 @@
       if (best) {
         state.disarmedUid = best.uid;
         events.push({ type: 'toast', text: `⛓ 缴械：【${best.shortName || best.name}】本回合不能上场` });
+      }
+    }
+    // 抢夺（核心循环 v2 动作 10）：抢走手里攻击最高的牌，下次出伤 +30%，出伤后归还
+    if (intent && intent.kind === 'rob' && Array.isArray(state.hand) && state.hand.length > 0 && !state.robbedCard) {
+      let best = null;
+      for (const h of state.hand) if (!h.isCurse && (!best || (h.atk || 0) > (best.atk || 0))) best = h;
+      if (best) {
+        state.hand = state.hand.filter((h) => h !== best);
+        state.robbedCard = best;
+        state.nextHitBonusPct = (state.nextHitBonusPct || 0) + ((D.RHYTHM && D.RHYTHM.robPct) || 0.3);
+        events.push({ type: 'toast', text: `🖐 抢夺：【${best.shortName || best.name}】被 Boss 抢走，下次出伤 +${Math.round(((D.RHYTHM && D.RHYTHM.robPct) || 0.3) * 100)}%，出伤后归还` });
       }
     }
     state.pendingKnives = [];
@@ -815,6 +832,8 @@
   function simulateOrExecuteStrike(state, slots, remainingHand, isDryRun, roster = null) {
     const workState = isDryRun ? cloneStateForDryRun(state) : state;
     const workSlots = isDryRun ? slots.map(cloneUnit) : slots.slice();
+    // 扰阵（核心循环 v2 动作 13）：本回合号位左右翻转后出手
+    if (state.intent && state.intent.kind === 'mirror') workSlots.reverse();
     const workHand = isDryRun ? remainingHand.map(cloneUnit) : remainingHand;
     const events = [];
     const links = [];
@@ -885,6 +904,23 @@
       }
     }
 
+    // 点名斩（核心循环 v2 动作 6）：点名位上的单位本手不出手，守值 ×1.5
+    bv.markIdx = (workState.intent && workState.intent.kind === 'mark' && workState.intent.markIdx >= 0) ? workState.intent.markIdx : -1;
+    // 防御层（docs/设计-核心循环v2.md 第 7 节）：上场单位的守值合计加进本回合护盾。只做加减法，不参与任何伤害计算
+    {
+      const D0 = window.MT.V14_DATA;
+      const R0 = D0.RHYTHM || {};
+      let defTotal = 0;
+      for (let i = 0; i < 3; i++) {
+        const h = workSlots[i];
+        if (!h || h.isCurse) continue;
+        const dv = (D0.unitDefOf ? D0.unitDefOf(h, workState) : (h.def || 0)) + ((workState.heroPassive && workState.heroPassive.defPerUnit) || 0);
+        defTotal += i === bv.markIdx ? Math.round(dv * (R0.markDefMult || 1.5)) : dv;
+      }
+      workState.roundDefTotal = defTotal;
+      if (defTotal > 0) bv.api.addShield(defTotal, '守值');
+    }
+
     const activeCount = workSlots.filter(Boolean).length;
     const emptySlots = 3 - activeCount;
     bv.emptySlots = emptySlots;
@@ -921,6 +957,7 @@
       if (safetyCap++ > 48) return;
       const hero = workSlots[slotIdx];
       if (!hero) return;
+      if (slotIdx === bv.markIdx) return; // 点名斩：被点名的单位本手不出手
       const leftHero = slotIdx > 0 ? workSlots[slotIdx - 1] : null;
       executeSingleStrike(bv, hero, {
         slotIdx, leftHero, main: true,
@@ -939,6 +976,7 @@
     for (let i = 0; i < 3; i++) {
       const hero = workSlots[i];
       if (!hero) continue;
+      if (i === bv.markIdx) { pushEv(bv, { type: 'toast', text: `🎯 点名斩：${i + 1} 号位【${hero.shortName || hero.name}】本手不出手，守值 ×1.5` }); continue; }
       const owner = { kind: 'unit', ref: hero, slotIdx: i, handIdx: -1 };
       const actEv = { act_slot: i + 1, extraActs: 0 };
       FX().fireOwner(bv, '出手次数', owner, actEv);
@@ -1149,10 +1187,15 @@
     const poisonEndDmg = poisonEval.poisonEndDmg;
     const willPoisonKill = poisonEval.willPoisonKill;
 
+    const bossHitPv = willDirectKill ? { total: 0, blocked: 0, lost: 0 } : previewBossHit(bv);
     return {
       directDmg: bv.totalDealt,
       poisonEndDmg,
       shieldTotal: workState.squadShield,
+      defTotal: workState.roundDefTotal || 0,
+      incomingDmg: bossHitPv.total,
+      incomingBlocked: bossHitPv.blocked,
+      incomingLost: bossHitPv.lost,
       hits: bv.hitIndex,
       willBreak: workState.bossStunned && state.bossCharging,
       willDirectKill,
@@ -1180,11 +1223,9 @@
     const fx = heroFx(state);
     const kind = fx.skill || (fx.echoPick ? 'echoPick' : null);
     if (!kind) return null;
-    if (kind === 'shieldBash') {
+    if (kind === 'shieldBash') { // 克莱尔【壁垒】（核心循环 v2）：本回合上场队员守值翻倍，纯防御
       const left = Math.max(0, (fx.bashCharges || 1) - (state.fightBashUsed || 0));
-      const sh = state.squadShield || 0;
-      const dmg = Math.round(sh * (fx.bashMult || 2) * (fx.bashChargeDouble && state.bossCharging ? 2 : 1));
-      return { kind, title: '盾击', sub: left <= 0 ? '本场已用' : state.skillArmed ? `已就绪 · ${dmg} 伤害` : `护盾 ${sh} → ${dmg} · 本场 ${left} 次`, enabled: left > 0 && sh > 0, armed: Boolean(state.skillArmed) && left > 0 };
+      return { kind, title: '壁垒', sub: left <= 0 ? '本场已用' : state.skillArmed ? '已就绪 · 本回合守值翻倍' : `本回合守值 ×2 · 本场 ${left} 次`, enabled: left > 0, armed: Boolean(state.skillArmed) && left > 0 };
     }
     if (kind === 'goldRain') {
       const n = goldRainAmount(state);
@@ -1251,16 +1292,13 @@
     const fx = heroFx(st);
     bv.catalyze = false;
     if (!fx.skill || !st.skillArmed) return;
-    if (fx.skill === 'shieldBash') {
+    if (fx.skill === 'shieldBash') { // 克莱尔【壁垒】：守值合计再加一遍（= 守值翻倍）
       const left = (fx.bashCharges || 1) - (st.fightBashUsed || 0);
-      const sh = st.squadShield || 0;
-      if (left > 0 && sh > 0) {
-        const bashMode = fx.bashKeep ? 3 : fx.bashHalf ? 2 : (fx.bashChargeDouble && st.bossCharging) ? 1 : 0;
-        const dmg = Math.round(sh * (fx.bashMult || 2) * (fx.bashChargeDouble && st.bossCharging ? 2 : 1));
-        if (!fx.bashKeep) st.squadShield = fx.bashHalf ? Math.floor(sh / 2) : 0;
+      const extra = st.roundDefTotal || 0;
+      if (left > 0) {
         st.fightBashUsed = (st.fightBashUsed || 0) + 1;
-        pushEv(bv, { type: 'hero_skill', kind: 'shieldBash', dmg, bashMode });
-        bv.api.damage(dmg, { label: '盾击' });
+        if (extra > 0) bv.api.addShield(extra, '壁垒');
+        pushEv(bv, { type: 'toast', text: `🛡 壁垒：本回合守值翻倍（+${extra} 护盾）` });
       }
       st.skillArmed = false;
     } else if (fx.skill === 'goldRain') {
@@ -1423,55 +1461,30 @@
     const intent = st.intent;
 
     if (!bossSkips && intent) {
-      let incoming = intent.dmg || 0;
-      if (incoming > 0 && (st.bossFrost || 0) > 0) {
-        const extraFr = FX().queryMod(bv, '冰霜减伤');
-        const mult = Math.max(extraFr > 0 ? 0.4 : 0.55, 1 - st.bossFrost * (0.05 + extraFr));
-        incoming = Math.max(1, Math.round(incoming * mult));
-      }
-      const cfx = st.heroPassive && st.heroPassive.evoFx;
-      if (incoming > 0 && cfx && cfx.bossDmgPct) incoming = Math.max(1, Math.round(incoming * (1 + cfx.bossDmgPct)));
-      const TNx = D.TRAIT_NUM || {};
-      if (incoming > 0 && bossHasTrait(st, 'siege') && emptySlots > 0) incoming = Math.round(incoming * (1 + (TNx.siegePct || 0.25) * emptySlots));
-      if (incoming > 0 && bossHasTrait(st, 'execute') && simSquadHp <= (st.squadMaxHp || 1) * (TNx.executeBelow || 0.3)) incoming = Math.round(incoming * (TNx.executeMult || 2));
-      if (incoming > 0 && bossHasTrait(st, 'timid')) {
-        if ((st.round || 1) % 2 === 1) incoming = 0;
-        else incoming = Math.round(incoming * (TNx.timidMult || 1.8));
-      }
-      if (intent.kind === 'cleanse' && simPoison > 0) {
-        simPoison = Math.floor(simPoison / 2);
-      }
+      if (intent.kind === 'cleanse' && simPoison > 0) simPoison = Math.floor(simPoison / 2);
+      const hp = previewBossHit(bv);
+      let incoming = hp.lost;
       if (incoming > 0) {
-        const rawIncoming = incoming;
-        if (simShield > 0 && !intent.pierce) {
-          const breach = simSquadHp <= (st.squadMaxHp || 100) * ((TNx.breachHpPct) || 0.25);
-          const blockable = breach ? Math.ceil(incoming / 2) : incoming;
-          const blocked = Math.min(simShield, blockable);
-          simShield -= blocked;
-          incoming -= blocked;
+        simSquadHp = Math.max(0, simSquadHp - incoming);
+        if (simSquadHp <= 0) {
+          const lfx = st.heroPassive && st.heroPassive.evoFx;
+          const hasHeroSave = Boolean(lfx && lfx.bloodLock && !st.fightBloodLockUsed);
+          const hasRelicSave = (st.relics || []).some((r) => {
+            if (!r || !FX().effectsOf) return false;
+            const effs = FX().effectsOf(r) || [];
+            if (!effs.some((e) => e && e.trigger === '致命' && e.action === '锁血')) return false;
+            const rs = r.state || {};
+            if (Number(rs['波.不灭']) > 0) return false;
+            const bUid = st._bUid || '';
+            if (Object.keys(rs).some((k) => k.startsWith('@') && k.endsWith(`#${bUid}`) && rs[k] >= 1)) return false;
+            return true;
+          });
+          if (hasHeroSave || hasRelicSave) simSquadHp = 1;
         }
-        if (incoming > 0) {
-          simSquadHp = Math.max(0, simSquadHp - incoming);
-          if (simSquadHp <= 0) {
-            const lfx = st.heroPassive && st.heroPassive.evoFx;
-            const hasHeroSave = Boolean(lfx && lfx.bloodLock && !st.fightBloodLockUsed);
-            const hasRelicSave = (st.relics || []).some((r) => {
-              if (!r || !FX().effectsOf) return false;
-              const effs = FX().effectsOf(r) || [];
-              if (!effs.some((e) => e && e.trigger === '致命' && e.action === '锁血')) return false;
-              const rs = r.state || {};
-              if (Number(rs['波.不灭']) > 0) return false;
-              const bUid = st._bUid || '';
-              if (Object.keys(rs).some((k) => k.startsWith('@') && k.endsWith(`#${bUid}`) && rs[k] >= 1)) return false;
-              return true;
-            });
-            if (hasHeroSave || hasRelicSave) simSquadHp = 1;
-          }
-          if (intent.kind === 'drain' && rawIncoming > 0 && simSquadHp > 0) {
-            const IN = D.INTENT_NUM || {};
-            const heal = Math.max(0, Math.min(Math.round((st.bossMaxHp || 0) * (IN.drainHealPct || 0.1) * (incoming / rawIncoming)), (st.bossMaxHp || 0) - simBossHp));
-            simBossHp += heal;
-          }
+        if (intent.kind === 'drain' && hp.total > 0 && simSquadHp > 0) {
+          const IN = D.INTENT_NUM || {};
+          const heal = Math.max(0, Math.min(Math.round((st.bossMaxHp || 0) * (IN.drainHealPct || 0.1) * (incoming / hp.total)), (st.bossMaxHp || 0) - simBossHp));
+          simBossHp += heal;
         }
       }
     }
@@ -1494,6 +1507,119 @@
       poisonEndDmg: totalPoisonDmg,
       willPoisonKill: squadSurvives && totalPoisonDmg >= simBossHp
     };
+  }
+
+  // ---------------------------------------------------------------------------
+  // 核心循环 v2：出伤计划（主结算和预估共用，docs/设计-核心循环v2.md 1.1、3.2 节）
+  // 只用小队血量尺度的数：意图伤害、加成百分比、冰霜减伤。不读任何我方伤害数值。
+  // ---------------------------------------------------------------------------
+  function bossHitPlan(st, bv, intent, opts = {}) {
+    const D = window.MT.V14_DATA;
+    const R = D.RHYTHM || {};
+    const TNx = D.TRAIT_NUM || {};
+    if (!intent || intent.cat !== 'hit' || !(intent.dmg > 0)) return null;
+    let dmg = intent.dmg;
+    if ((st.nextHitBonusPct || 0) > 0) dmg *= 1 + st.nextHitBonusPct; // 抢夺 / 围堵
+    if ((st.bossShieldGained || 0) > 0 && (st.bossShield || 0) > 0) { // 魔盾没打破的部分
+      dmg *= 1 + Math.min(1, st.bossShield / st.bossShieldGained) * (R.shieldBonusPct || 0.5);
+    }
+    if (intent.kind === 'sweep') dmg *= 1 + (R.sweepPerCard || 0.1) * (opts.handCount || 0);
+    if (intent.kind === 'mark' && opts.markOccupied) dmg *= (R.markDmgMult || 0.5);
+    if ((st.bossFrost || 0) > 0) {
+      const extraFr = FX().queryMod(bv, '冰霜减伤');
+      const mult = st.bossFrozen ? 0.5 : Math.max(extraFr > 0 ? 0.4 : 0.55, 1 - st.bossFrost * (0.05 + extraFr));
+      dmg *= mult;
+    }
+    const cfx = st.heroPassive && st.heroPassive.evoFx;
+    if (cfx && cfx.bossDmgPct) dmg *= 1 + cfx.bossDmgPct; // 卡米拉的契约代价
+    if (bossHasTrait(st, 'siege') && (opts.emptySlots || 0) > 0) dmg *= 1 + (TNx.siegePct || 0.25) * opts.emptySlots; // 围攻（特性）
+    if (bossHasTrait(st, 'execute') && (opts.squadHp || 0) <= (st.squadMaxHp || 1) * (TNx.executeBelow || 0.3)) dmg *= (TNx.executeMult || 2); // 处决
+    dmg = Math.max(1, Math.round(dmg));
+    if (intent.kind === 'multi') {
+      const n = R.multiSegs || 4;
+      const seg = Math.max(1, Math.round(dmg * (R.multiTotal || 1.2) / n));
+      return { total: seg * n, segs: Array(n).fill(seg), share: R.multiShieldShare || 0.5 };
+    }
+    return { total: dmg, segs: [dmg], share: 1 };
+  }
+  // 护盾对出伤：普通出伤按顺序消耗护盾；连斩每段按护盾的一半重新生效（不消耗）
+  function applyPlanToShield(plan, shield, breach) {
+    let sh = Math.max(0, shield || 0);
+    let blocked = 0;
+    let lost = 0;
+    for (const seg of plan.segs) {
+      const blockable = breach ? Math.ceil(seg / 2) : seg;
+      const cap = plan.share < 1 ? Math.floor(shield * plan.share) : sh;
+      const b = Math.max(0, Math.min(cap, blockable));
+      if (plan.share >= 1) sh -= b;
+      blocked += b;
+      lost += seg - b;
+    }
+    return { blocked, lost, shieldLeft: sh };
+  }
+  function resolveSquadHit(state, bv, plan, intent, events) {
+    const D = window.MT.V14_DATA;
+    const IN = D.INTENT_NUM || {};
+    const sh0 = state.squadShield || 0;
+    // 残血破绽：小队血量 ≤25% 时，护盾只能挡下一半伤害
+    const breach = sh0 > 0 && state.squadHp <= (state.squadMaxHp || 100) * (((D.TRAIT_NUM || {}).breachHpPct) || 0.25);
+    const r = applyPlanToShield(plan, sh0, breach);
+    state.squadShield = r.shieldLeft;
+    const blocked = r.blocked;
+    let incoming = r.lost;
+    const rawIncoming = plan.total;
+    if (breach && blocked > 0) {
+      events.push({ type: 'breach', blocked });
+      if (incoming > 0) events.push({ type: 'toast', text: `💔 残血破绽：护盾只能挡一半，挡下 ${blocked}，仍受 ${incoming}` });
+    }
+    let higanLocked = false;
+    if (incoming > 0) {
+      state.squadHp = Math.max(0, state.squadHp - incoming);
+      bv.api.hpLoss(incoming);
+      if (state.squadHp <= 0) {
+        bv.lethal = { saved: false };
+        FX().fire(bv, '致命', {});
+        const lfx = state.heroPassive && state.heroPassive.evoFx;
+        if (state.squadHp <= 0 && lfx && lfx.bloodLock && !state.fightBloodLockUsed) {
+          state.fightBloodLockUsed = true; state.squadHp = 1; bv.lethal.saved = true; higanLocked = true;
+        }
+      }
+    }
+    // 克莱尔 Ⅲ·回春：护盾挡下的伤害按比例回血
+    const bhp = state.heroPassive && state.heroPassive.evoFx && state.heroPassive.evoFx.blockHealPct;
+    if (bhp && blocked > 0 && state.squadHp > 0) {
+      const heal = Math.min((state.squadMaxHp || 100) - state.squadHp, Math.round(blocked * bhp));
+      if (heal > 0) { state.squadHp += heal; events.push({ type: 'toast', text: `🌿 回春：挡下 ${blocked}，回复 ${heal} 血` }); }
+    }
+    events.push({ type: 'boss_attack', rawDmg: rawIncoming, blocked, hpLost: incoming, segs: plan.segs.length, label: plan.label || (intent && intent.skillName) || '', higanLock: higanLocked });
+    if (higanLocked) events.push({ type: 'toast', text: '☂ 红叶：锁住最后 1 血！' });
+    FX().fire(bv, '受击', { dmg: rawIncoming, blocked, lost: incoming });
+    // 吸血斩：按未被护盾挡住的比例回血
+    if (intent && intent.kind === 'drain' && !plan.label && incoming > 0) {
+      healBoss(state, state.bossMaxHp * (IN.drainHealPct || 0.1) * (incoming / rawIncoming), '吸血', events, false);
+    }
+    // 偷金
+    if (bossHasTrait(state, 'thief') && (state.gold || 0) > 0) {
+      const steal = Math.min(state.gold, Math.max(1, Math.floor(state.gold * (((D.TRAIT_NUM || {}).thiefPct) || 0.1))));
+      state.gold -= steal;
+      events.push({ type: 'toast', text: `💰 偷金：被偷走 ${steal}G` });
+    }
+    return incoming;
+  }
+  // 预览：本回合 Boss 出伤预计多少、护盾挡多少、掉多少血（出手预估用；在出手结算之后的工作状态上算）
+  function previewBossHit(bv) {
+    const st = bv.state;
+    const intent = st.intent;
+    const bossSkips = Boolean(st.bossStunned) || Boolean(st.bossFrozen && st.frozenSkip) || !(st.bossHp > 0);
+    if (bossSkips || !intent || intent.cat !== 'hit') return { total: 0, blocked: 0, lost: 0 };
+    const handCount = (bv.hand || []).filter((h) => h && !h.isCurse).length;
+    const markOccupied = intent.kind === 'mark' && intent.markIdx >= 0 && Boolean((bv.slots || [])[intent.markIdx]);
+    const plan = bossHitPlan(st, bv, intent, { handCount, markOccupied, emptySlots: bv.emptySlots || 0, squadHp: st.squadHp });
+    if (!plan) return { total: 0, blocked: 0, lost: 0 };
+    const sh = st.squadShield || 0;
+    const breach = sh > 0 && st.squadHp <= (st.squadMaxHp || 100) * ((((window.MT.V14_DATA || {}).TRAIT_NUM) || {}).breachHpPct || 0.25);
+    const r = applyPlanToShield(plan, sh, breach);
+    return { total: plan.total, blocked: r.blocked, lost: r.lost };
   }
 
   // ---------------------------------------------------------------------------
@@ -1520,40 +1646,20 @@
     const frozenSkip = state.bossHp > 0 && Boolean(state.bossFrozen) && Boolean(state.frozenSkip);
     state.frozenSkip = false;
     if (frozenSkip && intent) events.push({ type: 'frozen_skip', skillName: intent.skillName || '行动' });
+    const D = window.MT.V14_DATA;
+    const R = D.RHYTHM || {};
+    const IN = D.INTENT_NUM || {};
+    const ik = intent && intent.kind;
+    const isHit = Boolean(intent && intent.cat === 'hit');
+    const thr = Math.max(1, state.bossBreakThreshold || (state.bossCfg && state.bossCfg.breakThreshold) || 1);
     if (state.bossHp > 0 && !state.bossStunned && !frozenSkip && intent) {
-      let incoming = intent.dmg || 0;
-      if (incoming > 0 && (state.bossFrost || 0) > 0) {
-        const extraFr = FX().queryMod(bv, '冰霜减伤'); // 寒甲：每层额外减伤
-        const mult = state.bossFrozen ? 0.5 : Math.max(extraFr > 0 ? 0.4 : 0.55, 1 - state.bossFrost * (0.05 + extraFr));
-        incoming = Math.max(1, Math.round(incoming * mult));
-      }
-      const cfx = state.heroPassive && state.heroPassive.evoFx;
-      if (incoming > 0 && cfx && cfx.bossDmgPct) incoming = Math.max(1, Math.round(incoming * (1 + cfx.bossDmgPct))); // 卡米拉的契约代价
-      const TNx = (window.MT.V14_DATA.TRAIT_NUM || {});
-      if (incoming > 0 && bossHasTrait(state, 'siege') && (state.lastEmptySlots || 0) > 0) incoming = Math.round(incoming * (1 + (TNx.siegePct || 0.25) * state.lastEmptySlots)); // 围攻
-      if (incoming > 0 && bossHasTrait(state, 'execute') && (state.squadHp || 0) <= (state.squadMaxHp || 1) * (TNx.executeBelow || 0.3)) { // 处决
-        const before = incoming;
-        incoming = Math.round(incoming * (TNx.executeMult || 2));
-        events.push({ type: 'toast', text: `☠ 处决：小队残血，Boss 伤害 ${before} → ${incoming}` });
-      }
-      if (incoming > 0 && bossHasTrait(state, 'timid')) { // 畏战：单数回合不出手，双数回合 ×1.8
-        if ((state.round || 1) % 2 === 1) { incoming = 0; events.push({ type: 'toast', text: '🛡 畏战：Boss 这一回合按兵不动' }); }
-        else incoming = Math.round(incoming * (TNx.timidMult || 1.8));
-      }
-      if (intent.kind === 'shield' && intent.shieldGain) {
+      // —— 出题 / 自身动作：回合末效果（docs/设计-核心循环v2.md 3.3–3.5 节）——
+      if (ik === 'shield' && intent.shieldGain) {
         state.bossShield += intent.shieldGain;
+        state.bossShieldGained = (state.bossShieldGained || 0) + intent.shieldGain;
         events.push({ type: 'boss_shield', amount: intent.shieldGain });
       }
-      const D = window.MT.V14_DATA;
-      const IN = D.INTENT_NUM || {};
-      if (intent.kind === 'cleanse' && ((state.bossPoison || 0) > 0 || (state.bossFrost || 0) > 0)) {
-        // 净化：毒和冰各清一半（轻度克制）
-        const p0 = state.bossPoison || 0, f0 = state.bossFrost || 0;
-        state.bossPoison = Math.floor(p0 / 2);
-        state.bossFrost = Math.floor(f0 / 2);
-        events.push({ type: 'toast', text: `✨ 净化：清除了 ${p0 - state.bossPoison} 层毒、${f0 - state.bossFrost} 层冰` });
-      }
-      if (intent.kind === 'curse' && Array.isArray(state.drawPile) && D.CURSE_TPL) {
+      if (ik === 'curse' && Array.isArray(state.drawPile) && D.CURSE_TPL) {
         const n = IN.curseCards || 2;
         for (let i = 0; i < n; i++) {
           const c = D.makeHeroInstance(D.CURSE_TPL);
@@ -1561,48 +1667,55 @@
         }
         events.push({ type: 'toast', text: `☠ 诅咒：${n} 张诅咒牌混进了抽牌堆` });
       }
-      if (incoming > 0) {
-        const rawIncoming = incoming;
-        let blocked = 0;
-        if (state.squadShield > 0 && !intent.pierce) {
-          // 残血破绽：小队血量 ≤25% 时，护盾只能挡下一半伤害
-          const breach = state.squadHp <= (state.squadMaxHp || 100) * (((D.TRAIT_NUM || {}).breachHpPct) || 0.25);
-          const blockable = breach ? Math.ceil(incoming / 2) : incoming;
-          blocked = Math.min(state.squadShield, blockable);
-          state.squadShield -= blocked;
-          incoming -= blocked;
-          if (breach && blocked > 0) {
-            events.push({ type: 'breach', blocked });
-            if (incoming > 0) events.push({ type: 'toast', text: `💔 残血破绽：护盾只能挡一半，挡下 ${blocked}，仍受 ${incoming}` });
-          }
+      if (ik === 'oppress') {
+        const pen = (D.TRAIT_NUM || {}).oppressAtk || 8;
+        let n = 0;
+        for (const h of remainingHand || []) if (h && !h.isCurse) { h.fightAtkPenalty = (h.fightAtkPenalty || 0) + pen; n++; }
+        if (n > 0) events.push({ type: 'toast', text: `👁 威压：手里的 ${n} 张牌本场攻击 −${pen}` });
+      }
+      if (ik === 'siege') {
+        const e = state.lastEmptySlots || 0;
+        if (e > 0) {
+          state.nextHitBonusPct = (state.nextHitBonusPct || 0) + (R.siegePct || 0.25) * e;
+          events.push({ type: 'toast', text: `🧱 围堵：空了 ${e} 个位置，下次出伤 +${Math.round((R.siegePct || 0.25) * e * 100)}%` });
         }
-        let higanLocked = false;
-        if (incoming > 0) {
-          state.squadHp = Math.max(0, state.squadHp - incoming);
-          bv.api.hpLoss(incoming);
-          if (state.squadHp <= 0) {
-            bv.lethal = { saved: false };
-            FX().fire(bv, '致命', {});
-            const lfx = state.heroPassive && state.heroPassive.evoFx;
-            if (state.squadHp <= 0 && lfx && lfx.bloodLock && !state.fightBloodLockUsed) {
-              state.fightBloodLockUsed = true; state.squadHp = 1; bv.lethal.saved = true; higanLocked = true;
-            }
-          }
-        }
-        events.push({ type: 'boss_attack', rawDmg: rawIncoming, blocked, hpLost: incoming, pierce: Boolean(intent.pierce), higanLock: higanLocked });
-        if (higanLocked) events.push({ type: 'toast', text: '☂ 红叶：锁住最后 1 血！' });
-        FX().fire(bv, '受击', { dmg: rawIncoming, blocked, lost: incoming });
-        if (blocked > 0 && FX().queryMod(bv, '挡伤算掉血') > 0) FX().fire(bv, '掉血', { lost: blocked, virtual: 1 }); // 痛盾：挡下的也算掉血
-        // 吸血：按未被护盾挡住的比例回血
-        if (intent.kind === 'drain' && incoming > 0) {
-          healBoss(state, state.bossMaxHp * (IN.drainHealPct || 0.1) * (incoming / rawIncoming), '吸血', events, false);
-        }
-        // 偷金
-        if (bossHasTrait(state, 'thief') && (state.gold || 0) > 0) {
-          const steal = Math.min(state.gold, Math.max(1, Math.floor(state.gold * (((D.TRAIT_NUM || {}).thiefPct) || 0.1))));
-          state.gold -= steal;
-          events.push({ type: 'toast', text: `💰 偷金：被偷走 ${steal}G` });
-        }
+      }
+      if (ik === 'rage') {
+        const before = state.bossRagePct || 0;
+        const keep = Math.max(0, 1 - (state.roundDealt || 0) / thr);
+        state.bossRagePct = Math.round((before + (R.rageStep || 0.2)) * keep * 100) / 100;
+        events.push({ type: 'toast', text: `😡 蓄怒：之后的出伤 +${Math.round(state.bossRagePct * 100)}%${keep < 1 ? `（本回合伤害消掉了 ${Math.round((1 - keep) * 100)}%）` : ''}` });
+      }
+      if (ik === 'channel' && intent.channelEnd) {
+        const keep = Math.max(0, 1 - (state.channelDealt || 0) / thr);
+        const healed = healBoss(state, state.bossMaxHp * (R.channelHealPct || 0.2) * keep, '读条回复', events, false);
+        events.push({ type: 'toast', text: `✚ 读条回复：回复 ${healed}${keep < 1 ? `（被打断 ${Math.round((1 - keep) * 100)}%）` : ''}` });
+        state.channelDealt = 0;
+      }
+      // —— 出伤 ——
+      if (isHit) {
+        const handCount = (remainingHand || []).filter((h) => h && !h.isCurse).length;
+        const markOccupied = intent.kind === 'mark' && intent.markIdx >= 0 && Boolean((slots || [])[intent.markIdx]);
+        const plan = bossHitPlan(state, bv, intent, { handCount, markOccupied, emptySlots: state.lastEmptySlots || 0, squadHp: state.squadHp });
+        if (plan) resolveSquadHit(state, bv, plan, intent, events);
+        state.hitsLanded = (state.hitsLanded || 0) + 1;
+      }
+      // 破绽：回合末反击，随本回合伤害增长（可被护盾挡）
+      if (ik === 'weak' && state.bossHp > 0) {
+        const frac = Math.min(1, (state.roundDealt || 0) / thr);
+        const cd = Math.round((intent.counterBase || 0) * (R.weakCounterPct || 0.6) * frac);
+        if (cd > 0) resolveSquadHit(state, bv, { total: cd, segs: [cd], share: 1, label: '破绽反击' }, intent, events);
+      }
+    }
+    // 出伤回合结束（无论这次出伤是否落空）：清掉一次性加成，归还被抢的牌
+    if (isHit) {
+      state.nextHitBonusPct = 0;
+      state.bossShieldGained = 0;
+      if (state.robbedCard) {
+        const c = state.robbedCard;
+        state.robbedCard = null;
+        if (Array.isArray(state.hand)) state.hand.push(c);
+        events.push({ type: 'toast', text: `🖐 【${c.shortName || c.name}】回到了手里` });
       }
     }
 
