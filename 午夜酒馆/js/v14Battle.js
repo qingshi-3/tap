@@ -791,13 +791,17 @@
   let prevBattleWeatherIdx = -1;
 
   class V14BattleStage {
-    constructor(canvas) {
+    // opts.hudRoot：预览工坊等离屏复用时，HUD（主将头像、剑势槽…）在这个根节点内查找；
+    // opts.overlayCanvas：独立的计分覆盖层；opts.preview：不接管全局战斗环境音
+    constructor(canvas, opts = {}) {
       this.canvas = canvas;
+      this.hudRoot = opts.hudRoot || null;
+      this.isPreview = Boolean(opts.preview);
       this.ctx = canvas.getContext('2d');
       this.renderScale = (window.MT.perf && window.MT.perf.low) ? 0.75 : 1;
       this.canvas.width = Math.round(BW * this.renderScale);
       this.canvas.height = Math.round(BH * this.renderScale);
-      this.overlayCanvas = document.getElementById('battle-overlay-canvas');
+      this.overlayCanvas = opts.overlayCanvas || (this.hudRoot ? null : document.getElementById('battle-overlay-canvas'));
       this.overlayCtx = this.overlayCanvas ? this.overlayCanvas.getContext('2d') : null;
       if (this.overlayCanvas) {
         this.overlayCanvas.width = Math.round(BW * this.renderScale);
@@ -877,6 +881,10 @@
         useAcc2: i % 3 === 1
       }));
       this._bindCanvasClick();
+    }
+
+    _hud(id) {
+      return this.hudRoot ? this.hudRoot.querySelector(`#${id}`) : document.getElementById(id);
     }
 
     _bindCanvasClick() {
@@ -989,7 +997,7 @@
         prevBattleWeatherIdx = (prevBattleWeatherIdx >= 0 && roll >= prevBattleWeatherIdx) ? roll + 1 : roll;
         this.weather = WEATHER_MODES[prevBattleWeatherIdx];
       }
-      if (window.MT.audio && window.MT.audio.setAmbience) {
+      if (!this.isPreview && window.MT.audio && window.MT.audio.setAmbience) {
         const ambMap = {
           drizzle: 'drizzle', arcane_storm: 'drizzle',
           mist: 'mist', blood_embers: 'mist', void_rift: 'mist',
@@ -1276,7 +1284,8 @@
 
     // 获取露西娅太刀剑势槽在 1280x720 舞台坐标系中的中心点
     _getBladeGaugeStagePos() {
-      const gaugeEl = document.querySelector('#bt-blade-gauge .bbg-canvas') || document.getElementById('bt-blade-gauge');
+      const gaugeBox = this._hud('bt-blade-gauge');
+      const gaugeEl = (gaugeBox && gaugeBox.querySelector('.bbg-canvas')) || gaugeBox;
       if (gaugeEl && this.canvas) {
         const gRect = gaugeEl.getBoundingClientRect();
         const cRect = this.canvas.getBoundingClientRect();
@@ -1309,7 +1318,7 @@
         lv
       };
       this.spawnShockwave(heroX + 12, heroY - 56, '#ff4d6a', 96 + lv * 18, 0.24, 5);
-      const med = document.getElementById('bt-hero-medallion');
+      const med = this._hud('bt-hero-medallion');
       if (med) {
         med.classList.remove('hero-skill-pulse');
         requestAnimationFrame(() => { if (med.isConnected) med.classList.add('hero-skill-pulse'); });
@@ -2653,7 +2662,7 @@
                 auraMid: 'rgba(255, 208, 120, 0.56)',
                 outline: '#ffd078'
               };
-              const med = document.getElementById('bt-hero-medallion');
+              const med = this._hud('bt-hero-medallion');
               if (med) { med.classList.remove('is-triggered'); void med.offsetWidth; med.classList.add('is-triggered'); }
               if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
               this.triggerCutIn('☂ 彼岸红伞 ☂', '绝境庇护 · 锁住最后 1 血！', '#ff5268');
@@ -2892,7 +2901,7 @@
           await this.waitSec(0.28);
         } else if (ev.type === 'hero_fx') {
           const slotX = SLOT_X[Math.max(0, Math.min(2, ev.slotIdx == null ? 1 : ev.slotIdx))];
-          const med = document.getElementById('bt-hero-medallion');
+          const med = this._hud('bt-hero-medallion');
           if (med) { med.classList.remove('is-triggered'); void med.offsetWidth; med.classList.add('is-triggered'); }
           if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
           if (ev.kind === 'aegis_ward') {
@@ -2964,7 +2973,7 @@
           const sx = u ? u.x : SLOT_X[Math.max(0, Math.min(2, ev.slotIdx >= 0 ? ev.slotIdx : 1))];
           this.spawnVfx('pfx_ace_higan_pact', sx, BRIDGE_Y, ev.shield ? 1.82 : 1.72, { fx: { shield: ev.shield ? 1 : 0 } });
           this.spawnPopup(sx, BRIDGE_Y - 148, ev.shield ? `☂ 血盾 +${ev.cost}` : '✦ 燃血凝刃 ×1.5', ev.shield ? '#ffd078' : '#ff5c72', 22, { stroke: '#3d0810' });
-          const med = document.getElementById('bt-hero-medallion');
+          const med = this._hud('bt-hero-medallion');
           if (med) { med.classList.remove('is-triggered'); void med.offsetWidth; med.classList.add('is-triggered'); }
           if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
           if (audio) audio.tone(ev.shield ? 520 : 392, 0.10, 'triangle', 0.07, 0, ev.shield ? 780 : 587);
@@ -2975,7 +2984,7 @@
           const sx = u ? u.x : SLOT_X[Math.max(0, Math.min(2, ev.slotIdx >= 0 ? ev.slotIdx : 0))];
           this.spawnVfx('pfx_ace_higan_retrigger', sx, BRIDGE_Y, 1.78);
           this.spawnPopup(sx, BRIDGE_Y - 154, '残血再动 +1动', '#ffd078', 22, { stroke: '#3d0810' });
-          const med = document.getElementById('bt-hero-medallion');
+          const med = this._hud('bt-hero-medallion');
           if (med) { med.classList.remove('is-triggered'); void med.offsetWidth; med.classList.add('is-triggered'); }
           if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
           if (audio) audio.tone(466, 0.09, 'triangle', 0.07, 0, 698);

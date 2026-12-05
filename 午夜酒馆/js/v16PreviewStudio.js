@@ -41,19 +41,16 @@
   const HERO_SKILL_FX = {
     hero_01: {
       unitId: 'f1_spellbladeadept',
-      gauge: true,
-      gaugeId: 'ace/sakura-gauge',
-      gaugeLabel: '绯樱剑势槽（战斗左上角同款）',
+      live: true, // 直接跑局内 V14BattleStage + 局内同款 HUD，演出代码与战斗完全同一套
       items: [
-        { kind: 'combo',  label: '完整连段分解', sub: '出手 ×3 → 追斩，连做三轮：一斩 / 二斩 / 三斩', wide: true, primary: true },
-        { kind: 'slash',  arg: 1, label: '一斩',       sub: '樱花风冲刺 + 单刀绽樱' },
-        { kind: 'slash',  arg: 2, label: '二斩 (×1.5)', sub: '冲刺 + 绯红十字双闪' },
-        { kind: 'slash',  arg: 3, label: '三斩 (×2.0)', sub: '十字双闪 + 横贯居合满月' },
-        { kind: 'dash',   label: '樱花风冲刺', sub: '三段绯影疾行与散落花瓣' },
-        { kind: 'charge', arg: 0, label: '剑势充能',   sub: '每段出手飞樱存势' },
-        { kind: 'charge', arg: 1, label: '充能 · 就绪', sub: '满层金樱闪耀待发' },
-        { kind: 'step',   label: '+1 段出手',  sub: '手动推进剑势槽' },
-        { kind: 'reset',  label: '重置状态',   sub: '清空计数' }
+        { kind: 'live_combo',  label: '完整连段（一手 9 段出手）', sub: '1/2/3 号位轮流出手 ×3 轮 → 每满 3 段依次触发 一斩 / 二斩 / 三斩', wide: true, primary: true },
+        { kind: 'live_slash',  arg: 1, label: '一斩',       sub: '主将位显形拔刀 + 单道樱花剑气波' },
+        { kind: 'live_slash',  arg: 2, label: '二斩 (×1.5)', sub: '双道交错剑气波 + 绯红闪屏' },
+        { kind: 'live_slash',  arg: 3, label: '三斩 (×2.0)', sub: '三道剑气波 + 金樱满屏闪光' },
+        { kind: 'live_step',   label: '+1 段出手',  sub: '下一位队员出手，飞樱充能剑势槽（满 3 段自动追斩）' },
+        { kind: 'live_charge', arg: 0, label: '剑势充能',   sub: '受击处飞樱灌入左上角剑势槽' },
+        { kind: 'live_charge', arg: 1, label: '充能 · 就绪', sub: '第 2 段后金樱就绪待发' },
+        { kind: 'live_reset',  label: '重置状态',   sub: '清空剑势与追斩计数' }
       ]
     },
     hero_02: {
@@ -250,13 +247,11 @@
       if (!this.modal) return;
       const closeBtn = document.getElementById('ps-close-btn');
       if (closeBtn) closeBtn.onclick = () => this.close();
-      const tabSandbox = document.getElementById('ps-tab-sandbox');
       const tabScene = document.getElementById('ps-tab-scene');
       const tabCards = document.getElementById('ps-tab-cards');
       const tabHero = document.getElementById('ps-tab-hero');
       const tabSkill = document.getElementById('ps-tab-skill');
       const tabCardBack = document.getElementById('ps-tab-cardback');
-      if (tabSandbox) tabSandbox.onclick = () => this.switchTab('sandbox');
       if (tabSkill) tabSkill.onclick = () => this.switchTab('skill');
       if (tabScene) tabScene.onclick = () => this.switchTab('scene');
       if (tabCards) tabCards.onclick = () => this.switchTab('cards');
@@ -267,7 +262,7 @@
       });
     }
 
-    open(initialTab = 'sandbox') {
+    open(initialTab = 'skill') {
       if (!this.modal) return;
       const cur = this.app && this.app.run && this.app.run.waveScene;
       if (cur && cur.mapId) this.mapId = cur.mapId;
@@ -286,12 +281,12 @@
       this._stopLoop();
       this.activeVfx = [];
       if (this._gaugeUi) this._gaugeUi.stop();
-      if (this._sbGaugeUi) this._sbGaugeUi.stop();
+      this._liveStop();
     }
 
     switchTab(tab) {
-      const valid = ['sandbox', 'scene', 'cards', 'hero', 'skill', 'cardback'];
-      this.tab = valid.includes(tab) ? tab : 'sandbox';
+      const valid = ['skill', 'scene', 'cards', 'hero', 'cardback'];
+      this.tab = valid.includes(tab) ? tab : 'skill';
       for (const k of valid) {
         const tEl = document.getElementById(`ps-tab-${k}`);
         const pEl = document.getElementById(`ps-pane-${k}`);
@@ -299,12 +294,10 @@
         if (pEl) pEl.classList.toggle('hidden', this.tab !== k);
       }
       if (this.tab !== 'skill' && this._gaugeUi) this._gaugeUi.stop();
-      if (this.tab !== 'sandbox' && this._sbGaugeUi) this._sbGaugeUi.stop();
+      if (this.tab !== 'skill') this._liveStop();
 
       this.activeVfx = [];
-      if (this.tab === 'sandbox') {
-        this._renderSandboxPane();
-      } else if (this.tab === 'scene') {
+      if (this.tab === 'scene') {
         this._renderSceneControls();
       } else if (this.tab === 'cards') {
         this._renderCardsPane();
@@ -782,18 +775,17 @@
       this.lastTs = performance.now();
       const tick = (now) => {
         if (!this.isOpen) { this.rafId = 0; return; }
+        // 被 perf 限帧跳过的帧不能动 lastTs，否则跳过的时间整段丢失 → 24fps 限帧下 1× 实际只有约 0.4× 速
         if (window.MT.perf && !window.MT.perf.gate(this, 'bg')) {
-          this.lastTs = now;
           this.rafId = requestAnimationFrame(tick);
           return;
         }
-        const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTs) / 1000));
+        const dt = Math.min(0.1, Math.max(0.001, (now - this.lastTs) / 1000));
         this.lastTs = now;
         this.time += dt;
         this._update(dt);
-        if (this.tab === 'sandbox') { this._updateSandbox(dt); this._renderSandboxCanvas(); }
-        else if (this.tab === 'scene') this._renderSceneCanvas();
-        else if (this.tab === 'skill') { this._updateSkill(dt); this._renderSkillCanvas(); }
+        if (this.tab === 'scene') this._renderSceneCanvas();
+        else if (this.tab === 'skill' && !this._live) { this._updateSkill(dt); this._renderSkillCanvas(); }
         else if (this.tab === 'cards') this._renderVfxCanvas();
         this.rafId = requestAnimationFrame(tick);
       };
@@ -985,11 +977,30 @@
       if (speedWrap) {
         speedWrap.innerHTML = [0.25, 0.5, 1].map((v) => `<button type="button" class="ps-chip ${sk.speed === v ? 'active' : ''}" data-ps-skill-speed="${v}"><span class="ps-chip-name">${v}×</span></button>`).join('');
         speedWrap.querySelectorAll('[data-ps-skill-speed]').forEach((b) => {
-          b.onclick = () => { sk.speed = Number(b.dataset.psSkillSpeed); this._renderSkillPane(); };
+          b.onclick = () => {
+            sk.speed = Number(b.dataset.psSkillSpeed);
+            if (this._live) this._live.stage.setSpeed(sk.speed);
+            this._renderSkillPane();
+          };
         });
       }
+      const isLive = Boolean(cfg && cfg.live);
+      const liveWrap = document.getElementById('ps-live-wrap');
+      const oldCanvas = document.getElementById('ps-skill-canvas');
+      if (liveWrap) liveWrap.classList.toggle('hidden', !isLive);
+      if (oldCanvas) oldCanvas.classList.toggle('hidden', isLive);
+      if (isLive) {
+        if (this._gaugeUi) { this._gaugeUi.stop(); this._gaugeUi = null; }
+        const gr = document.querySelector('#ps-pane-skill .ps-skill-gauge-row');
+        if (gr) gr.style.display = 'none';
+        if (this.isOpen && this.tab === 'skill') this._liveEnsure();
+        if (!sk.statusSet) this._skillStatus('局内实景：直接运行战斗舞台与左上角同款 HUD，点右侧按钮播放。');
+        return;
+      }
+      this._liveStop();
       const gaugeRow = document.querySelector('#ps-pane-skill .ps-skill-gauge-row');
       if (gaugeRow) {
+        gaugeRow.style.display = '';
         gaugeRow.style.visibility = cfg && cfg.gauge ? 'visible' : 'hidden';
         const lbl = gaugeRow.querySelector('.ps-sec-label');
         if (lbl && cfg && cfg.gaugeLabel) lbl.textContent = cfg.gaugeLabel;
@@ -1005,7 +1016,7 @@
       }
       this._skillSyncGauge();
       if (this._gaugeUi) this._gaugeUi.start();
-      if (!sk.statusSet) this._skillStatus('点右侧按钮单测拆解特效；想在完整「3友军 + 1首领」模拟战场上看全部 12 位主将交互，请点左上【⚔ 主将实战沙盒】');
+      if (!sk.statusSet) this._skillStatus('点右侧按钮单测拆解特效。');
     }
 
     _skillStatus(text) {
@@ -1081,89 +1092,243 @@
       if (g) g.classList.toggle('ready', Boolean(merged.ready || merged.armed || merged.climax || merged.dance1Hp));
     }
 
-    // ─── 1. 露西娅 (hero_01) ───
-    _skillStrike() {
-      const sk = this._skillState(), G = this._skillGeo();
-      sk.heroAnim = 0.48;
-      this._skillAt(0.16, () => {
-        this._skillSpawn('pfx_sword_slash', G.hitX, G.hitY + 30 * G.R, G.fxScale, { palette: ['#3a0a18', '#7a1630', '#c8243f', '#ff6a86', '#ffc0cf', '#fff0f4', '#ffffff'] });
-        sk.bossFlash = 0.12; sk.bossKnock = Math.max(sk.bossKnock, 8);
-        const dmg = 120 + Math.round(Math.random() * 60);
-        sk.power += Math.round(dmg * 0.3);
-        this._skillText(G.hitX + 10, G.hitY - 40, `-${dmg}`, '#ffffff', 18);
-      });
+    // ═══ 局内真实战斗舞台复用（live）：V14BattleStage + 局内 HUD 克隆，演出与战斗同一套代码 ═══
+    _liveActive() {
+      const cfg = HERO_SKILL_FX[this.skillHeroId];
+      return Boolean(cfg && cfg.live && this.tab === 'skill' && this.isOpen);
     }
-    _skillPlay_charge(ready) {
-      const G = this._skillGeo();
-      this._skillSpawn('pfx_ace_sakura_charge', G.hitX, G.hitY, G.fxScale, { fx: { ready: ready ? 1 : 0 } });
+
+    _liveEnsure() {
+      const M = window.MT.V14_META || {};
+      if (this._live && this._live.heroId === this.skillHeroId) return this._live;
+      this._liveStop();
+      const wrap = document.getElementById('ps-live-wrap');
+      const scaler = wrap && wrap.querySelector('.ps-live-scaler');
+      if (!scaler || !window.MT.V14BattleStage) return null;
+      const hero = (M.HEROES_META || []).find((h) => h.id === this.skillHeroId) || {};
+
+      // 1) 1280×720 局内战斗视图：画布 + 局内顶栏 HUD 克隆（同 id 同 class，局内样式原样生效）+ 计分覆盖层
+      const bv = document.createElement('div');
+      bv.id = 'battle-view';
+      bv.className = 'ps-live-bv';
+      const cv = document.createElement('canvas');
+      cv.className = 'ps-live-canvas'; cv.width = 1280; cv.height = 720;
+      bv.appendChild(cv);
+      for (const id of ['battle-top-bar', 'bt-boss-box']) {
+        const src = document.getElementById(id);
+        if (src) bv.appendChild(src.cloneNode(true));
+      }
+      const ov = document.createElement('canvas');
+      ov.className = 'ps-live-overlay'; ov.width = 1280; ov.height = 720;
+      bv.appendChild(ov);
+      scaler.innerHTML = '';
+      scaler.appendChild(bv);
+      this._liveFillHud(bv, hero);
+
+      // 2) 局内同一个战斗舞台类：1~3 号位队员 + 首领 + 当前地图天气
+      const stage = new window.MT.V14BattleStage(cv, { hudRoot: bv, overlayCanvas: ov, preview: true });
+      const { heroes, boss } = this._getSampleSquad();
+      stage.start({ unitId: boss.unitId, name: boss.name }, 'default', hero, { mapId: this.mapId, weather: this.weather });
+      stage.syncSlots(heroes.map((h, i) => ({ ...h, uid: `ps_live_${i}`, atk: h.atk || 30 })), { slot3Locked: false });
+      const live = {
+        heroId: this.skillHeroId, hero, stage, bv,
+        gauge: { el: bv.querySelector('#bt-blade-gauge') },
+        st: { heroPassive: { id: hero.id, evoFx: { ...(hero.baseFx || {}) } }, bladePower: 0, bladeCount: 0 },
+        sim: { power: 0, count: 0, slashIndex: 0, turn: 0 },
+        bossMaxHp: 9999, bossHp: 9999,
+        chain: Promise.resolve()
+      };
+      this._live = live;
+      stage.syncBossState({ bossHp: live.bossHp }, null);
+      stage.setSpeed(this._skillState().speed);
+      this._liveSetGauge(0, 0, false);
+      this._liveLayout();
+      if (!this._liveRO && window.ResizeObserver) {
+        this._liveRO = new ResizeObserver(() => this._liveLayout());
+        this._liveRO.observe(wrap);
+      }
+      return live;
     }
-    _skillPlay_dash() {
-      const sk = this._skillState(), G = this._skillGeo();
-      const dist = G.toX - G.heroHome;
-      const pxScale = Math.max(1.6, Math.min(2.76, dist / 220)) * G.R;
-      this._skillSpawn('pfx_ace_sakura_dash', G.heroHome, G.floorY, pxScale / 2.0 * 1.65, { fx: { len: dist / pxScale } });
-      for (let k = 1; k <= 3; k++) sk.ghosts.push({ x: G.heroHome + dist * (k / 3), t: 0, life: 0.18, el: 0.08 * k, tint: k === 3 ? '#ffd0dc' : '#ff4d6a', a: 0.32 + k * 0.12 });
-      sk.heroAt = G.toX; sk.heroAtT = 0.75; sk.heroAnim = 0.6;
+
+    _liveLayout() {
+      const wrap = document.getElementById('ps-live-wrap');
+      const scaler = wrap && wrap.querySelector('.ps-live-scaler');
+      if (!scaler || !wrap.clientWidth) return;
+      scaler.style.transform = `scale(${wrap.clientWidth / 1280})`;
     }
-    _skillPlay_slash(lv = 1) {
-      const sk = this._skillState(), G = this._skillGeo();
-      lv = Math.max(1, Math.min(3, lv || 1));
-      this._skillPlay_dash();
-      this._skillAt(0.12, () => {
-        this._skillSpawn('pfx_ace_sakura_slash', G.hitX, G.hitY, G.fxScale, { fx: { level: lv } });
-        this._skillSyncGauge(true);
-      });
-      [0.08, 0.19, 0.30].slice(0, lv).forEach((ht, h) => {
-        this._skillAt(0.12 + ht, () => {
-          const last = h === lv - 1;
-          sk.bossFlash = 0.16; sk.bossKnock = Math.max(sk.bossKnock, ((last ? 16 : 8) + lv * 4) * G.R);
-          sk.shake = Math.max(sk.shake, last ? 0.14 : 0.08); sk.shakeAmp = (last ? 4.5 + 1.8 * lv : 3) * G.R;
-          sk.hitstop = last ? 0.05 + 0.025 * lv : 0.03;
-          if (this.app && this.app.audio && this.app.audio.tone) this.app.audio.tone(196 + lv * 20 + h * 30, 0.12, 'sawtooth', 0.05, 0, 98);
-          if (last) {
-            const nums = ['一', '二', '三'];
-            this._skillText(G.hitX - 14, G.hitY - 100 * G.R, `${nums[lv - 1]}斩`, '#ffd966', 26 + lv * 5);
-            if (lv >= 3) sk.screenFlash = 0.14;
+
+    _liveFillHud(bv, hero) {
+      const q = (id) => bv.querySelector(`#${id}`);
+      const acc = hero.accent || '#ffd966', acc2 = hero.accent2 || '#ff6e96';
+      bv.style.setProperty('--bt-acc', acc);
+      bv.style.setProperty('--bt-acc2', acc2);
+      const avatar = q('bt-hero-avatar');
+      if (avatar) { avatar.src = hero.portraitChar || hero.portrait || ''; avatar.style.objectPosition = hero.avatarPos || '50% 22%'; }
+      const badge = q('bt-hero-tier-badge');
+      if (badge) { badge.textContent = 'Ⅰ'; badge.classList.remove('is-evolved', 'is-max'); }
+      const title = q('bt-title');
+      if (title) title.innerHTML = `<span class="v15-hud-tag squad-hero-lbl">${hero.name || ''}</span>`;
+      const sq = q('bt-squad-hp-text'); if (sq) sq.textContent = '100/100';
+      ['bt-squad-hp-fill', 'bt-squad-hp-lag'].forEach((id) => { const e = q(id); if (e) e.style.width = '100%'; });
+      const sh = q('bt-squad-shield-fill'); if (sh) sh.style.width = '0%';
+      const wave = q('bt-wave-text'); if (wave) wave.textContent = '技能预览 · 局内实景';
+      const round = q('bt-round-text'); if (round) round.textContent = hero.skillName || '';
+      const pips = q('bt-wave-pips'); if (pips) pips.innerHTML = '';
+      ['bt-hero-proc-toast', 'bt-hero-tip'].forEach((id) => { const e = q(id); if (e) e.classList.add('hidden'); });
+      const { boss } = this._getSampleSquad();
+      const bn = q('bt-boss-name'); if (bn) bn.textContent = boss.name || '';
+      this._liveBossHud(bv, 1, 9999, 9999);
+    }
+
+    _liveBossHud(bv, pct, hp, max) {
+      const txt = bv.querySelector('#bt-boss-hp-text');
+      if (txt) txt.textContent = `${hp} / ${max}`;
+      const bar = bv.querySelector('#bt-boss-hp-bar');
+      if (!bar) return;
+      const w = `${Math.max(0, Math.min(100, pct * 100))}%`;
+      bar.innerHTML = `<div class="boss-hp-track"><div class="boss-hp-lag" style="width:${w}"></div><div class="boss-hp-fill" style="width:${w}"></div></div>`;
+    }
+
+    _liveStop() {
+      const live = this._live;
+      if (!live) return;
+      this._live = null;
+      live.stage.stop();
+      if (live.gauge._bladeGaugeUi) live.gauge._bladeGaugeUi.stop();
+      const scaler = document.querySelector('#ps-live-wrap .ps-live-scaler');
+      if (scaler) scaler.innerHTML = '';
+    }
+
+    // 剑势槽刷新：直接调用局内 _syncHeroGauge（同一套槽位逻辑，只是目标换成预览里的 HUD 克隆）
+    _liveSetGauge(power, count, slashed) {
+      const live = this._live;
+      if (!live || !this.app || !this.app._syncHeroGauge) return;
+      live.st.bladePower = power;
+      live.st.bladeCount = count;
+      this.app._syncHeroGauge(live.st, slashed, live.gauge);
+    }
+
+    _liveEvery() {
+      const live = this._live;
+      return (live && live.st.heroPassive.evoFx.bladeEvery) || 3;
+    }
+
+    // 与局内 makePlayEventHooks 对应的钩子：剑势充能 / 追斩清槽走局内同一段代码
+    _liveHooks() {
+      const live = this._live;
+      return {
+        onBeforeBossDamage: async (ev) => {
+          if (ev && ev.type === 'strike' && ev.bladeAfter !== undefined) {
+            this.app.playBladeChargeForStrike(ev, live.stage, this._liveEvery(), (p, c, sl) => this._liveSetGauge(p, c, sl));
           }
-        });
+        },
+        onBossDamage: (dmg) => {
+          live.bossHp -= Math.max(0, Number(dmg) || 0);
+          if (live.bossHp <= live.bossMaxHp * 0.08) live.bossHp = live.bossMaxHp; // 预览首领不死，见底回满
+          this._liveBossHud(live.bv, live.bossHp / live.bossMaxHp, live.bossHp, live.bossMaxHp);
+        },
+        onHeroSlash: async (ev) => { this._liveSetGauge(0, ev.bladeCountAfter || 0, true); },
+        onHeroGaugeFlash: () => { if (this.app._syncHeroGauge) this.app._syncHeroGauge(live.st, true, live.gauge); },
+        onSyncHud: () => {}
+      };
+    }
+
+    // 按引擎同样的规则生成一段出手（v14Engine：每段把实际伤害的 bladePct 存进剑势，满 bladeEvery 段追斩，同一手第 n 刀 ×(1+n·step)）
+    _liveStrikeEvents(slotIdx) {
+      const live = this._live, sim = live.sim;
+      const fx = live.st.heroPassive.evoFx;
+      const u = live.stage.slotUnits[slotIdx];
+      const dmg = 120 + Math.round(Math.random() * 90);
+      sim.power += Math.round(dmg * (fx.bladePct || 0.3));
+      sim.count += 1;
+      const evs = [{ type: 'strike', slotIdx, dmg, baseAtk: dmg, baseMult: 1, heroName: u ? u.name : '', bladeAfter: sim.power, bladeCountAfter: sim.count }];
+      if (sim.count >= this._liveEvery()) {
+        sim.count = 0;
+        evs.push(this._liveSlashEvent(slotIdx));
+      }
+      return evs;
+    }
+
+    _liveSlashEvent(slotIdx = 1) {
+      const sim = this._live.sim;
+      const fx = this._live.st.heroPassive.evoFx;
+      if (sim.slashIndex >= 3) sim.slashIndex = 0; // 预览里一手最多演到三斩，之后从一斩重来
+      const n = sim.slashIndex;
+      const dmg = Math.max(1, Math.round(sim.power * (1 + n * (fx.bladeEscStep || 0.5))));
+      sim.power = 0;
+      sim.slashIndex = n + 1;
+      return { type: 'hero_slash', idx: n + 1, dmg, slotIdx, bladeAfter: 0, bladeCountAfter: 0 };
+    }
+
+    // 串行排队播放（与局内一样一手一手地播）；tally=true 时套上局内的计分火焰
+    _livePlay(buildEvents, tally = false) {
+      const live = this._live;
+      if (!live) return;
+      live.chain = live.chain.then(async () => {
+        if (this._live !== live) return;
+        const evs = buildEvents();
+        const hooks = this._liveHooks();
+        if (tally) live.stage.beginScoringTally(live.bossHp, hooks);
+        try { await live.stage.playEvents(evs, hooks); } catch (_) {}
+        if (tally && this._live === live) live.stage.endScoringTally();
       });
     }
-    _skillPlay_step() {
-      const sk = this._skillState();
-      if (sk.busy) return;
-      this._skillStrike();
-      this._skillAt(0.2, () => {
-        sk.count += 1;
-        if (sk.count >= 3) {
-          sk.count = 0;
-          sk.handSlash = Math.min(3, sk.handSlash + 1);
-          const lv = sk.handSlash;
-          sk.busy = true;
-          this._skillAt(0.35, () => { this._skillPlay_slash(lv); sk.power = 0; this._skillSyncGauge(); });
-          this._skillAt(1.3, () => { sk.busy = false; });
-        } else {
-          this._skillPlay_charge(sk.count === 2);
-        }
-        this._skillSyncGauge();
+
+    _skillPlay_live_step() {
+      if (!this._liveEnsure()) return;
+      this._livePlay(() => {
+        const sim = this._live.sim;
+        const slot = sim.turn % 3;
+        sim.turn += 1;
+        return this._liveStrikeEvents(slot);
       });
     }
+
+    _skillPlay_live_combo() {
+      this._skillPlay_live_reset();
+      if (!this._live) return;
+      this._livePlay(() => {
+        const evs = [];
+        for (let k = 0; k < 9; k++) evs.push(...this._liveStrikeEvents(k % 3));
+        return evs;
+      }, true);
+    }
+
+    _skillPlay_live_slash(lv = 1) {
+      if (!this._liveEnsure()) return;
+      this._livePlay(() => {
+        const sim = this._live.sim;
+        sim.slashIndex = Math.max(0, Math.min(2, (lv || 1) - 1));
+        sim.power = 160 + Math.round(Math.random() * 60);
+        this._liveSetGauge(sim.power, this._liveEvery(), false);
+        return [this._liveSlashEvent(1)];
+      });
+    }
+
+    _skillPlay_live_charge(ready = 0) {
+      const live = this._liveEnsure();
+      if (!live) return;
+      const every = this._liveEvery();
+      const cnt = ready ? every - 1 : 1;
+      const pwr = live.sim.power + 48;
+      live.stage.spawnBladeCharge(Boolean(ready), () => this._liveSetGauge(pwr, cnt, false));
+    }
+
+    _skillPlay_live_reset() {
+      const live = this._liveEnsure();
+      if (!live) return;
+      live.chain = Promise.resolve();
+      Object.assign(live.sim, { power: 0, count: 0, slashIndex: 0, turn: 0 });
+      live.bossHp = live.bossMaxHp;
+      this._liveBossHud(live.bv, 1, live.bossHp, live.bossMaxHp);
+      this._liveSetGauge(0, 0, false);
+    }
+
     _skillPlay_reset() {
       const sk = this._skillState();
       sk.count = 0; sk.power = 0; sk.handSlash = 0; sk.busy = false;
       sk.queue = []; sk.comboToken++;
       this._skillSyncGauge();
-    }
-    _skillPlay_combo() {
-      this._skillPlay_reset();
-      const sk = this._skillState();
-      const tok = sk.comboToken;
-      let at = 0.1;
-      for (let round = 0; round < 3; round++) {
-        for (let k = 0; k < 3; k++) {
-          this._skillAt(at, () => { if (sk.comboToken === tok) this._skillPlay_step(); });
-          at += k === 2 ? 2.1 : 0.85;
-        }
-      }
     }
 
     // ─── 2. 克莱尔 (hero_02 · 盾击) ───
@@ -1676,1751 +1841,6 @@
         for (const inst of this.activeVfx) window.MT.vfx.draw(ctx, inst);
       }
       ctx.restore();
-    }
-
-    // ═════════════════════════════════════════════════════════════════════════
-    // ⚔ 独立 Tab：主将实战模拟沙盒（按 HEROES_META 全 12 位主将 · 3友军占位 + 1敌方首领 + 全交互）
-    // ═════════════════════════════════════════════════════════════════════════
-    _sbState() {
-      if (!this._sb) {
-        this._sb = {
-          heroId: 'hero_01',
-          evoMode: 'w6a', // 'base' | 'w3' | 'w6a' | 'w6b'
-          hp: 100,
-          maxHp: 100,
-          shield: 36,
-          gold: 35,
-          emptySlots: 1,
-          echoSlot: 0,
-          poison: 28,
-          exileCount: 4,
-          engravedSlots: 2,
-          relicCount: 2,
-          abyssPacts: 2,
-          parasolUsed: false,
-          dicePity: 3,
-          bossCharging: false,
-          bossHp: 5000,
-          bossMaxHp: 5000,
-          bladeCount: 0,
-          bladePower: 0,
-          bladeHandSlash: 0,
-          allyTurn: 0,
-          speed: 1,
-          backdrop: 'mirror', // 'mirror' | 'dark'
-          t: 0,
-          hitstop: 0,
-          shake: 0,
-          shakeAmp: 0,
-          screenFlash: 0,
-          flashColor: '#ffd078',
-          token: 1,
-          queue: [],
-          vfx: [],
-          rings: [],
-          texts: [],
-          ghosts: [],
-          heroCue: null,
-          allies: [
-            { slot: 0, homeX: 138, x: 138, anim: 0, knock: 0, flash: 0, badge: '', role: '1号 · 先锋卫' },
-            { slot: 1, homeX: 244, x: 244, anim: 0, knock: 0, flash: 0, badge: '', role: '2号 · 燃血刃' },
-            { slot: 2, homeX: 350, x: 350, anim: 0, knock: 0, flash: 0, badge: '', role: '3号 · 狂剑客' }
-          ],
-          boss: { homeX: 668, x: 668, anim: 0, knock: 0, flash: 0, intent: '⚔ 待命 · 可随时点右侧触发敌我交互' }
-        };
-      }
-      return this._sb;
-    }
-
-    _sbGetUnits() {
-      const all = this._getAllHeroes();
-      const D = window.MT.V14_DATA || {};
-      const bosses = D.BOSS_POOL || [];
-      const u0 = all.find((h) => h.tier === 'B') || all[0] || { unitId: 'f1_silverguardknight' };
-      const u1 = all.find((h) => (h.effects || []).some((e) => e.action === '扣血')) || all.find((h) => h.tier === 'A') || all[2] || u0;
-      const u2 = all.find((h) => h.tier === 'S' && h !== u1) || all[4] || u0;
-      const boss = bosses[1] || bosses[0] || { unitId: 'boss_ironclad', name: '深渊铁卫' };
-      return { units: [u0, u1, u2], boss };
-    }
-
-    _sbHeroGaugeMap(heroId) {
-      const map = {
-        hero_01: 'ace/sakura-gauge',
-        hero_02: 'ace/aegis-gauge',
-        hero_04: 'ace/gilded-gauge',
-        hero_05: 'ace/eclipse-gauge',
-        hero_06: 'ace/echo-gauge',
-        hero_07: 'ace/venom-gauge',
-        hero_03: 'ace/deal-gauge',
-        hero_08: 'ace/rune-gauge',
-        hero_09: 'ace/vault-gauge',
-        hero_10: 'ace/abyss-gauge',
-        hero_11: 'ace/higan-gauge',
-        hero_12: 'ace/dice-gauge'
-      };
-      return map[heroId] || 'ace/sakura-gauge';
-    }
-
-    _sbShowHeroCameo(heroId, x = 92, dur = 0.78) {
-      const sb = this._sbState();
-      const M = window.MT.V14_META || {};
-      const hero = (M.HEROES_META || []).find((h) => h.id === heroId) || {};
-      const cfg = HERO_SKILL_FX[heroId] || {};
-      const acc = hero.accent || '#ffd078';
-      sb.heroCue = {
-        unitId: hero.unitId || cfg.unitId || 'f1_spellbladeadept',
-        x,
-        y: 276,
-        scale: 1.95,
-        t: 0,
-        dur,
-        auraTop: 'rgba(255, 214, 120, 0.24)',
-        auraMid: 'rgba(255, 224, 148, 0.48)',
-        outline: acc
-      };
-    }
-
-    _sbClearTimeline() {
-      const sb = this._sbState();
-      sb.token++;
-      sb.queue = [];
-      sb.vfx = [];
-      sb.rings = [];
-      sb.texts = [];
-      sb.ghosts = [];
-      sb.heroCue = null;
-      sb.hitstop = 0; sb.shake = 0; sb.screenFlash = 0;
-      sb.allies.forEach((a) => { a.x = a.homeX; a.anim = 0; a.knock = 0; a.flash = 0; a.badge = ''; a.tween = null; });
-      sb.boss.x = sb.boss.homeX; sb.boss.anim = 0; sb.boss.knock = 0; sb.boss.flash = 0; sb.boss.tween = null;
-    }
-
-    _sbResetAll() {
-      const sb = this._sbState();
-      this._sbClearTimeline();
-      sb.hp = 100; sb.maxHp = 100;
-      sb.shield = sb.heroId === 'hero_02' ? 48 : 0;
-      sb.gold = sb.heroId === 'hero_04' ? 40 : 25;
-      sb.emptySlots = sb.heroId === 'hero_05' ? 1 : 0;
-      sb.echoSlot = 0;
-      sb.poison = sb.heroId === 'hero_07' ? 30 : 0;
-      sb.exileCount = sb.heroId === 'hero_03' ? 4 : 0;
-      sb.engravedSlots = sb.evoMode === 'w6b' ? 3 : sb.evoMode === 'base' ? 1 : 2;
-      sb.relicCount = sb.evoMode === 'w6a' ? 3 : 2;
-      sb.abyssPacts = sb.evoMode === 'w6a' ? 4 : 2;
-      sb.parasolUsed = false;
-      sb.dicePity = 3;
-      sb.bossCharging = sb.heroId === 'hero_02' || sb.heroId === 'hero_04';
-      sb.bossHp = 5000; sb.bossMaxHp = 5000;
-      sb.bladeCount = 0; sb.bladePower = 0; sb.bladeHandSlash = 0; sb.allyTurn = 0;
-      sb.boss.intent = sb.bossCharging ? '🔥 蓄力重击读条中（可用破蓄力技能打断!）' : '⚔ 待命 · 点击右侧按钮测试不同交互';
-      const cutin = document.getElementById('ps-sb-cutin');
-      if (cutin) cutin.classList.add('hidden');
-      this._sbSyncHud(false);
-      this._renderSandboxPane();
-      this._sbStatus('已重置模拟战场：3名友军占位 + 1名首领靶标就绪，点击右侧任意交互直接验看特效。');
-    }
-
-    _sbAt(delay, fn) {
-      const sb = this._sbState();
-      const tok = sb.token;
-      sb.queue.push({ at: sb.t + delay, fn: () => { if (sb.token === tok) fn(); } });
-    }
-
-    _sbTweenX(ent, toX, dur) {
-      ent.tween = { fromX: ent.x, toX, t: 0, dur: Math.max(0.04, dur) };
-    }
-
-    _sbSpawnVfx(key, x, y, scale, opts = {}) {
-      const vfx = window.MT.vfx;
-      if (!vfx) return null;
-      const inst = vfx.spawn(key, x, y, Object.assign({ scale }, opts));
-      if (inst) this._sbState().vfx.push(inst);
-      return inst;
-    }
-
-    _sbPopup(x, y, text, color = '#ffd966', size = 22) {
-      this._sbState().texts.push({ x, y, text, color, size, t: 0, life: 0.95 });
-    }
-
-    _sbRing(x, y, color = '#ffd078', maxR = 82, dur = 0.26) {
-      this._sbState().rings.push({ x, y, color, maxR, dur, t: 0 });
-    }
-
-    _sbPulseMedallion(procText = '') {
-      const med = document.getElementById('ps-sb-medallion');
-      if (med) {
-        med.classList.remove('is-pulsing');
-        void med.offsetWidth;
-        med.classList.add('is-pulsing');
-        clearTimeout(this._sbMedTimer);
-        this._sbMedTimer = setTimeout(() => med.classList.remove('is-pulsing'), 460);
-      }
-      if (procText) {
-        const chip = document.getElementById('ps-sb-proc-chip');
-        if (chip) {
-          chip.textContent = `✦ ${procText}`;
-          chip.classList.remove('hidden');
-          clearTimeout(this._sbProcTimer);
-          this._sbProcTimer = setTimeout(() => chip.classList.add('hidden'), 1150);
-        }
-      }
-    }
-
-    _sbShowCutIn(title, sub) {
-      const el = document.getElementById('ps-sb-cutin');
-      const tEl = document.getElementById('ps-sb-cutin-title');
-      const sEl = document.getElementById('ps-sb-cutin-sub');
-      if (!el || !tEl || !sEl) return;
-      tEl.textContent = title;
-      sEl.textContent = sub || '';
-      el.classList.remove('hidden');
-      clearTimeout(this._sbCutTimer);
-      this._sbCutTimer = setTimeout(() => el.classList.add('hidden'), 1100);
-    }
-
-    _sbStatus(msg) {
-      const el = document.getElementById('ps-sb-status');
-      if (el) el.textContent = msg;
-    }
-
-    _sbSyncHud(flashGauge = false) {
-      const sb = this._sbState();
-      const M = window.MT.V14_META || {};
-      const hero = (M.HEROES_META || []).find((h) => h.id === sb.heroId) || { id: 'hero_01', name: '露西娅', skillName: '剑舞连段', accent: '#ff5268' };
-      const med = document.getElementById('ps-sb-medallion');
-      if (med) med.style.setProperty('--sb-acc', hero.accent || '#ff5268');
-      const hImg = document.getElementById('ps-sb-hero-img');
-      if (hImg) {
-        hImg.src = hero.portrait || '';
-        hImg.style.objectPosition = hero.avatarPos || '50% 20%';
-      }
-      const tierMap = { base: 'Ⅰ', w3: 'Ⅱ', w6a: 'Ⅲ', w6b: 'Ⅲ' };
-      const tBadge = document.getElementById('ps-sb-tier-badge');
-      if (tBadge) tBadge.textContent = tierMap[sb.evoMode] || 'Ⅲ';
-      const hName = document.getElementById('ps-sb-hero-name');
-      if (hName) hName.textContent = `${hero.name} · ${hero.skillName || ''}`;
-
-      const hpPct = Math.max(0, Math.min(1, sb.hp / Math.max(1, sb.maxHp)));
-      const shPct = Math.max(0, Math.min(1, sb.shield / Math.max(1, sb.maxHp)));
-      const hpLbl = document.getElementById('ps-sb-hp-label');
-      if (hpLbl) {
-        const tag = sb.hp === 1 ? ' · 绝境1血!' : hpPct <= 0.3 ? ' · ≤30%残血' : '';
-        const shTag = sb.shield > 0 ? ` +🛡${sb.shield}` : '';
-        const goldTag = sb.heroId === 'hero_04' ? ` · 💰${sb.gold}G` : '';
-        hpLbl.textContent = `HP ${sb.hp}/${sb.maxHp}${shTag}${goldTag}${tag}`;
-      }
-      const hpFill = document.getElementById('ps-sb-hp-fill');
-      const hpLag = document.getElementById('ps-sb-hp-lag');
-      const shFill = document.getElementById('ps-sb-sh-fill');
-      if (hpFill) hpFill.style.width = `${(hpPct * 100).toFixed(1)}%`;
-      if (hpLag) hpLag.style.width = `${(hpPct * 100).toFixed(1)}%`;
-      if (shFill) shFill.style.width = `${(shPct * 100).toFixed(1)}%`;
-
-      const bLbl = document.getElementById('ps-sb-boss-hp-label');
-      const bFill = document.getElementById('ps-sb-boss-fill');
-      const bInt = document.getElementById('ps-sb-boss-intent');
-      if (bLbl) bLbl.textContent = `${Math.max(0, sb.bossHp)} / ${sb.bossMaxHp}${sb.poison > 0 && sb.heroId === 'hero_07' ? ` · 🧪毒${sb.poison}` : ''}`;
-      if (bFill) bFill.style.width = `${(Math.max(0, sb.bossHp) / sb.bossMaxHp * 100).toFixed(1)}%`;
-      if (bInt) bInt.textContent = sb.boss.intent;
-
-      // Mount & sync all 12 heroes' bespoke PixelFX gauges
-      const targetGauge = this._sbHeroGaugeMap(sb.heroId);
-      if (this._sbGaugeUi && this._sbGaugeEffectId !== targetGauge) {
-        this._sbGaugeUi.stop();
-        this._sbGaugeUi = null;
-      }
-      const gCanvas = document.getElementById('ps-sb-gauge-canvas');
-      if (!this._sbGaugeUi && gCanvas && window.MT.vfx && window.MT.vfx.mountUi) {
-        this._sbGaugeEffectId = targetGauge;
-        this._sbGaugeUi = window.MT.vfx.mountUi(gCanvas, targetGauge, { flash: 0 });
-      }
-      const gTxt = document.getElementById('ps-sb-gauge-text');
-      if (this._sbGaugeUi) {
-        const tierNum = sb.evoMode === 'base' ? 1 : sb.evoMode === 'w3' ? 2 : 3;
-        let opts = {};
-        let txt = '';
-        switch (sb.heroId) {
-          case 'hero_01': {
-            const every = 3;
-            const ready = sb.bladeCount >= every - 1 ? 1 : 0;
-            opts = { fill: Math.min(1, sb.bladeCount / every), count: sb.bladeCount, every, ready };
-            txt = `剑势 ${Math.round(sb.bladePower)} (${sb.bladeCount}/${every})`;
-            break;
-          }
-          case 'hero_02': {
-            const keepAll = sb.evoMode === 'w6a' ? 1 : 0;
-            const doubleBreak = tierNum >= 2 ? 1 : 0;
-            opts = { shieldFill: Math.min(1, sb.shield / 80), armed: sb.shield > 0 ? 1 : 0, keepAll, charges: sb.shield > 0 ? 1 : 0, maxCharges: sb.evoMode === 'w6b' ? 2 : 1, doubleBreak };
-            txt = sb.evoMode === 'w6b' ? `🛡${sb.shield} · 盾转攻` : keepAll ? `🛡${sb.shield} · 盾山` : doubleBreak ? `🛡${sb.shield} · ×4破蓄` : `🛡${sb.shield} · ×2盾击`;
-            break;
-          }
-          case 'hero_04': {
-            const inDebt = sb.gold < 0 ? 1 : 0;
-            const coins = Math.max(1, Math.min(6, Math.ceil(Math.abs(sb.gold) / 10) || 3));
-            const canBreak = tierNum >= 2 ? 1 : 0;
-            const compound = sb.evoMode === 'w6b' ? 1 : 0;
-            opts = { coins, maxCoins: 6, armed: 1, canBreak, inDebt, compound };
-            txt = inDebt ? `🩸负债 ${sb.gold}G` : compound ? `💰${sb.gold}G · 复利` : `💰${sb.gold}G · ×${coins}币`;
-            break;
-          }
-          case 'hero_05': {
-            const branch = tierNum >= 2 ? 1 : 0;
-            const soloTriple = sb.evoMode === 'w6a' && sb.emptySlots >= 2 ? 1 : 0;
-            opts = { emptySlots: sb.emptySlots, branch, soloTriple };
-            txt = soloTriple ? '☀独行1人 ×3!' : sb.evoMode === 'w6b' ? `🐺头狼 · 空${sb.emptySlots}槽` : `🐺空${sb.emptySlots}槽补位`;
-            break;
-          }
-          case 'hero_06': {
-            const echoAll = sb.evoMode === 'w6a' ? 1 : 0;
-            const trio = sb.evoMode === 'w6b' ? 1 : 0;
-            opts = { echoSlot: sb.echoSlot, echoAll, trio };
-            txt = echoAll ? '♬全槽回声共鸣' : trio ? `♬${sb.echoSlot + 1}号三重奏` : `♪${sb.echoSlot + 1}号位回声`;
-            break;
-          }
-          case 'hero_07': {
-            const rootFloor = sb.evoMode === 'w6a' ? 1 : 0;
-            const temper = sb.evoMode === 'w6b' ? 1 : 0;
-            opts = { poisonFill: Math.min(1, sb.poison / 60), armed: sb.poison > 0 ? 1 : 0, rootFloor, temper };
-            txt = temper ? `💜毒${sb.poison} · 淬毒` : rootFloor ? `🌿毒${sb.poison} · 毒根` : `🧪剧毒 ${sb.poison}层`;
-            break;
-          }
-          case 'hero_03': {
-            const infinite = sb.evoMode === 'w6a' ? 1 : 0;
-            const encore = sb.evoMode === 'w6b' ? 1 : 0;
-            const climax = sb.exileCount >= 5 ? 1 : 0;
-            opts = { exileFill: Math.min(1, sb.exileCount / 6), climax, infinite, encore };
-            txt = infinite ? `🃏无限灵手(${sb.exileCount})` : encore ? `🎭谢幕返牌(${sb.exileCount})` : `🃏弃牌流转 ×${sb.exileCount}`;
-            break;
-          }
-          case 'hero_08': {
-            const formation = sb.evoMode === 'w6b' ? 1 : 0;
-            const amp = sb.evoMode === 'w6a' ? 1 : 0;
-            const engraved = formation ? 3 : tierNum >= 2 ? Math.max(2, sb.engravedSlots) : 1;
-            opts = { engraved, amp, formation };
-            txt = formation ? '🌌三槽星轨满阵' : amp ? `🌟铭刻强化(${engraved}槽)` : `✦刻位 ×${engraved}槽`;
-            break;
-          }
-          case 'hero_09': {
-            const appraise = tierNum >= 2 ? 1 : 0;
-            const collector = sb.evoMode === 'w6a' ? 1 : 0;
-            const pair = sb.evoMode === 'w6b' ? 1 : 0;
-            const rc = collector ? 3 : sb.relicCount;
-            opts = { relicFill: Math.min(1, rc / 3), appraise, collector, pair };
-            txt = collector ? '⚙藏家3宝轮值' : pair ? '🏺凑对共振×2' : `⚙轮值 ${rc}件宝具`;
-            break;
-          }
-          case 'hero_10': {
-            const abyssAmp = sb.evoMode === 'w6a' ? 1 : 0;
-            const atone = sb.evoMode === 'w6b' ? 1 : 0;
-            opts = { pacts: sb.abyssPacts, abyssAmp, atone };
-            txt = atone ? `🕯赎罪净火(${sb.abyssPacts})` : abyssAmp ? `⛧深渊加注×${sb.abyssPacts}` : `⛧血契 ×${sb.abyssPacts}`;
-            break;
-          }
-          case 'hero_11': {
-            const lowReady = tierNum >= 2 && hpPct <= 0.30 ? 1 : 0;
-            const parasolState = sb.evoMode === 'w6a' ? (sb.parasolUsed ? 2 : 1) : 0;
-            const dance1Hp = sb.evoMode === 'w6a' && sb.hp === 1 ? 1 : 0;
-            const shieldMode = sb.evoMode === 'w6b' ? 1 : 0;
-            opts = { hpPct, tier: tierNum, lowReady, parasolState, dance1Hp, shieldMode };
-            txt = dance1Hp ? '×2 刀尖狂舞' : shieldMode ? '☂ 血盾激活' : parasolState === 1 ? (lowReady ? '☂护佑 · 再动' : '☂ 彼岸护佑') : lowReady ? '⚡ 残血再动' : '燃血 ×1.5';
-            break;
-          }
-          case 'hero_12': {
-            const highRoller = tierNum >= 2 ? 1 : 0;
-            const chosen = sb.evoMode === 'w6a' ? 1 : 0;
-            opts = { pityFill: Math.min(1, sb.dicePity / 6), armed: 1, highRoller, chosen };
-            txt = sb.evoMode === 'w6b' ? `🎰头奖777(运${sb.dicePity})` : chosen ? '🎲老千天选必中' : `🎲星运 +${sb.dicePity * 10}%`;
-            break;
-          }
-        }
-        Object.assign(this._sbGaugeUi.opts, opts);
-        if (flashGauge) this._sbGaugeUi.opts.flash = 1;
-        if (gTxt) gTxt.textContent = txt;
-        this._sbGaugeUi.start();
-      }
-    }
-
-    _sbGetHeroActions(heroId) {
-      const commonTail = (hName, code) => [
-        { id: 'c_boss_hit', tag: '敌方', tagCls: 'enemy', label: 'Boss 常规重击友军', sub: '敌方首领扑向友军阵线，测试受击反馈与护盾/残血交互' },
-        { id: 'c_sortie', tag: '场外', tagCls: 'cinema', label: '开局出征揭幕演出', sub: `播放${hName} NO.${code} 出征横幅过渡动画` },
-        { id: 'c_dnf_cutin', tag: '全屏', tagCls: 'cinema', label: '觉醒 / 终结斩杀立绘特写', sub: `播放${hName} DNF 全屏立绘震屏觉醒演出` }
-      ];
-      switch (heroId) {
-        case 'hero_01':
-          return [
-            { id: 'l_full_tour', wide: true, primary: true, tag: '全流程', label: '▶ 一键演练露西娅三轮剑舞追斩', sub: '1/2/3号友军轮流出刀攒剑势 → 依次触发 一斩 / 二斩 / 三斩 登桥追斩' },
-            { id: 'l_ally_step', tag: '被动', label: '友军出手攒剑势 (+1段)', sub: '受击处飞出樱花光粒汇入剑势槽，满 3 段自动追斩' },
-            { id: 'l_slash_1', tag: 'Ⅰ阶', label: '剑舞追斩 · 一斩', sub: '露西娅樱花风三残影冲刺 + 单刀绽五瓣樱' },
-            { id: 'l_slash_2', tag: 'Ⅱ阶', label: '剑舞追斩 · 二斩 (×1.5)', sub: '露西娅冲刺 + 绯红十字双闪' },
-            { id: 'l_slash_3', tag: 'Ⅲ阶', label: '剑舞追斩 · 三斩 (×2.0)', sub: '十字双闪 + 横贯全场居合满月斩' },
-            ...commonTail('露西娅', '01')
-          ];
-        case 'hero_02':
-          return [
-            { id: 'c2_full_tour', wide: true, primary: true, tag: '全流程', label: '▶ 一键演练克莱尔全套圣盾交互', sub: '开场留盾法阵 → Ⅰ阶碎盾猛击 → Ⅱ阶重锤打断Boss蓄力 → ⅢA盾山留半盾 → ⅢB盾转攻不碎盾' },
-            { id: 'c2_ward_50', tag: 'Ⅰ阶', label: '回合初留盾法阵 (保留50%)', sub: '全队脚下升起六棱冰蓝城垛护盾阵 pfx_ace_aegis_ward' },
-            { id: 'c2_ward_100', tag: 'ⅢA', label: '盾山永续城墙 (保留100%)', sub: '铂金双层城墙棱盾锁死全额护盾 pfx_ace_aegis_ward(keepAll:1)' },
-            { id: 'c2_bash_std', tag: '主动', label: '盾击爆发 ×2 (消耗护盾)', sub: '克莱尔登桥顶盾猛撞首领，冰晶碎盾炸裂 mode:0' },
-            { id: 'c2_bash_break', tag: 'Ⅱ阶', label: '重锤盾击 ×4 (打断蓄力!)', sub: '砸碎首领脚下蓄力红环并打出4倍重创 mode:1' },
-            { id: 'c2_bash_keep', tag: 'ⅢA', label: '盾山镇压 (盾击后保留50%盾)', sub: '重击后金蓝半盾回流护体 mode:2' },
-            { id: 'c2_bash_spear', tag: 'ⅢB', label: '盾转攻圣枪阵 (护盾分毫不损!)', sub: '护盾化作黄金圣枪贯敌，自身护盾值100%保留 mode:3' },
-            ...commonTail('克莱尔', '02')
-          ];
-        case 'hero_04':
-          return [
-            { id: 'v4_full_tour', wide: true, primary: true, tag: '全流程', label: '▶ 一键演练维奥拉全套金权交互', sub: '友军铸金回币 → Ⅰ阶金币雨 → Ⅱ阶千金破蓄力 → ⅢA负债透支赤红血币雨 → ⅢB复利六星满贯' },
-            { id: 'v4_mint', tag: 'Ⅰ阶', label: '友军打金铸印 (+12G)', sub: '2号友军脚下浮现八角金库阵与旋转金币 pfx_ace_gilded_mint' },
-            { id: 'v4_rain_base', tag: '主动', label: '皇家金币雨 (消耗金币轰炸)', sub: '维奥拉登桥挥杖，天降多枚巨型金币流星轰顶' },
-            { id: 'v4_rain_break', tag: 'Ⅱ阶', label: '一掷千金 · 砸断Boss蓄力!', sub: '重金巨币直接砸碎敌方蓄力读条 pfx_ace_gilded_rain(canBreak:1)' },
-            { id: 'v4_rain_debt', tag: 'ⅢA', label: '透支血契豪雨 (负债-18G狂暴)', sub: '猩红欠条锁链铸印 + 赤金血币倾泻 pfx_ace_gilded_rain(debt:1)' },
-            { id: 'v4_rain_comp', tag: 'ⅢB', label: '复利满贯 · 六星金柱齐落', sub: '高额存款利息加持，6枚皇家金柱满屏轰炸' },
-            ...commonTail('维奥拉', '09')
-          ];
-        case 'hero_05':
-          return [
-            { id: 'yn_full_tour', wide: true, primary: true, tag: '全流程', label: '▶ 一键演练琳恩全套空槽孤狼交互', sub: '空缺机位狼嚎共鸣 → Ⅰ阶补位利爪 → Ⅱ阶双空槽孤狼突袭 → ⅢA独行1人三连绝杀 → ⅢB头狼领群' },
-            { id: 'yn_howl', tag: '被动', label: '开手空槽狼魂共鸣', sub: '场上空缺槽位燃起琥珀日珥狼爪火柱 pfx_ace_eclipse_howl' },
-            { id: 'yn_pounce_1', tag: 'Ⅰ阶', label: '空1槽 · 补位利爪扑击', sub: '1号友军携琥珀三道狼爪撕裂首领 mode:0' },
-            { id: 'yn_pounce_2', tag: 'Ⅱ阶', label: '空2槽 · 孤狼双爪狂袭', sub: '交叉双爪残影 + 狼牙撕咬冲击 mode:1' },
-            { id: 'yn_solo_3', tag: 'ⅢA', label: '独行天狼 · 单人三连扑杀!', sub: '场上仅留1号位(空2槽)，连扑3次白热耀金狼首绝杀 mode:2' },
-            { id: 'yn_alpha', tag: 'ⅢB', label: '头狼号令 · 群狼齐扑', sub: '空1槽增益全队，1号与2号友军接连狼爪追击' },
-            ...commonTail('琳恩', '04')
-          ];
-        case 'hero_06':
-          return [
-            { id: 'yu_full_tour', wide: true, primary: true, tag: '全流程', label: '▶ 一键演练尤莉全套音律回声交互', sub: '指定回声槽传导 → Ⅰ阶重奏二连动 → ⅢA全槽翡翠交响齐鸣 → ⅢB单槽三重回声终章' },
-            { id: 'yu_echo_1', tag: 'Ⅰ阶', label: '单槽回声 · 五线谱传导二连', sub: '尤莉奏响竖琴丝带落入2号位，友军连续出刀并绽开音叉波纹' },
-            { id: 'yu_pick_slot', tag: 'Ⅱ阶', label: '切换指定回声机位 (1→2→3)', sub: '灵动五线谱流光跃迁至目标友军脚下音环' },
-            { id: 'yu_all_symphony', tag: 'ⅢA', label: '全槽回声 · 三友军交响齐奏!', sub: '金碧音浪贯通全部三机位，1/2/3号友军依次触发回声重奏' },
-            { id: 'yu_trio_finale', tag: 'ⅢB', label: '三重回声终章 (单槽连响3次!)', sub: '1号位脚下升起三重音环，第三击炸开竖琴圣咏光柱 trio:1' },
-            ...commonTail('尤莉', '10')
-          ];
-        case 'hero_07':
-          return [
-            { id: 'wi_full_tour', wide: true, primary: true, tag: '全流程', label: '▶ 一键演练薇洛全套炼金剧毒交互', sub: '友军叠毒 → 主动催化毒层翻倍 → 剧毒发作跳伤 → ⅢA毒根扎地永续 → ⅢB淬毒普攻紫晶穿刺' },
-            { id: 'wi_stack', tag: 'Ⅰ阶', label: '友军施毒 (+18层剧毒)', sub: '2号友军攻击首领附加炼金剧毒并充能毒瓶槽' },
-            { id: 'wi_catalyze', tag: '主动', label: '主动【催化】· 剧毒层数 ×2!', sub: '薇洛登桥倾倒翡翠烧瓶，双螺旋毒液沸腾翻倍 pfx_ace_venom_catalyze' },
-            { id: 'wi_tick', tag: '回合末', label: '剧毒发作蚀骨跳伤', sub: '酸绿毒泡炸裂 + 骷髅毒雾升腾 pfx_ace_venom_bloom' },
-            { id: 'wi_root', tag: 'ⅢA', label: '【毒根】发作 · 毒层永不衰减!', sub: '首领脚下缠绕翡翠毒藤荆棘锁死毒层 root:1' },
-            { id: 'wi_temper', tag: 'ⅢB', label: '【淬毒】普攻 · 附带50%毒伤紫爆!', sub: '友军直伤触发紫罗兰剧毒晶刺贯穿首领 temper:1' },
-            ...commonTail('薇洛', '05')
-          ];
-        case 'hero_03':
-          return [
-            { id: 'ly_full_tour', wide: true, primary: true, tag: '全流程', label: '▶ 一键演练莱拉全套秘法飞牌交互', sub: '主动灵手洗牌 → Ⅱ阶3选1抽命牌 → ⅢA无限灵手连洗 → ⅢB谢幕弃牌返库 → 秘法王牌贯杀' },
-            { id: 'ly_shuffle', tag: '主动', label: '主动【灵手】弃牌重抽', sub: '莱拉展开洋红秘法牌扇螺旋洗切 pfx_ace_deal_shuffle' },
-            { id: 'ly_pick3', tag: 'Ⅱ阶', label: '千术3选1 · 精准摸王牌', sub: '三张秘法光牌悬停抽选，友军携秘牌加攻追击' },
-            { id: 'ly_infinite', tag: 'ⅢA', label: '无限灵手 · 连续洗切攒高潮', sub: '零冷却连续两次飞牌洗切直接叠满高潮槽' },
-            { id: 'ly_encore', tag: 'ⅢB', label: '【谢幕】弃牌全数返还牌库!', sub: '鎏金王牌扇形回流，弃牌堆化作金光归库 encore:1' },
-            { id: 'ly_climax', tag: '高潮', label: '满层高潮 · 秘法飞牌贯杀!', sub: '高速旋转黑桃王牌切裂首领 + 四花色星芒爆散 pfx_ace_deal_strike' },
-            ...commonTail('莱拉', '03')
-          ];
-        case 'hero_08':
-          return [
-            { id: 'se_full_tour', wide: true, primary: true, tag: '全流程', label: '▶ 一键演练塞拉全套星盘刻位交互', sub: 'Ⅰ阶1号位星刻再动 → Ⅱ阶双槽星桥联动 → ⅢA铭刻强化崩星击 → ⅢB三槽黄道星轨满阵' },
-            { id: 'se_ley_1', tag: 'Ⅰ阶', label: '1号位刻位触发 (+1再动)', sub: '1号位脚下亮起靛紫六芒星阵，连续两次星芒轰击' },
-            { id: 'se_ley_2', tag: 'Ⅱ阶', label: '双槽刻位 · 星桥共振', sub: '1号与2号位架起紫金星桥同步触发刻位 dual:1' },
-            { id: 'se_amp', tag: 'ⅢA', label: '【铭刻强化】双环崩星落雷!', sub: '刻位槽位打出双环黄金星盘坍缩重击 amp:1' },
-            { id: 'se_form', tag: 'ⅢB', label: '【星轨满阵】三机位全刻齐鸣!', sub: '全队三槽连成完整黄道星象仪，三名友军轮番星击 formation:1' },
-            ...commonTail('塞拉', '06')
-          ];
-        case 'hero_09':
-          return [
-            { id: 'ad_full_tour', wide: true, primary: true, tag: '全流程', label: '▶ 一键演练艾达全套古董轮值交互', sub: '回合初发条轮值2宝 → 宝具棱镜齐射 → ⅢA藏家3宝同转 → ⅢB同系凑对羁绊拱桥' },
-            { id: 'ad_rot_2', tag: 'Ⅰ阶', label: '回合初轮值唤醒 (2件宝具)', sub: '黄铜发条齿轮咬合，2件传世古董浮空点亮 pfx_ace_vault_rotate' },
-            { id: 'ad_beam', tag: '被动', label: '轮值宝具 · 棱镜射线齐射', sub: '友军出手引动青铜星晷聚焦多棱圣光贯敌 pfx_ace_vault_beam' },
-            { id: 'ad_rot_3', tag: 'ⅢA', label: '【藏家】三件宝具同台轮转!', sub: '三枚传世圣物环绕星盘高速轮转并增幅齐射 count:3' },
-            { id: 'ad_pair', tag: 'ⅢB', label: '【凑对】同系双宝共鸣拱桥!', sub: '架起翡翠鎏金共鸣拱桥，全队获得双倍遗物加成 pair:1' },
-            ...commonTail('艾达', '07')
-          ];
-        case 'hero_10':
-          return [
-            { id: 'ca_full_tour', wide: true, primary: true, tag: '全流程', label: '▶ 一键演练卡米拉全套深渊契约交互', sub: '缔结禁忌血契 → 契约冥镰收割 → ⅢA深渊加注四印狂化 → ⅢB赎罪净火焚锁回血' },
-            { id: 'ca_seal', tag: 'Ⅰ阶', label: '缔结深渊血契 (+1契印)', sub: '黑紫禁书阵裂开，猩红锁链烙下契印 pfx_ace_abyss_seal' },
-            { id: 'ca_reap', tag: '被动', label: '契约增幅 · 新月冥镰收割', sub: '友军携深渊之力挥出黑曜死神巨镰 pfx_ace_abyss_reap' },
-            { id: 'ca_amp4', tag: 'ⅢA', label: '【深渊加注】四印满契灭世斩!', sub: '连缔4道禁忌契印，打出毁天灭地紫电冥镰收割' },
-            { id: 'ca_atone', tag: 'ⅢB', label: '【赎罪净火】焚断诅咒锁链!', sub: '苍白圣炎净除负面契约并回复小队生命 atone:1' },
-            ...commonTail('卡米拉', '08')
-          ];
-        case 'hero_11':
-          return [
-            { id: 'm_full_tour', wide: true, primary: true, tag: '全流程', label: '▶ 一键演练红叶全套实战交互', sub: '燃血出手 → Boss压入残血 → Ⅱ阶残血二连动 → 致命击红伞锁1血 → 1血刀尖起舞×2 → ⅢB燃血叠血盾' },
-            { id: 'm_ally_normal', tag: '对照', label: '友军普攻（无燃血对照）', sub: '1号占位友军常规挥砍，对比普通刀光' },
-            { id: 'm_blood_card', tag: 'Ⅰ阶', label: '自扣血卡出手 (×1.5)', sub: '2号脚下曼珠沙华抽血螺旋 → 朱金袈裟斩绽彼岸花' },
-            { id: 'm_blood_rune', tag: 'Ⅰ阶', label: '【嗜血纹】友军出手', sub: '3号触发兵纹自扣血共鸣 + 燃血凝刃斩' },
-            { id: 'm_low_retrig', tag: 'Ⅱ阶', label: '残血再动 (≤30% +1动)', sub: '1号脚下双连环彼岸踏阵+疾风翼，连续冲锋砍两刀' },
-            { id: 'm_blood_shield', tag: 'ⅢB', label: '燃血叠血盾 (红伞罩)', sub: '2号头顶旋开十骨蛇目红伞护罩 + 扣血转等量护盾' },
-            { id: 'm_boss_lethal', tag: 'ⅢA敌方', tagCls: 'enemy', label: 'Boss 致命击 → 红伞锁1血', sub: '首领 999 致命重击，红叶跃至友军阵前 44° 撑伞弹反锁 1 血!' },
-            { id: 'm_1hp_dance', tag: 'ⅢA绝境', label: '1 血刀尖起舞 ×2 (全队)', sub: '1 血下红叶左翼显形助威，十字双斩+蛇目伞轮+双冠彼岸花' },
-            ...commonTail('红叶', 'E11')
-          ];
-        case 'hero_12':
-          return [
-            { id: 'lo_full_tour', wide: true, primary: true, tag: '全流程', label: '▶ 一键演练洛蒂全套星骰赌局交互', sub: '未中攒星运保底 → Ⅱ阶双骰豪客掷点 → ⅢA老千天选骰100%必中 → ⅢB头奖777星彩满贯大爆发' },
-            { id: 'lo_pity', tag: 'Ⅰ阶', label: '未触发概率 · 攒星运保底 (+1)', sub: '星骰槽霓虹灯珠逐颗点亮，下次触发率大幅攀升' },
-            { id: 'lo_roll', tag: 'Ⅱ阶', label: '星骰飞旋 · 幸运双倍触发!', sub: '品红青电六面骰在友军脚下弹跳定格 pfx_ace_dice_roll' },
-            { id: 'lo_chosen', tag: 'ⅢA', label: '【老千天选】黄金六点锁死必中!', sub: '洛蒂指尖出千，虹彩星环锁死最高点数 chosen:1' },
-            { id: 'lo_jackpot', tag: 'ⅢB', label: '【头奖 777】星彩满贯礼花轰炸!', sub: '三枚金7同轴定格 + 漫天霓虹星币暴击首领 pfx_ace_dice_jackpot' },
-            ...commonTail('洛蒂', 'E01')
-          ];
-        default:
-          return commonTail('主将', '01');
-      }
-    }
-
-    _renderSandboxPane() {
-      const sb = this._sbState();
-      const M = window.MT.V14_META || {};
-      const heroes = M.HEROES_META || [];
-      if (!heroes.length) return;
-      let heroIdx = heroes.findIndex((h) => h.id === sb.heroId);
-      if (heroIdx < 0) { heroIdx = 0; sb.heroId = heroes[0].id; }
-      const hero = heroes[heroIdx];
-
-      // Medallion click -> toggle hero passive & evolution tooltip
-      const med = document.getElementById('ps-sb-medallion');
-      const tip = document.getElementById('ps-sb-hero-tip');
-      const evoCfg = (M.HERO_EVOLUTIONS && M.HERO_EVOLUTIONS[hero.id]) || {};
-      const w6List = Array.isArray(evoCfg.w6) ? evoCfg.w6 : (evoCfg.w6 ? [evoCfg.w6] : []);
-      if (med && tip) {
-        tip.innerHTML = `
-          <div style="color:#ffd978;font-weight:700;margin-bottom:4px;">NO.${hero.code} ${hero.name} · ${hero.skillName}</div>
-          <div><b>Ⅰ 初始：</b>${hero.desc || ''}</div>
-          ${evoCfg.w3 ? `<div style="margin-top:4px;"><b>Ⅱ 觉醒（${evoCfg.w3.name}）：</b>${evoCfg.w3.desc}</div>` : ''}
-          ${w6List.map((x) => `<div style="margin-top:4px;"><b>Ⅲ 路线${x.route || ''}（${x.name}）：</b>${x.desc}</div>`).join('')}
-        `;
-        med.onclick = () => tip.classList.toggle('hidden');
-      }
-
-      // All 12 playable heroes in exact HEROES_META order
-      const heroWrap = document.getElementById('ps-sb-heroes');
-      if (heroWrap) {
-        heroWrap.innerHTML = heroes.map((h, i) => `
-          <button type="button" class="ps-chip ${h.id === sb.heroId ? 'active' : ''}" data-sb-hero="${h.id}" title="第 ${i + 1}/12 位 · NO.${h.code} ${h.name}（${h.skillName}）">
-            <span class="ps-chip-num">${String(i + 1).padStart(2, '0')}</span><span class="ps-chip-name">${h.name}·${h.skillName}</span>
-          </button>`).join('');
-        heroWrap.querySelectorAll('[data-sb-hero]').forEach((b) => {
-          b.onclick = () => {
-            sb.heroId = b.dataset.sbHero;
-            sb.evoMode = 'w6a';
-            this._sbResetAll();
-          };
-        });
-      }
-
-      const speedWrap = document.getElementById('ps-sb-speed');
-      if (speedWrap) {
-        speedWrap.innerHTML = [
-          { v: 0.25, lbl: '0.25× 逐帧' },
-          { v: 0.5, lbl: '0.5× 慢放' },
-          { v: 1, lbl: '1× 原速' }
-        ].map((it) => `<button type="button" class="ps-chip ${sb.speed === it.v ? 'active' : ''}" data-sb-spd="${it.v}">${it.lbl}</button>`).join('');
-        speedWrap.querySelectorAll('[data-sb-spd]').forEach((b) => {
-          b.onclick = () => { sb.speed = Number(b.dataset.sbSpd); this._renderSandboxPane(); };
-        });
-      }
-
-      const bgWrap = document.getElementById('ps-sb-backdrop');
-      if (bgWrap) {
-        bgWrap.innerHTML = [
-          { k: 'mirror', lbl: '镜湖实景' },
-          { k: 'dark', lbl: '纯黑特效底' }
-        ].map((it) => `<button type="button" class="ps-chip ${sb.backdrop === it.k ? 'active' : ''}" data-sb-bg="${it.k}">${it.lbl}</button>`).join('');
-        bgWrap.querySelectorAll('[data-sb-bg]').forEach((b) => {
-          b.onclick = () => { sb.backdrop = b.dataset.sbBg; this._renderSandboxPane(); };
-        });
-      }
-
-      const resetBtn = document.getElementById('ps-sb-reset-btn');
-      if (resetBtn) resetBtn.onclick = () => this._sbResetAll();
-
-      // Universal Evolution Switcher + Sequential Stepper + Hero-Specific Resource Presets
-      const stPanel = document.getElementById('ps-sb-state-panel');
-      if (stPanel) {
-        const w3Name = (evoCfg.w3 && evoCfg.w3.name) || 'W3觉醒';
-        const w6aName = (w6List[0] && w6List[0].name) || '路线A';
-        const w6bName = (w6List[1] && w6List[1].name) || '路线B';
-        const evos = [
-          { k: 'base', lbl: 'Ⅰ 初始' },
-          { k: 'w3', lbl: `Ⅱ ${w3Name}` },
-          { k: 'w6a', lbl: `ⅢA ${w6aName}` },
-          ...(w6List.length > 1 ? [{ k: 'w6b', lbl: `ⅢB ${w6bName}` }] : [])
-        ];
-
-        let extraRow = '';
-        if (sb.heroId === 'hero_11') {
-          extraRow = `
-            <div class="ps-sb-state-row">
-              <span class="ps-sb-state-lbl">血线预设</span>
-              ${[{ v: 100, lbl: '满血100' }, { v: 25, lbl: '残血25' }, { v: 1, lbl: '绝境1HP' }].map((h) => `<button type="button" class="ps-sb-mini-chip ${sb.hp === h.v ? 'active' : ''}" data-sb-hp="${h.v}">${h.lbl}</button>`).join('')}
-              <button type="button" class="ps-sb-mini-chip" id="ps-sb-rearm-parasol">${sb.parasolUsed ? '↺ 重置红伞' : '☂ 红伞待发'}</button>
-            </div>`;
-        } else if (sb.heroId === 'hero_02') {
-          extraRow = `
-            <div class="ps-sb-state-row">
-              <span class="ps-sb-state-lbl">护盾预设</span>
-              ${[0, 30, 65].map((v) => `<button type="button" class="ps-sb-mini-chip ${sb.shield === v ? 'active' : ''}" data-sb-sh="${v}">🛡${v}</button>`).join('')}
-              <button type="button" class="ps-sb-mini-chip ${sb.bossCharging ? 'active' : ''}" id="ps-sb-toggle-charge">${sb.bossCharging ? '🔥 Boss蓄力中' : '蓄力已断'}</button>
-            </div>`;
-        } else if (sb.heroId === 'hero_04') {
-          extraRow = `
-            <div class="ps-sb-state-row">
-              <span class="ps-sb-state-lbl">金库预设</span>
-              ${[{ v: 60, l: '富豪60G' }, { v: 30, l: '常规30G' }, { v: -18, l: '透支-18G' }].map((g) => `<button type="button" class="ps-sb-mini-chip ${sb.gold === g.v ? 'active' : ''}" data-sb-gold="${g.v}">${g.l}</button>`).join('')}
-            </div>`;
-        } else if (sb.heroId === 'hero_05') {
-          extraRow = `
-            <div class="ps-sb-state-row">
-              <span class="ps-sb-state-lbl">空槽数量</span>
-              ${[{ v: 0, l: '满编(空0)' }, { v: 1, l: '空1槽(2人)' }, { v: 2, l: '空2槽(独行1人)' }].map((x) => `<button type="button" class="ps-sb-mini-chip ${sb.emptySlots === x.v ? 'active' : ''}" data-sb-empty="${x.v}">${x.l}</button>`).join('')}
-            </div>`;
-        } else if (sb.heroId === 'hero_06') {
-          extraRow = `
-            <div class="ps-sb-state-row">
-              <span class="ps-sb-state-lbl">回声槽位</span>
-              ${[0, 1, 2].map((i) => `<button type="button" class="ps-sb-mini-chip ${sb.echoSlot === i && sb.evoMode !== 'w6a' ? 'active' : ''}" data-sb-echo="${i}">♪ ${i + 1}号友军</button>`).join('')}
-            </div>`;
-        } else if (sb.heroId === 'hero_07') {
-          extraRow = `
-            <div class="ps-sb-state-row">
-              <span class="ps-sb-state-lbl">敌方毒层</span>
-              ${[0, 25, 60].map((v) => `<button type="button" class="ps-sb-mini-chip ${sb.poison === v ? 'active' : ''}" data-sb-psn="${v}">🧪${v}层</button>`).join('')}
-            </div>`;
-        } else if (sb.heroId === 'hero_08') {
-          extraRow = `
-            <div class="ps-sb-state-row">
-              <span class="ps-sb-state-lbl">星盘刻位</span>
-              ${[1, 2, 3].map((v) => `<button type="button" class="ps-sb-mini-chip ${sb.engravedSlots === v ? 'active' : ''}" data-sb-eng="${v}">✦刻${v}槽</button>`).join('')}
-            </div>`;
-        } else if (sb.heroId === 'hero_10') {
-          extraRow = `
-            <div class="ps-sb-state-row">
-              <span class="ps-sb-state-lbl">血契层数</span>
-              ${[1, 2, 3, 4].map((v) => `<button type="button" class="ps-sb-mini-chip ${sb.abyssPacts === v ? 'active' : ''}" data-sb-pact="${v}">⛧${v}印</button>`).join('')}
-            </div>`;
-        }
-
-        stPanel.innerHTML = `
-          <div class="ps-sb-state-row" style="justify-content:space-between;">
-            <span class="ps-sb-state-lbl">顺位 ${heroIdx + 1}/${heroes.length} · NO.${hero.code} ${hero.name}</span>
-            <span style="display:flex;gap:4px;">
-              <button type="button" class="ps-sb-mini-chip" id="ps-sb-prev-hero">◀ 上一位</button>
-              <button type="button" class="ps-sb-mini-chip" id="ps-sb-next-hero">下一位 ▶</button>
-            </span>
-          </div>
-          <div class="ps-sb-state-row">
-            <span class="ps-sb-state-lbl">进化阶段</span>
-            ${evos.map((e) => `<button type="button" class="ps-sb-mini-chip ${sb.evoMode === e.k ? 'active' : ''}" data-sb-evo="${e.k}">${e.lbl}</button>`).join('')}
-          </div>
-          ${extraRow}
-        `;
-
-        const prevBtn = document.getElementById('ps-sb-prev-hero');
-        const nextBtn = document.getElementById('ps-sb-next-hero');
-        if (prevBtn) prevBtn.onclick = () => { sb.heroId = heroes[(heroIdx - 1 + heroes.length) % heroes.length].id; sb.evoMode = 'w6a'; this._sbResetAll(); };
-        if (nextBtn) nextBtn.onclick = () => { sb.heroId = heroes[(heroIdx + 1) % heroes.length].id; sb.evoMode = 'w6a'; this._sbResetAll(); };
-
-        stPanel.querySelectorAll('[data-sb-evo]').forEach((b) => {
-          b.onclick = () => {
-            sb.evoMode = b.dataset.sbEvo;
-            if (sb.heroId === 'hero_11' && sb.evoMode === 'w6a') sb.parasolUsed = sb.hp === 1;
-            if (sb.heroId === 'hero_08') sb.engravedSlots = sb.evoMode === 'w6b' ? 3 : sb.evoMode === 'base' ? 1 : 2;
-            if (sb.heroId === 'hero_09') sb.relicCount = sb.evoMode === 'w6a' ? 3 : 2;
-            this._sbSyncHud(true);
-            this._renderSandboxPane();
-            this._sbStatus(`已切换【${hero.name}】进化阶段：${b.textContent}（观察左上角专属像素槽实时形变）`);
-          };
-        });
-        stPanel.querySelectorAll('[data-sb-hp]').forEach((b) => {
-          b.onclick = () => { sb.hp = Number(b.dataset.sbHp); if (sb.hp > 1) sb.parasolUsed = false; this._sbSyncHud(true); this._renderSandboxPane(); };
-        });
-        const rearm = document.getElementById('ps-sb-rearm-parasol');
-        if (rearm) rearm.onclick = () => { sb.parasolUsed = false; if (sb.hp <= 1) sb.hp = 28; sb.evoMode = 'w6a'; this._sbSyncHud(true); this._renderSandboxPane(); };
-        stPanel.querySelectorAll('[data-sb-sh]').forEach((b) => {
-          b.onclick = () => { sb.shield = Number(b.dataset.sbSh); this._sbSyncHud(true); this._renderSandboxPane(); };
-        });
-        const togCharge = document.getElementById('ps-sb-toggle-charge');
-        if (togCharge) togCharge.onclick = () => { sb.bossCharging = !sb.bossCharging; sb.boss.intent = sb.bossCharging ? '🔥 蓄力重击读条中（可用破蓄力打断!）' : '⚔ 待命'; this._sbSyncHud(false); this._renderSandboxPane(); };
-        stPanel.querySelectorAll('[data-sb-gold]').forEach((b) => {
-          b.onclick = () => { sb.gold = Number(b.dataset.sbGold); this._sbSyncHud(true); this._renderSandboxPane(); };
-        });
-        stPanel.querySelectorAll('[data-sb-empty]').forEach((b) => {
-          b.onclick = () => { sb.emptySlots = Number(b.dataset.sbEmpty); this._sbSyncHud(true); this._renderSandboxPane(); };
-        });
-        stPanel.querySelectorAll('[data-sb-echo]').forEach((b) => {
-          b.onclick = () => { sb.echoSlot = Number(b.dataset.sbEcho); if (sb.evoMode === 'w6a') sb.evoMode = 'w3'; this._sbSyncHud(true); this._renderSandboxPane(); };
-        });
-        stPanel.querySelectorAll('[data-sb-psn]').forEach((b) => {
-          b.onclick = () => { sb.poison = Number(b.dataset.sbPsn); this._sbSyncHud(true); this._renderSandboxPane(); };
-        });
-        stPanel.querySelectorAll('[data-sb-eng]').forEach((b) => {
-          b.onclick = () => { sb.engravedSlots = Number(b.dataset.sbEng); sb.evoMode = sb.engravedSlots >= 3 ? 'w6b' : sb.engravedSlots === 2 ? 'w3' : 'base'; this._sbSyncHud(true); this._renderSandboxPane(); };
-        });
-        stPanel.querySelectorAll('[data-sb-pact]').forEach((b) => {
-          b.onclick = () => { sb.abyssPacts = Number(b.dataset.sbPact); this._sbSyncHud(true); this._renderSandboxPane(); };
-        });
-      }
-
-      // Interactive Battle Action Buttons
-      const actWrap = document.getElementById('ps-sb-actions');
-      if (actWrap) {
-        const actions = this._sbGetHeroActions(sb.heroId);
-        actWrap.innerHTML = actions.map((a) => `
-          <button type="button" class="ps-act-btn ${a.primary ? 'primary' : ''} ${a.wide ? 'wide' : ''}" data-sb-act="${a.id}">
-            <span class="ps-sb-tag ${a.tagCls || ''}">${a.tag}</span>${a.label}<small>${a.sub}</small>
-          </button>
-        `).join('');
-        actWrap.querySelectorAll('[data-sb-act]').forEach((btn) => {
-          btn.onclick = () => this._sbRunAction(btn.dataset.sbAct);
-        });
-      }
-
-      this._sbSyncHud(false);
-    }
-
-    // ─── 通用友军冲锋挥击执行器（支持全 12 位主将受击专属特效覆盖，零复用默认刀光） ───
-    _sbAllyStrike(slotIdx, opts = {}) {
-      const sb = this._sbState();
-      const ally = sb.allies[slotIdx] || sb.allies[0];
-      const floorY = 278;
-      const hitX = sb.boss.homeX - 18;
-      const dashTo = sb.boss.homeX - 78;
-      const hLv = opts.higanSlashLv || 0;
-      const vfxKey = opts.vfxKey || (hLv > 0 ? 'pfx_ace_higan_slash' : 'pfx_sword_slash');
-      const vfxFoot = Boolean(opts.vfxFoot);
-      const vfxOpts = opts.vfxOpts || (hLv > 0 ? { fx: { level: hLv } } : {});
-      const vfxScale = opts.vfxScale || (hLv >= 2 ? 1.88 : hLv === 1 ? 1.68 : 1.56);
-      const dmg = opts.dmg || (hLv >= 2 ? 560 : hLv === 1 ? 270 : 180);
-      const preDelay = opts.delay || 0;
-      const big = Boolean(opts.big || hLv >= 2);
-
-      this._sbAt(preDelay, () => {
-        if (opts.badge) ally.badge = opts.badge;
-        this._sbTweenX(ally, dashTo, 0.14);
-        ally.anim = 0.44;
-        if (hLv >= 2) {
-          this._sbShowHeroCameo('hero_11', 74, 0.72);
-          this._sbPulseMedallion('刀尖起舞 ×2');
-        } else if (opts.cameoHero) {
-          this._sbShowHeroCameo(opts.cameoHero, 78, 0.72);
-        }
-        if (opts.procText) this._sbPulseMedallion(opts.procText);
-      });
-
-      this._sbAt(preDelay + 0.14, () => {
-        this._sbSpawnVfx(vfxKey, hitX, vfxFoot ? floorY : floorY - 64, vfxScale, vfxOpts);
-        this._sbRing(hitX, floorY - 62, opts.ringColor || (hLv >= 2 ? '#ffd078' : hLv === 1 ? '#ef3230' : '#ffd966'), big ? 86 : 62, 0.24);
-        if (opts.popTitle) this._sbPopup(hitX - 10, floorY - 134, opts.popTitle, opts.popColor || '#ffd078', big ? 24 : 20);
-        else if (hLv >= 2) this._sbPopup(hitX - 10, floorY - 134, '刀尖起舞 ×2!', '#ffd078', 24);
-        if (big) { sb.screenFlash = 0.14; sb.flashColor = opts.popColor || '#ffd078'; }
-        if (opts.breakCharge && sb.bossCharging) {
-          sb.bossCharging = false;
-          sb.boss.intent = '💫 蓄力已被彻底打断！';
-          this._sbPopup(hitX + 12, floorY - 160, '💥 蓄力打断!', '#7be8ff', 22);
-        }
-        sb.boss.flash = 0.15;
-        sb.boss.knock = big ? 22 : 13;
-        sb.bossHp = Math.max(0, sb.bossHp - dmg);
-        if (sb.bossHp === 0) sb.bossHp = sb.bossMaxHp;
-        sb.hitstop = big ? 0.072 : 0.042;
-        sb.shake = big ? 0.16 : 0.10;
-        sb.shakeAmp = big ? 6.5 : 3.8;
-        this._sbPopup(hitX + 8, floorY - 102, `-${dmg}`, opts.popColor || '#ffe29a', big ? 25 : 21);
-        if (this.app && this.app.audio && this.app.audio.tone) {
-          this.app.audio.tone(big ? 236 : 188, 0.11, 'sawtooth', 0.06, 0, 90);
-        }
-        this._sbSyncHud(Boolean(opts.flashGauge || hLv > 0));
-      });
-
-      this._sbAt(preDelay + 0.34, () => {
-        this._sbTweenX(ally, ally.homeX, 0.14);
-        ally.badge = '';
-      });
-    }
-
-    _sbRunAction(actId) {
-      const sb = this._sbState();
-      const M = window.MT.V14_META || {};
-      const hero = (M.HEROES_META || []).find((h) => h.id === sb.heroId) || (M.HEROES_META || [])[0];
-      const floorY = 278;
-      const hitX = sb.boss.homeX - 18;
-
-      // Universal Cinema & Boss Counterattack Actions
-      if (actId === 'c_sortie' || actId === 'm_sortie' || actId === 'l_sortie') {
-        if (this.app && this.app.playHeroSortieTransition) this.app.playHeroSortieTransition(hero);
-        this._sbStatus(`正在播放【${hero.name}】开局出征揭幕过渡动画（#hero-sortie-veil）。`);
-        return;
-      }
-      if (actId === 'c_dnf_cutin' || actId === 'm_dnf_cutin' || actId === 'l_dnf_cutin') {
-        if (this.app && this.app.playDnfAwakeningCutIn) {
-          this.app.playDnfAwakeningCutIn(`Ⅲ阶觉醒 · ${hero.skillName || hero.name}`, '', { hero, kicker: `NO.${hero.code} · ${hero.codename} · AWAKENING`, duration: 1100 });
-        }
-        this._sbStatus(`正在播放【${hero.name}】全屏 DNF 觉醒 / 终结斩杀立绘特写。`);
-        return;
-      }
-
-      this._sbClearTimeline();
-
-      if (actId === 'c_boss_hit' || actId === 'm_boss_hit' || actId === 'l_boss_hit') {
-        const rawDmg = 55;
-        sb.boss.intent = `💥 蓄力猛击 · ${rawDmg} 伤害`;
-        this._sbSyncHud(false);
-        this._sbTweenX(sb.boss, 430, 0.18);
-        sb.boss.anim = 0.52;
-        this._sbAt(0.18, () => {
-          const blocked = Math.min(sb.shield, rawDmg);
-          const lost = rawDmg - blocked;
-          sb.shield -= blocked;
-          sb.hp = Math.max(18, sb.hp - lost);
-          const fullBlocked = lost <= 0;
-          this._sbSpawnVfx(fullBlocked ? 'pfx_shield_block' : 'pfx_blunt_hit', 365, floorY - 56, 1.55, { flipX: true });
-          this._sbRing(365, floorY - 56, fullBlocked ? '#7be8ff' : '#ff4757', 72, 0.24);
-          sb.allies.forEach((a) => { a.knock = fullBlocked ? -8 : -16; a.flash = 0.14; });
-          sb.shake = 0.16; sb.shakeAmp = fullBlocked ? 4 : 6.5;
-          this._sbPopup(310, floorY - 116, fullBlocked ? `护盾完美挡下 ${blocked}!` : `-${lost} HP${blocked ? ` (挡${blocked})` : ''}`, fullBlocked ? '#7be8ff' : '#ff5c72', 22);
-          if (this.app && this.app.audio && this.app.audio.tone) this.app.audio.tone(fullBlocked ? 520 : 118, 0.16, 'sawtooth', 0.08, 0, fullBlocked ? 740 : 52);
-          this._sbSyncHud(true);
-          this._renderSandboxPane();
-        });
-        this._sbAt(0.42, () => {
-          this._sbTweenX(sb.boss, sb.boss.homeX, 0.18);
-          sb.boss.intent = '⚔ 待命 · 可继续触发主将技能交互';
-          this._sbSyncHud(false);
-        });
-        this._sbStatus('【敌方交互 · Boss 常规重击】首领扑向友军三机位，优先结算护盾抵挡并同步更新左上角挂件。');
-        return;
-      }
-
-      // ─── 1. 露西娅 (hero_01) ───
-      const runLuciaSlash = (lv, delay = 0) => {
-        this._sbAt(delay, () => {
-          const startX = 110, toX = sb.boss.homeX - 78, dist = toX - startX;
-          this._sbSpawnVfx('pfx_ace_sakura_dash', startX, floorY, 1.55, { fx: { len: dist / 1.9 } });
-          for (let k = 1; k <= 3; k++) {
-            sb.ghosts.push({ unitId: 'f1_spellbladeadept', x: startX + dist * (k / 3), t: 0, life: 0.2, el: 0.08 * k, tint: k === 3 ? '#ffd0dc' : '#ff4d6a', a: 0.34 + k * 0.12 });
-          }
-          this._sbShowHeroCameo('hero_01', toX, 0.68);
-          this._sbPulseMedallion(`剑舞追斩 · ${['一', '二', '三'][lv - 1]}斩`);
-        });
-        this._sbAt(delay + 0.11, () => {
-          this._sbSpawnVfx('pfx_ace_sakura_slash', hitX + 2, floorY - 62, 1.72, { fx: { level: lv } });
-          sb.bladePower = 0; sb.bladeCount = 0;
-          this._sbSyncHud(true);
-        });
-        [0.08, 0.19, 0.30].slice(0, lv).forEach((ht, idx) => {
-          this._sbAt(delay + 0.11 + ht, () => {
-            const last = idx === lv - 1;
-            sb.boss.flash = 0.15; sb.boss.knock = last ? 18 + lv * 3 : 9;
-            sb.hitstop = last ? 0.065 : 0.028; sb.shake = 0.14; sb.shakeAmp = 4 + lv * 1.6;
-            if (last) {
-              const dmg = 180 * lv;
-              sb.bossHp = Math.max(200, sb.bossHp - dmg);
-              this._sbPopup(hitX - 14, floorY - 134, `${['一', '二', '三'][lv - 1]}斩!`, '#ffd966', 24 + lv * 2);
-              this._sbPopup(hitX + 14, floorY - 98, `-${dmg}`, '#ff9ab2', 22);
-              this._sbSyncHud(false);
-            }
-          });
-        });
-      };
-      if (actId === 'l_ally_step') {
-        const idx = sb.allyTurn++ % 3;
-        this._sbAllyStrike(idx, { dmg: 140 });
-        this._sbAt(0.18, () => {
-          sb.bladeCount += 1; sb.bladePower += 42;
-          this._sbSpawnVfx('pfx_ace_sakura_charge', hitX, floorY - 62, 1.45, { fx: { ready: sb.bladeCount >= 2 ? 1 : 0 } });
-          this._sbSyncHud(false);
-          if (sb.bladeCount >= 3) { sb.bladeHandSlash = (sb.bladeHandSlash % 3) + 1; runLuciaSlash(sb.bladeHandSlash, 0.32); }
-        });
-        this._sbStatus('【露西娅 · 剑势充能】占位友军出手飞樱蓄势，满 3 段后露西娅亲自登桥追斩。');
-        return;
-      }
-      if (actId === 'l_slash_1' || actId === 'l_slash_2' || actId === 'l_slash_3') {
-        const lv = Number(actId.slice(-1));
-        runLuciaSlash(lv, 0.04);
-        this._sbStatus(`【露西娅 · ${['一', '二', '三'][lv - 1]}斩】三残影樱花疾行 + 居合剑舞追斩。`);
-        return;
-      }
-      if (actId === 'l_full_tour') {
-        sb.bladeCount = 0; sb.bladePower = 0; sb.bladeHandSlash = 0;
-        let t0 = 0.06;
-        for (let r = 1; r <= 3; r++) {
-          for (let s = 0; s < 3; s++) {
-            this._sbAllyStrike(s, { delay: t0, dmg: 135 });
-            this._sbAt(t0 + 0.16, () => {
-              sb.bladeCount++; sb.bladePower += 40;
-              this._sbSpawnVfx('pfx_ace_sakura_charge', hitX, floorY - 62, 1.42, { fx: { ready: sb.bladeCount >= 2 ? 1 : 0 } });
-              this._sbSyncHud(false);
-            });
-            t0 += 0.54;
-          }
-          runLuciaSlash(r, t0 + 0.08);
-          t0 += 1.2;
-        }
-        this._sbStatus('▶ 正在演练露西娅三轮剑舞追斩（1/2/3号友军轮流出刀 → 一斩 / 二斩 / 三斩）。');
-        return;
-      }
-
-      // ─── 2. 克莱尔 (hero_02 · 盾击) ───
-      const runClaireBash = (mode, delay = 0) => {
-        this._sbAt(delay, () => {
-          if (sb.shield <= 0) sb.shield = 52;
-          sb.evoMode = mode === 3 ? 'w6b' : mode === 2 ? 'w6a' : mode === 1 ? 'w3' : 'base';
-          this._sbShowHeroCameo('hero_02', sb.boss.homeX - 92, 0.82);
-          const names = ['盾击爆发 ×2', '重锤盾击 ×4破蓄', '盾山镇压(留半盾)', '盾转攻(不碎盾)'];
-          this._sbPulseMedallion(names[mode]);
-          this._sbShowCutIn(`🛡 ${names[mode]}`, '圣盾纹章 · 主动爆发');
-        });
-        this._sbAt(delay + 0.14, () => {
-          const dmg = (sb.shield || 48) * (mode === 1 ? 4 : 2);
-          if (mode === 0 || mode === 1) sb.shield = 0;
-          else if (mode === 2) sb.shield = Math.ceil(sb.shield * 0.5);
-          this._sbSpawnVfx('pfx_ace_aegis_bash', hitX, floorY, 1.82, { fx: { mode } });
-          this._sbRing(hitX, floorY - 56, mode >= 2 ? '#ffd978' : '#8ee8ff', 92, 0.28);
-          if (mode === 1 && sb.bossCharging) {
-            sb.bossCharging = false;
-            sb.boss.intent = '💫 蓄力已被重锤盾击砸断！';
-            this._sbPopup(hitX, floorY - 156, '💥 破蓄力 ×4!', '#8ee8ff', 24);
-          }
-          sb.boss.flash = 0.16; sb.boss.knock = 24; sb.hitstop = 0.08; sb.shake = 0.18; sb.shakeAmp = 7.2;
-          sb.bossHp = Math.max(200, sb.bossHp - dmg);
-          this._sbPopup(hitX, floorY - 118, `-${dmg}`, '#9ee8ff', 26);
-          this._sbSyncHud(true);
-          this._renderSandboxPane();
-        });
-      };
-      if (actId === 'c2_ward_50' || actId === 'c2_ward_100') {
-        const keepAll = actId === 'c2_ward_100' ? 1 : 0;
-        sb.evoMode = keepAll ? 'w6a' : 'base';
-        sb.shield = keepAll ? 72 : 44;
-        this._sbSpawnVfx('pfx_ace_aegis_ward', 244, floorY, 1.78, { fx: { keepAll } });
-        this._sbPopup(244, floorY - 122, keepAll ? '🏰 盾山 · 100%护盾永续!' : '🛡 坚壁 · 保留50%护盾', '#9ee8ff', 21);
-        this._sbPulseMedallion(keepAll ? '盾山全留' : '开场留盾');
-        this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbStatus(keepAll ? '【ⅢA · 盾山】回合初铂金双层城垛锁死 100% 护盾不衰减。' : '【Ⅰ阶 · 坚壁】回合初全队升起六棱冰蓝城垛保留 50% 护盾。');
-        return;
-      }
-      if (actId.startsWith('c2_bash_')) {
-        const mMap = { c2_bash_std: 0, c2_bash_break: 1, c2_bash_keep: 2, c2_bash_spear: 3 };
-        if (actId === 'c2_bash_break') sb.bossCharging = true;
-        runClaireBash(mMap[actId] || 0, 0.05);
-        this._sbStatus('【克莱尔 · 盾击】克莱尔跃至敌阵前发动专属圣盾猛击 pfx_ace_aegis_bash。');
-        return;
-      }
-      if (actId === 'c2_full_tour') {
-        sb.shield = 48; sb.bossCharging = true;
-        this._sbAt(0.06, () => { this._sbSpawnVfx('pfx_ace_aegis_ward', 244, floorY, 1.75, { fx: { keepAll: 0 } }); this._sbPopup(244, floorY - 120, '🛡 开场留盾 +48', '#9ee8ff', 20); this._sbSyncHud(true); });
-        runClaireBash(0, 1.05);
-        this._sbAt(2.15, () => { sb.shield = 56; sb.bossCharging = true; this._sbSyncHud(true); });
-        runClaireBash(1, 2.35);
-        this._sbAt(3.55, () => { sb.shield = 72; this._sbSpawnVfx('pfx_ace_aegis_ward', 244, floorY, 1.8, { fx: { keepAll: 1 } }); this._sbSyncHud(true); });
-        runClaireBash(2, 4.45);
-        this._sbAt(5.65, () => { sb.shield = 72; this._sbSyncHud(true); });
-        runClaireBash(3, 5.80);
-        this._sbStatus('▶ 正在自动演练克莱尔全套交互：留盾阵 → Ⅰ阶碎盾 → Ⅱ阶破蓄力 → ⅢA盾山半留 → ⅢB盾转攻不碎盾！');
-        return;
-      }
-
-      // ─── 3. 维奥拉 (hero_04 · 金币雨) ───
-      const runViolaRain = (coins, canBreak, debt, delay = 0) => {
-        this._sbAt(delay, () => {
-          this._sbShowHeroCameo('hero_04', 96, 0.85);
-          const tag = debt ? '透支血契豪雨' : canBreak ? '一掷千金·破蓄' : `皇家金币雨 ×${coins}`;
-          this._sbPulseMedallion(tag);
-          this._sbShowCutIn(`💰 ${tag}`, debt ? '负债上限解放 · 赤红血币倾泻' : '金权至上 · 天降横财');
-          this._sbSpawnVfx('pfx_ace_gilded_rain', hitX, floorY, 1.82, { fx: { coins, canBreak: canBreak ? 1 : 0, debt: debt ? 1 : 0 } });
-        });
-        this._sbAt(delay + 0.20, () => {
-          const dmg = coins * 115;
-          if (canBreak && sb.bossCharging) { sb.bossCharging = false; sb.boss.intent = '💫 蓄力被重金巨币砸断！'; }
-          sb.gold = debt ? -18 : Math.max(0, sb.gold - coins * 5);
-          sb.boss.flash = 0.16; sb.boss.knock = 22; sb.hitstop = 0.075; sb.shake = 0.18; sb.shakeAmp = 6.8;
-          sb.bossHp = Math.max(200, sb.bossHp - dmg);
-          this._sbPopup(hitX, floorY - 122, `-${dmg}`, debt ? '#ff647c' : '#ffd966', 26);
-          this._sbSyncHud(true); this._renderSandboxPane();
-        });
-      };
-      if (actId === 'v4_mint') {
-        sb.gold = Math.max(12, sb.gold + 12);
-        const a = sb.allies[1];
-        this._sbSpawnVfx('pfx_ace_gilded_mint', a.x, floorY, 1.68, { fx: { debt: sb.gold < 0 ? 1 : 0 } });
-        this._sbPopup(a.x, floorY - 120, '💰 黄金铸印 +12G', '#ffd966', 20);
-        this._sbPulseMedallion('黄金铸印 +12G');
-        this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbAllyStrike(1, { delay: 0.32, dmg: 210, badge: '+12G' });
-        this._sbStatus('【Ⅰ阶 · 黄金铸印】友军触发回金效果时脚下绽开八角金库阵 pfx_ace_gilded_mint。');
-        return;
-      }
-      if (actId === 'v4_rain_base') { sb.evoMode = 'base'; sb.gold = 35; runViolaRain(4, 0, 0, 0.05); this._sbStatus('【维奥拉 · 金币雨】消耗金币召唤皇室金币流星轰顶。'); return; }
-      if (actId === 'v4_rain_break') { sb.evoMode = 'w3'; sb.bossCharging = true; sb.gold = 45; runViolaRain(5, 1, 0, 0.05); this._sbStatus('【Ⅱ阶 · 一掷千金】重金巨币砸碎首领蓄力红环！'); return; }
-      if (actId === 'v4_rain_debt') {
-        sb.evoMode = 'w6a'; sb.gold = -18;
-        this._sbSpawnVfx('pfx_ace_gilded_mint', 138, floorY, 1.68, { fx: { debt: 1 } });
-        runViolaRain(6, 1, 1, 0.35);
-        this._sbStatus('【ⅢA · 透支血契】允许负债至 -20G，赤金血契硬币狂暴倾泻！');
-        return;
-      }
-      if (actId === 'v4_rain_comp') { sb.evoMode = 'w6b'; sb.gold = 65; runViolaRain(6, 0, 0, 0.05); this._sbStatus('【ⅢB · 复利满贯】高额存款利息加持，6枚金柱齐落！'); return; }
-      if (actId === 'v4_full_tour') {
-        sb.gold = 28; sb.bossCharging = true;
-        this._sbAt(0.06, () => { sb.gold += 12; this._sbSpawnVfx('pfx_ace_gilded_mint', 244, floorY, 1.68, { fx: { debt: 0 } }); this._sbPopup(244, floorY - 120, '💰 铸印 +12G', '#ffd966', 20); this._sbSyncHud(true); });
-        runViolaRain(3, 0, 0, 0.95);
-        this._sbAt(2.15, () => { sb.evoMode = 'w3'; sb.gold = 50; sb.bossCharging = true; this._sbSyncHud(true); });
-        runViolaRain(5, 1, 0, 2.30);
-        this._sbAt(3.55, () => { sb.evoMode = 'w6a'; sb.gold = -18; this._sbSpawnVfx('pfx_ace_gilded_mint', 138, floorY, 1.68, { fx: { debt: 1 } }); this._sbSyncHud(true); });
-        runViolaRain(6, 1, 1, 3.90);
-        this._sbAt(5.20, () => { sb.evoMode = 'w6b'; sb.gold = 68; this._sbSyncHud(true); });
-        runViolaRain(6, 0, 0, 5.35);
-        this._sbStatus('▶ 正在演练维奥拉全套金权交互：黄金铸印 → 金币雨 → 千金破蓄 → 透支血契雨 → 复利满贯！');
-        return;
-      }
-
-      // ─── 4. 琳恩 (hero_05 · 补位) ───
-      if (actId === 'yn_howl') {
-        if (sb.emptySlots < 1) sb.emptySlots = 2;
-        [2, 1].slice(0, sb.emptySlots).forEach((sIdx, i) => {
-          this._sbAt(i * 0.14, () => {
-            const ax = sb.allies[sIdx].homeX;
-            this._sbSpawnVfx('pfx_ace_eclipse_howl', ax, floorY, 1.72);
-            this._sbPopup(ax, floorY - 118, '🐺 空槽狼魂 +攻!', '#ffb347', 19);
-          });
-        });
-        this._sbPulseMedallion(`空${sb.emptySlots}槽 · 孤狼共鸣`);
-        this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbStatus('【琳恩 · 空槽共鸣】场上空缺的友军槽位燃起琥珀日珥狼爪火柱 pfx_ace_eclipse_howl。');
-        return;
-      }
-      if (actId === 'yn_pounce_1' || actId === 'yn_pounce_2') {
-        const m = actId === 'yn_pounce_2' ? 1 : 0;
-        sb.evoMode = m ? 'w3' : 'base';
-        sb.emptySlots = m ? 2 : 1;
-        this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbAllyStrike(0, { vfxKey: 'pfx_ace_eclipse_pounce', vfxFoot: true, vfxScale: 1.78, vfxOpts: { fx: { mode: m } }, dmg: m ? 390 : 250, big: Boolean(m), popTitle: m ? '🐺 孤狼突袭!' : '🐺 补位利爪!', popColor: '#ffc45c', cameoHero: 'hero_05', procText: m ? 'Ⅱ阶 孤狼突袭' : 'Ⅰ阶 补位' });
-        this._sbStatus('【琳恩 · 孤狼扑击】在场友军获得空槽补位加成，挥出琥珀狼爪撕裂 pfx_ace_eclipse_pounce。');
-        return;
-      }
-      if (actId === 'yn_solo_3') {
-        sb.evoMode = 'w6a'; sb.emptySlots = 2;
-        this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbSpawnVfx('pfx_ace_eclipse_howl', sb.allies[1].homeX, floorY, 1.7);
-        this._sbSpawnVfx('pfx_ace_eclipse_howl', sb.allies[2].homeX, floorY, 1.7);
-        [0.32, 0.88, 1.44].forEach((d, i) => {
-          this._sbAllyStrike(0, { delay: d, vfxKey: 'pfx_ace_eclipse_pounce', vfxFoot: true, vfxScale: 1.86, vfxOpts: { fx: { mode: 2 } }, dmg: 460 + i * 60, big: i === 2, badge: `独行${i + 1}/3`, popTitle: i === 2 ? '☀ 独行天狼·三连绝杀!' : '', popColor: '#ffd268', cameoHero: i === 0 ? 'hero_05' : null, procText: i === 0 ? 'ⅢA 独行×3动' : '' });
-        });
-        this._sbStatus('【ⅢA · 独行天狼】仅上阵1名友军(空2槽)，连续扑击 3 次白热耀金狼首绝杀！');
-        return;
-      }
-      if (actId === 'yn_alpha') {
-        sb.evoMode = 'w6b'; sb.emptySlots = 1;
-        this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbSpawnVfx('pfx_ace_eclipse_howl', sb.allies[2].homeX, floorY, 1.72);
-        this._sbAllyStrike(0, { delay: 0.28, vfxKey: 'pfx_ace_eclipse_pounce', vfxFoot: true, vfxScale: 1.8, vfxOpts: { fx: { mode: 2 } }, dmg: 380, badge: '🐺头狼1', cameoHero: 'hero_05', procText: 'ⅢB 头狼领群' });
-        this._sbAllyStrike(1, { delay: 0.84, vfxKey: 'pfx_ace_eclipse_pounce', vfxFoot: true, vfxScale: 1.8, vfxOpts: { fx: { mode: 2 } }, dmg: 410, big: true, badge: '🐺头狼2', popTitle: '🐺 群狼齐扑!', popColor: '#ffc45c' });
-        this._sbStatus('【ⅢB · 头狼领群】空1槽强化场上双狼友军接连发动头狼撕裂！');
-        return;
-      }
-      if (actId === 'yn_full_tour') {
-        sb.evoMode = 'w6a'; sb.emptySlots = 1; this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbAt(0.06, () => { this._sbSpawnVfx('pfx_ace_eclipse_howl', sb.allies[2].homeX, floorY, 1.72); this._sbPopup(sb.allies[2].homeX, floorY - 118, '🐺 空槽共鸣!', '#ffb347', 20); });
-        this._sbAllyStrike(0, { delay: 0.42, vfxKey: 'pfx_ace_eclipse_pounce', vfxFoot: true, vfxOpts: { fx: { mode: 0 } }, dmg: 250, popTitle: 'Ⅰ阶 补位利爪' });
-        this._sbAt(1.35, () => { sb.evoMode = 'w3'; sb.emptySlots = 2; this._sbSpawnVfx('pfx_ace_eclipse_howl', sb.allies[1].homeX, floorY, 1.72); this._sbSyncHud(true); this._renderSandboxPane(); });
-        this._sbAllyStrike(0, { delay: 1.68, vfxKey: 'pfx_ace_eclipse_pounce', vfxFoot: true, vfxOpts: { fx: { mode: 1 } }, dmg: 390, big: true, popTitle: 'Ⅱ阶 孤狼突袭' });
-        this._sbAt(2.65, () => { sb.evoMode = 'w6a'; sb.emptySlots = 2; this._sbSyncHud(true); this._renderSandboxPane(); });
-        [2.85, 3.40, 3.95].forEach((d, i) => {
-          this._sbAllyStrike(0, { delay: d, vfxKey: 'pfx_ace_eclipse_pounce', vfxFoot: true, vfxScale: 1.88, vfxOpts: { fx: { mode: 2 } }, dmg: 480, big: i === 2, badge: `独行${i + 1}/3`, popTitle: i === 2 ? '☀ 独行三连绝杀!' : '', cameoHero: i === 0 ? 'hero_05' : null });
-        });
-        this._sbStatus('▶ 正在演练琳恩全套空槽孤狼交互：狼嚎共鸣 → 补位利爪 → 孤狼突袭 → 独行1人三连扑杀！');
-        return;
-      }
-
-      // ─── 5. 尤莉 (hero_06 · 回声) ───
-      if (actId === 'yu_pick_slot') {
-        sb.evoMode = 'w3';
-        const prevX = sb.allies[sb.echoSlot].homeX;
-        sb.echoSlot = (sb.echoSlot + 1) % 3;
-        const nextX = sb.allies[sb.echoSlot].homeX;
-        this._sbSpawnVfx('pfx_ace_echo_ribbon', Math.round((prevX + nextX) * 0.5), floorY, 1.72, { fx: { spanX: Math.max(60, Math.abs(nextX - prevX)), trio: 0 } });
-        this._sbPopup(nextX, floorY - 120, `♪ 回声锁定 ${sb.echoSlot + 1}号位`, '#5ef2d6', 20);
-        this._sbPulseMedallion(`指定 ${sb.echoSlot + 1}号回声`);
-        this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbStatus(`【Ⅱ阶 · 指定回声】五线谱流光跃迁并锁定 ${sb.echoSlot + 1} 号友军机位。`);
-        return;
-      }
-      if (actId === 'yu_echo_1') {
-        const s = sb.echoSlot;
-        const ax = sb.allies[s].homeX;
-        this._sbShowHeroCameo('hero_06', 76, 0.78);
-        this._sbSpawnVfx('pfx_ace_echo_ribbon', ax, floorY, 1.7, { fx: { spanX: 84, trio: 0 } });
-        this._sbAllyStrike(s, { delay: 0.22, dmg: 220, badge: '原音1' });
-        this._sbAllyStrike(s, { delay: 0.78, vfxKey: 'pfx_ace_echo_crescendo', vfxOpts: { fx: { trio: 0 } }, dmg: 285, big: true, badge: '♪回声+1', popTitle: '♪ 回声重奏!', popColor: '#68ffe0', flashGauge: true, procText: '回声重奏 +1动' });
-        this._sbStatus('【Ⅰ阶 · 回声重奏】回声槽友军脚下浮升五线谱流光，连击第二刀绽开翡翠音叉波纹！');
-        return;
-      }
-      if (actId === 'yu_all_symphony') {
-        sb.evoMode = 'w6a'; this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbShowHeroCameo('hero_06', 76, 0.95);
-        this._sbSpawnVfx('pfx_ace_echo_ribbon', 244, floorY, 1.82, { fx: { spanX: 120, trio: 1 } });
-        [0, 1, 2].forEach((s, i) => {
-          this._sbAllyStrike(s, { delay: 0.28 + i * 0.56, vfxKey: 'pfx_ace_echo_crescendo', vfxOpts: { fx: { trio: i === 2 ? 1 : 0 } }, dmg: 310 + i * 45, big: i === 2, badge: '♬交响', popTitle: i === 2 ? '♬ 全槽翡翠交响!' : '', popColor: '#68ffe0', flashGauge: i === 2 });
-        });
-        this._sbStatus('【ⅢA · 全槽交响】1/2/3号全体友军同时享有回声共鸣，依次奏响翡翠交响斩！');
-        return;
-      }
-      if (actId === 'yu_trio_finale') {
-        sb.evoMode = 'w6b'; sb.echoSlot = 0; this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbShowHeroCameo('hero_06', 76, 0.95);
-        this._sbSpawnVfx('pfx_ace_echo_ribbon', 138, floorY, 1.8, { fx: { spanX: 96, trio: 1 } });
-        [0.24, 0.76, 1.28].forEach((d, i) => {
-          this._sbAllyStrike(0, { delay: d, vfxKey: 'pfx_ace_echo_crescendo', vfxScale: i === 2 ? 1.9 : 1.68, vfxOpts: { fx: { trio: i === 2 ? 1 : 0 } }, dmg: 260 + i * 120, big: i === 2, badge: `♬${i + 1}/3重`, popTitle: i === 2 ? '♬ 三重回声终章!' : '', popColor: '#68ffe0', flashGauge: i === 2, procText: i === 2 ? 'ⅢB 三重终章' : '' });
-        });
-        this._sbStatus('【ⅢB · 三重回声】1号位连续响彻三段回声，终章炸开竖琴圣咏光柱！');
-        return;
-      }
-      if (actId === 'yu_full_tour') {
-        sb.evoMode = 'w3'; sb.echoSlot = 1; this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbSpawnVfx('pfx_ace_echo_ribbon', 244, floorY, 1.72, { fx: { spanX: 96, trio: 0 } });
-        this._sbAllyStrike(1, { delay: 0.25, vfxKey: 'pfx_ace_echo_crescendo', vfxOpts: { fx: { trio: 0 } }, dmg: 270, popTitle: '♪ 单槽回声', popColor: '#68ffe0' });
-        this._sbAt(1.25, () => { sb.evoMode = 'w6a'; this._sbSpawnVfx('pfx_ace_echo_ribbon', 244, floorY, 1.82, { fx: { spanX: 120, trio: 1 } }); this._sbSyncHud(true); this._renderSandboxPane(); });
-        [0, 1, 2].forEach((s, i) => this._sbAllyStrike(s, { delay: 1.50 + i * 0.50, vfxKey: 'pfx_ace_echo_crescendo', vfxOpts: { fx: { trio: 0 } }, dmg: 300, badge: '♬全槽' }));
-        this._sbAt(3.25, () => { sb.evoMode = 'w6b'; sb.echoSlot = 0; this._sbSyncHud(true); this._renderSandboxPane(); });
-        this._sbAllyStrike(0, { delay: 3.45, vfxKey: 'pfx_ace_echo_crescendo', vfxScale: 1.92, vfxOpts: { fx: { trio: 1 } }, dmg: 540, big: true, popTitle: '♬ 三重回声终章!', popColor: '#68ffe0', cameoHero: 'hero_06', flashGauge: true });
-        this._sbStatus('▶ 正在演练尤莉全套回声交互：单槽五线谱 → ⅢA全槽翡翠交响 → ⅢB三重回声终章！');
-        return;
-      }
-
-      // ─── 6. 薇洛 (hero_07 · 催化) ───
-      if (actId === 'wi_stack') {
-        sb.poison += 18;
-        this._sbAllyStrike(1, { vfxKey: 'pfx_ace_venom_bloom', vfxFoot: true, vfxScale: 1.65, vfxOpts: { fx: { root: 0, temper: 0 } }, dmg: 195, badge: '+18毒', popTitle: `🧪 剧毒 ${sb.poison}层`, popColor: '#7dff59', flashGauge: true });
-        this._sbStatus('【Ⅰ阶 · 炼金施毒】友军攻击叠加剧毒层数并充能左上角炼金烧瓶。');
-        return;
-      }
-      if (actId === 'wi_catalyze') {
-        if (sb.poison < 15) sb.poison = 24;
-        sb.poison *= 2;
-        this._sbShowHeroCameo('hero_07', 92, 0.85);
-        this._sbSpawnVfx('pfx_ace_venom_catalyze', hitX, floorY, 1.85);
-        this._sbPulseMedallion(`催化翻倍 → ${sb.poison}层!`);
-        this._sbShowCutIn('🧪 剧毒催化 ×2', `敌方毒层瞬间沸腾至 ${sb.poison} 层！`);
-        this._sbAt(0.18, () => {
-          sb.boss.flash = 0.15; sb.boss.knock = 16; sb.shake = 0.14; sb.shakeAmp = 5.2;
-          this._sbPopup(hitX, floorY - 128, `🧪 毒层 ×2 → ${sb.poison}!`, '#7dff59', 25);
-          this._sbSyncHud(true); this._renderSandboxPane();
-        });
-        this._sbStatus('【主动 · 催化】薇洛倾倒炼金母液使首领剧毒层数直接翻倍 pfx_ace_venom_catalyze！');
-        return;
-      }
-      if (actId === 'wi_tick' || actId === 'wi_root') {
-        const isRoot = actId === 'wi_root';
-        if (isRoot) sb.evoMode = 'w6a';
-        if (sb.poison < 20) sb.poison = 36;
-        const dmg = sb.poison * 8;
-        if (!isRoot) sb.poison = Math.floor(sb.poison * 0.5);
-        this._sbSpawnVfx('pfx_ace_venom_bloom', hitX, floorY, 1.82, { fx: { root: isRoot ? 1 : 0, temper: 0 } });
-        sb.boss.flash = 0.15; sb.boss.knock = 14; sb.bossHp = Math.max(200, sb.bossHp - dmg);
-        this._sbPopup(hitX, floorY - 124, isRoot ? `🌿 毒根蚀骨 -${dmg} (不掉层!)` : `☠ 毒发 -${dmg}`, '#7dff59', 23);
-        this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbStatus(isRoot ? '【ⅢA · 毒根】翡翠毒藤扎根首领脚下，回合末跳毒后层数100%保留！' : '【回合末 · 毒发】酸绿毒泡炸裂结算剧毒伤害。');
-        return;
-      }
-      if (actId === 'wi_temper') {
-        sb.evoMode = 'w6b';
-        if (sb.poison < 30) sb.poison = 44;
-        this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbAllyStrike(2, { vfxKey: 'pfx_ace_venom_bloom', vfxFoot: true, vfxScale: 1.86, vfxOpts: { fx: { root: 0, temper: 1 } }, dmg: 220 + sb.poison * 4, big: true, badge: '💜淬毒', popTitle: '💜 淬毒穿刺 (+50%毒伤)!', popColor: '#d982ff', cameoHero: 'hero_07', flashGauge: true, procText: 'ⅢB 淬毒穿刺' });
-        this._sbStatus('【ⅢB · 淬毒】全队普攻附带当前毒层50%额外紫晶穿刺爆发 temper:1！');
-        return;
-      }
-      if (actId === 'wi_full_tour') {
-        sb.poison = 24; sb.evoMode = 'w6a'; this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbAllyStrike(1, { delay: 0.06, vfxKey: 'pfx_ace_venom_bloom', vfxFoot: true, vfxOpts: { fx: { root: 0, temper: 0 } }, dmg: 190, popTitle: '+16剧毒', popColor: '#7dff59' });
-        this._sbAt(1.05, () => { sb.poison = 80; this._sbShowHeroCameo('hero_07', 92, 0.8); this._sbSpawnVfx('pfx_ace_venom_catalyze', hitX, floorY, 1.85); this._sbPopup(hitX, floorY - 130, '🧪 催化翻倍 → 80层!', '#7dff59', 24); this._sbSyncHud(true); });
-        this._sbAt(2.20, () => { this._sbSpawnVfx('pfx_ace_venom_bloom', hitX, floorY, 1.84, { fx: { root: 1, temper: 0 } }); sb.bossHp = Math.max(200, sb.bossHp - 480); this._sbPopup(hitX, floorY - 122, '🌿 毒根跳伤 -480 (80层保留!)', '#7dff59', 23); this._sbSyncHud(true); });
-        this._sbAt(3.30, () => { sb.evoMode = 'w6b'; this._sbSyncHud(true); this._renderSandboxPane(); });
-        this._sbAllyStrike(2, { delay: 3.45, vfxKey: 'pfx_ace_venom_bloom', vfxFoot: true, vfxScale: 1.88, vfxOpts: { fx: { root: 1, temper: 1 } }, dmg: 580, big: true, popTitle: '💜 淬毒终极穿刺!', popColor: '#d982ff', flashGauge: true });
-        this._sbStatus('▶ 正在演练薇洛全套炼金剧毒交互：施毒 → 主动催化×2 → 毒根永续跳伤 → 淬毒紫晶穿刺！');
-        return;
-      }
-
-      // ─── 7. 莱拉 (hero_03 · 灵手) ───
-      if (actId === 'ly_shuffle' || actId === 'ly_pick3' || actId === 'ly_encore') {
-        const isEncore = actId === 'ly_encore';
-        if (isEncore) sb.evoMode = 'w6b';
-        else if (actId === 'ly_pick3') sb.evoMode = 'w3';
-        sb.exileCount = Math.min(6, sb.exileCount + 2);
-        this._sbShowHeroCameo('hero_03', 90, 0.8);
-        this._sbSpawnVfx('pfx_ace_deal_shuffle', 244, floorY, 1.78, { fx: { encore: isEncore ? 1 : 0 } });
-        this._sbPopup(244, floorY - 124, isEncore ? '🎭 谢幕返场 · 弃牌归库!' : actId === 'ly_pick3' ? '🃏 千术3选1 · 锁定王牌!' : '🃏 灵手换牌!', '#ff7ad9', 21);
-        this._sbPulseMedallion(isEncore ? '谢幕返库' : '灵手洗切');
-        this._sbSyncHud(true); this._renderSandboxPane();
-        if (actId === 'ly_pick3') this._sbAllyStrike(1, { delay: 0.45, vfxKey: 'pfx_ace_deal_strike', dmg: 320, badge: '♠命牌', popColor: '#ff85e0' });
-        this._sbStatus(isEncore ? '【ⅢB · 谢幕】鎏金王牌扇形回流，弃牌堆全数洗回抽牌库！' : '【主动 · 灵手】洋红秘法扑克螺旋飞旋换牌 pfx_ace_deal_shuffle。');
-        return;
-      }
-      if (actId === 'ly_infinite') {
-        sb.evoMode = 'w6a'; sb.exileCount = 6;
-        this._sbShowHeroCameo('hero_03', 90, 0.95);
-        this._sbSpawnVfx('pfx_ace_deal_shuffle', 180, floorY, 1.72, { fx: { encore: 0 } });
-        this._sbAt(0.45, () => { this._sbSpawnVfx('pfx_ace_deal_shuffle', 300, floorY, 1.78, { fx: { encore: 1 } }); this._sbPopup(244, floorY - 126, '♾ 无限灵手 · 二连洗切!', '#ff7ad9', 22); this._sbSyncHud(true); });
-        this._sbAllyStrike(2, { delay: 0.95, vfxKey: 'pfx_ace_deal_strike', vfxScale: 1.88, dmg: 520, big: true, popTitle: '♠ 王牌贯杀!', popColor: '#ff85e0', flashGauge: true });
-        this._sbStatus('【ⅢA · 无限灵手】每回合无限次换牌流转，瞬间叠满飞牌高潮！');
-        return;
-      }
-      if (actId === 'ly_climax') {
-        sb.exileCount = 6; this._sbSyncHud(true);
-        this._sbAllyStrike(2, { vfxKey: 'pfx_ace_deal_strike', vfxScale: 1.9, dmg: 560, big: true, badge: '♠ACE', popTitle: '♠ 秘法飞牌贯杀!', popColor: '#ff85e0', cameoHero: 'hero_03', flashGauge: true, procText: '王牌高潮绝杀' });
-        this._sbStatus('【高潮 · 飞牌绝杀】高速旋转黑桃王牌切裂首领并炸开四花色星芒 pfx_ace_deal_strike！');
-        return;
-      }
-      if (actId === 'ly_full_tour') {
-        sb.evoMode = 'w6a'; sb.exileCount = 2; this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbAt(0.06, () => { sb.exileCount = 4; this._sbShowHeroCameo('hero_03', 90, 0.8); this._sbSpawnVfx('pfx_ace_deal_shuffle', 190, floorY, 1.75, { fx: { encore: 0 } }); this._sbPopup(190, floorY - 122, '🃏 灵手洗切 (1/2)', '#ff7ad9', 20); this._sbSyncHud(true); });
-        this._sbAt(1.05, () => { sb.evoMode = 'w6b'; sb.exileCount = 6; this._sbSpawnVfx('pfx_ace_deal_shuffle', 295, floorY, 1.8, { fx: { encore: 1 } }); this._sbPopup(295, floorY - 122, '🎭 谢幕返牌 · 高潮满层!', '#ffd978', 21); this._sbSyncHud(true); this._renderSandboxPane(); });
-        this._sbAllyStrike(2, { delay: 1.95, vfxKey: 'pfx_ace_deal_strike', vfxScale: 1.92, dmg: 610, big: true, badge: '♠ACE', popTitle: '♠ 秘法王牌贯杀!', popColor: '#ff85e0', flashGauge: true });
-        this._sbStatus('▶ 正在演练莱拉全套秘法飞牌交互：灵手换牌 → 谢幕返库 → 满层黑桃王牌贯杀！');
-        return;
-      }
-
-      // ─── 8. 塞拉 (hero_08 · 刻位) ───
-      if (actId === 'se_ley_1' || actId === 'se_ley_2') {
-        const dual = actId === 'se_ley_2' ? 1 : 0;
-        sb.evoMode = dual ? 'w3' : 'base';
-        sb.engravedSlots = dual ? 2 : 1;
-        this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbSpawnVfx('pfx_ace_rune_leyline', dual ? 190 : 138, floorY, 1.75, { fx: { dual, formation: 0, amp: 0 } });
-        this._sbAllyStrike(0, { delay: 0.25, vfxKey: 'pfx_ace_rune_strike', vfxOpts: { fx: { amp: 0 } }, dmg: 260, badge: '✦刻位1', popColor: '#c79bff', cameoHero: 'hero_08', procText: dual ? '双刻联动' : '刻位再动' });
-        if (dual) this._sbAllyStrike(1, { delay: 0.80, vfxKey: 'pfx_ace_rune_strike', vfxOpts: { fx: { amp: 0 } }, dmg: 295, big: true, badge: '✦刻位2', popTitle: '✦ 双槽星刻联动!', popColor: '#c79bff', flashGauge: true });
-        this._sbStatus(dual ? '【Ⅱ阶 · 双槽星刻】1号与2号机位星盘桥接同步触发再动！' : '【Ⅰ阶 · 刻位】1号位亮起靛紫六芒星阵触发专属星击。');
-        return;
-      }
-      if (actId === 'se_amp') {
-        sb.evoMode = 'w6a'; sb.engravedSlots = 2; this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbSpawnVfx('pfx_ace_rune_leyline', 190, floorY, 1.8, { fx: { dual: 1, formation: 0, amp: 1 } });
-        this._sbAllyStrike(0, { delay: 0.28, vfxKey: 'pfx_ace_rune_strike', vfxScale: 1.9, vfxOpts: { fx: { amp: 1 } }, dmg: 540, big: true, badge: '🌟铭刻', popTitle: '🌟 铭刻强化·崩星落雷!', popColor: '#ffe28a', cameoHero: 'hero_08', flashGauge: true, procText: 'ⅢA 铭刻强化' });
-        this._sbStatus('【ⅢA · 铭刻强化】刻位槽位轰出双环黄金星盘坍缩落雷 amp:1！');
-        return;
-      }
-      if (actId === 'se_form') {
-        sb.evoMode = 'w6b'; sb.engravedSlots = 3; this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbShowHeroCameo('hero_08', 78, 0.95);
-        this._sbSpawnVfx('pfx_ace_rune_leyline', 244, floorY, 1.88, { fx: { dual: 1, formation: 1, amp: 1 } });
-        [0, 1, 2].forEach((s, i) => {
-          this._sbAllyStrike(s, { delay: 0.30 + i * 0.52, vfxKey: 'pfx_ace_rune_strike', vfxOpts: { fx: { amp: i === 2 ? 1 : 0 } }, dmg: 320 + i * 60, big: i === 2, badge: '🌌星阵', popTitle: i === 2 ? '🌌 三槽星轨满阵!' : '', popColor: '#d9b3ff', flashGauge: i === 2 });
-        });
-        this._sbStatus('【ⅢB · 星轨满阵】1/2/3号全机位连成完整黄道星象仪，全员星纹轰炸！');
-        return;
-      }
-      if (actId === 'se_full_tour') {
-        sb.evoMode = 'base'; sb.engravedSlots = 1; this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbSpawnVfx('pfx_ace_rune_leyline', 138, floorY, 1.72, { fx: { dual: 0, formation: 0, amp: 0 } });
-        this._sbAllyStrike(0, { delay: 0.25, vfxKey: 'pfx_ace_rune_strike', vfxOpts: { fx: { amp: 0 } }, dmg: 250, popTitle: '✦ 单槽星刻', popColor: '#c79bff' });
-        this._sbAt(1.25, () => { sb.evoMode = 'w6a'; sb.engravedSlots = 2; this._sbSpawnVfx('pfx_ace_rune_leyline', 190, floorY, 1.8, { fx: { dual: 1, formation: 0, amp: 1 } }); this._sbSyncHud(true); this._renderSandboxPane(); });
-        this._sbAllyStrike(1, { delay: 1.55, vfxKey: 'pfx_ace_rune_strike', vfxScale: 1.88, vfxOpts: { fx: { amp: 1 } }, dmg: 490, big: true, popTitle: '🌟 铭刻崩星!', popColor: '#ffe28a', cameoHero: 'hero_08' });
-        this._sbAt(2.60, () => { sb.evoMode = 'w6b'; sb.engravedSlots = 3; this._sbSpawnVfx('pfx_ace_rune_leyline', 244, floorY, 1.88, { fx: { dual: 1, formation: 1, amp: 1 } }); this._sbSyncHud(true); this._renderSandboxPane(); });
-        [0, 1, 2].forEach((s, i) => this._sbAllyStrike(s, { delay: 2.90 + i * 0.48, vfxKey: 'pfx_ace_rune_strike', vfxOpts: { fx: { amp: 1 } }, dmg: 360, big: i === 2, popTitle: i === 2 ? '🌌 黄道星轨满阵!' : '', popColor: '#d9b3ff', flashGauge: i === 2 }));
-        this._sbStatus('▶ 正在演练塞拉全套星盘刻位交互：单槽星刻 → ⅢA铭刻崩星 → ⅢB三槽黄道星轨满阵！');
-        return;
-      }
-
-      // ─── 9. 艾达 (hero_09 · 轮值) ───
-      if (actId === 'ad_rot_2' || actId === 'ad_rot_3' || actId === 'ad_pair') {
-        const count = actId === 'ad_rot_3' ? 3 : 2;
-        const pair = actId === 'ad_pair' ? 1 : 0;
-        sb.evoMode = count === 3 ? 'w6a' : pair ? 'w6b' : 'w3';
-        sb.relicCount = count;
-        this._sbShowHeroCameo('hero_09', 88, 0.82);
-        this._sbSpawnVfx('pfx_ace_vault_rotate', 244, floorY, 1.8, { fx: { count, pair } });
-        this._sbPopup(244, floorY - 124, pair ? '🏺 凑对共振 · 双宝齐鸣!' : `⚙ 轮值唤醒 ${count} 件传世宝具!`, '#ffd478', 21);
-        this._sbPulseMedallion(pair ? 'ⅢB 凑对共振' : `轮值 ${count}宝`);
-        this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbAllyStrike(1, { delay: 0.48, vfxKey: 'pfx_ace_vault_beam', vfxScale: 1.84, dmg: count === 3 ? 460 : 340, big: count === 3 || Boolean(pair), badge: pair ? '🏺凑对' : `⚙${count}宝`, popColor: '#ffe082', flashGauge: true });
-        this._sbStatus(pair ? '【ⅢB · 凑对共振】同系双宝具架起翡翠鎏金拱桥增幅全队！' : `【艾达 · 轮值】黄铜发条星盘旋转唤醒 ${count} 件遗物并发射宝具棱镜光束！`);
-        return;
-      }
-      if (actId === 'ad_beam') {
-        this._sbAllyStrike(2, { vfxKey: 'pfx_ace_vault_beam', vfxScale: 1.86, dmg: 420, big: true, badge: '🏺宝具', popTitle: '🏺 宝具棱镜射线!', popColor: '#ffe082', cameoHero: 'hero_09', flashGauge: true, procText: '宝具齐射' });
-        this._sbStatus('【被动 · 宝具射线】轮值遗物聚焦青铜星晷发射多棱圣光 pfx_ace_vault_beam！');
-        return;
-      }
-      if (actId === 'ad_full_tour') {
-        sb.evoMode = 'w3'; sb.relicCount = 2; this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbAt(0.06, () => { this._sbShowHeroCameo('hero_09', 88, 0.8); this._sbSpawnVfx('pfx_ace_vault_rotate', 244, floorY, 1.76, { fx: { count: 2, pair: 0 } }); this._sbPopup(244, floorY - 122, '⚙ 轮值唤醒 2件宝具', '#ffd478', 20); this._sbSyncHud(true); });
-        this._sbAllyStrike(0, { delay: 0.55, vfxKey: 'pfx_ace_vault_beam', dmg: 310, popColor: '#ffe082' });
-        this._sbAt(1.55, () => { sb.evoMode = 'w6a'; sb.relicCount = 3; this._sbSpawnVfx('pfx_ace_vault_rotate', 244, floorY, 1.84, { fx: { count: 3, pair: 0 } }); this._sbPopup(244, floorY - 122, '⚙ 藏家 · 三宝同转!', '#ffd478', 21); this._sbSyncHud(true); this._renderSandboxPane(); });
-        this._sbAllyStrike(1, { delay: 2.05, vfxKey: 'pfx_ace_vault_beam', vfxScale: 1.86, dmg: 450, big: true, popTitle: '🏺 三宝齐射!', popColor: '#ffe082' });
-        this._sbAt(3.10, () => { sb.evoMode = 'w6b'; this._sbSpawnVfx('pfx_ace_vault_rotate', 244, floorY, 1.84, { fx: { count: 2, pair: 1 } }); this._sbSyncHud(true); this._renderSandboxPane(); });
-        this._sbAllyStrike(2, { delay: 3.55, vfxKey: 'pfx_ace_vault_beam', vfxScale: 1.9, dmg: 530, big: true, popTitle: '🏺 凑对羁绊满贯!', popColor: '#7dffcf', flashGauge: true });
-        this._sbStatus('▶ 正在演练艾达全套古董轮值交互：双宝轮值 → ⅢA藏家三宝同转 → ⅢB凑对共振齐射！');
-        return;
-      }
-
-      // ─── 10. 卡米拉 (hero_10 · 深渊契约) ───
-      if (actId === 'ca_seal' || actId === 'ca_atone') {
-        const atone = actId === 'ca_atone' ? 1 : 0;
-        sb.evoMode = atone ? 'w6b' : 'w3';
-        sb.abyssPacts = atone ? Math.max(1, sb.abyssPacts - 1) : Math.min(4, sb.abyssPacts + 1);
-        sb.hp = atone ? Math.min(sb.maxHp, sb.hp + 18) : Math.max(20, sb.hp - 10);
-        this._sbShowHeroCameo('hero_10', 88, 0.82);
-        this._sbSpawnVfx('pfx_ace_abyss_seal', 244, floorY, 1.8, { fx: { atone } });
-        this._sbPopup(244, floorY - 124, atone ? '🕯 赎罪净火 +18HP!' : `⛧ 缔结血契 (${sb.abyssPacts}印)`, atone ? '#ffe8b8' : '#d668ff', 21);
-        this._sbPulseMedallion(atone ? 'ⅢB 赎罪净火' : `血契 ×${sb.abyssPacts}`);
-        this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbStatus(atone ? '【ⅢB · 赎罪】苍白圣炎焚断深渊锁链并回复小队生命！' : '【Ⅰ阶 · 深渊缔契】黑紫禁书阵裂开烙下猩红锁链契印 pfx_ace_abyss_seal。');
-        return;
-      }
-      if (actId === 'ca_reap' || actId === 'ca_amp4') {
-        const isMax = actId === 'ca_amp4';
-        if (isMax) { sb.evoMode = 'w6a'; sb.abyssPacts = 4; }
-        this._sbSyncHud(true); this._renderSandboxPane();
-        if (isMax) this._sbSpawnVfx('pfx_ace_abyss_seal', 244, floorY, 1.78, { fx: { atone: 0 } });
-        this._sbAllyStrike(2, { delay: isMax ? 0.35 : 0.05, vfxKey: 'pfx_ace_abyss_reap', vfxScale: isMax ? 1.94 : 1.78, dmg: isMax ? 680 : 370, big: true, badge: `⛧${sb.abyssPacts}契`, popTitle: isMax ? '⛧ 四印灭世冥镰!' : '⛧ 深渊冥镰收割!', popColor: '#e07aff', cameoHero: 'hero_10', flashGauge: true, procText: isMax ? 'ⅢA 深渊加注×4' : '冥镰收割' });
-        this._sbStatus('【卡米拉 · 冥镰收割】新月黑曜死神巨镰横斩首领并炸裂噬魂紫电 pfx_ace_abyss_reap！');
-        return;
-      }
-      if (actId === 'ca_full_tour') {
-        sb.evoMode = 'w6a'; sb.abyssPacts = 2; this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbAt(0.06, () => { sb.abyssPacts = 4; sb.hp = 72; this._sbShowHeroCameo('hero_10', 88, 0.8); this._sbSpawnVfx('pfx_ace_abyss_seal', 244, floorY, 1.8, { fx: { atone: 0 } }); this._sbPopup(244, floorY - 122, '⛧ 深渊加注 · 四印满契!', '#d668ff', 21); this._sbSyncHud(true); });
-        this._sbAllyStrike(1, { delay: 0.65, vfxKey: 'pfx_ace_abyss_reap', vfxScale: 1.92, dmg: 640, big: true, popTitle: '⛧ 噬魂冥镰收割!', popColor: '#e07aff' });
-        this._sbAt(1.85, () => { sb.evoMode = 'w6b'; sb.abyssPacts = 1; sb.hp = 92; this._sbSpawnVfx('pfx_ace_abyss_seal', 244, floorY, 1.82, { fx: { atone: 1 } }); this._sbPopup(244, floorY - 122, '🕯 赎罪净火 · 焚锁回血!', '#ffe8b8', 21); this._sbSyncHud(true); this._renderSandboxPane(); });
-        this._sbAllyStrike(2, { delay: 2.45, vfxKey: 'pfx_ace_abyss_reap', vfxScale: 1.86, dmg: 520, big: true, popTitle: '🕯 净火裁决斩!', popColor: '#ffe8b8', flashGauge: true });
-        this._sbStatus('▶ 正在演练卡米拉全套深渊契约交互：四印缔契 → 噬魂冥镰收割 → 赎罪净火焚锁裁决！');
-        return;
-      }
-
-      // ─── 11. 红叶 (hero_11 · 彼岸红伞) ───
-      if (actId === 'm_ally_normal') {
-        this._sbAllyStrike(0, { higanSlashLv: 0, dmg: 115 });
-        this._sbStatus('【对照基准】1号占位友军普通挥砍（不扣血、非1血），使用常规刀光 pfx_sword_slash。');
-        return;
-      }
-      if (actId === 'm_blood_card' || actId === 'm_blood_rune') {
-        const isRune = actId === 'm_blood_rune';
-        const slotIdx = isRune ? 2 : 1;
-        const ally = sb.allies[slotIdx];
-        if (sb.hp <= 15) sb.hp = 82;
-        const useShield = sb.evoMode === 'w6b';
-        const cost = Math.min(Math.max(0, sb.hp - 1), isRune ? 9 : 12);
-        sb.hp -= cost;
-        if (useShield) sb.shield += cost;
-        ally.flash = 0.14;
-        this._sbSpawnVfx('pfx_ace_higan_pact', ally.x, floorY, useShield ? 1.72 : 1.62, { fx: { shield: useShield ? 1 : 0 } });
-        this._sbPopup(ally.x, floorY - 118, useShield ? `☂ 血盾 +${cost}` : `燃血 -${cost}HP · ×1.5`, useShield ? '#ffd078' : '#ff5c72', 18);
-        this._sbPulseMedallion(useShield ? `燃血 · 血盾 +${cost}` : '燃血凝刃 ×1.5');
-        this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbAllyStrike(slotIdx, { delay: 0.34, higanSlashLv: sb.hp === 1 && sb.evoMode === 'w6a' ? 2 : 1, dmg: 285, badge: isRune ? '🩸嗜血纹' : '' });
-        this._sbStatus('【Ⅰ阶 · 燃血交互】自扣血触发曼珠沙华凝血阵 pfx_ace_higan_pact 与朱金袈裟斩 pfx_ace_higan_slash！');
-        return;
-      }
-      if (actId === 'm_low_retrig') {
-        if (sb.evoMode === 'base') sb.evoMode = 'w3';
-        sb.hp = 24; sb.parasolUsed = false;
-        const ally = sb.allies[0];
-        this._sbSpawnVfx('pfx_ace_higan_retrigger', ally.x, floorY, 1.72);
-        this._sbPopup(ally.x, floorY - 122, '残血再动 +1动!', '#ffd078', 20);
-        this._sbPulseMedallion('Ⅱ阶 残血再动 +1动');
-        this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbAllyStrike(0, { delay: 0.28, higanSlashLv: 1, dmg: 240, badge: '第1动' });
-        this._sbAllyStrike(0, { delay: 0.86, higanSlashLv: 1, dmg: 265, badge: '再动+1!' });
-        this._sbStatus('【Ⅱ阶 · 残血再动】HP ≤30% 激活双连环彼岸踏阵与疾风翼，连续出刀 2 次！');
-        return;
-      }
-      if (actId === 'm_blood_shield') {
-        sb.evoMode = 'w6b'; if (sb.hp <= 20) sb.hp = 76;
-        const ally = sb.allies[1]; const cost = 15;
-        sb.hp = Math.max(1, sb.hp - cost); sb.shield += cost;
-        this._sbSpawnVfx('pfx_ace_higan_pact', ally.x, floorY, 1.78, { fx: { shield: 1 } });
-        this._sbPopup(ally.x, floorY - 124, `☂ 血盾 +${cost}`, '#ffd078', 21);
-        this._sbPulseMedallion(`ⅢB 血盾 +${cost}`);
-        this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbAllyStrike(1, { delay: 0.44, higanSlashLv: 1, dmg: 295, badge: '☂血盾' });
-        this._sbStatus('【ⅢB · 血盾】头顶旋开十骨蛇目红伞护罩并转化等量护盾！');
-        return;
-      }
-      if (actId === 'm_boss_lethal') {
-        sb.evoMode = 'w6a'; sb.parasolUsed = false; if (sb.hp <= 1) sb.hp = 26; sb.shield = 0;
-        sb.boss.intent = '☠ 处决重击 · 999 致命伤害!';
-        this._sbSyncHud(false); this._renderSandboxPane();
-        this._sbTweenX(sb.boss, 462, 0.20); sb.boss.anim = 0.58;
-        this._sbAt(0.14, () => {
-          this._sbShowHeroCameo('hero_11', 396, 1.15);
-          this._sbSpawnVfx('pfx_ace_higan_parasol', 432, floorY, 1.82);
-        });
-        this._sbAt(0.23, () => {
-          sb.hp = 1; sb.parasolUsed = true;
-          sb.boss.flash = 0.16; this._sbTweenX(sb.boss, sb.boss.homeX, 0.18);
-          sb.hitstop = 0.095; sb.shake = 0.22; sb.shakeAmp = 8.2; sb.screenFlash = 0.18; sb.flashColor = '#ffd078';
-          this._sbRing(432, floorY - 58, '#ffd078', 96, 0.28);
-          this._sbShowCutIn('☂ 彼岸红伞 ☂', '绝境庇护 · 锁住最后 1 血！');
-          this._sbPulseMedallion('彼岸红伞 · 锁 1 血');
-          this._sbPopup(418, floorY - 128, '☂ 彼岸红伞 · 锁住 1 血!', '#ffd078', 25);
-          this._sbSyncHud(true); this._renderSandboxPane();
-        });
-        this._sbStatus('【ⅢA · 彼岸红伞】首领致命重击被红叶跃出撑伞弹反，锁住 1 血！');
-        return;
-      }
-      if (actId === 'm_1hp_dance') {
-        sb.evoMode = 'w6a'; sb.hp = 1; sb.parasolUsed = true;
-        this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbAllyStrike(2, { delay: 0.06, higanSlashLv: 2, dmg: 620, badge: '1血×2!' });
-        this._sbStatus('【ⅢA · 刀尖起舞 ×2】1血绝境下劈出十字双斩 + 十骨蛇目伞轮 + 双冠彼岸花！');
-        return;
-      }
-      if (actId === 'm_full_tour') {
-        sb.evoMode = 'w6a'; sb.hp = 78; sb.shield = 0; sb.parasolUsed = false;
-        this._sbSyncHud(false); this._renderSandboxPane();
-        this._sbAt(0.08, () => { sb.hp = 66; this._sbSpawnVfx('pfx_ace_higan_pact', 244, floorY, 1.62, { fx: { shield: 0 } }); this._sbSyncHud(true); });
-        this._sbAllyStrike(1, { delay: 0.40, higanSlashLv: 1, dmg: 280 });
-        this._sbAt(1.35, () => { sb.hp = 24; this._sbSpawnVfx('pfx_ace_higan_retrigger', 138, floorY, 1.72); this._sbSyncHud(true); });
-        this._sbAllyStrike(0, { delay: 1.65, higanSlashLv: 1, dmg: 245, badge: '第1动' });
-        this._sbAllyStrike(0, { delay: 2.20, higanSlashLv: 1, dmg: 270, badge: '再动+1!' });
-        this._sbAt(3.15, () => { this._sbTweenX(sb.boss, 462, 0.18); sb.boss.anim = 0.52; });
-        this._sbAt(3.30, () => { this._sbShowHeroCameo('hero_11', 396, 1.1); this._sbSpawnVfx('pfx_ace_higan_parasol', 432, floorY, 1.82); });
-        this._sbAt(3.40, () => { sb.hp = 1; sb.parasolUsed = true; this._sbTweenX(sb.boss, sb.boss.homeX, 0.18); this._sbShowCutIn('☂ 彼岸红伞 ☂', '锁住最后 1 血！'); this._sbSyncHud(true); });
-        this._sbAllyStrike(2, { delay: 4.55, higanSlashLv: 2, dmg: 640, badge: '1血×2!' });
-        this._sbAt(5.85, () => { sb.evoMode = 'w6b'; sb.hp = 52; sb.shield = 16; this._sbSpawnVfx('pfx_ace_higan_pact', 244, floorY, 1.78, { fx: { shield: 1 } }); this._sbSyncHud(true); this._renderSandboxPane(); });
-        this._sbAllyStrike(1, { delay: 6.30, higanSlashLv: 1, dmg: 310, badge: '☂血盾' });
-        this._sbStatus('▶ 正在演练红叶全套实战交互：燃血斩 → 残血二连 → 红伞锁1血 → 刀尖起舞×2 → 血盾护罩！');
-        return;
-      }
-
-      // ─── 12. 洛蒂 (hero_12 · 星骰) ───
-      if (actId === 'lo_pity') {
-        sb.dicePity = Math.min(6, sb.dicePity + 1);
-        this._sbAllyStrike(0, { dmg: 155, badge: `星运+${sb.dicePity * 10}%`, flashGauge: true, procText: `星运保底 +${sb.dicePity * 10}%` });
-        this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbStatus('【Ⅰ阶 · 星运保底】未触发概率效果时自动点亮左上角霓虹星骰灯珠，累加下次触发率！');
-        return;
-      }
-      if (actId === 'lo_roll' || actId === 'lo_chosen') {
-        const chosen = actId === 'lo_chosen' ? 1 : 0;
-        sb.evoMode = chosen ? 'w6a' : 'w3';
-        if (!chosen) sb.dicePity = 0;
-        const a = sb.allies[1];
-        this._sbShowHeroCameo('hero_12', 88, 0.8);
-        this._sbSpawnVfx('pfx_ace_dice_roll', a.x, floorY, 1.78, { fx: { chosen } });
-        this._sbPopup(a.x, floorY - 122, chosen ? '🎲 老千天选骰 · 100%必中!' : '🎲 双骰命中 · 概率爆发!', '#68f2ff', 21);
-        this._sbPulseMedallion(chosen ? 'ⅢA 天选必中' : 'Ⅱ阶 双骰命中');
-        this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbAllyStrike(1, { delay: 0.36, dmg: chosen ? 410 : 320, big: Boolean(chosen), badge: chosen ? '🎲6点!' : '🎲命中', popColor: '#68f2ff' });
-        this._sbStatus(chosen ? '【ⅢA · 老千天选】黄金六点锁死朝上，所有概率词条 100% 必中！' : '【Ⅱ阶 · 星骰飞旋】品红青电六面骰弹跳定格触发幸运连击！');
-        return;
-      }
-      if (actId === 'lo_jackpot') {
-        sb.evoMode = 'w6b'; sb.dicePity = 6;
-        this._sbShowHeroCameo('hero_12', 88, 0.92);
-        this._sbSpawnVfx('pfx_ace_dice_roll', 350, floorY, 1.8, { fx: { chosen: 1 } });
-        this._sbShowCutIn('🎰 JACKPOT 777 🎰', '星彩头奖满贯 · 暴击清场！');
-        this._sbAllyStrike(2, { delay: 0.32, vfxKey: 'pfx_ace_dice_jackpot', vfxScale: 1.94, dmg: 777, big: true, badge: '🎰777!', popTitle: '🎰 头奖 777 大爆发!', popColor: '#ffd966', flashGauge: true, procText: 'ⅢB 头奖777!' });
-        this._sbAt(0.55, () => { sb.dicePity = 0; this._sbSyncHud(true); });
-        this._sbStatus('【ⅢB · 头奖 777】三枚金7同轴定格，漫天霓虹星币礼花轰炸首领 pfx_ace_dice_jackpot！');
-        return;
-      }
-      if (actId === 'lo_full_tour') {
-        sb.evoMode = 'w3'; sb.dicePity = 2; this._sbSyncHud(true); this._renderSandboxPane();
-        this._sbAllyStrike(0, { delay: 0.06, dmg: 150, badge: '未中·攒运', procText: '星运保底 +40%' });
-        this._sbAt(0.35, () => { sb.dicePity = 4; this._sbSyncHud(true); });
-        this._sbAt(1.00, () => { sb.evoMode = 'w6a'; this._sbShowHeroCameo('hero_12', 88, 0.8); this._sbSpawnVfx('pfx_ace_dice_roll', 244, floorY, 1.8, { fx: { chosen: 1 } }); this._sbPopup(244, floorY - 122, '🎲 老千天选必中!', '#68f2ff', 21); this._sbSyncHud(true); this._renderSandboxPane(); });
-        this._sbAllyStrike(1, { delay: 1.38, dmg: 390, big: true, badge: '🎲6点', popColor: '#68f2ff' });
-        this._sbAt(2.40, () => { sb.evoMode = 'w6b'; sb.dicePity = 6; this._sbShowCutIn('🎰 JACKPOT 777 🎰', '星彩头奖满贯！'); this._sbSyncHud(true); this._renderSandboxPane(); });
-        this._sbAllyStrike(2, { delay: 2.65, vfxKey: 'pfx_ace_dice_jackpot', vfxScale: 1.95, dmg: 777, big: true, badge: '🎰777!', popTitle: '🎰 JACKPOT 777!', popColor: '#ffd966', flashGauge: true });
-        this._sbStatus('▶ 正在演练洛蒂全套星骰赌局交互：攒星运保底 → 老千天选骰 → 头奖 777 星彩满贯！');
-      }
-    }
-
-    _updateSandbox(rawDt) {
-      const sb = this._sbState();
-      if (sb.hitstop > 0) { sb.hitstop -= rawDt; return; }
-      const dt = rawDt * sb.speed;
-      sb.t += dt;
-      sb.queue.sort((a, b) => a.at - b.at);
-      while (sb.queue.length && sb.queue[0].at <= sb.t) sb.queue.shift().fn();
-
-      const stepEnt = (e) => {
-        if (e.tween) {
-          e.tween.t += dt;
-          const u = Math.min(1, e.tween.t / e.tween.dur);
-          const ease = 1 - Math.pow(1 - u, 2.2);
-          e.x = e.tween.fromX + (e.tween.toX - e.tween.fromX) * ease;
-          if (u >= 1) e.tween = null;
-        }
-        e.anim = Math.max(0, e.anim - dt);
-        e.flash = Math.max(0, e.flash - dt);
-        e.knock *= Math.pow(0.0015, dt);
-      };
-      sb.allies.forEach(stepEnt);
-      stepEnt(sb.boss);
-
-      if (sb.heroCue) {
-        sb.heroCue.t += dt;
-        if (sb.heroCue.t >= sb.heroCue.dur) sb.heroCue = null;
-      }
-      const vfx = window.MT.vfx;
-      if (vfx) {
-        for (let i = sb.vfx.length - 1; i >= 0; i--) {
-          vfx.update(sb.vfx[i], dt);
-          if (sb.vfx[i].done) sb.vfx.splice(i, 1);
-        }
-      }
-      for (let i = sb.rings.length - 1; i >= 0; i--) {
-        sb.rings[i].t += dt;
-        if (sb.rings[i].t >= sb.rings[i].dur) sb.rings.splice(i, 1);
-      }
-      for (let i = sb.ghosts.length - 1; i >= 0; i--) {
-        sb.ghosts[i].t += dt;
-        if (sb.ghosts[i].t >= sb.ghosts[i].life) sb.ghosts.splice(i, 1);
-      }
-      for (let i = sb.texts.length - 1; i >= 0; i--) {
-        sb.texts[i].t += dt;
-        if (sb.texts[i].t >= sb.texts[i].life) sb.texts.splice(i, 1);
-      }
-      sb.shake = Math.max(0, sb.shake - dt);
-      sb.screenFlash = Math.max(0, sb.screenFlash - dt);
-    }
-
-    _renderSandboxCanvas() {
-      const canvas = document.getElementById('ps-sandbox-canvas');
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      const W = canvas.width;  // 820
-      const H = canvas.height; // 444
-      const floorY = 278;
-      const sb = this._sbState();
-      const t = this.time;
-      const sprites = this.app && this.app.sprites;
-      const { units, boss } = this._sbGetUnits();
-
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      if (sb.shake > 0) {
-        ctx.translate(
-          Math.round((Math.random() - 0.5) * 2 * sb.shakeAmp),
-          Math.round((Math.random() - 0.5) * sb.shakeAmp)
-        );
-      }
-
-      // 1) Backdrop: Real Mirror-Lake Nocturne Bridge OR Pure Dark VFX Inspection Backdrop
-      const mapCfg = sb.backdrop === 'mirror' && window.MT.getBattleMapConfig ? window.MT.getBattleMapConfig(this.mapId) : null;
-      const mapImg = (mapCfg && window.MT.getBattleMapImage) ? window.MT.getBattleMapImage(mapCfg.id) : null;
-      const hasMap = Boolean(mapImg && mapImg.complete && mapImg.naturalWidth > 0 && window.MT.drawBattleMapAligned);
-      if (hasMap) {
-        window.MT.drawBattleMapAligned(ctx, mapCfg, mapImg, W, H, floorY);
-        ctx.fillStyle = 'rgba(6, 8, 16, 0.28)';
-        ctx.fillRect(0, 0, W, H);
-      } else {
-        const g = ctx.createLinearGradient(0, 0, 0, H);
-        g.addColorStop(0, '#070811');
-        g.addColorStop(0.62, '#111424');
-        g.addColorStop(1, '#06070d');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = '#242942';
-        ctx.fillRect(0, floorY, W, 6);
-        ctx.fillStyle = '#121525';
-        ctx.fillRect(0, floorY + 6, W, 38);
-        for (let x = 16; x < W; x += 48) {
-          ctx.fillStyle = '#090b14';
-          ctx.fillRect(x, floorY, 2, 22);
-        }
-        const wg = ctx.createLinearGradient(0, floorY + 44, 0, H);
-        wg.addColorStop(0, '#090c18');
-        wg.addColorStop(1, '#04050a');
-        ctx.fillStyle = wg;
-        ctx.fillRect(0, floorY + 44, W, H - floorY - 44);
-      }
-
-      // Determine hero-specific slot states (Lynn empty slots, Yuri echo ring, Sera rune circle)
-      const isSlotEmpty = (idx) => sb.heroId === 'hero_05' && ((sb.emptySlots >= 1 && idx === 2) || (sb.emptySlots >= 2 && idx === 1));
-      const isEchoSlot = (idx) => sb.heroId === 'hero_06' && (sb.evoMode === 'w6a' || sb.echoSlot === idx);
-      const isRuneSlot = (idx) => sb.heroId === 'hero_08' && idx < sb.engravedSlots;
-
-      // 2) Slot markers & Hero-specific ground sigils under the 3 friendly slots
-      sb.allies.forEach((a, i) => {
-        const empty = isSlotEmpty(i);
-        ctx.save();
-        if (empty) {
-          ctx.strokeStyle = 'rgba(255, 179, 71, 0.72)';
-          ctx.lineWidth = 2;
-          ctx.setLineDash([4, 3]);
-          ctx.beginPath(); ctx.ellipse(a.homeX, floorY + 2, 30, 8, 0, 0, Math.PI * 2); ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.font = 'bold 11px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillStyle = '#ffc45c';
-          ctx.fillText('🐺 空槽补位', a.homeX, floorY - 18 + Math.sin(t * 4 + i) * 2);
-        } else if (isEchoSlot(i)) {
-          ctx.strokeStyle = 'rgba(104, 255, 224, 0.85)';
-          ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.ellipse(a.homeX, floorY + 2, 31, 8, 0, 0, Math.PI * 2); ctx.stroke();
-          ctx.beginPath(); ctx.ellipse(a.homeX, floorY + 2, 22, 5, 0, 0, Math.PI * 2); ctx.stroke();
-        } else if (isRuneSlot(i)) {
-          ctx.strokeStyle = sb.evoMode === 'w6a' ? 'rgba(255, 224, 130, 0.85)' : 'rgba(199, 155, 255, 0.85)';
-          ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.ellipse(a.homeX, floorY + 2, 31, 8, 0, 0, Math.PI * 2); ctx.stroke();
-        } else {
-          ctx.strokeStyle = sb.hp === 1 && sb.heroId === 'hero_11' && sb.evoMode === 'w6a'
-            ? 'rgba(255, 208, 120, 0.55)'
-            : 'rgba(150, 170, 214, 0.28)';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath(); ctx.ellipse(a.homeX, floorY + 2, 28, 7, 0, 0, Math.PI * 2); ctx.stroke();
-        }
-        ctx.font = '11px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = empty ? 'rgba(255, 196, 92, 0.85)' : 'rgba(216, 224, 242, 0.68)';
-        ctx.fillText(empty ? `${i + 1}号空缺` : `${i + 1}号友军`, a.homeX, floorY + 22);
-        ctx.restore();
-      });
-
-      // Boss charging ring & target label
-      ctx.save();
-      if (sb.bossCharging) {
-        ctx.strokeStyle = `rgba(255, 82, 104, ${(0.55 + 0.35 * Math.sin(t * 6)).toFixed(2)})`;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath(); ctx.ellipse(sb.boss.homeX, floorY + 2, 46, 11, 0, 0, Math.PI * 2); ctx.stroke();
-      }
-      ctx.font = '11px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(255, 168, 182, 0.72)';
-      ctx.fillText('敌方占位靶标', sb.boss.homeX, floorY + 24);
-      ctx.restore();
-
-      // 3) Draw friendly placeholder units, enemy Boss, and Hero bridge cameo
-      if (sprites && sprites.drawUnit) {
-        ctx.fillStyle = 'rgba(4, 4, 10, 0.56)';
-        sb.allies.forEach((a, i) => {
-          if (isSlotEmpty(i)) return;
-          ctx.beginPath(); ctx.ellipse(Math.round(a.x + a.knock), floorY + 2, 22, 5, 0, 0, Math.PI * 2); ctx.fill();
-        });
-        ctx.beginPath(); ctx.ellipse(Math.round(sb.boss.x + sb.boss.knock), floorY + 2, 36, 7, 0, 0, Math.PI * 2); ctx.fill();
-
-        for (const gh of sb.ghosts) {
-          sprites.drawUnit(ctx, gh.unitId, 'attack', 0, gh.x, floorY, {
-            scale: 1.55, loop: false, elapsedOverride: gh.el, tintColor: gh.tint, alpha: gh.a * (1 - gh.t / gh.life)
-          });
-        }
-
-        sb.allies.forEach((a, i) => {
-          if (isSlotEmpty(i)) return;
-          const uTpl = units[i] || units[0];
-          const isAtk = a.anim > 0;
-          const drawX = Math.round(a.x + a.knock);
-          sprites.drawUnit(ctx, uTpl.unitId, isAtk ? 'attack' : 'idle', t + i * 0.37, drawX, floorY, {
-            scale: 1.48,
-            flipX: false,
-            loop: !isAtk,
-            elapsedOverride: isAtk ? Math.max(0, 0.44 - a.anim) : null,
-            flashWhite: a.flash > 0 ? Math.min(0.8, a.flash / 0.14) : 0,
-            outlineColor: (sb.heroId === 'hero_11' && sb.evoMode === 'w6a' && sb.hp === 1) ? '#ffd078' : isEchoSlot(i) ? '#68ffe0' : isRuneSlot(i) ? '#d9b3ff' : '#dfe8fa'
-          });
-          if (a.badge) {
-            ctx.save();
-            ctx.font = 'bold 11px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillStyle = 'rgba(20, 10, 24, 0.9)';
-            ctx.fillRect(drawX - 30, floorY - 88, 60, 16);
-            ctx.strokeStyle = '#ffd078';
-            ctx.strokeRect(drawX - 30, floorY - 88, 60, 16);
-            ctx.fillStyle = '#ffd978';
-            ctx.fillText(a.badge, drawX, floorY - 76);
-            ctx.restore();
-          }
-        });
-
-        const bAtk = sb.boss.anim > 0;
-        const bossDrawX = Math.round(sb.boss.x + sb.boss.knock);
-        sprites.drawUnit(ctx, boss.unitId, bAtk ? 'attack' : 'idle', t, bossDrawX, floorY, {
-          scale: 1.85,
-          flipX: true,
-          loop: !bAtk,
-          elapsedOverride: bAtk ? Math.max(0, 0.56 - sb.boss.anim) : null,
-          flashWhite: sb.boss.flash > 0 ? Math.min(0.85, sb.boss.flash / 0.15) : 0,
-          outlineColor: sb.boss.flash > 0 ? '#ffffff' : sb.poison > 0 && sb.heroId === 'hero_07' ? '#7dff59' : '#ff98aa'
-        });
-        if (sb.poison > 0 && sb.heroId === 'hero_07') {
-          ctx.save();
-          ctx.font = 'bold 11px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillStyle = 'rgba(10, 28, 14, 0.9)';
-          ctx.fillRect(bossDrawX - 34, floorY - 116, 68, 16);
-          ctx.strokeStyle = '#7dff59';
-          ctx.strokeRect(bossDrawX - 34, floorY - 116, 68, 16);
-          ctx.fillStyle = '#9eff78';
-          ctx.fillText(`🧪剧毒 ×${sb.poison}`, bossDrawX, floorY - 104);
-          ctx.restore();
-        }
-
-        // Hero Battlefield Cameo (Any of the 12 playable heroes stepping onto the bridge!)
-        if (sb.heroCue) {
-          const hc = sb.heroCue;
-          const p = Math.max(0, Math.min(1, hc.t / hc.dur));
-          const alpha = p < 0.12 ? (p / 0.12) : (p > 0.74 ? Math.max(0, (1 - p) / 0.26) : 1);
-          const slide = p < 0.12 ? -28 * (1 - p / 0.12) : 0;
-          ctx.save();
-          ctx.globalAlpha = alpha * 0.20;
-          ctx.fillStyle = '#120618';
-          ctx.fillRect(0, 0, W, floorY + 12);
-          ctx.restore();
-
-          ctx.save();
-          ctx.globalAlpha = alpha;
-          ctx.globalCompositeOperation = 'lighter';
-          const auraH = Math.round(120 * Math.sin(Math.min(1, p * 1.4) * Math.PI * 0.5));
-          ctx.fillStyle = hc.auraTop;
-          ctx.fillRect(Math.round(hc.x + slide - 38), Math.round(hc.y - auraH), 76, auraH);
-          ctx.fillStyle = hc.auraMid;
-          ctx.fillRect(Math.round(hc.x + slide - 48), Math.round(hc.y - 6), 96, 10);
-          ctx.globalCompositeOperation = 'source-over';
-          sprites.drawUnit(ctx, hc.unitId, 'attack', hc.t * 1.5, Math.round(hc.x + slide), hc.y, {
-            scale: hc.scale,
-            flipX: false,
-            outlineColor: hc.outline
-          });
-          ctx.restore();
-        }
-      }
-
-      // 4) Expanding impact shockwave rings
-      for (const rg of sb.rings) {
-        const u = Math.min(1, rg.t / rg.dur);
-        ctx.save();
-        ctx.strokeStyle = rg.color;
-        ctx.globalAlpha = (1 - u) * 0.8;
-        ctx.lineWidth = Math.max(1.5, 4 * (1 - u));
-        ctx.beginPath();
-        ctx.arc(rg.x, rg.y, 10 + rg.maxR * (1 - Math.pow(1 - u, 2.5)), 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // 5) Active PixelFX Dual-Buffer instances
-      if (window.MT.vfx && window.MT.vfx.draw) {
-        for (const inst of sb.vfx) window.MT.vfx.draw(ctx, inst);
-      }
-
-      // 6) Floating combat texts
-      for (const tx of sb.texts) {
-        const k = tx.t / tx.life;
-        ctx.save();
-        ctx.globalAlpha = 1 - Math.max(0, (k - 0.58) / 0.42);
-        ctx.font = `bold ${tx.size}px sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = '#1d0814';
-        const y = Math.round(tx.y - k * 26);
-        ctx.strokeText(tx.text, tx.x, y);
-        ctx.fillStyle = tx.color;
-        ctx.fillText(tx.text, tx.x, y);
-        ctx.restore();
-      }
-
-      ctx.restore();
-
-      if (sb.screenFlash > 0) {
-        ctx.save();
-        ctx.globalAlpha = 0.20 * (sb.screenFlash / 0.16);
-        ctx.fillStyle = sb.flashColor || '#ffd078';
-        ctx.fillRect(0, 0, W, H);
-        ctx.restore();
-      }
     }
   }
 

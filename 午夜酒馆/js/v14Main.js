@@ -40,22 +40,85 @@
     return `<span class="slot-badge slot-${idx}${compact ? ' compact' : ''}" title="${idx}号位">${svg}<span>${idx}</span></span>`;
   }
 
+  function _richTextSegment(raw) {
+    let h = esc(raw);
+    // 1) Parenthetical secondary notes -> muted .rt-note (process before numbers so notes stay calm)
+    const noteStash = [];
+    h = h.replace(/（[^（）]+）/g, (m) => {
+      const idx = noteStash.length;
+      noteStash.push(`<span class="rt-note">${m}</span>`);
+      return `\u0001N${idx}\u0002`;
+    });
+
+    // 2) Semantic trigger prefix at start of clause
+    h = h.replace(
+      /^(站\s*[123]\s*号位(?:出手时|挨打后|受击后|时)|在场或在手时|回合末在手|回合末|回合开始|开打时|出手时抛币|出手时掷骰|出手时|命中后|行动后|在手时|在场时|被吞噬或退场时|被弃时|退场时|跟斩|刻入兵纹槽|刻入魂印槽|一次性秘卷|每场胜利|每场开局)\s*[：:]/,
+      (_, trig) => {
+        let cls = 't-act';
+        if (/在手|回合末在手/.test(trig)) cls = 't-hand';
+        else if (/被弃/.test(trig)) cls = 't-disc';
+        else if (/退场|吞噬/.test(trig)) cls = 't-sac';
+        else if (/挨打|受击/.test(trig)) cls = 't-blood';
+        else if (/开打|回合开始|回合末|每场|刻入|秘卷/.test(trig)) cls = 't-sys';
+        return `<span class="rt-trig ${cls}">${trig}</span>`;
+      }
+    );
+
+    // 3) Slot badges (1/2/3号位) — stash so number regexes won't touch HTML attributes
+    const tagStash = [];
+    const stash = (html) => {
+      const idx = tagStash.length;
+      tagStash.push(html);
+      return `\u0001T${idx}\u0002`;
+    };
+
+    h = h.replace(/(^|[^0-9~～-])(?:([123])\s*[、,，]\s*([123])\s*号位?|([123])\s*号位|([123])\s*号(?!位))/g, (_, pre, a, b, nFull, nShort) => {
+      if (a && b) return `${pre}${stash(slotBadgeHtml(a))}${stash(slotBadgeHtml(b))}`;
+      if (nFull) return `${pre}${stash(slotBadgeHtml(nFull))}`;
+      return `${pre}${stash(slotBadgeHtml(nShort, true))}`;
+    });
+
+    // 4) Keyword badges — stash to protect attributes
+    const kwRules = [
+      [/【?易伤】?/g, '<span class="kw-badge kw-vuln">易伤</span>'],
+      [/【?剧毒】?/g, '<span class="kw-badge kw-poison">剧毒</span>'],
+      [/【?冰霜】?/g, '<span class="kw-badge kw-frost">冰霜</span>'],
+      [/【?冻结】?/g, '<span class="kw-badge kw-frost">冻结</span>'],
+      [/【?厄运】?/g, '<span class="kw-badge kw-luck">厄运</span>'],
+      [/【?退场】?/g, '<span class="kw-badge kw-exhaust">退场</span>'],
+      [/【?诅咒】?/g, '<span class="kw-badge kw-exhaust">诅咒</span>'],
+      [/【?影子牌】?/g, '<span class="kw-badge kw-shadow">影子牌</span>'],
+      [/【?眩晕】?/g, '<span class="kw-badge kw-stun">眩晕</span>']
+    ];
+    for (const [re, rep] of kwRules) {
+      h = h.replace(re, () => stash(rep));
+    }
+
+    // 5) Highlight key combat stats & numbers (protect existing tags first)
+    h = h.replace(/<[^>]+>/g, (m) => stash(m));
+    h = h
+      .replace(/(扣\s*(?:最大血量\s*)?\d+%?\s*(?:的)?血|锁\s*1\s*血)/g, (m) => stash(`<span class="rt-num is-cost">${m}</span>`))
+      .replace(/(回复?\s*\d+\s*血)/g, (m) => stash(`<span class="rt-num is-heal">${m}</span>`))
+      .replace(/([+＋]\s*\d+\s*(?:点)?(?:护?盾)|获得\s*\d+\s*护盾|\d+%\s*护盾)/g, (m) => stash(`<span class="rt-num is-shd">${m}</span>`))
+      .replace(/([+＋]\s*\d+\s*G|\b\d+\s*G\b)/g, (m) => stash(`<span class="rt-num is-gold">${m}</span>`))
+      .replace(/(×\s*\d+(?:\.\d+)?|[+＋−-]\s*\d+(?:\.\d+)?%)/g, (m) => stash(`<span class="rt-num is-mult">${m}</span>`))
+      .replace(/([+＋]\s*\d+\s*(?:点)?(?:攻击|攻))/g, (m) => stash(`<span class="rt-num is-atk">${m}</span>`))
+      .replace(/永久/g, () => stash('<span class="rt-perm">永久</span>'));
+
+    // 6) Restore stashed tags and notes
+    h = h.replace(/\u0001T(\d+)\u0002/g, (_, i) => tagStash[Number(i)]);
+    h = h.replace(/\u0001N(\d+)\u0002/g, (_, i) => noteStash[Number(i)]);
+    return h;
+  }
+
   function richText(s) {
-    return esc(s)
-      .replace(/(^|[^0-9~～-])(?:([123])\s*[、,，]\s*([123])\s*号位?|([123])\s*号位|([123])\s*号(?!位))/g, (_, pre, a, b, nFull, nShort) => {
-        if (a && b) return `${pre}${slotBadgeHtml(a)}${slotBadgeHtml(b)}`;
-        if (nFull) return `${pre}${slotBadgeHtml(nFull)}`;
-        return `${pre}${slotBadgeHtml(nShort, true)}`;
-      })
-      .replace(/【?易伤】?/g, '<span class="kw-badge kw-vuln">易伤</span>')
-      .replace(/【?剧毒】?/g, '<span class="kw-badge kw-poison">剧毒</span>')
-      .replace(/【?冰霜】?/g, '<span class="kw-badge kw-frost">冰霜</span>')
-      .replace(/【?冻结】?/g, '<span class="kw-badge kw-frost">冻结</span>')
-      .replace(/【?厄运】?/g, '<span class="kw-badge kw-luck">厄运</span>')
-      .replace(/【?退场】?/g, '<span class="kw-badge kw-exhaust">退场</span>')
-      .replace(/【?诅咒】?/g, '<span class="kw-badge kw-exhaust">诅咒</span>')
-      .replace(/【?影子牌】?/g, '<span class="kw-badge kw-shadow">影子牌</span>')
-      .replace(/【?眩晕】?/g, '<span class="kw-badge kw-stun">眩晕</span>');
+    const str = String(s || '');
+    if (!str) return '';
+    // Split into clean visual lines when a period is followed by a second trigger clause
+    const splitRe = /。(?=\s*(?:站\s*[123]\s*号位|在场或在手时|回合末在手|回合末|回合开始|开打时|出手时|命中后|行动后|在手时|在场时|被吞噬或退场时|被弃时|退场时))/;
+    const parts = str.split(splitRe).map((p) => p.trim()).filter(Boolean);
+    if (parts.length <= 1) return _richTextSegment(str);
+    return parts.map((p, idx) => `<span class="rt-seg">${_richTextSegment(idx < parts.length - 1 ? `${p}。` : p)}</span>`).join('');
   }
 
   function renderKeywordNotes(text) {
@@ -345,6 +408,12 @@
         preloader.classList.add('is-done');
         setTimeout(() => preloader.classList.add('hidden'), 360);
       }
+      // Single-event TapDB pilot: keep telemetry outside gameplay and reward paths.
+      try {
+        setTimeout(() => {
+          try { window.MT.V14_ANALYTICS.reportLaunch(); } catch (_) {}
+        }, preloader ? 360 : 0);
+      } catch (_) {}
     }
 
     launchTierShowcase() {
@@ -1191,7 +1260,7 @@
         else this.openPrepHall();
       };
       if ($('btn-title-tutorial')) $('btn-title-tutorial').onclick = () => this.startTutorialRun();
-      if ($('btn-title-preview')) $('btn-title-preview').onclick = () => this.previewStudio && this.previewStudio.open('sandbox');
+      if ($('btn-title-preview')) $('btn-title-preview').onclick = () => this.previewStudio && this.previewStudio.open('skill');
       if ($('btn-title-credits')) $('btn-title-credits').onclick = () => this.openCreditsModal('credits');
       if ($('btn-title-age')) $('btn-title-age').onclick = () => this.openCreditsModal('age');
       $('btn-title-hands').onclick = () => this.openCodexModal('codex');
@@ -1244,7 +1313,7 @@
 
       $('btn-bt-roster').onclick = () => this.openCodexModal('roster');
       $('btn-bt-hands').onclick = () => this.openCodexModal('codex');
-      if ($('btn-bt-preview')) $('btn-bt-preview').onclick = () => this.previewStudio && this.previewStudio.open('sandbox');
+      if ($('btn-bt-preview')) $('btn-bt-preview').onclick = () => this.previewStudio && this.previewStudio.open('skill');
       $('bt-speed-btn').onclick = () => {
         this.speed = this.speed === 1 ? 1.8 : 1;
         this.battleStage.setSpeed(this.speed);
@@ -1254,6 +1323,8 @@
 
       $('btn-bt-discard').onclick = () => this.handleDiscardButton();
       $('btn-bt-strike').onclick = () => this.handleStrikeButton();
+      if ($('btn-draw-pile')) $('btn-draw-pile').onclick = () => this.openBattlePileModal('draw');
+      if ($('btn-discard-pile')) $('btn-discard-pile').onclick = () => this.openBattlePileModal('discard');
       if ($('btn-hero-burst')) $('btn-hero-burst').onclick = () => this.toggleHeroBurst();
       if ($('bt-boss-box')) {
         $('bt-boss-box').onclick = (ev) => {
@@ -1262,7 +1333,7 @@
         };
       }
 
-      if ($('btn-shop-preview')) $('btn-shop-preview').onclick = () => this.previewStudio && this.previewStudio.open('sandbox');
+      if ($('btn-shop-preview')) $('btn-shop-preview').onclick = () => this.previewStudio && this.previewStudio.open('skill');
       $('btn-hands-open').onclick = () => this.openCodexModal('codex');
       $('btn-mute').onclick = () => this.toggleMute();
       $('btn-restart').onclick = () => this.openPrepHall();
@@ -1278,14 +1349,13 @@
         }
       };
 
-      // Outside-click & Escape dismissal for shop popover, equipped relic inspect bar, and battle relic tip
+      // Outside-click & Escape dismissal for shop popover (goods, packs, boss, and equipped relics) and battle relic tip
       $('tavern-view').addEventListener('click', (e) => {
-        if (this.inspectedShopKey && !e.target.closest('#shop-detail-popover') && !e.target.closest('[data-shop-inspect]')) {
+        if ((this.inspectedShopKey || this.selectedRelicUid)
+          && !e.target.closest('#shop-detail-popover')
+          && !e.target.closest('[data-shop-inspect]')
+          && !e.target.closest('#top-relic-rack')) {
           this.closeShopInspector();
-        }
-        if (this.selectedRelicUid && !e.target.closest('#relic-inspect-bar') && !e.target.closest('#top-relic-rack')) {
-          this.selectedRelicUid = null;
-          if (this.run && this.run.phase === 'shop') this.renderShop();
         }
         const heroPop = $('camp-hero-popover');
         if (heroPop && !heroPop.classList.contains('hidden') && !e.target.closest('.camp-hero-wrap')) {
@@ -1302,16 +1372,20 @@
           && !e.target.closest('.v14-card')
           && !e.target.closest('.v15-bridge-hitbox')) {
           this.inspectedBoss = false;
+          this.inspectedRelicUid = null;
           if (this.battleStage) this.battleStage.inspectedBoss = false;
           tip.classList.add('hidden');
         }
       });
       window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-          if (this.inspectedShopKey) this.closeShopInspector();
-          if (this.selectedRelicUid) {
-            this.selectedRelicUid = null;
-            if (this.run && this.run.phase === 'shop') this.renderShop();
+          if (this.inspectedShopKey || this.selectedRelicUid) this.closeShopInspector();
+          const tip = $('v14-card-tip');
+          if (tip && !tip.classList.contains('hidden')) {
+            this.inspectedBoss = false;
+            this.inspectedRelicUid = null;
+            if (this.battleStage) this.battleStage.inspectedBoss = false;
+            tip.classList.add('hidden');
           }
         }
       });
@@ -3481,7 +3555,12 @@
       el.style.setProperty('--bhc-acc-rgb', this._hexToRgbCsv(acc, '255, 217, 102'));
 
       const charImg = $('bt-cutin-char');
+      const bossCv = $('bt-cutin-boss-canvas');
+      if (this._bossCutInRaf) { cancelAnimationFrame(this._bossCutInRaf); this._bossCutInRaf = 0; }
+      el.classList.remove('is-boss-side');
+      if (bossCv) bossCv.classList.add('hidden');
       if (charImg) {
+        charImg.classList.remove('hidden');
         charImg.src = hero.portraitChar || hero.portrait || '';
         charImg.alt = hero.name || '';
         charImg.style.objectPosition = hero.avatarPos || '50% 22%';
@@ -3505,6 +3584,148 @@
         el.classList.add('hidden');
         this._heroCutInTimer = null;
       }, 980);
+    }
+
+    // 敌方右侧轻量觉醒切入（类似 DNF 觉醒横幅，镜像在右侧，用清晰像素 Boss 动画代替立绘）
+    playBossSkillCutIn(bossCfg, title, sub = '', opts = {}) {
+      return new Promise((resolve) => {
+        const el = $('bt-hero-cutin');
+        if (!el || !bossCfg) { resolve(); return; }
+        if (this._heroCutInTimer) { clearTimeout(this._heroCutInTimer); this._heroCutInTimer = null; }
+        if (this._bossCutInRaf) { cancelAnimationFrame(this._bossCutInRaf); this._bossCutInRaf = 0; }
+
+        const acc = opts.color || '#ff7a2e';
+        const acc2 = opts.color2 || '#ff2442';
+        el.style.setProperty('--bhc-acc', acc);
+        el.style.setProperty('--bhc-acc2', acc2);
+        el.style.setProperty('--bhc-acc-rgb', this._hexToRgbCsv(acc, '255, 122, 46'));
+
+        const charImg = $('bt-cutin-char');
+        const bossCv = $('bt-cutin-boss-canvas');
+        if (charImg) charImg.classList.add('hidden');
+        if (bossCv) bossCv.classList.remove('hidden');
+
+        const kickerEl = $('bt-cutin-kicker');
+        if (kickerEl) kickerEl.textContent = opts.kicker || `敌方首领技 · ${bossCfg.name || 'Boss'}`;
+        const titleEl = $('bt-cutin-title');
+        if (titleEl) titleEl.textContent = title || '首领技';
+        const subEl = $('bt-cutin-sub');
+        if (subEl) subEl.textContent = sub || '';
+
+        el.classList.remove('hidden', 'playing');
+        el.classList.add('is-boss-side');
+        void el.offsetWidth;
+        el.classList.add('playing');
+
+        // 舞台联动：Boss 举臂/攻击姿态 + 绯橙闪屏 + 轻震 + 火焰警示音效
+        if (this.battleStage) {
+          if (this.battleStage.boss) {
+            this.battleStage.boss.anim = 'attack';
+            this.battleStage.boss.animElapsed = 0;
+            this.battleStage.boss.animTimer = 0.65;
+            this.battleStage.boss.flash = 0.22;
+          }
+          if (this.battleStage.triggerFlash) this.battleStage.triggerFlash(acc, 0.22, 0.22);
+          if (this.battleStage.triggerShake) this.battleStage.triggerShake(5.5, 0.18, -1);
+          if (this.battleStage.spawnShockwave) this.battleStage.spawnShockwave(955, 330, acc, 128, 0.34, 5);
+        }
+        if (this.audio && this.audio.tone) {
+          this.audio.tone(160, 0.22, 'sawtooth', 0.08, 0, 72);
+          this.audio.tone(420, 0.16, 'triangle', 0.06, 0.04, 190);
+        }
+
+        // 在右侧切入 Canvas 里循环绘制放大像素 Boss 攻击姿态
+        const durationMs = opts.duration || 980;
+        const resolveAtMs = Math.min(durationMs, opts.resolveAtMs || 720);
+        if (bossCv && this.sprites && this.sprites.drawUnit) {
+          const ctx = bossCv.getContext('2d');
+          const t0 = performance.now();
+          const drawFrame = (now) => {
+            const elapsed = (now - t0) / 1000;
+            if (elapsed * 1000 >= durationMs || el.classList.contains('hidden')) {
+              this._bossCutInRaf = 0;
+              return;
+            }
+            ctx.clearRect(0, 0, bossCv.width, bossCv.height);
+            ctx.imageSmoothingEnabled = false;
+            this.sprites.drawUnit(ctx, bossCfg.unitId, 'attack', elapsed * 1.15, bossCv.width * 0.52, bossCv.height * 0.88, {
+              scale: 2.55,
+              flipX: true,
+              loop: true,
+              outlineColor: acc
+            });
+            this._bossCutInRaf = requestAnimationFrame(drawFrame);
+          };
+          this._bossCutInRaf = requestAnimationFrame(drawFrame);
+        }
+
+        let resolved = false;
+        const done = () => { if (!resolved) { resolved = true; resolve(); } };
+        setTimeout(done, resolveAtMs);
+        this._heroCutInTimer = setTimeout(() => {
+          el.classList.remove('playing', 'is-boss-side');
+          el.classList.add('hidden');
+          if (this._bossCutInRaf) { cancelAnimationFrame(this._bossCutInRaf); this._bossCutInRaf = 0; }
+          this._heroCutInTimer = null;
+          done();
+        }, durationMs);
+      });
+    }
+
+    async _runBossHandBurnSequence(b, burnedUids, postBurnHand, postDiscard, burnToastText) {
+      const tok = this._battleToken;
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      try {
+        // 1) 先让玩家看清开局满手牌
+        await wait(280);
+        if (this._battleToken !== tok || !this.battle) return;
+
+        // 2) Boss 右侧轻量觉醒切入（焚手）
+        await this.playBossSkillCutIn(b.bossCfg, '焚手', `烧毁 ${burnedUids.length} 张手牌`, {
+          color: '#ff7a2e',
+          color2: '#ff2442',
+          resolveAtMs: 740,
+          duration: 960
+        });
+        if (this._battleToken !== tok || !this.battle) return;
+
+        // 3) 对应要被烧毁的手牌播放烈焰灼烧 + 余烬升腾 + 化灰消散特效
+        const row = $('bt-cards-row');
+        const uidSet = new Set(burnedUids);
+        if (row) {
+          row.querySelectorAll('.v14-card').forEach((cardEl) => {
+            if (!uidSet.has(cardEl.dataset.uid)) return;
+            cardEl.classList.add('is-burning');
+            const fx = document.createElement('div');
+            fx.className = 'card-burn-fx';
+            fx.innerHTML = `<span class="cbf-tag">🔥 焚毁</span>${Array.from({ length: 8 }, (_, i) => `<i class="cbf-ember" style="--ei:${i}"></i>`).join('')}`;
+            cardEl.appendChild(fx);
+          });
+        }
+        if (this.battleStage && this.battleStage.triggerShake) this.battleStage.triggerShake(4.2, 0.16, 1);
+        if (this.audio && this.audio.tone) {
+          this.audio.tone(240, 0.24, 'sawtooth', 0.075, 0, 68);
+          this.audio.tone(520, 0.18, 'triangle', 0.055, 0.06, 140);
+        }
+        if (burnToastText) this.toast(burnToastText);
+
+        await wait(700);
+        if (this._battleToken !== tok || !this.battle) return;
+
+        // 4) 正式移除已烧毁的牌、重排剩余手牌并开放玩家操作
+        b.hand = postBurnHand;
+        b.discardPile = postDiscard;
+        this.busy = false;
+        this.syncBattleUI();
+        this._battleTips();
+      } catch (_) {
+        if (this._battleToken === tok && this.battle) {
+          b.hand = postBurnHand;
+          b.discardPile = postDiscard;
+          this.busy = false;
+          this.syncBattleUI();
+        }
+      }
     }
 
     resumeSavedRun() {
@@ -3715,9 +3936,14 @@
         }
       };
       this.battleStage.onEmptyClick = () => {
-        if (this.inspectedSlotIdx >= 0 || this.inspectedCardUid) {
+        const tip = $('v14-card-tip');
+        const hasRelicTip = Boolean(this.inspectedRelicUid || (tip && !tip.classList.contains('hidden')));
+        if (this.inspectedSlotIdx >= 0 || this.inspectedCardUid || this.inspectedBoss || hasRelicTip) {
           this.inspectedSlotIdx = -1;
           this.inspectedCardUid = null;
+          this.inspectedBoss = false;
+          this.inspectedRelicUid = null;
+          if (tip) tip.classList.add('hidden');
           this.syncBattleUI();
         }
       };
@@ -3893,10 +4119,20 @@
         this.flashHeroEvoProc(`顺手 +${extraDraw}抽`);
       }
 
+      const preRoundHand = b.hand.slice();
+      const preDiscardPile = (b.discardPile || []).slice();
       const startEvents = E.onRoundStart(b, this.run.roster);
+      const burnEv = startEvents.find((ev) => ev.type === 'hand_burn' && Array.isArray(ev.uids) && ev.uids.length > 0);
+      let burnToastText = '';
       const stageEvents = [];
       for (const ev of startEvents) {
-        if (ev.type === 'toast') this.toast(ev.text);
+        if (ev.type === 'toast') {
+          if (burnEv && String(ev.text || '').includes('焚手')) {
+            burnToastText = ev.text;
+          } else {
+            this.toast(ev.text);
+          }
+        }
         if (ev.type === 'shield_gain') this.battleStage.spawnPopup(320, 300, `+${ev.amount} ${ev.label}`, '#78b7ff', 22);
         // 献祭（亡者之门）与主将开场被动特效交给战斗舞台播
         if (['sacrifice', 'pity', 'house', 'soulward', 'spirit_summon', 'hero_fx', 'hero_skill'].includes(ev.type)) stageEvents.push(ev);
@@ -3905,8 +4141,19 @@
         this.battleStage.playEvents(stageEvents, this.makePlayEventHooks(this.snapshotBattleHud())).catch(() => {});
       }
       if (L) L.onRoundStart(this.run, b);
-      this.syncBattleUI();
-      this._battleTips();
+      if (burnEv) {
+        // 焚手演出链路：先展示满手牌 + 锁定操作 → 右侧 Boss 轻量切入 → 被烧卡牌播烈焰烧毁特效 → 再移除并开放操作
+        const postBurnHand = b.hand.slice();
+        const postDiscard = (b.discardPile || []).slice();
+        b.hand = preRoundHand;
+        b.discardPile = preDiscardPile;
+        this.busy = true;
+        this.syncBattleUI();
+        this._runBossHandBurnSequence(b, burnEv.uids, postBurnHand, postDiscard, burnToastText);
+      } else {
+        this.syncBattleUI();
+        this._battleTips();
+      }
     }
 
     // One-time contextual tips for situations the tutorial level never shows.
@@ -5022,12 +5269,12 @@
         `;
 
         const lootItems = [
-          { label: '过关赏金', sub: '', val: `+${baseReward}G`, cls: 'gold' },
-          { label: '存款利息', sub: `每存 5G +1G，上限 ${maxInt}G`, val: `+${interest}G`, cls: interest > 0 ? 'gold' : 'dim' },
-          { label: '速胜奖励', sub: roundBonus > 0 ? `提前 ${roundBonus} 回合结束` : '最后一回合过关', val: `+${roundBonus}G`, cls: roundBonus > 0 ? 'cyan' : 'dim' }
+          { label: '过关赏金', sub: '', val: `+${baseReward}G`, cls: 'gold', gold: baseReward },
+          { label: '存款利息', sub: `每存 5G +1G，上限 ${maxInt}G`, val: `+${interest}G`, cls: interest > 0 ? 'gold' : 'dim', gold: interest },
+          { label: '速胜奖励', sub: roundBonus > 0 ? `提前 ${roundBonus} 回合结束` : '最后一回合过关', val: `+${roundBonus}G`, cls: roundBonus > 0 ? 'cyan' : 'dim', gold: roundBonus }
         ];
         if (fxWaveGold > 0) {
-          lootItems.push({ label: '额外收益', sub: '秘宝与队员效果', val: `+${fxWaveGold}G`, cls: 'gold' });
+          lootItems.push({ label: '额外收益', sub: '秘宝与队员效果', val: `+${fxWaveGold}G`, cls: 'gold', gold: fxWaveGold });
         }
         if (isFinalClear) {
           lootItems.push({ label: '通关奖励', sub: `通关 ${this.run.chaptersCleared || 0} 章${(this.run.ascension || 0) > 0 ? ` · 进阶 ${this.run.ascension}` : ''}${mergedInfo}`, val: `+${shardsEarned} 碎片`, cls: 'cyan' });
@@ -5041,7 +5288,7 @@
         if (isFinalClear) lootItems.push(...this._metaSettleRows());
 
         rowsEl.innerHTML = lootItems.map((it, idx) => `
-          <div class="v16-po-row" data-po-row="${idx}">
+          <div class="v16-po-row${it.cls === 'dim' ? ' is-zero' : ''}" data-po-row="${idx}" data-po-gold="${it.gold || 0}">
             <div class="v16-pr-left">
               <span class="v16-pr-label">${esc(it.label)}</span>
               ${it.sub ? `<span class="v16-pr-sub">${esc(it.sub)}</span>` : ''}
@@ -5050,13 +5297,16 @@
           </div>
         `).join('');
 
+        // 视觉主次：本场收入是主数字（随明细逐行累加），现有金币是次要信息（最后滚动到账）
         totalBar.innerHTML = `
-          <div class="v16-pt-left">
-            <span class="v16-pt-icon">${pxIcon('gold')}</span>
-            <span class="v16-pt-lbl">现有金币</span>
-            <span class="v16-pt-gain">本场 +${totalEarn}G</span>
+          <div class="v16-pt-hero">
+            <span class="v16-pt-cap">本场收入</span>
+            <b class="v16-pt-earn"><span id="po-earn-counter">+0</span><small>G</small></b>
           </div>
-          <b class="v16-pt-val" id="po-gold-counter">${prevGold}G</b>
+          <div class="v16-pt-wallet">
+            <span class="v16-pt-cap"><span class="v16-pt-icon">${pxIcon('gold')}</span>现有金币</span>
+            <b class="v16-pt-val" id="po-gold-counter">${prevGold}G</b>
+          </div>
         `;
 
         if (isFinalClear && shardsEarned > 0) {
@@ -5128,16 +5378,27 @@
         this._startPayoutFx(isFinalClear ? 'final' : 'win');
 
         const rowEls = rowsEl.querySelectorAll('.v16-po-row');
+        const earnEl = $('po-earn-counter');
+        let earnRun = 0;
+        schedulePo(120, () => totalBar.classList.add('is-shown'));
         rowEls.forEach((el, idx) => {
-          schedulePo(190 + idx * 145, () => {
+          schedulePo(260 + idx * 160, () => {
             el.classList.add('is-shown');
+            const g = Number(el.dataset.poGold) || 0;
+            if (g > 0 && earnEl) {
+              earnRun += g;
+              earnEl.textContent = `+${earnRun}`;
+              const box = earnEl.parentElement;
+              box.classList.remove('is-bump'); void box.offsetWidth; box.classList.add('is-bump');
+            }
             if (this.audio && this.audio.playLootRowTick) this.audio.playLootRowTick(idx, false);
           });
         });
 
-        const totalAtMs = 240 + rowEls.length * 145;
+        const totalAtMs = 320 + rowEls.length * 160;
         schedulePo(totalAtMs, () => {
-          totalBar.classList.add('is-shown');
+          if (earnEl) earnEl.textContent = `+${totalEarn}`;
+          totalBar.classList.add('is-settled');
           if (this.audio && this.audio.playLootRowTick) this.audio.playLootRowTick(rowEls.length, true);
           const counterEl = $('po-gold-counter');
           const targetGold = this.run.gold;
@@ -5309,16 +5570,7 @@
           if (ev && ev.bladeAfter !== undefined && ev.type === 'strike') {
             // 剑势充能：从敌人受击处飞出绯红樱花光粒到太刀剑势槽，落地后点亮刀身与剑势数字
             const bfx = this.battle && this.battle.heroPassive && this.battle.heroPassive.evoFx;
-            const every = (bfx && bfx.bladeEvery) || 3;
-            const cnt = ev.bladeCountAfter || 0;
-            const pwr = ev.bladeAfter;
-            if (cnt > 0 && this.battleStage && this.battleStage.spawnBladeCharge) {
-              this.battleStage.spawnBladeCharge(cnt >= every - 1, () => {
-                this._setBladeGauge(pwr, cnt, cnt >= every);
-              });
-            } else {
-              this._setBladeGauge(pwr, cnt);
-            }
+            this.playBladeChargeForStrike(ev, this.battleStage, (bfx && bfx.bladeEvery) || 3, (p, c, sl) => this._setBladeGauge(p, c, sl));
           }
           if (!snap || lethalCutInPlayed || snap.bossHp <= 0) return;
           const effHp = ignoreShield ? snap.bossHp : (snap.bossHp + (snap.bossShield || 0));
@@ -5409,32 +5661,46 @@
       };
     }
 
-    _mountHeroGaugeEffect(effectId, initOpts) {
-      const el = $('bt-blade-gauge');
+    // 露西娅·剑势充能（局内与预览工坊共用同一段演出）：受击处飞樱 → 落进剑势槽后刷新槽位
+    playBladeChargeForStrike(ev, stage, every, setGauge) {
+      const cnt = ev.bladeCountAfter || 0;
+      const pwr = ev.bladeAfter;
+      if (cnt > 0 && stage && stage.spawnBladeCharge) {
+        stage.spawnBladeCharge(cnt >= every - 1, () => setGauge(pwr, cnt, cnt >= every));
+      } else {
+        setGauge(pwr, cnt, false);
+      }
+    }
+
+    // tgt：可选的外部槽位 { el, state }（预览工坊复用局内同一套槽位逻辑）；缺省为局内左上角 #bt-blade-gauge
+    _mountHeroGaugeEffect(effectId, initOpts, tgt = null) {
+      const holder = tgt || this;
+      const el = tgt ? tgt.el : $('bt-blade-gauge');
       if (!el || !window.MT.vfx || !window.MT.vfx.mountUi) return null;
-      if (this._bladeGaugeUi && this._bladeGaugeEffectId !== effectId) {
-        this._bladeGaugeUi.stop();
-        this._bladeGaugeUi = null;
+      if (holder._bladeGaugeUi && holder._bladeGaugeEffectId !== effectId) {
+        holder._bladeGaugeUi.stop();
+        holder._bladeGaugeUi = null;
       }
-      if (!this._bladeGaugeUi) {
-        this._bladeGaugeEffectId = effectId;
-        this._bladeGaugeUi = window.MT.vfx.mountUi(el.querySelector('.bbg-canvas'), effectId, initOpts);
+      if (!holder._bladeGaugeUi) {
+        holder._bladeGaugeEffectId = effectId;
+        holder._bladeGaugeUi = window.MT.vfx.mountUi(el.querySelector('.bbg-canvas'), effectId, initOpts);
       }
-      return this._bladeGaugeUi;
+      return holder._bladeGaugeUi;
     }
 
     // 全部 12 位可玩主将的左上角 112×34 专属 PixelFX 动态槽条统一驱动
-    _syncHeroGauge(st, flashed = false) {
-      const el = $('bt-blade-gauge');
-      const hp = (st && st.heroPassive) || (this.battle && this.battle.heroPassive);
+    _syncHeroGauge(st, flashed = false, tgt = null) {
+      const el = tgt ? tgt.el : $('bt-blade-gauge');
+      const holder = tgt || this;
+      const hp = (st && st.heroPassive) || (!tgt && this.battle && this.battle.heroPassive);
       const fx = (hp && hp.evoFx) || {};
       if (!el || !hp) {
         if (el) el.classList.add('hidden');
-        if (this._bladeGaugeUi) this._bladeGaugeUi.stop();
+        if (holder._bladeGaugeUi) holder._bladeGaugeUi.stop();
         return false;
       }
       const s = st || this.battle || {};
-      const liveB = this.battle || s;
+      const liveB = tgt ? s : (this.battle || s);
       if (hp.id === 'hero_01') {
         if (!fx.bladeDance) { el.classList.add('hidden'); return false; }
         el.classList.remove('hidden');
@@ -5442,7 +5708,7 @@
         const cnt = s.bladeCount || 0;
         const pwr = s.bladePower || 0;
         const ready = cnt >= every - 1 && cnt > 0 ? 1 : 0;
-        const ui = this._mountHeroGaugeEffect('ace/sakura-gauge', { fill: 0, count: 0, every, ready: 0, flash: 0 });
+        const ui = this._mountHeroGaugeEffect('ace/sakura-gauge', { fill: 0, count: 0, every, ready: 0, flash: 0 }, tgt);
         if (ui) {
           Object.assign(ui.opts, { fill: Math.min(1, cnt / every), count: cnt, every, ready });
           if (flashed) ui.opts.flash = 1;
@@ -5577,11 +5843,11 @@
         }
         default:
           el.classList.add('hidden');
-          if (this._bladeGaugeUi) this._bladeGaugeUi.stop();
+          if (holder._bladeGaugeUi) holder._bladeGaugeUi.stop();
           return false;
       }
       el.classList.remove('hidden');
-      const ui = this._mountHeroGaugeEffect(effectId, { ...opts, flash: 0 });
+      const ui = this._mountHeroGaugeEffect(effectId, { ...opts, flash: 0 }, tgt);
       if (ui) {
         Object.assign(ui.opts, opts);
         if (flashed) ui.opts.flash = 1;
@@ -5738,7 +6004,13 @@
           const r = this.run.relics.find((x) => x.uid === chip.dataset.ruid);
           const tip = $('v14-card-tip');
           if (r && tip) {
+            if (this.inspectedRelicUid === r.uid && !tip.classList.contains('hidden')) {
+              this.inspectedRelicUid = null;
+              tip.classList.add('hidden');
+              return;
+            }
             this.inspectedBoss = false;
+            this.inspectedRelicUid = r.uid;
             if (this.battleStage) this.battleStage.inspectedBoss = false;
             this.inspectedSlotIdx = -1;
             this.inspectedCardUid = null;
@@ -6033,10 +6305,13 @@
       if (this.battleStage) {
         this.battleStage.onBossClick = () => this.toggleInspectBoss();
         this.battleStage.onEmptyClick = () => {
-          if (this.inspectedSlotIdx >= 0 || this.inspectedCardUid || this.inspectedBoss) {
+          const hasRelicTip = Boolean(this.inspectedRelicUid || (tipEl && !tipEl.classList.contains('hidden')));
+          if (this.inspectedSlotIdx >= 0 || this.inspectedCardUid || this.inspectedBoss || hasRelicTip) {
             this.inspectedSlotIdx = -1;
             this.inspectedCardUid = null;
             this.inspectedBoss = false;
+            this.inspectedRelicUid = null;
+            if (tipEl) tipEl.classList.add('hidden');
             this.syncBattleUI();
           }
         };
@@ -8492,16 +8767,24 @@
       tipEl.style.setProperty('--tip-arrow-y', `${arrowY}px`);
     }
 
-    closeShopInspector() {
+    closeShopInspector(keepRelic = false) {
       this.inspectedShopKey = null;
+      if (!keepRelic) this.selectedRelicUid = null;
       const pop = $('shop-detail-popover');
       if (pop) {
         pop.classList.add('hidden');
         pop.innerHTML = '';
       }
+      const insp = $('relic-inspect-bar');
+      if (insp) insp.classList.add('hidden');
       document.querySelectorAll('#market-main-stage .is-inspected').forEach((el) => {
         el.classList.remove('is-inspected');
       });
+      if (!keepRelic) {
+        document.querySelectorAll('#top-relic-rack .is-sel, #top-relic-rack .pulse').forEach((el) => {
+          el.classList.remove('is-sel', 'pulse');
+        });
+      }
     }
 
     inspectShopItem(key, anchorEl, spec) {
@@ -8634,7 +8917,7 @@
 
     // ─── 备战营地 (between-wave camp): boss + squad on the left, one shop panel on the right ───
     renderShop() {
-      this.closeShopInspector();
+      this.closeShopInspector(true);
       const run = this.run;
 
       // 1. Top bar: chapter/stage progress, hero, relic rack, gold
@@ -8713,60 +8996,95 @@
       rack.querySelectorAll('[data-ridx]').forEach((el) => {
         el.onclick = (e) => {
           e.stopPropagation();
-          this.closeShopInspector();
           const r = run.relics[Number(el.dataset.ridx)];
-          this.selectedRelicUid = this.selectedRelicUid === r.uid ? null : r.uid;
+          if (!r) return;
+          if (this.selectedRelicUid === r.uid) {
+            this.closeShopInspector();
+            return;
+          }
+          this.closeShopInspector();
+          this.selectedRelicUid = r.uid;
+          if (this.audio && this.audio.playPickup) this.audio.playPickup();
           this.renderShop();
         };
       });
 
       const insp = $('relic-inspect-bar');
+      if (insp) insp.classList.add('hidden');
       const selIdx = run.relics.findIndex((r) => r.uid === this.selectedRelicUid);
       if (selIdx >= 0) {
         const r = run.relics[selIdx];
+        const th = D.themeOf(r.theme);
         const sellVal = Math.max(2, Math.floor(r.cost / 2));
-        insp.classList.remove('hidden');
-        insp.innerHTML = `
-          <b class="camp-ri-name">${esc(this._plainName(r.name))}</b>
-          <span class="camp-ri-desc">${richText(r.desc)}</span>
-          <div class="camp-ri-actions">
-            ${selIdx > 0 ? `<button class="camp-btn ghost sm" id="btn-r-left">← 左移</button>` : ''}
-            ${selIdx < run.relics.length - 1 ? `<button class="camp-btn ghost sm" id="btn-r-right">右移 →</button>` : ''}
-            <button class="camp-btn danger sm" id="btn-r-sell">出售 +${sellVal}G</button>
-            <button class="camp-btn ghost sm" id="btn-r-close" title="关闭">✕</button>
-          </div>
-        `;
-        if ($('btn-r-left')) $('btn-r-left').onclick = () => {
-          [run.relics[selIdx - 1], run.relics[selIdx]] = [run.relics[selIdx], run.relics[selIdx - 1]];
-          this._saveShopState();
-          this.renderShop();
-        };
-        if ($('btn-r-right')) $('btn-r-right').onclick = () => {
-          [run.relics[selIdx + 1], run.relics[selIdx]] = [run.relics[selIdx], run.relics[selIdx + 1]];
-          this._saveShopState();
-          this.renderShop();
-        };
-        $('btn-r-sell').onclick = () => {
-          const sold = run.relics[selIdx];
-          run.relics.splice(selIdx, 1);
-          run.gold += sellVal;
-          if (L && sold) L.onShopAction(this.run, {
-            type: 'sell_relic',
-            relicId: sold.id,
-            gain: sellVal
-          });
-          this.selectedRelicUid = null;
-          if (this.tavernShopStage) this.tavernShopStage.triggerCelebrate('#ffd966');
-          this._saveShopState();
-          this.toast(`出售秘宝 +${sellVal}G`);
-          this.renderShop();
-        };
-        $('btn-r-close').onclick = () => {
-          this.selectedRelicUid = null;
-          this.renderShop();
-        };
-      } else {
-        insp.classList.add('hidden');
+        const liveStat = this.formatRelicLiveStat(r);
+        const canLeft = selIdx > 0;
+        const canRight = selIdx < run.relics.length - 1;
+        const pop = $('shop-detail-popover');
+        const anchorEl = rack.querySelector(`[data-ridx="${selIdx}"]`);
+        if (pop && anchorEl) {
+          this.inspectedShopKey = `owned:${r.uid}`;
+          const badgesHtml = `<span class="v14-tier tier-${r.tier || 'A'}">${r.tier || 'A'}</span><span class="v152-theme-chip" style="color:${th.color};border-color:${th.color}66;background:${th.bg}">${th.short}</span>`;
+          const extraHtml = liveStat ? `<div class="sdp-note ok">${/^当前/.test(liveStat) ? `<b>${esc(liveStat)}</b>` : `当前状态：<b>${esc(liveStat)}</b>`}</div>` : '';
+          const moveBtns = [
+            canLeft ? `<button type="button" class="sdp-btn-cancel" id="btn-r-left">← 左移</button>` : '',
+            canRight ? `<button type="button" class="sdp-btn-cancel" id="btn-r-right">右移 →</button>` : '',
+            (!canLeft && !canRight) ? `<button type="button" class="sdp-btn-cancel" id="btn-r-close">关闭</button>` : ''
+          ].filter(Boolean).join('');
+          pop.innerHTML = `
+            <div class="shg-bubble-head">
+              <div class="shg-bubble-title-row">
+                <i class="shg-bubble-rule" aria-hidden="true"></i>
+                <span class="shg-bubble-title">${esc(this._plainName(r.name))}</span>
+                <i class="shg-bubble-rule is-r" aria-hidden="true"></i>
+              </div>
+              <div class="shg-bubble-sub">${badgesHtml}</div>
+            </div>
+            <div class="shg-bubble-desc">${richText(r.desc)}${renderKeywordNotes(r.desc)}</div>
+            ${extraHtml ? `<div class="shg-bubble-extra">${extraHtml}</div>` : ''}
+            <div class="sdp-actions shg-bubble-actions is-owned-relic">
+              ${moveBtns}
+              <button type="button" class="sdp-btn-danger" id="btn-r-sell">出售 +${sellVal}G</button>
+            </div>
+            ${this._shogunBubbleTailSvg()}
+          `;
+          pop.classList.remove('hidden');
+          this._placeShogunBubble(pop, anchorEl, 'below');
+
+          if ($('btn-r-left')) $('btn-r-left').onclick = (ev) => {
+            ev.stopPropagation();
+            [run.relics[selIdx - 1], run.relics[selIdx]] = [run.relics[selIdx], run.relics[selIdx - 1]];
+            this._saveShopState();
+            this.renderShop();
+          };
+          if ($('btn-r-right')) $('btn-r-right').onclick = (ev) => {
+            ev.stopPropagation();
+            [run.relics[selIdx + 1], run.relics[selIdx]] = [run.relics[selIdx], run.relics[selIdx + 1]];
+            this._saveShopState();
+            this.renderShop();
+          };
+          if ($('btn-r-sell')) $('btn-r-sell').onclick = (ev) => {
+            ev.stopPropagation();
+            const sold = run.relics[selIdx];
+            run.relics.splice(selIdx, 1);
+            run.gold += sellVal;
+            if (L && sold) L.onShopAction(this.run, {
+              type: 'sell_relic',
+              relicId: sold.id,
+              gain: sellVal
+            });
+            this.closeShopInspector();
+            if (this.tavernShopStage) this.tavernShopStage.triggerCelebrate('#ffd966');
+            this._saveShopState();
+            this.toast(`出售秘宝 +${sellVal}G`);
+            this.renderShop();
+          };
+          if ($('btn-r-close')) $('btn-r-close').onclick = (ev) => {
+            ev.stopPropagation();
+            this.closeShopInspector();
+          };
+        }
+      } else if (this.inspectedShopKey && this.inspectedShopKey.startsWith('owned:')) {
+        this.closeShopInspector();
       }
 
       // 2. Next encounter (Outpost or Boss) + optional Skip Outpost button
@@ -8990,7 +9308,6 @@
           const slotTheme = (mod && mod.theme) || slotThemeMap[u.id] || 'attack';
           const accentCol = (mod && mod.color) || u.color;
           const displayTitle = mod ? `${u.name} · ${mod.name}` : u.name;
-          const cleanStat = mod ? mod.short : String(u.short || this._slotLevelPreview(u, lv) || u.desc || '').replace(/^升级\s*/, '');
           return `
             <button type="button" class="camp-relic camp-goods-slot tier-A ${o.sold ? 'sold' : ''} ${!o.sold && !canAfford ? 'poor' : ''}" data-buyg="${idx}" data-shop-inspect="goods:${idx}" data-pressable style="--tc:${accentCol};--slot-col:${u.color}" ${o.sold ? 'disabled' : ''}>
               <span class="relic-altar slot-altar">
@@ -9005,7 +9322,6 @@
                   <span class="slot-lv-inline">Lv.${lv} <b>→ ${lv + 1}</b></span>
                 </span>
                 <span class="relic-name">${esc(displayTitle)}</span>
-                <span class="relic-perk"><span class="v14-perk-flow">${richText(cleanStat)}</span></span>
                 <span class="relic-foot">
                   <span class="camp-slot-cta ${o.sold ? 'sold' : canAfford ? '' : 'short'}">${o.sold ? '已购' : `${pxIcon('gold')}<b>${cost}</b>`}</span>
                 </span>
@@ -9041,7 +9357,6 @@
                 ${src}
               </span>
               <span class="relic-name">${esc(this._plainName(o.tpl.name))}</span>
-              <span class="relic-perk"><span class="v14-perk-flow">${richText(String(o.tpl.desc || o.tpl.short || ''))}</span></span>
               <span class="relic-foot">
                 <span class="camp-slot-cta ${o.sold ? 'sold' : canAfford ? '' : 'short'}">${priceHtml}</span>
               </span>
@@ -9067,13 +9382,15 @@
             const extraNote = curSum
               ? `当前已叠加：${curSum}（本条将永久叠加其上，每回合稳定触发）`
               : `稀有站位强化：永久绑定于 ${u.name}，每回合稳定触发`;
+            // 卡面只留名字/等级，原卡面上的升级预览收进详情弹窗
+            const lvPreview = mod ? '' : String(u.short || this._slotLevelPreview(u, lv) || '').replace(/^升级\s*/, '');
             this.inspectShopItem(`goods:${idx}`, el, {
               iconHtml: this._slotEmblemSvg(u.id),
               badgesHtml: `<span class="v152-theme-chip" style="color:${u.color};border-color:${u.color}66;background:rgba(16,12,10,0.85)">稀有站位强化 · Lv.${lv} → Lv.${lv + 1}</span>`,
               title: mod ? `${u.name} · ${mod.name}` : u.name,
               cost,
               desc: mod ? mod.desc : u.desc,
-              extraHtml: `<div class="sdp-note ok">${esc(extraNote)}</div>`,
+              extraHtml: `${lvPreview && lvPreview !== u.desc ? `<div class="sdp-note">${richText(lvPreview)}</div>` : ''}<div class="sdp-note ok">${esc(extraNote)}</div>`,
               canConfirm: afford,
               confirmLabel: '确认强化',
               disabledReason: `金币不足 · 需 ${cost}G`,
@@ -9954,6 +10271,86 @@
           </div>
         </div>
       `;
+    }
+
+    openBattlePileModal(kind = 'draw') {
+      if (!this.battle) return;
+      $('roster-modal').classList.remove('hidden');
+      this.renderBattlePileModal(kind);
+      if (this.audio && this.audio.playPickup) this.audio.playPickup();
+    }
+
+    renderBattlePileModal(kind = 'draw') {
+      const b = this.battle;
+      if (!b) return;
+      const drawList = (b.drawPile || []).slice();
+      const discList = (b.discardPile || []).slice().reverse();
+      const exileList = (b.exhaustPile || []).slice().reverse();
+      const activeKind = (kind === 'exile' && exileList.length === 0) ? 'discard' : kind;
+
+      const tierRank = { SSS: 5, S: 4, A: 3, B: 2, C: 1 };
+      const shown = activeKind === 'draw'
+        ? drawList.sort((a, c) => ((tierRank[c.tier] || 0) - (tierRank[a.tier] || 0)) || ((c.atk || 0) - (a.atk || 0)) || String(a.name || '').localeCompare(String(c.name || '')))
+        : activeKind === 'exile'
+          ? exileList
+          : discList;
+
+      const meta = activeKind === 'draw'
+        ? { title: '抽牌堆', sub: 'DRAW PILE', note: '按阶位与攻击排序（不展示洗牌顺序）', empty: '抽牌堆已空，下次抽牌时将自动洗回弃牌堆与离场区。' }
+        : activeKind === 'exile'
+          ? { title: '离场区', sub: 'EXILE PILE', note: '本场换牌或退场的队员；下次洗牌时非临时牌会洗回', empty: '当前没有进入离场区的队员。' }
+          : { title: '弃牌堆', sub: 'DISCARD PILE', note: '已上阵、已弃置或被烧毁的牌（最近在最前）', empty: '弃牌堆目前为空。' };
+
+      this._setVaultHeader('pile', meta.title, meta.sub, 'book');
+      const body = $('rm-body');
+      const sum = $('rm-summary');
+      sum.innerHTML = `
+        <div class="v16-pile-bar">
+          <div class="v16-pile-tabs">
+            <button type="button" class="v16-filter-btn ${activeKind === 'draw' ? 'active' : ''}" data-pile-tab="draw">抽牌堆 (${drawList.length})</button>
+            <button type="button" class="v16-filter-btn ${activeKind === 'discard' ? 'active' : ''}" data-pile-tab="discard">弃牌堆 (${discList.length})</button>
+            ${exileList.length > 0 ? `<button type="button" class="v16-filter-btn ${activeKind === 'exile' ? 'active' : ''}" data-pile-tab="exile">离场区 (${exileList.length})</button>` : ''}
+          </div>
+          <span class="v16-pile-note">${esc(meta.note)}</span>
+        </div>
+      `;
+      sum.querySelectorAll('[data-pile-tab]').forEach((btn) => {
+        btn.onclick = () => {
+          if (this.audio && this.audio.playPickup) this.audio.playPickup();
+          this.renderBattlePileModal(btn.dataset.pileTab);
+        };
+      });
+
+      if (!shown.length) {
+        body.innerHTML = `<div class="v16-pile-empty">${esc(meta.empty)}</div>`;
+        return;
+      }
+
+      body.innerHTML = `<div class="v16-codex-grid is-unit-grid">${shown.map((h) => {
+        const th = D.themeOf(h.theme);
+        const grown = (h.atk || 0) > (h.baseAtk || 0);
+        const insList = D.getHeroInscriptions ? D.getHeroInscriptions(h) : [];
+        const tempTag = h.isCurse
+          ? `<span class="v16-pile-tag is-curse">诅咒</span>`
+          : (h.isShadow ? `<span class="v16-pile-tag is-shadow">影子</span>` : (h.isTemporary ? `<span class="v16-pile-tag is-temp">临时</span>` : ''));
+        return `
+          <article class="v16-codex-card is-unit tier-${D.unitTierCls(h.tier)} ${h.isCurse ? 'is-curse' : ''}" style="--th-col:${th.color};--th-bg:${th.bg};">
+            <div class="v16-cc-top">
+              <span class="v14-tier tier-${D.unitTierCls(h.tier)}">${D.unitTierLabel(h.tier)}</span>
+              <span class="v16-cc-theme" style="color:${th.color}">${th.short}</span>
+              ${tempTag}
+              <span class="v16-cc-stat ${grown ? 'grown' : ''}">${pxIcon('atk')}${h.atk}</span>
+            </div>
+            <div class="v16-cc-stage">
+              <canvas class="v16-portrait-canvas" width="84" height="84" data-portrait-unit="${esc(h.unitId)}"></canvas>
+            </div>
+            <div class="v16-cc-name">${esc(h.shortName || h.name)}</div>
+            ${insList.length ? `<div class="v16-cc-ins-row">${insList.map((ins) => `<span class="v16-cc-inscrip" style="color:${ins.color};border-color:${ins.color}66">${D.renderInscriptionSvg ? D.renderInscriptionSvg(ins, 'v16-cc-ins-mini') : ''}${esc(ins.short)}</span>`).join('')}</div>` : ''}
+            <p class="v16-cc-desc">${richText(h.desc)}</p>
+          </article>
+        `;
+      }).join('')}</div>`;
+      this._paintDomPortraits(body);
     }
 
     openCodexModal(tab = 'roster') {

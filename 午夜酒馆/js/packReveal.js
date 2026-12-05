@@ -40,25 +40,25 @@
       src: './assets/ui/card_back_obsidian_crown.png?v=1'
     },
     {
-      id: 'obsidian_spade',
-      name: '黑金王牌战戟',
-      tag: '黑桃王牌',
-      desc: '黑曜菱格 + 双金边角框 + 黑桃战戟与切面红宝石',
-      src: './assets/ui/card_back_obsidian_spade.png?v=1'
+      id: 'star_prism',
+      name: '星辉幻彩',
+      tag: '星芒',
+      desc: '紫夜放射光 + 金色双层星芒 + 青晶核心与彩色星屑',
+      src: './assets/ui/card_back_star.png?v=1'
     },
     {
-      id: 'obsidian_wing',
-      name: '黑金炽翼大剑',
-      tag: '翼剑',
-      desc: '黑曜菱格 + 双金边角框 + 笔直金剑与几何双翼',
-      src: './assets/ui/card_back_obsidian_wing.png?v=1'
+      id: 'blaze_phoenix',
+      name: '炽焰凤凰',
+      tag: '凤羽',
+      desc: '熔红日轮 + 余烬飞火 + 展翼烈焰凤凰与五尾火舌',
+      src: './assets/ui/card_back_phoenix.png?v=1'
     },
     {
-      id: 'obsidian_spears',
-      name: '黑金双戟红盾',
-      tag: '战戟盾徽',
-      desc: '黑曜菱格 + 双金边角框 + 交叉双战戟与红宝石盾徽',
-      src: './assets/ui/card_back_obsidian_spears.png?v=1'
+      id: 'jade_clover',
+      name: '翡翠幸运',
+      tag: '四叶草',
+      desc: '翡翠菱格花色底纹 + 金币四叶草 + 翻滚骰子',
+      src: './assets/ui/card_back_clover.png?v=1'
     }
   ];
   function getCardBackId() {

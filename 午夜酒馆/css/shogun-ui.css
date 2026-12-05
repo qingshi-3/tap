@@ -571,6 +571,32 @@ html.shogun-ui .shg-bubble-actions .sdp-btn-confirm.disabled {
   box-shadow: none !important;
 }
 
+html.shogun-ui .shg-bubble-actions.is-owned-relic {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+html.shogun-ui .shg-bubble-actions.is-owned-relic .sdp-btn-cancel {
+  flex: 0 0 auto !important;
+  min-width: 78px !important;
+  padding: 0 10px !important;
+  white-space: nowrap !important;
+}
+html.shogun-ui .shg-bubble-actions .sdp-btn-danger {
+  flex: 1 1 auto !important;
+  background: linear-gradient(180deg, #b82c42 0%, #82182a 76%, #5e0e1c 100%) !important;
+  border: 1.5px solid #f0a4b2 !important;
+  border-bottom: 3px solid #380710 !important;
+  color: #fff2f4 !important;
+  font-weight: 900 !important;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.55) !important;
+  box-shadow: 0 3px 0 #08070a !important;
+  cursor: pointer !important;
+}
+html.shogun-ui .shg-bubble-actions .sdp-btn-danger:hover {
+  filter: brightness(1.1) !important;
+}
+
 html.shogun-ui #stage #tavern-view #top-hud.camp-top {
   padding-left: calc(16px + var(--stage-safe-l, 0px)) !important;
   padding-right: calc(16px + var(--stage-safe-r, 0px)) !important;
@@ -891,129 +917,149 @@ html.shogun-ui #tavern-view .camp-contract.is-inspected {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
- * 结算界面（#payout-modal）：去冗余、正交像素边框、紧凑清晰收支账单
+ * 结算界面（#payout-modal）：按视觉权重分三层
+ *   一级：结果标题 + 评级印章 + 「本场收入」大数字
+ *   二级：收入明细（轻量账单行，0 收益行弱化）
+ *   三级：战斗数据（用时 / 生命 / 最高单次）收在底部弱色脚注
+ * DOM 顺序不变，用 flex order 重排：头部 → 收入 → 明细 → 数据 → 按钮
  * ═══════════════════════════════════════════════════════════════════════════ */
-.v16-po-rows:empty {
-  display: none !important;
-}
-.v16-pb-stats.is-strip {
-  width: 100%;
-  justify-content: flex-start;
-  font-size: 13px;
-  gap: 10px;
-}
-.v16-pb-stats .po-stat-heal {
-  font-style: normal;
-  color: #7ef28a;
-}
-.v16-po-emblem canvas {
-  display: block;
-  image-rendering: pixelated;
-}
-.v16-po-vault:not(.is-lose) .v16-po-emblem canvas {
-  filter: grayscale(0.32) brightness(0.92);
-}
+.v16-po-rows:empty { display: none !important; }
+.v16-pb-stats .po-stat-heal { font-style: normal; color: #7ef28a; }
+.v16-po-emblem canvas { display: block; image-rendering: pixelated; }
+.v16-po-vault:not(.is-lose) .v16-po-emblem canvas { filter: grayscale(0.32) brightness(0.92); }
 
 html.shogun-ui #payout-modal .v16-po-vault {
-  width: min(560px, 92%) !important;
-  padding: 18px 22px 20px !important;
-  gap: 10px !important;
+  width: min(520px, 92%) !important;
+  padding: 0 !important;
+  gap: 0 !important;
   border-radius: 0 !important;
-  background: #14161f !important;
+  background: #12141c !important;
   border: 2px solid #d4ab50 !important;
   outline: 2px solid #07060a !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 248, 220, 0.16),
-    0 18px 46px rgba(0, 0, 0, 0.90) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 248, 220, 0.14), 0 18px 46px rgba(0, 0, 0, 0.9) !important;
+  overflow: hidden;
 }
-html.shogun-ui #payout-modal .v16-po-vault.is-lose {
-  background: #17131b !important;
-  border-color: #b84862 !important;
+html.shogun-ui #payout-modal .v16-po-vault.is-lose { background: #16121a !important; border-color: #b84862 !important; }
+html.shogun-ui #payout-modal .v16-po-top-bar { display: none !important; }
+
+/* 排序 */
+html.shogun-ui #payout-modal .v16-po-head { order: 0; }
+html.shogun-ui #payout-modal .v16-po-total-bar { order: 1; }
+html.shogun-ui #payout-modal .v16-po-rows { order: 2; }
+html.shogun-ui #payout-modal .v16-po-boss-banner { order: 3; }
+html.shogun-ui #payout-modal .v16-po-extra { order: 4; }
+html.shogun-ui #payout-modal .v16-po-cta { order: 5; }
+
+/* ── 一级：头部 ── */
+html.shogun-ui #payout-modal .v16-po-head {
+  padding: 18px 20px 16px !important;
+  gap: 14px !important;
+  border-bottom: none !important;
+  background: linear-gradient(180deg, #1c1a20 0%, #12141c 100%);
 }
-html.shogun-ui #payout-modal .v16-po-top-bar {
-  display: none !important;
-}
+html.shogun-ui #payout-modal .v16-po-vault.is-lose .v16-po-head { background: linear-gradient(180deg, #24141c 0%, #16121a 100%); }
 html.shogun-ui #payout-modal .v16-po-emblem {
-  width: 54px !important;
-  height: 54px !important;
+  width: 48px !important; height: 48px !important;
   border-radius: 0 !important;
-  background: #0c0e15 !important;
-  border: 1px solid rgba(223, 216, 200, 0.36) !important;
+  background: #0b0d13 !important;
+  border: 1px solid rgba(223, 216, 200, 0.28) !important;
   box-shadow: inset 0 2px 0 #06070c !important;
 }
-html.shogun-ui #payout-modal .v16-po-kicker {
-  font-size: 12px !important;
-  letter-spacing: 1px !important;
-  color: #9aa8c2 !important;
-}
+html.shogun-ui #payout-modal .v16-po-kicker { font-size: 11px !important; letter-spacing: 2px !important; color: #7d879c !important; }
 html.shogun-ui #payout-modal .v16-po-title {
-  font-size: 22px !important;
-  letter-spacing: 1.5px !important;
+  font-size: 26px !important;
+  letter-spacing: 2px !important;
   color: #fff2c6 !important;
+  text-shadow: 0 2px 0 #05070e !important;
 }
-html.shogun-ui #payout-modal .v16-po-vault.is-lose .v16-po-title {
-  color: #ff9eb2 !important;
-}
-/* 评级印章：取消斜向旋转，保持像素字 100% 锐利正交 */
+html.shogun-ui #payout-modal .v16-po-vault.is-lose .v16-po-title { color: #ff9eb2 !important; }
+
+/* 评级：做成方形大印章，是头部的视觉锚点 */
 html.shogun-ui #payout-modal .v16-po-rank-seal {
-  min-width: 58px !important;
-  height: 50px !important;
-  padding: 4px 10px !important;
+  width: 62px !important; min-width: 62px !important; height: 62px !important;
+  padding: 0 !important;
   border-radius: 0 !important;
-  transform: scale(1.6) !important;
+  border-width: 2px !important;
+  transform: scale(1.8) !important;
+  gap: 0 !important;
 }
-html.shogun-ui #payout-modal .v16-po-rank-seal.is-stamped {
-  transform: scale(1) !important;
-}
-html.shogun-ui #payout-modal .v16-po-rank-seal span {
-  font-size: 10px !important;
-  margin-top: 0 !important;
-  margin-bottom: 2px !important;
-  opacity: 0.85 !important;
-}
-html.shogun-ui #payout-modal .v16-po-rank-seal b {
-  font-size: 22px !important;
-}
-html.shogun-ui #payout-modal .v16-po-boss-banner {
-  padding: 7px 12px !important;
-  background: #0e1017 !important;
-  border: 1px solid #2b3040 !important;
-  border-radius: 0 !important;
-}
-html.shogun-ui #payout-modal .v16-po-row {
-  padding: 8px 13px !important;
-  background: #10131c !important;
-  border: 1px solid #262b3a !important;
-  border-radius: 0 !important;
-}
+html.shogun-ui #payout-modal .v16-po-rank-seal.is-stamped { transform: scale(1) !important; }
+html.shogun-ui #payout-modal .v16-po-rank-seal b { font-size: 38px !important; line-height: 1 !important; order: 0; }
+html.shogun-ui #payout-modal .v16-po-rank-seal span { font-size: 9px !important; letter-spacing: 2px !important; margin: 2px 0 0 !important; opacity: 0.8 !important; order: 1; }
+
+/* ── 一级：本场收入 ── */
 html.shogun-ui #payout-modal .v16-po-total-bar {
-  padding: 10px 14px !important;
-  background: #1c1810 !important;
-  border: 1px solid #a88234 !important;
+  margin: 0 20px !important;
+  padding: 12px 16px !important;
+  align-items: flex-end !important;
+  background: #1a160e !important;
+  border: 1px solid rgba(212, 171, 80, 0.55) !important;
   box-shadow: inset 0 2px 0 #0b0906 !important;
   border-radius: 0 !important;
 }
-html.shogun-ui #payout-modal .v16-po-vault.is-lose .v16-po-total-bar {
-  background: #101a26 !important;
-  border-color: #3d7a9e !important;
+html.shogun-ui #payout-modal .v16-po-vault.is-lose .v16-po-total-bar { background: #0f1823 !important; border-color: rgba(107, 200, 240, 0.5) !important; align-items: center !important; }
+#payout-modal .v16-pt-cap { display: flex; align-items: center; gap: 5px; font-size: 11px; letter-spacing: 1.5px; color: #a8946a; }
+#payout-modal .v16-pt-hero { display: flex; flex-direction: column; gap: 2px; }
+#payout-modal .v16-pt-earn {
+  font-size: 44px; line-height: 1; letter-spacing: 1px;
+  color: #ffd966;
+  text-shadow: 0 3px 0 #3a2606, 0 0 18px rgba(255, 200, 80, 0.28);
+  display: inline-flex; align-items: baseline; gap: 2px;
+  transform-origin: left bottom;
 }
+#payout-modal .v16-pt-earn small { font-size: 22px; color: #e8b84a; }
+#payout-modal .v16-pt-earn.is-bump { animation: poEarnBump 0.22s steps(3); }
+@keyframes poEarnBump { 0% { transform: scale(1.14); } 100% { transform: scale(1); } }
+#payout-modal .v16-pt-wallet { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; padding-bottom: 3px; }
+#payout-modal .v16-pt-wallet .v16-pt-icon { display: inline-flex; width: 12px; height: 12px; }
+html.shogun-ui #payout-modal .v16-pt-wallet .v16-pt-val { font-size: 20px !important; color: #f4ead2 !important; text-shadow: 0 2px 0 #05070e; }
+#payout-modal .v16-po-total-bar.is-settled .v16-pt-wallet .v16-pt-val { color: #ffe28a !important; }
+
+/* ── 二级：收入明细（账单行，无独立方框） ── */
+html.shogun-ui #payout-modal .v16-po-rows { gap: 0 !important; margin: 10px 20px 0 !important; padding: 0 !important; background: transparent !important; border: none !important; box-shadow: none !important; }
+html.shogun-ui #payout-modal .v16-po-row {
+  padding: 8px 4px !important;
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px dashed rgba(160, 150, 130, 0.16) !important;
+  border-radius: 0 !important;
+}
+html.shogun-ui #payout-modal .v16-po-row:last-child { border-bottom: none !important; }
+html.shogun-ui #payout-modal .v16-pr-label { font-size: 14px !important; color: #d8dce6 !important; }
+html.shogun-ui #payout-modal .v16-pr-sub { font-size: 11px !important; color: #6c768a !important; }
+html.shogun-ui #payout-modal .v16-pr-val { font-size: 16px !important; }
+html.shogun-ui #payout-modal .v16-po-row.is-zero .v16-pr-label { color: #6c768a !important; }
+html.shogun-ui #payout-modal .v16-po-row.is-zero .v16-pr-val { color: #4c5466 !important; font-size: 14px !important; }
+
+/* ── 三级：战斗数据脚注 ── */
+html.shogun-ui #payout-modal .v16-po-boss-banner {
+  margin: 8px 20px 0;
+  padding: 8px 4px 0 !important;
+  background: transparent !important;
+  border: none !important;
+  border-top: 1px solid rgba(160, 150, 130, 0.14) !important;
+  border-radius: 0 !important;
+}
+html.shogun-ui #payout-modal .v16-pb-stats.is-strip {
+  width: 100%; justify-content: center; gap: 10px;
+  font-size: 12px; color: #6f7a90;
+}
+html.shogun-ui #payout-modal .v16-pb-stats.is-strip b { color: #b9c2d4; font-weight: normal; }
+html.shogun-ui #payout-modal .v16-pb-sep { color: #3c4252; }
+
+/* ── 按钮 ── */
+html.shogun-ui #payout-modal .v16-po-extra { margin: 12px 20px 0; }
 html.shogun-ui #payout-modal .v16-po-cta {
+  width: auto !important;
+  margin: 14px 20px 18px !important;
   border-radius: 0 !important;
   background: #a82438 !important;
   border: 2px solid #e6c67c !important;
   border-bottom: 4px solid #4f0e1a !important;
   box-shadow: 0 3px 0 #07060a !important;
 }
-html.shogun-ui #payout-modal .v16-po-cta.gold {
-  background: #b87e22 !important;
-  border-color: #ffe8a3 !important;
-  border-bottom: 4px solid #5c3a09 !important;
-}
-html.shogun-ui #payout-modal .v16-po-cta.lose {
-  background: #232a3c !important;
-  border-color: #7c8ba8 !important;
-  border-bottom: 4px solid #0e121c !important;
-}
+html.shogun-ui #payout-modal .v16-po-cta.gold { background: #b87e22 !important; border-color: #ffe8a3 !important; border-bottom: 4px solid #5c3a09 !important; }
+html.shogun-ui #payout-modal .v16-po-cta.lose { background: #232a3c !important; border-color: #7c8ba8 !important; border-bottom: 4px solid #0e121c !important; }
 
 /* ═══ v25.0 铭文双槽角标、像素器型图标与多步选人面板 ═══ */
 .v14-ins-px-svg {
@@ -1220,3 +1266,14 @@ html.shogun-ui #battle-view .v14-card.is-shadow-card .v14-shadow-tag {
   border-radius: 0 !important;
   outline: 1px solid #070a14;
 }
+
+/* ═══ 商店秘宝 / 站位强化：卡面只留 等级·流派·名字·价格，详情（效果原文、升级预览）收进点击弹窗 ═══ */
+html.shogun-ui #tavern-view .camp-relic { justify-content: flex-end !important; }
+html.shogun-ui #tavern-view .camp-relic .relic-plate {
+  flex: none !important;
+  justify-content: flex-start !important;
+  gap: 6px !important;
+  padding: 9px 8px 8px !important;
+}
+html.shogun-ui #tavern-view .camp-relic .relic-name { font-size: 16px; }
+html.shogun-ui #tavern-view .camp-relic .relic-foot { margin-top: 2px; }
