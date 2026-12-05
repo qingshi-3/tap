@@ -13335,3 +13335,6 @@ button, input, select, textarea, optgroup, option {
   white-space: nowrap;
   z-index: 6;
 }
+
+/* 卡面金色数字：曜金刃 / 共鸣印放大的数字（docs/设计-铭文与传说.md 3.4） */
+.v14-gold-num { color: #ffd84a; font-weight: 800; text-shadow: 0 0 4px rgba(255, 196, 40, 0.75); }

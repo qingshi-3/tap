@@ -260,7 +260,7 @@ class HeuristicAI {
   }
 
   cardWorth(h) {
-    const sBonus = h.soulSeal === 's_double' || h.soulSeal === 's_solar' || h.soulSeal === 's_phantom' || h.weaponRune === 'w_solar' ? 42 : (h.soulSeal ? 18 : 0);
+    const sBonus = h.soulSeal === 's_double' || h.soulSeal === 's_solar' || h.soulSeal === 's_phantom' || h.soulSeal === 's_resonance' || h.weaponRune === 'w_solar' ? 42 : (h.soulSeal ? 18 : 0);
     const wBonus = h.weaponRune === 'w_glass' || h.weaponRune === 'w_volley' || h.soulSeal === 's_volley' ? 28 : (h.weaponRune ? 16 : 0);
     const fBonus = (h.fortune || 0) >= 5 ? 16 : ((h.fortune || 0) > 0 && h.fortune <= 2 ? -12 : 0);
     return (h.atk || 0) + ((h.ui && h.ui.shield) || 0) * 0.8 + (this.p.tierValue[h.tier] || 1) * 6 + sBonus + wBonus + fBonus;
@@ -371,7 +371,7 @@ class HeuristicAI {
     const p = this.p;
     let v = (p.tierValue[h.tier] || 3) + (h.atk || 0) / 30;
     if (h.theme && h.theme !== 'core') v *= 0.7 + p.themeSynergy * this.themeCount(sim, h.theme);
-    if (h.soulSeal === 's_double' || h.soulSeal === 's_solar' || h.soulSeal === 's_phantom') v += 3.2;
+    if (h.soulSeal === 's_double' || h.soulSeal === 's_solar' || h.soulSeal === 's_phantom' || h.soulSeal === 's_resonance') v += 3.2;
     else if (h.soulSeal) v += 1.4;
     if (h.weaponRune === 'w_volley' || h.weaponRune === 'w_iron' || h.weaponRune === 'w_vuln') v += 1.6;
     else if (h.weaponRune) v += 1.1;
@@ -425,8 +425,11 @@ class HeuristicAI {
           const cand = openAtk || byWorth.find((h) => !h.weaponRune);
           if (cand) moves.push({ ins, t: cand, v: 4.5 + syn });
         } else if (ins.id === 'w_solar') {
-          const cand = openAtk || attackers[0];
-          if (cand && cand.weaponRune !== 'w_solar') moves.push({ ins, t: cand, v: cand.weaponRune ? 7.2 : 9.5 });
+          // 曜金刃：只放大本卡自身出手的加成（docs/设计-铭文与传说.md 3.1），挑吃得到的卡，传说优先
+          const D = sim.D;
+          const ok = attackers.filter((h) => h.weaponRune !== 'w_solar' && D.unitInsUsable(h, 'w_solar'));
+          const cand = ok.find((h) => !h.weaponRune && (h.tier === 'S' || h.tier === 'SSS')) || ok.find((h) => !h.weaponRune) || ok[0];
+          if (cand) moves.push({ ins, t: cand, v: (cand.tier === 'S' || cand.tier === 'SSS' ? 9.5 : 6.5) - (cand.weaponRune ? 2.3 : 0) });
         } else if (ins.id === 'w_blood') {
           const cand = openAtk || byWorth.find((h) => !h.weaponRune);
           if (cand) moves.push({ ins, t: cand, v: 4.2 + (sim.run.activeThemes.includes('blood') ? 1.4 : 0) });
@@ -442,6 +445,12 @@ class HeuristicAI {
         } else if (ins.id === 's_solar') {
           const cand = openAtk || attackers[0];
           if (cand && cand.soulSeal !== 's_solar') moves.push({ ins, t: cand, v: cand.soulSeal ? 7.2 : 9.5 });
+        } else if (ins.id === 's_resonance') {
+          // 共鸣印：被动效果生效 2 次（3.3），挑有被动行的卡，传说优先；不要求能攻击
+          const D = sim.D;
+          const ok = byWorth.filter((h) => h.soulSeal !== 's_resonance' && D.unitInsUsable(h, 's_resonance'));
+          const cand = ok.find((h) => !h.soulSeal && (h.tier === 'S' || h.tier === 'SSS')) || ok.find((h) => !h.soulSeal) || ok[0];
+          if (cand) moves.push({ ins, t: cand, v: (cand.tier === 'S' || cand.tier === 'SSS' ? 8.5 : 5.5) - (cand.soulSeal ? 2.0 : 0) });
         } else if (ins.id === 's_phantom') {
           const cand = openAtk || byWorth.find((h) => !h.soulSeal) || byWorth[0];
           if (cand && cand.soulSeal !== 's_phantom') moves.push({ ins, t: cand, v: cand.soulSeal ? 6.8 : 9.0 });

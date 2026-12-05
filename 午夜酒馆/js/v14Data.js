@@ -93,8 +93,8 @@
 
     { id: 'w_blood',  slot: 'weapon', tier: 'A',   short: '血刃纹', chip: '扣血+50%',  name: '兵纹 A · 血刃纹',   color: '#ff6b7a', shade: '#9e1f30', needsHero: true,
       desc: '刻入兵纹槽：出手时小队扣 6 血，本次 +50%。（体系重做：燃血的入门兵纹）' },
-    { id: 'w_solar',  slot: 'weapon', tier: 'SSS', short: '曜金刃', chip: '曜金×2',  name: '兵纹 SSS · 曜金刃', color: '#ffe066', shade: '#c97a10', needsHero: true,
-      desc: '刻入兵纹槽：本次伤害 ×2。（体系重做：原魂印「曜金印」，改的是伤害所以归兵纹）' },
+    { id: 'w_solar',  slot: 'weapon', tier: 'SSS', short: '曜金刃', chip: '金字×2',  name: '兵纹 SSS · 曜金刃', color: '#ffe066', shade: '#c97a10', needsHero: true,
+      desc: '刻入兵纹槽：本卡卡面上的金色数字翻倍（出手时给这一刀的加攻、加成、伤害；倍率只翻倍超出 1 的部分）。没有金色数字的卡用不上，适合刻玻璃刃。（docs/设计-铭文与传说.md 3.1）' },
 
     // ── 二、魂印槽（8 种：改变行动机制、经济与跨回合成长）──
     { id: 's_vanguard', slot: 'soul', tier: 'B',   short: '先锋印', chip: '先锋号令',  name: '魂印 B · 先锋印',   color: '#79d2ff', shade: '#256ba8', needsHero: true,
@@ -118,6 +118,8 @@
       desc: '刻入魂印槽：回合末若留在手牌区，从场下对 Boss 出手一次（120% 攻击）。（体系重做：原兵纹「援护纹」，加的是「留在手里时」的时机所以归魂印）' },
     { id: 's_exit',     slot: 'soul', tier: 'A',   short: '退场印', chip: '退场全队+20',  name: '魂印 A · 退场印',   color: '#e288ff', shade: '#7a2fa8', needsHero: true,
       desc: '刻入魂印槽：退场时，全队本场 +20 攻。（体系重做：献祭的魂印）' },
+    { id: 's_resonance', slot: 'soul', tier: 'S',  short: '共鸣印', chip: '被动×2',   name: '魂印 S · 共鸣印',   color: '#9fe7c8', shade: '#2f8f6b', needsHero: true,
+      desc: '刻入魂印槽：本卡「在场或在手时」的效果生效 2 次（卡面金色数字；每回合次数一起翻倍）。没有被动效果的卡用不上。（docs/设计-铭文与传说.md 3.3）' },
 
     // ── 三、秘卷（8 种：一次性即时牌组手术，不占槽位）──
     { id: 'sc_banish',  slot: 'scroll', tier: 'B',   short: '驱逐卷', chip: '驱逐1人',   name: '秘卷 B · 驱逐卷',   color: '#ffb84d', shade: '#9e5414', needsHero: true, minRoster: 8,
@@ -135,7 +137,7 @@
     { id: 'sc_inherit', slot: 'scroll', tier: 'S',   short: '传功卷', chip: '传功继承',  name: '秘卷 S · 传功卷',   color: '#7ef28a', shade: '#1f7d35', needsHero: true, minRoster: 8,
       desc: '一次性秘卷：销毁 1 名队员，将其当前攻击力全部永久加给另 1 名队员。' },
     { id: 'sc_mirror',  slot: 'scroll', tier: 'S',   short: '镜像卷', chip: '镜像克隆',  name: '秘卷 S · 镜像卷', color: '#ff7ce6', shade: '#a3248a', needsHero: true,
-      desc: '一次性秘卷：完整克隆 1 名队员（保留全部成长、流派、兵纹与魂印）加入牌组，克隆体额外永久 +20 攻击。' },
+      desc: '一次性秘卷：克隆 1 名队员（保留永久成长和流派，不带兵纹与魂印）加入牌组，克隆体额外永久 +20 攻击。' },
     { id: 'sc_promote', slot: 'scroll', tier: 'SSS', short: '晋升卷', chip: '跃升两阶',  name: '秘卷 SSS · 晋升卷', color: '#ff6b8b', shade: '#a81e42', needsHero: true,
       desc: '一次性秘卷：将 1 名 C / B / A / S 阶队员随机晋升两阶（C→A、B→S、A/S→SSS）为同流派队员（保留永久攻击成长与双槽铭文）。' }
   ];
@@ -491,7 +493,7 @@
     baseFreezeAt: 8,   // 2026-12-02 平衡第一批：10 → 8（极寒单卡普遍欠模）
     regenPct: 0.04,
     bulwarkPctBoss: 0.30,
-    bulwarkPctOutpost: 0.45,
+    bulwarkPctOutpost: 0.55, // 2026-12-05 试玩：0.45 → 0.55（前哨最少 2 回合而非 3 回合）
     enrageBelow: 0.5,
     enrageMult: 1.4,
     thickHp: 1.25, thickDmg: 0.75,
@@ -512,7 +514,8 @@
     pool: ['armor', 'dodge', 'purity', 'icy', 'regen', 'bulwark', 'enrage', 'thick', 'fragile', 'thief',
       'oppress', 'siege', 'timid', 'execute', 'austerity', 'shatter', 'noheal', 'thaw', 'cheat', 'cloudy'],
     // 互斥：同一个敌人不叠两个考验同一种玩法的特性
-    exclusive: [['thick', 'fragile'], ['armor', 'dodge'], ['house', 'cheat'], ['icy', 'thaw'], ['execute', 'enrage'], ['oppress', 'siege'], ['timid', 'bulwark']]
+    exclusive: [['thick', 'fragile'], ['armor', 'dodge'], ['house', 'cheat'], ['icy', 'thaw'], ['execute', 'enrage'], ['oppress', 'siege'], ['timid', 'bulwark'],
+      ['bulwark', 'thief'], ['bulwark', 'austerity']] // 2026-12-05 试玩：壁垒拖回合时不再叠偷金 / 紧缩
   };
   // 流派特性只在本局带了对应流派时出现（docs/设计-敌人重写.md 1.1 节第 6 条）
   function traitAllowed(id, themes) {
@@ -913,13 +916,14 @@
     return syncHeroInscriptionFlags(inst);
   }
 
+  // 镜像卷：复制单位、永久成长和流派，不复制兵纹 / 魂印（docs/设计-铭文与传说.md 3.5；想要铭文用拓印卷）
   function cloneHeroInstance(src) {
     normalizeHeroInscriptions(src);
     return makeHeroInstance(src.tplId, {
       bonusAtk: (src.atk || 0) - (src.baseAtk || 0),
       fx: src.fx,
-      weaponRune: src.weaponRune || null,
-      soulSeal: src.soulSeal || null,
+      weaponRune: null,
+      soulSeal: null,
       customTheme: src.customTheme || null
     });
   }
@@ -993,6 +997,49 @@
   function unitTierLabel(t) { return (UNIT_TIER_VIEW[t] && UNIT_TIER_VIEW[t].label) || t || ''; }
   function unitTierCls(t) { return (UNIT_TIER_VIEW[t] && UNIT_TIER_VIEW[t].cls) || t || 'B'; }
   const isLegendTier = (t) => t === 'S' || t === 'SSS';
+
+  // ---- 卡面金色数字（docs/设计-铭文与传说.md 3.4）----
+  // 描述模板 descTpl 里的占位符：{行号:数}（加法数字）、{行号:×数}（倍率）、{行号:#数}（每回合次数）；行号从 1 开始，对应 effects。
+  // 返回带标记的纯文本：被放大的数字包在 … 里，渲染层在 richText 之后换成金色。
+  const GOLD_OPEN = '', GOLD_CLOSE = '';
+  function fmtNum(x) { return String(+Number(x).toFixed(2)); }
+  function unitInsAmp(h, previewIns) {
+    const w = previewIns && previewIns.startsWith('w_') ? previewIns : (h && h.weaponRune);
+    const so = previewIns && previewIns.startsWith('s_') ? previewIns : (h && h.soulSeal);
+    return { solar: w === 'w_solar' || so === 's_solar', res: so === 's_resonance' && !(h && h.isTemporary) };
+  }
+  function unitEffects(h) { const t = h && (ALL_HERO_MAP[h.tplId || h.id] || h); return (t && t.effects) || []; }
+  function unitDescTpl(h) { const t = h && (ALL_HERO_MAP[h.tplId || h.id] || h); return (t && t.descTpl) || (h && h.desc) || (t && t.desc) || ''; }
+  // 这张卡能不能吃到某条放大铭文（刻印预览里的「用不上」）
+  function unitInsUsable(h, insId) {
+    const FX = window.MT.V14_FX; if (!FX) return true;
+    const effs = unitEffects(h);
+    if (insId === 'w_solar') return effs.some((e) => FX.solarRow(e));
+    if (insId === 's_resonance') return effs.some((e) => FX.inResonanceScope(e));
+    return true;
+  }
+  function unitDescMarked(h, previewIns) {
+    const tpl = unitDescTpl(h);
+    const FX = window.MT.V14_FX;
+    const effs = unitEffects(h);
+    const amp = unitInsAmp(h, previewIns);
+    return tpl.replace(/\{(\d+):([×#]?)(-?[\d.]+)\}/g, (m, row, kind, numStr) => {
+      const base = Number(numStr);
+      const e = effs[Number(row) - 1];
+      if (!FX || !e) return kind === '×' ? fmtNum(base) : fmtNum(base);
+      let out = null;
+      if (amp.solar && FX.solarRow(e)) {
+        if (kind === '×') out = fmtNum(base > 1 ? 1 + (base - 1) * 2 : base);
+        else if (kind === '') out = fmtNum(base > 0 ? base * 2 : base);
+      } else if (amp.res && FX.inResonanceScope(e)) {
+        if (kind === '×') out = fmtNum(Math.pow(base, 2));
+        else if (kind === '#') out = fmtNum(base * 2);
+        else if (e.action === '倍率') return `${fmtNum(base)}${GOLD_OPEN}（生效2次）${GOLD_CLOSE}`;
+        else out = fmtNum(base * 2);
+      }
+      return out == null ? fmtNum(base) : `${GOLD_OPEN}${out}${GOLD_CLOSE}`;
+    });
+  }
 
   function getPromoteCandidates(h) {
     if (!h) return [];
@@ -1272,6 +1319,7 @@
     s_frenzy:   ['.2....2.', '212..212', '21122113', '11211213', '11122113', '.111113.', '..1331..', '..3..3..'],
     s_double:   ['..22....', '.2112...', '2122122.', '.2112112', '.3112212', '..332113', '.....33.', '........'],
     s_solar:    ['.2.22.2.', '2.2112.2', '.212213.', '21222213', '21222213', '.312213.', '3.3113.3', '.3.33.3.'],
+    s_resonance: ['..2222..', '.2....2.', '2..11..2', '2.1..1.3', '2.1..1.3', '2..11..3', '.2....3.', '..3333..'],
     s_phantom:  ['.222....', '2111222.', '21212113', '21111213', '.1111113', '.2.21113', '....1.1.', '........'],
     // 秘卷 8 枚
     sc_banish:  ['2......1', '.2....1.', '..2..1..', '...21...', '...12...', '..1..3..', '.1....3.', '1......3'],
@@ -1451,6 +1499,7 @@
     PROMOTE_NEXT_TIER,
     UNIT_TIER_VIEW,
     unitTierLabel,
+    unitDescMarked, unitInsUsable, GOLD_OPEN, GOLD_CLOSE,
     unitTierCls,
     SLOT_UPGRADES,
     SLOT_MODS,

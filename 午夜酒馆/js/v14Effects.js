@@ -198,7 +198,7 @@
     shield: '小队护盾', hp: '小队血量', max_hp: '小队最大血量', hp_pct: '小队血量比例 0~1', lost_pct: '小队已损失血量百分比 0~100',
     gold: '当前金币', round: '第几回合', wave: '第几波', relics: '秘宝数量', deck: '牌组人数',
     wave_discards: '本波已弃牌数', round_discards: '本回合已弃牌数', used_discard: '本回合换过牌=1',
-    wave_exhaust: '本波退场人数', summons: '本波召灵次数', gamble_wins: '本波幸运正面次数',
+    wave_exhaust: '本波退场人数', summons: '本波召灵次数', gamble_wins: '本波幸运正面次数', gamble_losses: '本波反面次数',
     victim_atk: '[退场 / 自身退场] 退场队员的攻击',
     bad_luck: '本场厄运层数（每次奇运判定输了 +1，满阈值下一次必中并清零）',
     is_outpost: '本场是前哨战=1（首领战=0）',
@@ -227,6 +227,7 @@
     '回合末触发': { mode: 'add', def: 0, desc: '第 2 层·长夜：所有回合末效果（含毒结算）多触发 1 次' },
     '退场时触发': { mode: 'add', def: 0, desc: '第 2 层·安魂：所有退场时效果多触发 1 次' },
     '在手时触发': { mode: 'add', def: 0, desc: '所有「在手时」效果（拥有者在手牌里、条件写了 in_hand 的效果）多触发 1 次（单位重做：黑金炽刃王）' },
+    '冻结阈值倍率': { mode: 'mult', def: 1, desc: '冻结阈值 ×数值（狼灵冰剑姬 0.5；共鸣印下平方）。阈值最低 1' },
     '冻结阈值减半': { mode: 'flag', def: 0, desc: '冻结阈值减半（冻结要的冰霜层数和消耗都减半；单位重做：狼灵冰剑姬）' },
     '负面翻倍': { mode: 'add', def: 0, desc: '第 2 层·深寒剧毒：施加的剧毒、冰霜翻倍，易伤额外 +20%' },
     '护盾翻倍': { mode: 'add', def: 0, desc: '第 2 层·坚壁：获得的护盾翻倍' },
@@ -303,7 +304,8 @@
       if (!e.limit || (e.action !== '再动' && e.action !== '额外出手')) return;
       const lim = limitScopeName(e.limit);
       if (!lim || lim.max < 2) return;
-      out.push({ used: Math.min(lim.max, getCounter({ kind: 'unit', ref }, lim.scope + '#' + i, st)), max: lim.max });
+      const max = lim.max * (inResonanceScope(e) && ref.soulSeal === 's_resonance' && !ref.isTemporary ? 2 : 1); // 共鸣印：配额翻倍
+      out.push({ used: Math.min(max, getCounter({ kind: 'unit', ref }, lim.scope + '#' + i, st)), max });
     });
     return out;
   }
@@ -434,6 +436,7 @@
         case 'wave_exhaust': return st.waveExhaustCount || 0;
         case 'summons': return st.waveSummonCount || 0;
         case 'gamble_wins': return st.waveGambleWins || 0;
+        case 'gamble_losses': return st.waveGambleLosses || 0;
         case 'bad_luck': return st.waveBadLuck || 0;
         case 'is_outpost': return st.isOutpost ? 1 : 0;
         default:
@@ -804,6 +807,33 @@
   const _firing = new Set(); // 防止「获得护盾 → 加盾 → 获得护盾」这类自激
   const _firingOwners = new Set(); // 针对「任意出手后」按拥有者防环，保留 1号→2号→3号 向右递进跟打链
 
+  // ---- 铭文算子（docs/设计-铭文与传说.md 第 3 节）----
+  // 曜金刃：只放大「自身出手 / 自身命中」行里给这一刀的加成；倍率只放大超出 1 的部分
+  const SOLAR_ACT = { '加攻': 'x', '增伤': 'x', '伤害': 'x', '毒爆': 'x', '倍率': 'm' };
+  function solarAmp(action, v) {
+    const k = SOLAR_ACT[action];
+    if (k === 'x') return v > 0 ? v * 2 : v;
+    if (k === 'm') return v > 1 ? 1 + (v - 1) * 2 : v;
+    return v;
+  }
+  function solarRow(e) { return Boolean(e) && (e.trigger === '自身出手' || e.trigger === '自身命中') && Boolean(SOLAR_ACT[e.action]); }
+  function solarScope(bv, owner, trigLabel, e) {
+    return (trigLabel === '自身出手' || trigLabel === '自身命中') && Boolean(SOLAR_ACT[e.action]) && owner && owner.kind === 'unit' &&
+      Boolean(bv.strike && bv.strike.solar && bv.strike.hero === owner.ref);
+  }
+  // 共鸣印：「在场或在手时」被动行 = 时机作用范围是 all（场上和手里的牌都会收到的事件，含常驻）；不含自身时机、计数 / 设定、金币（经济层）
+  function resonanceOf(bv, owner) {
+    if (!owner || owner.kind !== 'unit' || !owner.ref || owner.ref.isTemporary) return 0;
+    if (owner.ref.soulSeal === 's_resonance') return 1;
+    const sr = owner.slotIdx >= 0 && bv.state && bv.state.slotRunes ? bv.state.slotRunes[owner.slotIdx] : null;
+    return sr && sr.s === 's_resonance' ? 1 : 0;
+  }
+  function inResonanceScope(e) {
+    if (!e || e.action === '计数' || e.action === '设定' || e.action === '金币') return false;
+    const t = TRIGGERS[e.trigger];
+    return Boolean(t && t.scope === 'all');
+  }
+
   function runOwner(bv, owner, trigLabel, ev) {
     const effs = effectsOf(owner.ref);
     if (!effs.length) return;
@@ -814,24 +844,29 @@
       if (e.action === '修正') continue;
       const get = makeGetter(bv, owner, ev, chain);
       // 限次
-      let limitKey = null; let lim = null;
+      const res = inResonanceScope(e) ? resonanceOf(bv, owner) : 0;
+      let limitKey = null; let lim = null; let limMax = 0;
       if (e.limit) {
         lim = limitScopeName(e.limit);
         if (lim) {
           limitKey = lim.scope + '#' + i;
-          if (getCounter(owner, limitKey, bv.state) >= lim.max) continue;
+          limMax = lim.max * (1 + res); // 共鸣印：这一行的配额一起翻倍
+          if (getCounter(owner, limitKey, bv.state) >= limMax) continue;
         }
       }
       if (e.cond && !compile(e.cond).fn(get)) continue;
       const act = ACTIONS[e.action];
       if (!act) continue;
       // 黑金炽刃王：拥有者在手牌里、条件写了 in_hand 的效果多触发（每次都重新读数值、重新检查限次）
-      const inHandFx = owner.kind === 'unit' && owner.handIdx >= 0 && e.cond && /\bin_hand\b/.test(e.cond);
-      const times = inHandFx ? 1 + Math.max(0, Math.min(1, Math.round(queryMod(bv, '在手时触发')))) : 1;
+      // 重复来源相加不相乘（W4-5）；临时卡不吃重复（断「生成在手卡」回路）；不再写死最多 +1（R6.1）
+      const inHandFx = owner.kind === 'unit' && owner.handIdx >= 0 && !owner.ref.isTemporary && e.cond && /\bin_hand\b/.test(e.cond);
+      const times = 1 + res + (inHandFx ? Math.max(0, Math.round(queryMod(bv, '在手时触发'))) : 0);
+      const solar = solarScope(bv, owner, trigLabel, e);
       let halted = false;
       for (let t = 0; t < times; t++) {
-        if (t > 0 && limitKey && getCounter(owner, limitKey, bv.state) >= lim.max) break;
-        const v = e.value === '' || e.value == null ? 1 : compile(e.value).fn(get);
+        if (t > 0 && limitKey && getCounter(owner, limitKey, bv.state) >= limMax) break;
+        let v = e.value === '' || e.value == null ? 1 : compile(e.value).fn(get);
+        if (solar) v = solarAmp(e.action, v);
         const ret = act.run(bv, owner, v, e.param, ev, chain);
         if (ret === HALT) { halted = true; break; }
         chain.last = typeof ret === 'number' ? ret : 0;
@@ -879,7 +914,7 @@
             }
             continue;
           }
-          const rk = o.kind === 'relic' ? rotationK(bv, o) : 1;
+          const rk = o.kind === 'relic' ? rotationK(bv, o) : 1 + resonanceOf(bv, o); // 共鸣印：加法 ×2、乘法平方
           for (let t = 0; t < rk; t++) runOwner(bv, o, trigLabel, ev);
         } finally {
           if (ownerKey) _firingOwners.delete(ownerKey);
@@ -1042,6 +1077,7 @@
   window.MT.V14_FX = {
     TRIGGERS, TRIGGER_BY_ID, VARS, ACTIONS, MODS, TARGET_WORDS,
     compile, register, tplOf, effectsOf, fire, fireOwner, ownerFromUnit, ownerFromRelic, listOwners,
-    queryMod, unitHasMod, unitModValue, getCounter, setCounter, limitPips, deriveUi, statusText, initCounters, validateEffect, gambleRate
+    queryMod, unitHasMod, unitModValue, getCounter, setCounter, limitPips, deriveUi, statusText, initCounters, validateEffect, gambleRate,
+    SOLAR_ACT, solarRow, inResonanceScope
   };
 })();

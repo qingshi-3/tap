@@ -138,6 +138,14 @@ function build({ write }) {
     };
     if (!u.unitId) errs.push(`${where}：素材不能为空（可先填任意已有单位做占位，并勾选占位素材）`);
     if (!u.desc) warns.push(`${where}（${shortName}）：没有描述`);
+    // 卡面金色数字占位符 {行号:数} / {行号:×数} / {行号:#数}（docs/设计-铭文与传说.md 3.4）：desc 存基础值，descTpl 存模板
+    if (/\{\d+:[×#]?-?[\d.]+\}/.test(u.desc)) {
+      u.descTpl = u.desc;
+      u.desc = u.desc.replace(/\{(\d+):[×#]?(-?[\d.]+)\}/g, (m, r, n) => {
+        if (!u.effects[Number(r) - 1]) errs.push(`${where}（${shortName}）：描述占位符 ${m} 指向不存在的第 ${r} 行效果`);
+        return String(+Number(n).toFixed(2));
+      });
+    }
     if (kind === 'starter') u.isStarter = true;
     units.push(u);
   });
@@ -302,7 +310,7 @@ function exportSheets() {
 
   const unitRows = C.units.map((u) => [
     u.id, KIND_CN[u.kind] || '商店', u.enabled === false ? '否' : '是', themeCn(u.theme), u.tier, u.shortName,
-    u.atk, u.cost, u.tag || '', u.short || '', u.desc || '', u.isBridge ? '是' : '', u.unitId || '', u.vfx || '', u.placeholder ? '是' : '',
+    u.atk, u.cost, u.tag || '', u.short || '', u.descTpl || u.desc || '', u.isBridge ? '是' : '', u.unitId || '', u.vfx || '', u.placeholder ? '是' : '',
     ...effectCells(u.effects || []), u.note || ''
   ]);
   const uSheet = baseSheet('单位', UNIT_COLS, unitRows, FX, [

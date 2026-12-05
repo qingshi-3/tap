@@ -47,7 +47,9 @@
     const N = window.MT.V14_DATA.TRAIT_NUM || {};
     const base = bossHasTrait(state, 'icy') ? (N.icyFreezeAt || 11) : (N.baseFreezeAt || 8);
     const at = base + (N.freezeStep || 4) * ((state && state.waveFreezeCount) || 0);
-    return bv && FX().queryMod(bv, '冻结阈值减半') > 0 ? Math.max(1, Math.ceil(at / 2)) : at; // 狼灵冰剑姬
+    if (!bv) return at;
+    const fm = FX().queryMod(bv, '冻结阈值倍率') * (FX().queryMod(bv, '冻结阈值减半') > 0 ? 0.5 : 1); // 狼灵冰剑姬（共鸣印下平方）
+    return fm < 1 ? Math.max(1, Math.ceil(at * fm)) : at;
   }
   // 厄运阈值：默认 3，修正「厄运阈值」可减（最低 1）
   function badLuckThreshold(bv) {
@@ -156,7 +158,7 @@
       },
       gamble(win) {
         if (win) st.waveGambleWins = (st.waveGambleWins || 0) + 1;
-        else st.waveBadLuck = (st.waveBadLuck || 0) + 1;
+        else { st.waveBadLuck = (st.waveBadLuck || 0) + 1; st.waveGambleLosses = (st.waveGambleLosses || 0) + 1; }
         FX().fire(bv, '奇运', { win: win ? 1 : 0 });
       },
       // 一次奇运判定：厄运满阈值 → 必定正面并清零（预估也按必中算）；否则按概率（预估按反面）。
@@ -511,7 +513,7 @@
     }
     // 赏金印：体系重做移出（按事件产金不符合经济层规则），旧存档里的赏金印不再产金
     if (wRune === 'w_glass') heroMult *= IN.glassMult;
-    if (sSeal === 's_solar' || wRune === 'w_solar') heroMult *= IN.solarMult; // 曜金刃（旧：曜金印）
+    const solarRune = sSeal === 's_solar' || wRune === 'w_solar'; // 曜金刃：不再乘最终伤害，改为放大本卡自身出手的加成（v14Effects solarAmp）
 
     // --- 主将被动与进化（主将系统仍是代码规则）---
     const hp = state.heroPassive;
@@ -539,7 +541,7 @@
       hero, slotIdx: ctx.slotIdx, leftHero: ctx.leftHero || null, noSlot: Boolean(ctx.noSlot),
       isRetrigger: Boolean(ctx.isRetrigger), isKnife, isGhost: Boolean(ctx.isGhost), main: Boolean(ctx.main),
       hitIndex: bv.hitIndex, cancelled: false, phase: 'self',
-      selfAdd: 0, selfMult: 1, selfPct: 0, dmg: 0, mult: 1, pct: 0, steps: [], copyFrom: null,
+      selfAdd: 0, selfMult: 1, selfPct: 0, dmg: 0, mult: 1, pct: 0, steps: [], copyFrom: null, solar: solarRune,
       // 加法倍率（规则 4）：所有「+X%」累加到 pct，结算时 ×(1 + pct)
       addPct(owner, p) {
         if (this.phase === 'self') { this.selfPct += p; return; }
@@ -1529,7 +1531,11 @@
       if (incoming > 0 && cfx && cfx.bossDmgPct) incoming = Math.max(1, Math.round(incoming * (1 + cfx.bossDmgPct))); // 卡米拉的契约代价
       const TNx = (window.MT.V14_DATA.TRAIT_NUM || {});
       if (incoming > 0 && bossHasTrait(state, 'siege') && (state.lastEmptySlots || 0) > 0) incoming = Math.round(incoming * (1 + (TNx.siegePct || 0.25) * state.lastEmptySlots)); // 围攻
-      if (incoming > 0 && bossHasTrait(state, 'execute') && (state.squadHp || 0) <= (state.squadMaxHp || 1) * (TNx.executeBelow || 0.3)) incoming = Math.round(incoming * (TNx.executeMult || 2)); // 处决
+      if (incoming > 0 && bossHasTrait(state, 'execute') && (state.squadHp || 0) <= (state.squadMaxHp || 1) * (TNx.executeBelow || 0.3)) { // 处决
+        const before = incoming;
+        incoming = Math.round(incoming * (TNx.executeMult || 2));
+        events.push({ type: 'toast', text: `☠ 处决：小队残血，Boss 伤害 ${before} → ${incoming}` });
+      }
       if (incoming > 0 && bossHasTrait(state, 'timid')) { // 畏战：单数回合不出手，双数回合 ×1.8
         if ((state.round || 1) % 2 === 1) { incoming = 0; events.push({ type: 'toast', text: '🛡 畏战：Boss 这一回合按兵不动' }); }
         else incoming = Math.round(incoming * (TNx.timidMult || 1.8));
@@ -1565,7 +1571,10 @@
           blocked = Math.min(state.squadShield, blockable);
           state.squadShield -= blocked;
           incoming -= blocked;
-          if (breach && blocked > 0) events.push({ type: 'breach', blocked });
+          if (breach && blocked > 0) {
+            events.push({ type: 'breach', blocked });
+            if (incoming > 0) events.push({ type: 'toast', text: `💔 残血破绽：护盾只能挡一半，挡下 ${blocked}，仍受 ${incoming}` });
+          }
         }
         let higanLocked = false;
         if (incoming > 0) {
@@ -1661,7 +1670,7 @@
     } else {
       st.waveExhaustCount = (st.waveExhaustCount || 0) + 1;
     }
-    lastWords = Math.max(1, lastWords) + Math.min(1, Math.round(FX().queryMod(bv, '退场时触发'))); // 第 2 层·安魂
+    lastWords = Math.max(1, lastWords) + Math.max(0, Math.round(FX().queryMod(bv, '退场时触发'))); // 第 2 层·安魂 / 蓝角冥魔后（共鸣印下 +2；不再写死最多 +1）
     const ev = { saved: false, victim_atk: victim.atk || 0 };
     // 退场印：退场时全队本场 +20 攻（随退场时效果一起触发、一起翻倍）
     if (victim.soulSeal === 's_exit') {

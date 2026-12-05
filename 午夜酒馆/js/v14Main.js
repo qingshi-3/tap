@@ -6097,7 +6097,7 @@
           const insList = D.getHeroInscriptions ? D.getHeroInscriptions(u) : [];
           const bStr = insList.length ? ` <span style="color:#ffd59e">[${esc(insList.map((x) => x.short).join(' · '))}]</span>` : '';
           const insExtra = insList.map((ins) => `<div style="margin-top:3px;color:${ins.color}">◆ <b>${esc(ins.short)}</b>：${richText(String(ins.desc || '').replace(/^刻入(兵纹|魂印)槽：/, ''))}</div>`).join('');
-          tipEl.innerHTML = `<b style="color:#ffe266">${esc(u.shortName || this._plainName(u.name))} · ${pxIcon('atk')}${u.atk}</b>${bStr}<br/>${richText(u.desc)}${insExtra}${renderKeywordNotes(u.desc)}`;
+          tipEl.innerHTML = `<b style="color:#ffe266">${esc(u.shortName || this._plainName(u.name))} · ${pxIcon('atk')}${u.atk}</b>${bStr}<br/>${this._unitDescHtml(u)}${insExtra}${renderKeywordNotes(u.desc)}`;
           tipEl.classList.remove('hidden');
         } else {
           tipEl.classList.add('hidden');
@@ -6445,6 +6445,11 @@
 
       const statusNotes = [];
       if (b.bossEnraged) statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#ff667d;border-color:#ff667d88">激怒</span><span>生命低于一半，攻击伤害 ×1.4</span></div>`);
+      { // 残血时的两层惩罚：处决（伤害翻倍）+ 破绽（护盾只挡一半），会叠加
+        const TN = D.TRAIT_NUM || {}, mx = b.squadMaxHp || 100, hp = b.squadHp || 0;
+        if ((cfg.traits || []).includes('execute') && hp <= mx * (TN.executeBelow || 0.3)) statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#ff4d6a;border-color:#ff4d6a88">处决生效</span><span>小队血量 ≤${Math.round((TN.executeBelow || 0.3) * 100)}%：Boss 伤害 ×${TN.executeMult || 2}</span></div>`);
+        if (hp > 0 && hp <= mx * (TN.breachHpPct || 0.25)) statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#ff5c72;border-color:#ff5c7288">残血破绽</span><span>小队血量 ≤${Math.round((TN.breachHpPct || 0.25) * 100)}%：护盾最多只挡一半伤害</span></div>`);
+      }
       if (b.bossVuln) statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#ff9ce6;border-color:#ff9ce688">易伤</span><span>本回合受到的直伤 ×1.4</span></div>`);
       if ((b.bossPoison || 0) > 0) statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#7ef28a;border-color:#7ef28a88">中毒 ${b.bossPoison}</span><span>回合结束受到层数对应毒伤（无视护盾），结算后保留 60% 层数</span></div>`);
       if ((b.bossFrost || 0) > 0 || b.bossFrozen) {
@@ -7607,6 +7612,12 @@
     // Shared card face (battle hand + pack reveal): tier ornament, tier/theme/atk row,
     // sprite stage, name, perk line and inscription badges. Callers wrap it in
     // <div class="v14-card v14-card-tier-X">.
+    // 卡面描述（金色数字：曜金刃 / 共鸣印放大的数字；previewIns = 刻印预览）docs/设计-铭文与传说.md 3.4
+    _unitDescHtml(h, previewIns = null) {
+      const txt = D.unitDescMarked ? D.unitDescMarked(h, previewIns) : (h.desc || '');
+      return richText(txt).replace(/\uE000/g, '<b class="v14-gold-num">').replace(/\uE001/g, '</b>');
+    }
+
     _unitCardInner(h, extraTop = '', opts = {}) {
       const theme = D.themeOf(h.theme);
       const grown = D.heroHasGrown(h);
@@ -7626,7 +7637,7 @@
               <div class="v14-card-sprite" data-unit="${h.unitId}"></div>
               <div class="v14-card-name">${esc(h.shortName || this._plainName(h.name))}</div>
             </div>
-            <div class="v14-card-perk ${isPack ? 'is-full-desc' : ''} ${isPlain ? 'is-plain' : ''}"><span class="v14-perk-flow">${perkText ? richText(perkText) : ''}</span></div>
+            <div class="v14-card-perk ${isPack ? 'is-full-desc' : ''} ${isPlain ? 'is-plain' : ''}"><span class="v14-perk-flow">${isPack && (h.desc || h.descTpl) ? this._unitDescHtml(h, opts.previewIns || null) : (perkText ? richText(perkText) : '')}</span></div>
             ${this._renderHeroInscripPills(h, isPack)}`;
     }
 
@@ -8173,6 +8184,7 @@
             else if (cur && cur.id === ins.id) { disabled = true; tag = `<span class="pack-slot-tag is-same">已刻此兵纹</span>`; }
             else if (cur) { tag = `<span class="pack-slot-tag is-replace">覆盖：${esc(cur.short)}</span>`; }
             else { tag = `<span class="pack-slot-tag is-open">空兵纹槽</span>`; }
+            if (!disabled && D.unitInsUsable && !D.unitInsUsable(h, ins.id)) tag += `<span class="pack-slot-tag is-same">用不上</span>`;
           } else if (ins.slot === 'soul') {
             const cur = h.soulSeal ? D.getInscription(h.soulSeal) : null;
             const noAtkBlocked = isNoAtk && ['s_vanguard', 's_bounty', 's_frenzy', 's_double', 's_solar'].includes(ins.id);
@@ -8180,6 +8192,7 @@
             else if (cur && cur.id === ins.id) { disabled = true; tag = `<span class="pack-slot-tag is-same">已刻此魂印</span>`; }
             else if (cur) { tag = `<span class="pack-slot-tag is-replace">覆盖：${esc(cur.short)}</span>`; }
             else { tag = `<span class="pack-slot-tag is-open">空魂印槽</span>`; }
+            if (!disabled && D.unitInsUsable && !D.unitInsUsable(h, ins.id)) tag += `<span class="pack-slot-tag is-same">用不上</span>`;
           } else if (ins.id === 'sc_promote') {
             if (D.canPromoteHero && D.canPromoteHero(h)) {
               tag = `<span class="pack-slot-tag is-open">${D.unitTierLabel(h.tier)} → ${D.unitTierLabel(D.PROMOTE_NEXT_TIER[h.tier])} (${esc(theme.short)})</span>`;
@@ -8190,7 +8203,7 @@
           } else if (ins.id === 'sc_banish' || ins.id === 'm_banish') {
             tag = `<span class="pack-slot-tag is-replace">驱逐离队</span>`;
           } else if (ins.id === 'sc_mirror' || ins.id === 'm_clone') {
-            tag = `<span class="pack-slot-tag is-open">完整克隆</span>`;
+            tag = `<span class="pack-slot-tag is-open">克隆（不带铭文）</span>`;
           } else if (ins.id === 'sc_fuse') {
             const mate = D.getFusePartner && D.getFusePartner(roster, h);
             if (mate) tag = `<span class="pack-slot-tag is-open">熔铸：${h.atk || 0}+${mate.atk || 0} 攻 · 升一档</span>`;
@@ -8198,7 +8211,7 @@
           }
           return `
             <button type="button" class="v14-card v14-card-tier-${D.unitTierCls(h.tier)} pr-hero-card pack-target-card ${disabled ? 'is-disabled' : ''}" data-hidx="${i}" ${disabled ? 'disabled' : ''} style="--card-glow:${theme.bg}">
-              ${this._unitCardInner(h, tag, { packMode: true })}
+              ${this._unitCardInner(h, tag, { packMode: true, previewIns: (ins.id === 'w_solar' || ins.id === 's_resonance') ? ins.id : null })}
             </button>
           `;
         }).join('') + this._slotEngraveTargetsHtml(ins);
