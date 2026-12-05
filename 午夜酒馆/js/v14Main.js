@@ -3845,6 +3845,12 @@
         heavyDmg: Math.round(rawBoss.heavyDmg * asc.dmgMult),
         ultDmg: Math.round(rawBoss.ultDmg * asc.dmgMult)
       };
+      // 教程第 1 章：固定循环 蓄势 → 重击，去掉特性，保证教程脚本的每一回合都对得上（js/tutorial.js）
+      if (this.run.isTutorial && chapter === 1) {
+        bossCfg.cycle = ['prep', 'heavy', 'prep', 'heavy'];
+        bossCfg.pattern = bossCfg.cycle;
+        bossCfg.traits = [];
+      }
       const hero = this.refreshEffectiveHero() || (this.run.hero && this.meta.getHero(this.run.hero.id)) || this.run.hero;
       const evoFx = hero.evoFx || {};
       this.applyBattleHeroVisuals(hero);

@@ -6,9 +6,10 @@
  * predicate on game state that completes it. A 150ms tick re-applies the
  * spotlight and input locks, so it survives the game re-rendering its DOM.
  *
- *  wave 1 · round 1  出手位 + 护盾      (剑客 剑客 盾卫)
- *         · round 2  破招 + 组合        (斥候 → 剑客 → 鼓手)
- *         · round 3  换牌，然后自由收尾
+ *  wave 1 · round 1  Boss 蓄势（不攻击）：出手顺序 + 连携   (斥候 → 剑客 → 鼓手)
+ *         · round 2  Boss 出伤：守值 = 护盾                  (剑客 + 任意 + 盾卫)
+ *         · round 3  换牌池，然后自由收尾
+ *  （核心循环 v2：教程 Boss 的循环固定为 蓄势 → 重击 → 蓄势 → 重击，见 v14Main.startWaveBattle）
  *  payout → first shop: 金币 / 秘宝(点一下看、再点买) / 招募包 / 战位强化 / 出战
  *
  * The tutorial run is isolated: never saved as a resumable run, no leaderboard,
@@ -121,43 +122,55 @@
           button: '开始',
           ready: () => T._battleIdle(1)
         },
-        dragStep('st_blade', 0, '按住<b>【追风剑客】</b>，拖到桥上的 <b>1 号位</b>。'),
-        dragStep('st_blade', 1, '再拖一个<b>【追风剑客】</b>到 <b>2 号位</b>。<br>它自带<b>跟斩</b>，伤害至少等于上一段的 50%。'),
-        dragStep('st_guard', 2, '把<b>【镜湖盾卫】</b>放到 <b>3 号位</b>。<br>它出手时会按 <b>Boss 本回合意图伤害</b> 给小队加护盾。'),
+        { // 核心循环 v2：先讲节奏
+          text: '先看 <b>Boss 头顶</b>：它这回合在<b>蓄势</b>，<b>不攻击</b>。<br>Boss 会按固定的循环出招：几回合出题，一回合<b>出伤</b>。不挨打的回合，放心全力输出！',
+          target: () => [BOSS_RECT],
+          button: '全力输出'
+        },
+        dragStep('st_scout', 0, '按住<b>【破甲斥候】</b>，拖到桥上的 <b>1 号位</b>：<br>它命中后让 Boss <b>易伤（×1.4）</b>，后面的队员打得更痛。'),
+        dragStep('st_blade', 1, '<b>【追风剑客】</b>放 <b>2 号位</b>，吃到易伤。'),
+        dragStep('st_drummer', 2, '<b>【催阵鼓手】</b>放 <b>3 号位</b>：<br>它行动后让<b>左边的追风剑客再出手一次</b>，1 回合打出 <b>4 段</b>。'),
         {
-          text: '队员会从 1 号位开始<b>从左到右</b>依次出手。<br>看左上角<b>露西娅的剑势槽</b>：我方每累计 <b>3 段出手</b>，她就会冲出<b>追斩</b>一刀！',
+          text: '队员从 1 号位开始<b>从左到右</b>依次出手。<br>看左上角<b>露西娅的剑势槽</b>：我方每累计 <b>3 段出手</b>，她就会冲出<b>追斩</b>一刀！',
           target: () => [$('bt-blade-gauge'), BOSS_RECT],
           button: '明白'
         },
         {
-          text: '派满 3 人正好凑齐 3 段！点<b>【出击】</b>看露西娅追斩！',
-          target: () => [$('btn-bt-strike')],
-          finger: () => ({ tap: $('btn-bt-strike') }),
-          allowButtons: ['btn-bt-strike'],
-          done: () => T._battleIdle(2)
-        },
-        {
-          text: '刚才露西娅触发了<b>剑舞追斩</b>！<br>现在 Boss 在<b>蓄力</b>，打出<b>破招线以上</b>的伤害就能打断它，否则下回合它会放<b>大招</b>。',
-          target: () => [BOSS_RECT],
-          button: '怎么打？'
-        },
-        dragStep('st_scout', 0, '先把<b>【破甲斥候】</b>放 <b>1 号位</b>：<br>它命中后让 Boss <b>易伤（×1.4）</b>，后面的队员打得更痛。'),
-        dragStep('st_blade', 1, '<b>【追风剑客】</b>放 <b>2 号位</b>，吃易伤的同时为后手攒剑势。'),
-        dragStep('st_drummer', 2, '<b>【催阵鼓手】</b>放 <b>3 号位</b>：<br>它行动后让<b>左边的追风剑客再出手一次</b>，1 回合打出 <b>4 段</b>，直接再次触发露西娅追斩！'),
-        {
-          text: '底部会实时预告本手伤害与段数。<b>站位与出手顺序</b>决定了连携和追斩次数。<br>点<b>【出击】</b>破招！',
+          text: '底部会实时预告本手伤害与段数。点<b>【出击】</b>！',
           target: () => [document.querySelector('#fc-core-content .v14-fc-metrics') || $('bt-forecast-bar'), $('btn-bt-strike')],
           finger: () => ({ tap: $('btn-bt-strike') }),
           allowButtons: ['btn-bt-strike'],
-          done: () => T._battleIdle(3) || T._visible('payout-modal')
+          done: () => T._battleIdle(2) || T._visible('payout-modal')
+        },
+        { // 出伤回合：守值
+          text: '注意！这回合 Boss 要<b>出伤</b>，头顶写着它要打多少。<br>每张卡右上角的 <b>🛡 数字是守值</b>：派上场的队员，守值加起来就是本回合<b>护盾</b>，先扣护盾再扣血。',
+          target: () => [BOSS_RECT, document.querySelector('#bt-cards-row .v14-card .v14-card-def')],
+          button: '怎么守？',
+          skipIf: () => T._visible('payout-modal')
+        },
+        Object.assign(dragStep('st_guard', 2, '<b>【镜湖盾卫】</b>放 <b>3 号位</b>：<br>它守值高，出手时还会按 <b>Boss 本回合要打的伤害</b>再加一层护盾。'), { skipIf: () => T._visible('payout-modal') }),
+        {
+          text: '再从手里任选<b>两名队员</b>放到 <b>1、2 号位</b>：输出和守值都会算上。',
+          target: () => [{ x: SLOT_X[0] - 70, y: 250, w: 320, h: 190 }, $('bt-cards-row')],
+          allowCards: () => 'all',
+          done: () => Boolean(T.b && T.b.slots[0] && T.b.slots[1]),
+          skipIf: () => T._visible('payout-modal')
         },
         {
-          text: '每场有 <b>2 次换牌</b>机会。<br>手牌不顺手时，点选不想要的牌再点<b>【换牌】</b>（换掉的牌会进<b>离场区</b>，下次洗牌时回来）。',
+          text: '底部的 <b>🛡 护盾 / 来袭</b> 告诉你这回合能挡多少、会掉多少血。<br>挡不住也没关系，<b>在它下次出伤前打死它</b>同样是解法。点<b>【出击】</b>！',
+          target: () => [document.querySelector('#fc-core-content .v14-fc-metrics') || $('bt-forecast-bar'), $('btn-bt-strike')],
+          finger: () => ({ tap: $('btn-bt-strike') }),
+          allowButtons: ['btn-bt-strike'],
+          done: () => T._battleIdle(3) || T._visible('payout-modal'),
+          skipIf: () => T._visible('payout-modal')
+        },
+        {
+          text: '每场一共有 <b>5 次换牌</b>，自己决定哪回合用。<br>手牌不顺手时，点选不想要的牌再点<b>【换牌】</b>：换掉的牌进弃牌堆，抽牌堆空了会自动洗牌。',
           button: '试试',
           skipIf: () => T._visible('payout-modal')
         },
         {
-          text: '点一下手里的<b>【追风剑客】</b>选中它。',
+          text: '点一下手里的任意一张牌选中它。',
           target: () => { const h = T._handCard('st_blade') || (T.b && T.b.hand[0]); return [T._cardEl(h && h.uid)]; },
           finger: () => { const h = T._handCard('st_blade') || (T.b && T.b.hand[0]); return { tap: T._cardEl(h && h.uid) }; },
           allowCards: () => { const h = T._handCard('st_blade') || (T.b && T.b.hand[0]); return h ? [h.uid] : []; },
@@ -355,8 +368,9 @@
             <div class="tut-finish-t">教程完成</div>
             <ul class="tut-finish-list">
               <li>出手顺序：从左到右依次出手，连携凑满 3 段触发露西娅追斩</li>
-              <li>盾卫按 Boss 意图加护盾，Boss 蓄力时打到破招线就能打断</li>
-              <li>每场 2 次换牌，换掉的牌进入离场区，下次洗牌回来</li>
+              <li>Boss 按循环出招：不攻击的回合放心输出，出伤回合看守值和护盾</li>
+              <li>上场队员的守值合计就是本回合护盾；在下次出伤前打死 Boss 也是解法</li>
+              <li>每场 5 次换牌，自己分配；换掉的牌进弃牌堆，抽空自动洗牌</li>
               <li>每击败 1 位首领，所有基础卡自动升级</li>
               <li>营地里买秘宝、开招募包、刻铭文、签首领契约</li>
             </ul>

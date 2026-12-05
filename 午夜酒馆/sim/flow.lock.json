@@ -1,13 +1,13 @@
 {
-  "note": "核心循环 v2：节奏循环、防御层、换牌池、删盾反",
-  "updatedAt": "2026-12-05T17:38:16.861Z",
+  "note": "核心循环 v2：教程关固定循环",
+  "updatedAt": "2026-12-05T18:03:55.045Z",
   "methods": {
     "startNewRun": "dc70d9e916c3",
-    "startWaveBattle": "8ec527f677cc",
+    "startWaveBattle": "248ebde3bf76",
     "beginRound": "1d30c097e72d",
     "handleDiscardButton": "0ac35d43de35",
     "handleStrikeButton": "a0f4b133f389",
-    "finishBattle": "775d249adfab",
+    "finishBattle": "f80165b4c23f",
     "openShop": "a4ce52d13235",
     "rerollShop": "569c52acb510",
     "buyGoodsOffer": "62ed9a8f2681",
