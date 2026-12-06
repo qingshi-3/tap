@@ -1719,8 +1719,11 @@
       }
     }
 
-    // 回合末护盾
-    if (state.squadShield > 0) {
+    // 回合末护盾（核心循环 v2 7.2 节）：护盾最多保留到 Boss 出伤——出伤回合结束后一律清空；
+    // 「护盾保留」类效果（克莱尔、盾山）只在出题 / 自身回合生效，不能跨过出伤囤积
+    if (state.squadShield > 0 && isHit) {
+      state.squadShield = 0;
+    } else if (state.squadShield > 0) {
       const keep = FX().queryMod(bv, '护盾保留');
       state.squadShield = keep > 0 ? Math.floor(state.squadShield * Math.min(1, keep)) : 0;
       if (state.squadShield > 0 && state.heroPassive && state.heroPassive.id === 'hero_02') {

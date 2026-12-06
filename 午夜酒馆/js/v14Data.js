@@ -32,15 +32,17 @@
   // 防御层（docs/设计-核心循环v2.md 第 7 节）：每个单位印一个守值，100 以内的小数。
   // 没有单独填写时按攻击和稀有度给默认值：攻低的辅助卡守值高，攻高的输出卡守值低。
   const DEF_TIER_BONUS = { C: 0, B: 0, A: 1, S: 2, SSS: 2 };
+  // 公式参数在 RHYTHM（defBase / defSlope / defMin / defMax），运行时读取，方便模拟器调参
   function defaultDef(u) {
     if (u.isCurse || u.kind === 'curse') return 0;
+    const R = RHYTHM;
     const atk = Number(u.atk) || 0;
-    const v = Math.round(4 + (45 - atk) * 0.25 + (DEF_TIER_BONUS[u.tier] || 0));
-    return Math.max(2, Math.min(14, v));
+    const v = Math.round(R.defBase + (45 - atk) * R.defSlope + (DEF_TIER_BONUS[u.tier] || 0));
+    return Math.max(R.defMin, Math.min(R.defMax, v));
   }
   function finishUnitTpl(u) {
     const t = { ...u };
-    if (!(typeof t.def === 'number' && t.def >= 0)) t.def = defaultDef(t);
+    if (!(typeof t.def === 'number' && t.def >= 0)) delete t.def; // 没填守值：用公式（unitDefOf 运行时计算）
     t.ui = FXR ? FXR.deriveUi(t) : {};
     return t;
   }
@@ -539,9 +541,9 @@
   // 没有狂暴：循环本身就是时钟。速胜 = 在第 speedHits 次出伤前击杀。
   // ---------------------------------------------------------------------------
   const RHYTHM = {
-    hitMult: 2.2,          // Boss 出伤相对重击基数
-    outpostHitMult: 1.4,   // 前哨出伤相对重击基数
-    growth: 1.5,           // 每多一次出伤 ×1.5
+    hitMult: 2.0,          // Boss 出伤相对重击基数（2026-12-05 校准：2.2 → 2.0）
+    outpostHitMult: 1.6,   // 前哨出伤相对重击基数（2026-12-05 校准，配合前哨重击基数上调）
+    growth: 1.6,           // 每多一次出伤 ×1.6（2026-12-05 校准：1.5 时防御 + 回血的弱构筑会拖到 16 回合安全上限）
     speedHits: 2,          // Boss：在第 2 次出伤前击杀算速胜
     outpostSpeedHits: 1,   // 前哨：在第 1 次出伤前击杀算速胜
     speedGoldPerHit: 2,    // 每提前一次出伤击杀 +2G
@@ -558,8 +560,9 @@
     rageStep: 0.20,        // 蓄怒：每次 +20% 后续出伤
     weakTakenMult: 1.5,    // 破绽：本回合 Boss 受到伤害 ×1.5
     weakCounterPct: 0.6,   // 破绽：反击 = 下次出伤 × 0.6 × min(1, 本回合伤害 / 破招线)
-    channelHealPct: 0.20,  // 读条回复：最多回 20% 最大血量
-    defWaveGrowth: 2       // 守值的波数基础成长：每章所有单位守 +2（第 1 章 +0）
+    channelHealPct: 0.12,  // 读条回复：最多回 12% 最大血量（2026-12-05 校准：20% 对输出弱的构筑是回血墙）
+    defWaveGrowth: 2,      // 守值的波数基础成长：每章所有单位守 +2（第 1 章 +0）
+    defBase: 2, defSlope: 0.2, defMin: 1, defMax: 12 // 默认守值 = defBase + (45 − 攻) × defSlope + 稀有度加成（2026-12-05 校准：原 4 / 0.25 太高，第 1 章出伤基本全挡）
   };
 
   // 20 个 Boss 动作（docs/设计-核心循环v2.md 3.2–3.5 节）。cat：hit 出伤 / hand 出题·手牌 / slot 出题·场位 / self 自身
@@ -583,7 +586,7 @@
     thorns:    { cat: 'self', name: '反刺',     icon: '🌵', color: '#a8ff78', desc: '本回合我方每段攻击反弹 4 点伤害（本回合护盾可挡）。' },
     rage:      { cat: 'self', name: '蓄怒',     icon: '😡', color: '#ff3b5c', desc: '回合末叠怒：之后的出伤 +20%；本回合造成的伤害按比例消掉怒气。' },
     weak:      { cat: 'self', name: '破绽',     icon: '💢', color: '#ffd24a', desc: '本回合 Boss 受到伤害 ×1.5；回合末反击，反击随本回合伤害增长（可被护盾挡）。' },
-    channel:   { cat: 'self', name: '读条回复', icon: '✚',  color: '#7ef2b0', desc: '连续两回合读条，结束时回复最多 20% 最大血量；读条期间造成的伤害按比例减少回复量。' },
+    channel:   { cat: 'self', name: '读条回复', icon: '✚',  color: '#7ef2b0', desc: '连续两回合读条，结束时回复最多 12% 最大血量；读条期间造成的伤害按比例减少回复量。' },
     charge:    { cat: 'self', name: '蓄力',     icon: '⚡', color: '#ff9a2e', desc: '本回合不攻击，下回合放蓄力斩；本回合造成的伤害按比例削弱蓄力斩。' },
     prep:      { cat: 'self', name: '蓄势',     icon: '…',  color: '#c4ccde', desc: '本回合不攻击。' }
   };
@@ -800,15 +803,16 @@
   // 第 3 章伤害小加，第 4 章首领和前哨同降，第 5 章首领和前哨小降。种子 7、各 300 局、零广告：
   // 新手 AI 本章通过 W3/W4/W5 72/18/66% → 66/43/48%，平均过章 2.82 → 3.03；
   // 老手 AI 通关 25.0% → 25.3%，W4 本章通过 80% → 93%。给第 2、3 章加血会让新手第 3 章跌到 40% 左右，所以没加。
+  // 2026-12-05 核心循环 v2 校准：第 1–4 章 Boss / 前哨血量上调（让第一次出伤落地，Boss 战约 5–6 回合）、前哨重击基数上调、第 5–6 章下调
   const WAVE_CONFIG = [
-    { wave: 1, hp: 480,   heavyDmg: 22, ultDmg: 32, baseReward: 5,  outpost: { hp: 240,   heavyDmg: 12, baseReward: 3, maxRounds: 3 } },
-    { wave: 2, hp: 740,   heavyDmg: 26, ultDmg: 38, baseReward: 5,  outpost: { hp: 400,   heavyDmg: 14, baseReward: 3, maxRounds: 3 } },
-    { wave: 3, hp: 1300,  heavyDmg: 30, ultDmg: 43, baseReward: 6,  outpost: { hp: 720,   heavyDmg: 16, baseReward: 4, maxRounds: 3 } },
-    { wave: 4, hp: 3000,  heavyDmg: 34, ultDmg: 48, baseReward: 6,  outpost: { hp: 1600,  heavyDmg: 24, baseReward: 4, maxRounds: 3 } },
-    { wave: 5, hp: 7200,  heavyDmg: 46, ultDmg: 60, baseReward: 7,  outpost: { hp: 4000,  heavyDmg: 32, baseReward: 4, maxRounds: 3 } },
-    { wave: 6, hp: 19000, heavyDmg: 50, ultDmg: 63, baseReward: 7,  outpost: { hp: 13000, heavyDmg: 46, baseReward: 5, maxRounds: 3 } },
-    { wave: 7, hp: 33000, heavyDmg: 54, ultDmg: 66, baseReward: 8,  outpost: { hp: 24000, heavyDmg: 52, baseReward: 5, maxRounds: 3 } },
-    { wave: 8, hp: 54000, heavyDmg: 62, ultDmg: 74, baseReward: 10, outpost: { hp: 40000, heavyDmg: 58, baseReward: 6, maxRounds: 3 } }
+    { wave: 1, hp: 1000,  heavyDmg: 22, ultDmg: 32, baseReward: 5,  outpost: { hp: 560,   heavyDmg: 18, baseReward: 3, maxRounds: 3 } },
+    { wave: 2, hp: 1600,  heavyDmg: 26, ultDmg: 38, baseReward: 5,  outpost: { hp: 950,   heavyDmg: 21, baseReward: 3, maxRounds: 3 } },
+    { wave: 3, hp: 2300,  heavyDmg: 30, ultDmg: 43, baseReward: 6,  outpost: { hp: 1600,  heavyDmg: 24, baseReward: 4, maxRounds: 3 } },
+    { wave: 4, hp: 3500,  heavyDmg: 34, ultDmg: 48, baseReward: 6,  outpost: { hp: 2800,  heavyDmg: 26, baseReward: 4, maxRounds: 3 } },
+    { wave: 5, hp: 6500,  heavyDmg: 46, ultDmg: 60, baseReward: 7,  outpost: { hp: 4000,  heavyDmg: 32, baseReward: 4, maxRounds: 3 } },
+    { wave: 6, hp: 14000, heavyDmg: 50, ultDmg: 63, baseReward: 7,  outpost: { hp: 10000, heavyDmg: 40, baseReward: 5, maxRounds: 3 } },
+    { wave: 7, hp: 30000, heavyDmg: 54, ultDmg: 66, baseReward: 8,  outpost: { hp: 20000, heavyDmg: 44, baseReward: 5, maxRounds: 3 } },
+    { wave: 8, hp: 54000, heavyDmg: 62, ultDmg: 74, baseReward: 10, outpost: { hp: 40000, heavyDmg: 48, baseReward: 6, maxRounds: 3 } }
   ];
 
   // seq 为空（教程 / 旧存档）时走旧版固定顺序
@@ -897,7 +901,8 @@
   function unitDefOf(h, state) {
     if (!h || h.isCurse) return 0;
     const tpl = ALL_HERO_MAP[h.tplId || h.id];
-    const base = typeof h.def === 'number' ? h.def : (tpl && typeof tpl.def === 'number' ? tpl.def : defaultDef(h));
+    // 只认模板上填写的守值（实例上可能存着旧公式算的数，忽略）；没填就按公式算
+    const base = tpl && typeof tpl.def === 'number' ? tpl.def : defaultDef(tpl || h);
     return Math.max(0, Math.round(base + (h.defBonus || 0) + defBonusOf(state)));
   }
   // 速胜金：每提前一次出伤击杀 +2G

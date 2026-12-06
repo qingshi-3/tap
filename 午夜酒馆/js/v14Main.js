@@ -1551,7 +1551,7 @@
       switch (id) {
         // 基础卡第二版：只显示卡面那一个数字（随等级涨）
         case 'st_blade': return `跟斩 上一段${45 + 5 * lv}%`;
-        case 'st_guard': return `护盾=意图${45 + 5 * lv}%`;
+        case 'st_guard': return `出伤回合 +${10 + 3 * lv}盾`;
         case 'st_scout': return `易伤×${(1.35 + 0.05 * lv).toFixed(2)}`;
         case 'st_drummer': return `左侧再动 +${10 * lv}%`;
         case 'st_app_discard': return `被弃 本场全队+${5 + 2 * lv}%`;

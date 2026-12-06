@@ -1,0 +1,110 @@
+{
+ "cfg": {
+  "heroId": "hero_01",
+  "ascension": 0,
+  "themes": [
+   "discard",
+   "shield",
+   "poison"
+  ],
+  "ads": false,
+  "forceCards": [],
+  "forceRelics": [],
+  "banCards": [],
+  "noEvo": false,
+  "overrides": null,
+  "aiParams": {
+   "topK": 3,
+   "discardSamples": 1
+  }
+ },
+ "runs": 100,
+ "seed": 1,
+ "focus": true,
+ "rows": [
+  {
+   "key": "discard",
+   "themes": "with:discard",
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.21,
+   "waves": 5.23,
+   "prog": 11.54914959125807,
+   "se": 0.41908581685746993,
+   "peak50": 7635,
+   "peak99": 72541
+  },
+  {
+   "key": "poison",
+   "themes": "with:poison",
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.11,
+   "waves": 4.89,
+   "prog": 10.92063828951526,
+   "se": 0.33813470830304987,
+   "peak50": 2030,
+   "peak99": 41419
+  },
+  {
+   "key": "frost",
+   "themes": "with:frost",
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.12,
+   "waves": 4.35,
+   "prog": 9.874269605688408,
+   "se": 0.37417009900267867,
+   "peak50": 1496,
+   "peak99": 53912
+  },
+  {
+   "key": "hand",
+   "themes": "with:hand",
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.09,
+   "waves": 4.39,
+   "prog": 10.019015611700738,
+   "se": 0.38889489600119326,
+   "peak50": 1868,
+   "peak99": 55220
+  },
+  {
+   "key": "summon",
+   "themes": "with:summon",
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.05,
+   "waves": 3.55,
+   "prog": 8.37946009701318,
+   "se": 0.3599531732986056,
+   "peak50": 911,
+   "peak99": 37423
+  },
+  {
+   "key": "blood",
+   "themes": "with:blood",
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.19,
+   "waves": 4.31,
+   "prog": 9.673770292745495,
+   "se": 0.4188891783141851,
+   "peak50": 1553,
+   "peak99": 104612
+  },
+  {
+   "key": "dice",
+   "themes": "with:dice",
+   "runs": 100,
+   "errors": 0,
+   "clear": 0.04,
+   "waves": 3.47,
+   "prog": 8.271967160427192,
+   "se": 0.3678649861857549,
+   "peak50": 833,
+   "peak99": 59646
+  }
+ ]
+}

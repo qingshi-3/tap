@@ -1,0 +1,1111 @@
+{
+ "cfg": {
+  "heroId": "hero_02",
+  "ascension": 0,
+  "themes": "random",
+  "ads": false,
+  "forceCards": [],
+  "forceRelics": [],
+  "banCards": [],
+  "noEvo": false,
+  "overrides": null,
+  "aiParams": {}
+ },
+ "summary": {
+  "runs": 150,
+  "errors": 0,
+  "errorSamples": [],
+  "clearRate": 0.12,
+  "ci": [
+   0.07726840439679382,
+   0.1817096613539524
+  ],
+  "avgWavesCleared": 4.42,
+  "revivesUsed": 0,
+  "medianPeakHit": 1328,
+  "avgFinalRoster": 11.42,
+  "avgFinalRelics": 2.486666666666667,
+  "perWave": [
+   {
+    "wave": 1,
+    "reachRate": 1,
+    "clearRate": 0.9866666666666667,
+    "passRate": 0.9866666666666667,
+    "deaths": 2,
+    "avgRounds": 6.074324324324325,
+    "avgHpStart": 98.12666666666667,
+    "avgHpLost": 5.973333333333334,
+    "berserkRate": 0,
+    "capRate": 0,
+    "ultRate": 0,
+    "avgPeakHit": 241.64666666666668,
+    "avgShieldBlocked": 46.093333333333334,
+    "outpostPass": 1,
+    "outpostHpLost": 0.07333333333333333
+   },
+   {
+    "wave": 2,
+    "reachRate": 0.9866666666666667,
+    "clearRate": 0.9,
+    "passRate": 0.9121621621621622,
+    "deaths": 13,
+    "avgRounds": 6.533333333333333,
+    "avgHpStart": 92.63513513513513,
+    "avgHpLost": 8.614864864864865,
+    "berserkRate": 0,
+    "capRate": 0,
+    "ultRate": 0,
+    "avgPeakHit": 373.89864864864865,
+    "avgShieldBlocked": 67.50675675675676,
+    "outpostPass": 1,
+    "outpostHpLost": 0.32432432432432434
+   },
+   {
+    "wave": 3,
+    "reachRate": 0.9,
+    "clearRate": 0.8066666666666666,
+    "passRate": 0.8962962962962963,
+    "deaths": 14,
+    "avgRounds": 7.1570247933884295,
+    "avgHpStart": 94.34814814814816,
+    "avgHpLost": 9.377777777777778,
+    "berserkRate": 0,
+    "capRate": 0,
+    "ultRate": 0,
+    "avgPeakHit": 550.1037037037037,
+    "avgShieldBlocked": 89.18518518518519,
+    "outpostPass": 1,
+    "outpostHpLost": 1.7925925925925925
+   },
+   {
+    "wave": 4,
+    "reachRate": 0.8066666666666666,
+    "clearRate": 0.6533333333333333,
+    "passRate": 0.8099173553719008,
+    "deaths": 23,
+    "avgRounds": 6.846938775510204,
+    "avgHpStart": 91.66666666666667,
+    "avgHpLost": 14.145299145299145,
+    "berserkRate": 0,
+    "capRate": 0,
+    "ultRate": 0,
+    "avgPeakHit": 928.2478632478633,
+    "avgShieldBlocked": 123.66666666666667,
+    "outpostPass": 0.9669421487603306,
+    "outpostHpLost": 4.082644628099174
+   },
+   {
+    "wave": 5,
+    "reachRate": 0.6533333333333333,
+    "clearRate": 0.4533333333333333,
+    "passRate": 0.6938775510204082,
+    "deaths": 30,
+    "avgRounds": 6.514705882352941,
+    "avgHpStart": 91.47252747252747,
+    "avgHpLost": 23.571428571428573,
+    "berserkRate": 0,
+    "capRate": 0,
+    "ultRate": 0,
+    "avgPeakHit": 1722.2307692307693,
+    "avgShieldBlocked": 154.17582417582418,
+    "outpostPass": 0.9285714285714286,
+    "outpostHpLost": 5.836734693877551
+   },
+   {
+    "wave": 6,
+    "reachRate": 0.4533333333333333,
+    "clearRate": 0.31333333333333335,
+    "passRate": 0.6911764705882353,
+    "deaths": 21,
+    "avgRounds": 8.51063829787234,
+    "avgHpStart": 92.56666666666666,
+    "avgHpLost": 11.416666666666666,
+    "berserkRate": 0,
+    "capRate": 0.03333333333333333,
+    "ultRate": 0,
+    "avgPeakHit": 4298.35,
+    "avgShieldBlocked": 318.4,
+    "outpostPass": 0.8823529411764706,
+    "outpostHpLost": 9.352941176470589
+   },
+   {
+    "wave": 7,
+    "reachRate": 0.31333333333333335,
+    "clearRate": 0.18666666666666668,
+    "passRate": 0.5957446808510638,
+    "deaths": 19,
+    "avgRounds": 9.571428571428571,
+    "avgHpStart": 86.47222222222223,
+    "avgHpLost": 3.388888888888889,
+    "berserkRate": 0,
+    "capRate": 0.1111111111111111,
+    "ultRate": 0,
+    "avgPeakHit": 8632.027777777777,
+    "avgShieldBlocked": 273.1111111111111,
+    "outpostPass": 0.7659574468085106,
+    "outpostHpLost": 29.659574468085108
+   },
+   {
+    "wave": 8,
+    "reachRate": 0.18666666666666668,
+    "clearRate": 0.12,
+    "passRate": 0.6428571428571429,
+    "deaths": 10,
+    "avgRounds": 10.11111111111111,
+    "avgHpStart": 92.6086956521739,
+    "avgHpLost": 6.3478260869565215,
+    "berserkRate": 0,
+    "capRate": 0.13043478260869565,
+    "ultRate": 0,
+    "avgPeakHit": 16747.260869565216,
+    "avgShieldBlocked": 267.9130434782609,
+    "outpostPass": 0.8214285714285714,
+    "outpostHpLost": 14.357142857142858
+   }
+  ],
+  "cardStat": {
+   "st_blade": {
+    "owned": 148,
+    "wins": 18,
+    "offered": 0,
+    "picked": 0
+   },
+   "st_guard": {
+    "owned": 148,
+    "wins": 18,
+    "offered": 0,
+    "picked": 0
+   },
+   "st_scout": {
+    "owned": 148,
+    "wins": 18,
+    "offered": 0,
+    "picked": 0
+   },
+   "st_drummer": {
+    "owned": 125,
+    "wins": 15,
+    "offered": 0,
+    "picked": 0
+   },
+   "st_app_frost": {
+    "owned": 150,
+    "wins": 18,
+    "offered": 0,
+    "picked": 0
+   },
+   "st_app_poison": {
+    "owned": 54,
+    "wins": 9,
+    "offered": 0,
+    "picked": 0
+   },
+   "st_app_blood": {
+    "owned": 44,
+    "wins": 6,
+    "offered": 0,
+    "picked": 0
+   },
+   "u_poi_toxblade": {
+    "owned": 10,
+    "wins": 2,
+    "offered": 20,
+    "picked": 10
+   },
+   "u_poi_venomlord": {
+    "owned": 10,
+    "wins": 4,
+    "offered": 11,
+    "picked": 10
+   },
+   "t_frz_shatter": {
+    "owned": 18,
+    "wins": 3,
+    "offered": 46,
+    "picked": 22
+   },
+   "u_bld_medic": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 17,
+    "picked": 0
+   },
+   "u_bld_berserker": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 13,
+    "picked": 0
+   },
+   "u_dic_highroller": {
+    "owned": 3,
+    "wins": 0,
+    "offered": 20,
+    "picked": 3
+   },
+   "u_bld_painbound": {
+    "owned": 3,
+    "wins": 0,
+    "offered": 12,
+    "picked": 4
+   },
+   "u_frz_warden": {
+    "owned": 13,
+    "wins": 2,
+    "offered": 41,
+    "picked": 14
+   },
+   "t_bld_leech": {
+    "owned": 6,
+    "wins": 2,
+    "offered": 19,
+    "picked": 8
+   },
+   "u_bld_pact": {
+    "owned": 2,
+    "wins": 0,
+    "offered": 15,
+    "picked": 2
+   },
+   "u_frz_chisel": {
+    "owned": 5,
+    "wins": 1,
+    "offered": 71,
+    "picked": 5
+   },
+   "c_shadow_follow": {
+    "owned": 6,
+    "wins": 1,
+    "offered": 31,
+    "picked": 6
+   },
+   "c_grand_drummer": {
+    "owned": 4,
+    "wins": 1,
+    "offered": 33,
+    "picked": 4
+   },
+   "st_app_discard": {
+    "owned": 47,
+    "wins": 7,
+    "offered": 0,
+    "picked": 0
+   },
+   "st_app_summon": {
+    "owned": 50,
+    "wins": 4,
+    "offered": 0,
+    "picked": 0
+   },
+   "u_core_executioner": {
+    "owned": 8,
+    "wins": 2,
+    "offered": 22,
+    "picked": 9
+   },
+   "u_sac_lich": {
+    "owned": 11,
+    "wins": 1,
+    "offered": 12,
+    "picked": 12
+   },
+   "t_sac_legacy": {
+    "owned": 7,
+    "wins": 0,
+    "offered": 14,
+    "picked": 7
+   },
+   "u_sac_imp": {
+    "owned": 1,
+    "wins": 0,
+    "offered": 27,
+    "picked": 1
+   },
+   "u_disc_herald": {
+    "owned": 2,
+    "wins": 0,
+    "offered": 19,
+    "picked": 2
+   },
+   "u_sac_ashes": {
+    "owned": 6,
+    "wins": 1,
+    "offered": 14,
+    "picked": 6
+   },
+   "t_frz_bridge": {
+    "owned": 16,
+    "wins": 2,
+    "offered": 39,
+    "picked": 18
+   },
+   "u_disc_bladestorm": {
+    "owned": 7,
+    "wins": 1,
+    "offered": 12,
+    "picked": 7
+   },
+   "u_disc_mirror": {
+    "owned": 5,
+    "wins": 0,
+    "offered": 24,
+    "picked": 7
+   },
+   "u_disc_recycler": {
+    "owned": 1,
+    "wins": 0,
+    "offered": 20,
+    "picked": 1
+   },
+   "u_sac_lantern": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 20,
+    "picked": 0
+   },
+   "u_disc_juggler": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 15,
+    "picked": 0
+   },
+   "st_app_hand": {
+    "owned": 49,
+    "wins": 6,
+    "offered": 0,
+    "picked": 0
+   },
+   "t_hnd_lord": {
+    "owned": 7,
+    "wins": 1,
+    "offered": 11,
+    "picked": 8
+   },
+   "u_core_conductor": {
+    "owned": 12,
+    "wins": 0,
+    "offered": 14,
+    "picked": 10
+   },
+   "u_core_tactician": {
+    "owned": 5,
+    "wins": 0,
+    "offered": 23,
+    "picked": 5
+   },
+   "u_hnd_conductor": {
+    "owned": 2,
+    "wins": 0,
+    "offered": 21,
+    "picked": 2
+   },
+   "u_poi_miasma": {
+    "owned": 6,
+    "wins": 0,
+    "offered": 17,
+    "picked": 6
+   },
+   "t_frz_shard": {
+    "owned": 6,
+    "wins": 2,
+    "offered": 65,
+    "picked": 6
+   },
+   "c_veteran": {
+    "owned": 9,
+    "wins": 1,
+    "offered": 19,
+    "picked": 11
+   },
+   "u_core_vanguard": {
+    "owned": 8,
+    "wins": 1,
+    "offered": 44,
+    "picked": 9
+   },
+   "u_core_peddler": {
+    "owned": 1,
+    "wins": 0,
+    "offered": 41,
+    "picked": 1
+   },
+   "t_poi_brew": {
+    "owned": 7,
+    "wins": 1,
+    "offered": 22,
+    "picked": 8
+   },
+   "u_frz_wisp": {
+    "owned": 2,
+    "wins": 1,
+    "offered": 36,
+    "picked": 1
+   },
+   "u_hnd_mentor": {
+    "owned": 5,
+    "wins": 1,
+    "offered": 18,
+    "picked": 5
+   },
+   "u_hnd_purse": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 40,
+    "picked": 0
+   },
+   "u_hnd_bard": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 24,
+    "picked": 0
+   },
+   "u_frz_lancer": {
+    "owned": 8,
+    "wins": 3,
+    "offered": 35,
+    "picked": 8
+   },
+   "u_poi_plaguerat": {
+    "owned": 3,
+    "wins": 3,
+    "offered": 28,
+    "picked": 3
+   },
+   "c_gold_broker": {
+    "owned": 6,
+    "wins": 0,
+    "offered": 34,
+    "picked": 6
+   },
+   "u_frz_queen": {
+    "owned": 18,
+    "wins": 4,
+    "offered": 18,
+    "picked": 18
+   },
+   "u_core_twinblade": {
+    "owned": 3,
+    "wins": 0,
+    "offered": 18,
+    "picked": 3
+   },
+   "u_core_marker": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 36,
+    "picked": 0
+   },
+   "u_core_heart": {
+    "owned": 8,
+    "wins": 0,
+    "offered": 35,
+    "picked": 8
+   },
+   "t_hnd_bridge": {
+    "owned": 5,
+    "wins": 3,
+    "offered": 8,
+    "picked": 4
+   },
+   "u_bld_martyr": {
+    "owned": 3,
+    "wins": 0,
+    "offered": 3,
+    "picked": 3
+   },
+   "u_hnd_hoard": {
+    "owned": 5,
+    "wins": 0,
+    "offered": 13,
+    "picked": 6
+   },
+   "u_hnd_ambusher": {
+    "owned": 7,
+    "wins": 3,
+    "offered": 20,
+    "picked": 8
+   },
+   "u_frz_whisper": {
+    "owned": 4,
+    "wins": 0,
+    "offered": 52,
+    "picked": 4
+   },
+   "u_hnd_reserve": {
+    "owned": 2,
+    "wins": 0,
+    "offered": 18,
+    "picked": 1
+   },
+   "u_frz_iceguard": {
+    "owned": 6,
+    "wins": 0,
+    "offered": 54,
+    "picked": 5
+   },
+   "t_sac_lord": {
+    "owned": 6,
+    "wins": 0,
+    "offered": 7,
+    "picked": 6
+   },
+   "u_poi_burst": {
+    "owned": 6,
+    "wins": 0,
+    "offered": 17,
+    "picked": 6
+   },
+   "c_lone_wolf": {
+    "owned": 12,
+    "wins": 0,
+    "offered": 17,
+    "picked": 11
+   },
+   "u_poi_apothecary": {
+    "owned": 1,
+    "wins": 0,
+    "offered": 22,
+    "picked": 0
+   },
+   "u_poi_dart": {
+    "owned": 3,
+    "wins": 1,
+    "offered": 21,
+    "picked": 3
+   },
+   "u_sac_glutton": {
+    "owned": 3,
+    "wins": 1,
+    "offered": 13,
+    "picked": 5
+   },
+   "u_sac_fodder": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 16,
+    "picked": 0
+   },
+   "t_bld_lord": {
+    "owned": 7,
+    "wins": 1,
+    "offered": 7,
+    "picked": 6
+   },
+   "u_frz_avalanche": {
+    "owned": 16,
+    "wins": 0,
+    "offered": 21,
+    "picked": 17
+   },
+   "u_core_echo": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 38,
+    "picked": 0
+   },
+   "u_dic_luckycat": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 29,
+    "picked": 0
+   },
+   "u_bld_cutthroat": {
+    "owned": 2,
+    "wins": 1,
+    "offered": 18,
+    "picked": 1
+   },
+   "c_amp_mage": {
+    "owned": 9,
+    "wins": 1,
+    "offered": 13,
+    "picked": 6
+   },
+   "t_bld_slash": {
+    "owned": 1,
+    "wins": 0,
+    "offered": 19,
+    "picked": 1
+   },
+   "t_hnd_steel": {
+    "owned": 1,
+    "wins": 0,
+    "offered": 17,
+    "picked": 1
+   },
+   "u_bld_count": {
+    "owned": 4,
+    "wins": 0,
+    "offered": 11,
+    "picked": 5
+   },
+   "t_disc_sharp": {
+    "owned": 3,
+    "wins": 0,
+    "offered": 15,
+    "picked": 2
+   },
+   "st_app_dice": {
+    "owned": 52,
+    "wins": 3,
+    "offered": 0,
+    "picked": 0
+   },
+   "t_dic_lord": {
+    "owned": 5,
+    "wins": 0,
+    "offered": 6,
+    "picked": 5
+   },
+   "u_dic_oracle": {
+    "owned": 6,
+    "wins": 0,
+    "offered": 20,
+    "picked": 7
+   },
+   "u_dic_cardsharp": {
+    "owned": 3,
+    "wins": 0,
+    "offered": 19,
+    "picked": 3
+   },
+   "t_dic_coin": {
+    "owned": 4,
+    "wins": 0,
+    "offered": 21,
+    "picked": 3
+   },
+   "u_dic_astro": {
+    "owned": 1,
+    "wins": 0,
+    "offered": 13,
+    "picked": 1
+   },
+   "u_core_squire": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 31,
+    "picked": 0
+   },
+   "u_sac_acolyte": {
+    "owned": 2,
+    "wins": 0,
+    "offered": 20,
+    "picked": 3
+   },
+   "u_sac_bomber": {
+    "owned": 1,
+    "wins": 0,
+    "offered": 19,
+    "picked": 1
+   },
+   "u_core_archer": {
+    "owned": 1,
+    "wins": 0,
+    "offered": 31,
+    "picked": 1
+   },
+   "u_dic_bitter": {
+    "owned": 2,
+    "wins": 0,
+    "offered": 27,
+    "picked": 2
+   },
+   "u_disc_shieldtoss": {
+    "owned": 4,
+    "wins": 1,
+    "offered": 9,
+    "picked": 4
+   },
+   "u_core_recruit": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 42,
+    "picked": 0
+   },
+   "u_bld_healblade": {
+    "owned": 3,
+    "wins": 1,
+    "offered": 7,
+    "picked": 3
+   },
+   "t_bld_bridge": {
+    "owned": 6,
+    "wins": 1,
+    "offered": 10,
+    "picked": 7
+   },
+   "t_dic_dice": {
+    "owned": 5,
+    "wins": 0,
+    "offered": 16,
+    "picked": 6
+   },
+   "u_dic_stargazer": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 14,
+    "picked": 0
+   },
+   "u_dic_rebound": {
+    "owned": 4,
+    "wins": 0,
+    "offered": 9,
+    "picked": 4
+   },
+   "u_dic_roulette": {
+    "owned": 0,
+    "wins": 0,
+    "offered": 14,
+    "picked": 0
+   },
+   "t_dic_bridge": {
+    "owned": 9,
+    "wins": 3,
+    "offered": 33,
+    "picked": 9
+   },
+   "t_frz_lord": {
+    "owned": 13,
+    "wins": 4,
+    "offered": 15,
+    "picked": 14
+   },
+   "u_disc_gambit": {
+    "owned": 5,
+    "wins": 2,
+    "offered": 12,
+    "picked": 7
+   },
+   "u_dic_chaser": {
+    "owned": 3,
+    "wins": 0,
+    "offered": 3,
+    "picked": 2
+   },
+   "u_dic_jester": {
+    "owned": 6,
+    "wins": 0,
+    "offered": 21,
+    "picked": 6
+   },
+   "u_dic_wheel": {
+    "owned": 4,
+    "wins": 0,
+    "offered": 4,
+    "picked": 4
+   },
+   "t_poi_fang": {
+    "owned": 2,
+    "wins": 0,
+    "offered": 28,
+    "picked": 2
+   },
+   "u_hnd_borrow": {
+    "owned": 5,
+    "wins": 2,
+    "offered": 11,
+    "picked": 6
+   },
+   "t_sac_devour": {
+    "owned": 1,
+    "wins": 0,
+    "offered": 13,
+    "picked": 1
+   },
+   "t_poi_lord": {
+    "owned": 5,
+    "wins": 0,
+    "offered": 6,
+    "picked": 5
+   },
+   "t_poi_blood": {
+    "owned": 4,
+    "wins": 2,
+    "offered": 8,
+    "picked": 4
+   },
+   "u_hnd_hiddenking": {
+    "owned": 7,
+    "wins": 1,
+    "offered": 6,
+    "picked": 6
+   },
+   "u_sac_necro": {
+    "owned": 4,
+    "wins": 1,
+    "offered": 9,
+    "picked": 5
+   },
+   "u_poi_corroder": {
+    "owned": 4,
+    "wins": 0,
+    "offered": 7,
+    "picked": 5
+   },
+   "t_disc_scav": {
+    "owned": 5,
+    "wins": 0,
+    "offered": 13,
+    "picked": 6
+   },
+   "t_disc_reaper": {
+    "owned": 3,
+    "wins": 0,
+    "offered": 3,
+    "picked": 2
+   },
+   "t_disc_knife": {
+    "owned": 4,
+    "wins": 1,
+    "offered": 10,
+    "picked": 4
+   },
+   "u_disc_maelstrom": {
+    "owned": 4,
+    "wins": 1,
+    "offered": 5,
+    "picked": 5
+   },
+   "t_sac_bridge": {
+    "owned": 3,
+    "wins": 0,
+    "offered": 4,
+    "picked": 3
+   }
+  },
+  "relicStat": {
+   "r_poi_spread": {
+    "owned": 10,
+    "wins": 5
+   },
+   "r_poi_mult": {
+    "owned": 9,
+    "wins": 4
+   },
+   "r_poi_keep": {
+    "owned": 13,
+    "wins": 5
+   },
+   "r_poi_fuse": {
+    "owned": 8,
+    "wins": 3
+   },
+   "r_frz_armor": {
+    "owned": 19,
+    "wins": 4
+   },
+   "r_sac_mult": {
+    "owned": 4,
+    "wins": 1
+   },
+   "r_sac_stomach": {
+    "owned": 5,
+    "wins": 1
+   },
+   "r_sac_scale": {
+    "owned": 2,
+    "wins": 0
+   },
+   "r_hnd_grow": {
+    "owned": 6,
+    "wins": 2
+   },
+   "r_copy_right": {
+    "owned": 7,
+    "wins": 2
+   },
+   "r_bld_bridge": {
+    "owned": 6,
+    "wins": 0
+   },
+   "r_bld_pact": {
+    "owned": 7,
+    "wins": 1
+   },
+   "r_bld_mult": {
+    "owned": 6,
+    "wins": 1
+   },
+   "r_bld_immortal": {
+    "owned": 7,
+    "wins": 2
+   },
+   "r_bld_heal": {
+    "owned": 6,
+    "wins": 1
+   },
+   "r_sac_gold": {
+    "owned": 6,
+    "wins": 1
+   },
+   "r_frz_retrig": {
+    "owned": 25,
+    "wins": 6
+   },
+   "r_frz_mult": {
+    "owned": 25,
+    "wins": 6
+   },
+   "r_frz_keep": {
+    "owned": 17,
+    "wins": 4
+   },
+   "r_hnd_bridge": {
+    "owned": 10,
+    "wins": 3
+   },
+   "r_dic_astrolabe": {
+    "owned": 4,
+    "wins": 0
+   },
+   "r_duo_gamblershield": {
+    "owned": 6,
+    "wins": 0
+   },
+   "r_disc_double": {
+    "owned": 1,
+    "wins": 0
+   },
+   "r_bld_beat": {
+    "owned": 7,
+    "wins": 2
+   },
+   "r_dic_jackpot": {
+    "owned": 2,
+    "wins": 0
+   },
+   "r_l2_deepchill": {
+    "owned": 7,
+    "wins": 0
+   },
+   "r_retrig_scale": {
+    "owned": 5,
+    "wins": 2
+   },
+   "r_l2_destiny": {
+    "owned": 2,
+    "wins": 1
+   },
+   "r_loop_ring": {
+    "owned": 9,
+    "wins": 4
+   },
+   "r_disc_vuln": {
+    "owned": 7,
+    "wins": 2
+   },
+   "r_disc_scale": {
+    "owned": 6,
+    "wins": 2
+   },
+   "r_dic_mult": {
+    "owned": 5,
+    "wins": 0
+   },
+   "r_dic_bridge": {
+    "owned": 6,
+    "wins": 0
+   },
+   "r_sac_bridge": {
+    "owned": 4,
+    "wins": 1
+   },
+   "r_frz_scale": {
+    "owned": 12,
+    "wins": 2
+   },
+   "r_l2_engrave": {
+    "owned": 5,
+    "wins": 1
+   },
+   "r_poi_scale": {
+    "owned": 6,
+    "wins": 1
+   },
+   "r_poi_furnace": {
+    "owned": 9,
+    "wins": 2
+   },
+   "r_sac_encore": {
+    "owned": 4,
+    "wins": 1
+   },
+   "r_core_crown": {
+    "owned": 2,
+    "wins": 0
+   },
+   "r_dic_scale": {
+    "owned": 3,
+    "wins": 0
+   },
+   "r_hnd_mult": {
+    "owned": 3,
+    "wins": 1
+   },
+   "r_disc_mult": {
+    "owned": 7,
+    "wins": 1
+   },
+   "r_disc_extra": {
+    "owned": 6,
+    "wins": 1
+   },
+   "r_ghost_invite": {
+    "owned": 7,
+    "wins": 1
+   },
+   "r_gold_chip": {
+    "owned": 1,
+    "wins": 0
+   },
+   "r_hnd_horn": {
+    "owned": 7,
+    "wins": 1
+   },
+   "r_frz_nova": {
+    "owned": 12,
+    "wins": 4
+   },
+   "r_wave_scale": {
+    "owned": 1,
+    "wins": 0
+   },
+   "r_spend_scale": {
+    "owned": 1,
+    "wins": 0
+   },
+   "r_hnd_scale": {
+    "owned": 2,
+    "wins": 1
+   },
+   "r_hnd_steel": {
+    "owned": 7,
+    "wins": 4
+   },
+   "r_dic_lucky": {
+    "owned": 1,
+    "wins": 0
+   },
+   "r_first_encore": {
+    "owned": 3,
+    "wins": 1
+   },
+   "r_l2_chain": {
+    "owned": 2,
+    "wins": 1
+   },
+   "r_bld_scale": {
+    "owned": 1,
+    "wins": 0
+   },
+   "r_l2_bulwark": {
+    "owned": 1,
+    "wins": 0
+   },
+   "r_l2_requiem": {
+    "owned": 1,
+    "wins": 0
+   }
+  }
+ }
+}

@@ -148,7 +148,7 @@
           button: '怎么守？',
           skipIf: () => T._visible('payout-modal')
         },
-        Object.assign(dragStep('st_guard', 2, '<b>【镜湖盾卫】</b>放 <b>3 号位</b>：<br>它守值高，出手时还会按 <b>Boss 本回合要打的伤害</b>再加一层护盾。'), { skipIf: () => T._visible('payout-modal') }),
+        Object.assign(dragStep('st_guard', 2, '<b>【镜湖盾卫】</b>放 <b>3 号位</b>：<br>它守值高，Boss 出伤的回合出手时还会再加 <b>10 护盾</b>。'), { skipIf: () => T._visible('payout-modal') }),
         {
           text: '再从手里任选<b>两名队员</b>放到 <b>1、2 号位</b>：输出和守值都会算上。',
           target: () => [{ x: SLOT_X[0] - 70, y: 250, w: 320, h: 190 }, $('bt-cards-row')],

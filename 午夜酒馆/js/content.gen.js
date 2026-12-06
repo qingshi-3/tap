@@ -1,7 +1,7 @@
 // 由 tools/content.cjs 从 数据表/*.xlsx 生成，请勿手改（改表后运行 node tools/content.cjs build）
 window.MT = window.MT || {};
 window.MT.CONTENT = {
- "version": 1796492284773,
+ "version": 1796498039509,
  "units": [
   {
    "id": "st_blade",
@@ -44,8 +44,8 @@ window.MT.CONTENT = {
    "atk": 30,
    "cost": 3,
    "tag": "基础/护盾",
-   "short": "护盾=Boss意图50%",
-   "desc": "出手时：获得 Boss 本回合意图伤害 50% 的护盾（每升 1 级 +5%）。Boss 不攻击的回合没有护盾。",
+   "short": "出伤回合 +10盾",
+   "desc": "Boss 出伤的回合出手时：获得 10 护盾（每升 1 级 +3）。Boss 不攻击的回合没有护盾。",
    "isBridge": false,
    "unitId": "f1_silverguardsquire",
    "vfx": "pfx_blunt_hit",
@@ -55,12 +55,12 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "intent_dmg>0",
      "action": "护盾",
-     "value": "round(intent_dmg*(0.45+0.05*lv))",
+     "value": "10+3*lv",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-03 基础卡第二版：一卡一事、相对量（docs/设计-基础卡.md）",
+   "note": "2026-12-05 核心循环 v2 校准：防御改固定数",
    "isStarter": true
   },
   {
@@ -2086,8 +2086,8 @@ window.MT.CONTENT = {
    "atk": 36,
    "cost": 5,
    "tag": "弃牌/护盾",
-   "short": "被弃 护盾翻倍",
-   "desc": "被弃时：小队护盾翻倍；没有护盾时获得 20 护盾。",
+   "short": "被弃 +24盾",
+   "desc": "被弃时：获得 24 护盾。",
    "isBridge": true,
    "unitId": "f2_general",
    "vfx": "pfx_parry",
@@ -2095,22 +2095,14 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "被弃",
-     "cond": "shield>0",
+     "cond": "",
      "action": "护盾",
-     "value": "shield",
-     "param": "",
-     "limit": ""
-    },
-    {
-     "trigger": "被弃",
-     "cond": "shield<=0",
-     "action": "护盾",
-     "value": "20",
+     "value": "24",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
+   "note": "2026-12-05 核心循环 v2 校准：防御改固定数"
   },
   {
    "id": "u_disc_bladestorm",
