@@ -158,7 +158,7 @@ class HeuristicAI {
       let raw = 0;
       if (isHitKind(kind)) {
         k += 1;
-        raw = heavy * (b.bossCfg.hitMult || R.hitMult || 2) * Math.pow(R.growth || 1.5, k - 1) * (1 + (b.bossRagePct || 0)) * (kind === 'chargehit' ? 1.2 : 1);
+        raw = heavy * (b.bossCfg.hitMult || R.hitMult || 2) * ((R.earlyHitScale && R.earlyHitScale[b.chapter || b.wave]) || 1) * Math.pow(R.growth || 1.5, k - 1) * (1 + (b.bossRagePct || 0)) * (kind === 'chargehit' ? 1.2 : 1);
       }
       loss += Math.max(0, raw - this.shieldMemo) * frac;
       rounds -= 1;

@@ -13316,3 +13316,13 @@ button, input, select, textarea, optgroup, option {
   pointer-events: none;
 }
 .v14-fc-pill.shield.is-leak { color: #ff9a9a !important; border-color: rgba(255, 120, 120, 0.6) !important; }
+
+/* 核心循环 v2 · 节奏可读性：Boss 循环 ○○●，方框 = 本回合（docs/设计-核心循环v2.md 1.1 节） */
+.bwb-cycle { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; }
+.bwb-cyc { font-style: normal; display: inline-block; min-width: 14px; text-align: center; line-height: 14px; border: 1px solid transparent; border-radius: 3px; }
+.bwb-cyc.quiet { color: #9fb4ff; }
+.bwb-cyc.hit { color: #ff6b7e; }
+.bwb-cyc.now { border-color: #ffe08a; background: rgba(255, 224, 138, 0.16); }
+.bwb-warn { color: #ff5c72; font-weight: 900; animation: bwbWarnPulse 0.9s ease-in-out infinite alternate; }
+.bwb-next { color: #ffb36b; font-weight: 900; }
+@keyframes bwbWarnPulse { from { opacity: 0.65; } to { opacity: 1; } }

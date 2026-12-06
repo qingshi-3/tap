@@ -4019,8 +4019,11 @@
       const nextKind = cyc[(pos + 1) % cyc.length];
       const prevKind = pos > 0 ? cyc[pos - 1] : cyc[cyc.length - 1];
       b.nextIntentKind = A[nextKind] ? nextKind : 'heavy';
+      b.cycleKinds = cyc.slice(); // 节奏显示用（○ 出题 / ● 出伤，当前位置高亮）
+      b.cyclePos = pos;
       // 本次（或下一次）出伤的基础值：第 k 次出伤 = 重击基数 × hitMult × growth^(k-1) × (1 + 蓄怒)
-      const hitBase = (k) => Math.round((cfg.heavyDmg || 0) * em * (cfg.hitMult || R.hitMult || 2) * Math.pow(R.growth || 1.5, Math.max(0, k - 1)) * (1 + (b.bossRagePct || 0)));
+      const earlyScale = (R.earlyHitScale && R.earlyHitScale[b.chapter || b.wave]) || 1; // 第 1–2 章新手保护
+      const hitBase = (k) => Math.round((cfg.heavyDmg || 0) * em * (cfg.hitMult || R.hitMult || 2) * earlyScale * Math.pow(R.growth || 1.5, Math.max(0, k - 1)) * (1 + (b.bossRagePct || 0)));
       const act = A[kind];
       const tagE = enraged ? '😡' : '';
       const mk = (extra) => Object.assign({ kind, cat: act.cat, dmg: 0, skillName: act.name, color: act.color }, extra);
@@ -5909,11 +5912,18 @@
       const maxWaves = (this.run && this.run.maxWaves) || 8;
       if (waveEl) waveEl.textContent = `第 ${b.wave} / ${maxWaves} 章 · ${b.isOutpost ? '前哨' : '首领'}`;
       if (roundEl) {
-        { // 核心循环 v2：没有回合上限；显示已出伤次数和速胜线
+        { // 核心循环 v2：没有回合上限；显示 Boss 节奏（○ 不攻击 / ● 出伤，方框 = 本回合）、已出伤次数和速胜线
           const need = (b.bossCfg && b.bossCfg.speedHits) || 2;
           const landed = b.hitsLanded || 0;
-          roundEl.textContent = `第 ${b.round} 回合 · 已出伤 ${landed} 次${landed < need ? ` · 第 ${need} 次前击杀=速胜` : ''}`;
-          roundEl.classList.toggle('final-round', Boolean(b.intent && b.intent.cat === 'hit'));
+          const hitSet = new Set(D.HIT_ACTIONS || ['heavy']);
+          const kinds = Array.isArray(b.cycleKinds) ? b.cycleKinds : [];
+          const pips = kinds.map((k, i) => `<i class="bwb-cyc ${hitSet.has(k) ? 'hit' : 'quiet'} ${i === b.cyclePos ? 'now' : ''}" title="${esc(((D.BOSS_ACTIONS || {})[k] || {}).name || k)}">${hitSet.has(k) ? '●' : '○'}</i>`).join('');
+          const isHitNow = Boolean(b.intent && b.intent.cat === 'hit');
+          const nextHit = !isHitNow && hitSet.has(b.nextIntentKind);
+          const warn = isHitNow ? `<b class="bwb-warn">⚠ 本回合出伤 ${b.intent.dmg}</b> · ` : (nextHit ? '<b class="bwb-next">下回合出伤</b> · ' : '');
+          roundEl.innerHTML = `${warn}第 ${b.round} 回合 <span class="bwb-cycle">${pips}</span>`;
+          roundEl.title = `Boss 节奏：○ 不攻击 / ● 出伤，方框是本回合。已出伤 ${landed} 次${landed < need ? `；在第 ${need} 次出伤前击杀＝速胜金` : ''}`;
+          roundEl.classList.toggle('final-round', isHitNow);
         }
       }
       if (pipsEl) {
