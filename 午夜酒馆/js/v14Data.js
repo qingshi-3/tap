@@ -805,15 +805,16 @@
   // 新手 AI 本章通过 W3/W4/W5 72/18/66% → 66/43/48%，平均过章 2.82 → 3.03；
   // 老手 AI 通关 25.0% → 25.3%，W4 本章通过 80% → 93%。给第 2、3 章加血会让新手第 3 章跌到 40% 左右，所以没加。
   // 2026-12-05 核心循环 v2 校准：第 1–4 章 Boss / 前哨血量上调（让第一次出伤落地，Boss 战约 5–6 回合）、前哨重击基数上调、第 5–6 章下调
+  // 2026-12-06 难度曲线（参考杀戮尖塔）：标准难度整体血量 ×0.67、伤害 ×0.7，让老手 AI 通关约 40%；进阶 5 回到约 11%
   const WAVE_CONFIG = [
-    { wave: 1, hp: 1000,  heavyDmg: 22, ultDmg: 32, baseReward: 5,  outpost: { hp: 560,   heavyDmg: 18, baseReward: 3, maxRounds: 3 } },
-    { wave: 2, hp: 1600,  heavyDmg: 26, ultDmg: 38, baseReward: 5,  outpost: { hp: 950,   heavyDmg: 21, baseReward: 3, maxRounds: 3 } },
-    { wave: 3, hp: 2300,  heavyDmg: 30, ultDmg: 43, baseReward: 6,  outpost: { hp: 1600,  heavyDmg: 24, baseReward: 4, maxRounds: 3 } },
-    { wave: 4, hp: 3500,  heavyDmg: 34, ultDmg: 48, baseReward: 6,  outpost: { hp: 2800,  heavyDmg: 26, baseReward: 4, maxRounds: 3 } },
-    { wave: 5, hp: 6500,  heavyDmg: 46, ultDmg: 60, baseReward: 7,  outpost: { hp: 4000,  heavyDmg: 32, baseReward: 4, maxRounds: 3 } },
-    { wave: 6, hp: 14000, heavyDmg: 50, ultDmg: 63, baseReward: 7,  outpost: { hp: 10000, heavyDmg: 40, baseReward: 5, maxRounds: 3 } },
-    { wave: 7, hp: 30000, heavyDmg: 54, ultDmg: 66, baseReward: 8,  outpost: { hp: 20000, heavyDmg: 44, baseReward: 5, maxRounds: 3 } },
-    { wave: 8, hp: 54000, heavyDmg: 62, ultDmg: 74, baseReward: 10, outpost: { hp: 40000, heavyDmg: 48, baseReward: 6, maxRounds: 3 } }
+    { wave: 1, hp: 670,  heavyDmg: 15, ultDmg: 22, baseReward: 5,  outpost: { hp: 375,   heavyDmg: 13, baseReward: 3, maxRounds: 3 } },
+    { wave: 2, hp: 1072,  heavyDmg: 18, ultDmg: 27, baseReward: 5,  outpost: { hp: 636,   heavyDmg: 15, baseReward: 3, maxRounds: 3 } },
+    { wave: 3, hp: 1541,  heavyDmg: 21, ultDmg: 30, baseReward: 6,  outpost: { hp: 1072,  heavyDmg: 17, baseReward: 4, maxRounds: 3 } },
+    { wave: 4, hp: 2345,  heavyDmg: 24, ultDmg: 34, baseReward: 6,  outpost: { hp: 1876,  heavyDmg: 18, baseReward: 4, maxRounds: 3 } },
+    { wave: 5, hp: 4355,  heavyDmg: 32, ultDmg: 42, baseReward: 7,  outpost: { hp: 2680,  heavyDmg: 22, baseReward: 4, maxRounds: 3 } },
+    { wave: 6, hp: 9380, heavyDmg: 35, ultDmg: 44, baseReward: 7,  outpost: { hp: 6700, heavyDmg: 28, baseReward: 5, maxRounds: 3 } },
+    { wave: 7, hp: 20100, heavyDmg: 38, ultDmg: 46, baseReward: 8,  outpost: { hp: 13400, heavyDmg: 31, baseReward: 5, maxRounds: 3 } },
+    { wave: 8, hp: 36180, heavyDmg: 43, ultDmg: 52, baseReward: 10, outpost: { hp: 26800, heavyDmg: 34, baseReward: 6, maxRounds: 3 } }
   ];
 
   // seq 为空（教程 / 旧存档）时走旧版固定顺序
