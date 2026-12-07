@@ -1,11 +1,11 @@
 {
-  "note": "核心循环 v2 第 2 阶段校准",
-  "updatedAt": "2026-12-05T20:21:23.872Z",
+  "note": "手动确认同步",
+  "updatedAt": "2026-12-07T09:58:40.758Z",
   "methods": {
     "startNewRun": "dc70d9e916c3",
     "startWaveBattle": "248ebde3bf76",
     "beginRound": "1d30c097e72d",
-    "handleDiscardButton": "0ac35d43de35",
+    "handleDiscardButton": "7a6e098e3516",
     "handleStrikeButton": "a0f4b133f389",
     "finishBattle": "f80165b4c23f",
     "openShop": "a4ce52d13235",

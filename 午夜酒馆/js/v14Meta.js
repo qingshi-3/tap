@@ -118,12 +118,12 @@
 
   // 2026-12-06 难度曲线（参考杀戮尖塔）：老手 AI 零广告目标 进阶0 ≈40% → 进阶5 ≈10–12%
   const ASCENSIONS = [
-    { lv: 0, name: '标准难度', firstClearOrbs: 0,  hpMult: 1.0,  dmgMult: 1.0,  rerollCost: 3, handDelta: 0,  discardDelta: 0,  desc: '标准 8 章（前哨 + 首领）平衡体验。' },
-    { lv: 1, name: '进阶 1',   firstClearOrbs: 3,  hpMult: 1.15, dmgMult: 1.0,  rerollCost: 3, handDelta: 0,  discardDelta: 0,  desc: '敌方血量 +15%（首通赠 +3 宝珠，并免费解锁主将【克莱尔】）。' },
-    { lv: 2, name: '进阶 2',   firstClearOrbs: 4,  hpMult: 1.18, dmgMult: 1.0,  rerollCost: 4, handDelta: 0,  discardDelta: 0,  desc: '敌方血量 +18% · 刷新起价涨至 4G（首通赠 +4 宝珠）。' },
-    { lv: 3, name: '进阶 3',   firstClearOrbs: 5,  hpMult: 1.26, dmgMult: 1.10, rerollCost: 4, handDelta: 0,  discardDelta: 0,  desc: '敌方血量 +26% · 敌方攻击 +10%（首通赠 +5 宝珠，并免费解锁主将【琳恩】）。' },
-    { lv: 4, name: '进阶 4',   firstClearOrbs: 6,  hpMult: 1.32, dmgMult: 1.10, rerollCost: 4, handDelta: -1, discardDelta: 0,  desc: '敌方血量 +32% · 敌方攻击 +10% · 手牌上限 6→5 张（首通赠 +6 宝珠）。' },
-    { lv: 5, name: '进阶 5',   firstClearOrbs: 8,  hpMult: 1.35, dmgMult: 1.15, rerollCost: 4, handDelta: -1, discardDelta: -1, desc: '敌方血量 +35% · 敌方攻击 +15% · 手牌 5 张 · 每场换牌次数 −1 · 终极挑战（首通赠 +8 宝珠）。' }
+    { lv: 0, name: '标准难度', firstClearOrbs: 0,  hpMult: 1.0,  dmgMult: 1.0,  rerollCost: 3, handDelta: 0, discardDelta: 0, curseCards: 0, desc: '标准 8 章（前哨 + 首领）平衡体验。' },
+    { lv: 1, name: '进阶 1',   firstClearOrbs: 3,  hpMult: 1.15, dmgMult: 1.0,  rerollCost: 3, handDelta: 0, discardDelta: 0, curseCards: 0, desc: '敌方血量 +15%（首通赠 +3 宝珠，并免费解锁主将【克莱尔】）。' },
+    { lv: 2, name: '进阶 2',   firstClearOrbs: 4,  hpMult: 1.18, dmgMult: 1.0,  rerollCost: 4, handDelta: 0, discardDelta: 0, curseCards: 0, desc: '敌方血量 +18% · 刷新起价涨至 4G（首通赠 +4 宝珠）。' },
+    { lv: 3, name: '进阶 3',   firstClearOrbs: 5,  hpMult: 1.26, dmgMult: 1.10, rerollCost: 4, handDelta: 0, discardDelta: 0, curseCards: 0, desc: '敌方血量 +26% · 敌方攻击 +10%（首通赠 +5 宝珠，并免费解锁主将【琳恩】）。' },
+    { lv: 4, name: '进阶 4',   firstClearOrbs: 6,  hpMult: 1.32, dmgMult: 1.10, rerollCost: 4, handDelta: 0, discardDelta: 0, curseCards: 1, desc: '敌方血量 +32% · 敌方攻击 +10% · 每场开局塞 1 张不可净化【厄咒】（首通赠 +6 宝珠）。' },
+    { lv: 5, name: '进阶 5',   firstClearOrbs: 8,  hpMult: 1.35, dmgMult: 1.15, rerollCost: 4, handDelta: 0, discardDelta: 0, curseCards: 2, desc: '敌方血量 +35% · 敌方攻击 +15% · 每场开局塞 2 张不可净化【厄咒】 · 终极挑战（首通赠 +8 宝珠）。' }
   ];
 
   function todayKey() {

@@ -103,9 +103,9 @@
       desc: '（旧版，已移到魂印「援护印」）回合末若留在手牌区，自动从场下对敌造成 120% 攻击力的直伤。' },
 
     { id: 'w_blood',  slot: 'weapon', tier: 'A',   short: '血刃纹', chip: '扣血+50%',  name: '兵纹 A · 血刃纹',   color: '#ff6b7a', shade: '#9e1f30', needsHero: true,
-      desc: '刻入兵纹槽：出手时小队扣 6 血，本次 +50%。（体系重做：燃血的入门兵纹）' },
+      desc: '刻入兵纹槽：出手时小队扣 6 血，本次 +50%。' },
     { id: 'w_solar',  slot: 'weapon', tier: 'SSS', short: '曜金刃', chip: '金字×2',  name: '兵纹 SSS · 曜金刃', color: '#ffe066', shade: '#c97a10', needsHero: true,
-      desc: '刻入兵纹槽：本卡卡面上的金色数字翻倍（出手时给这一刀的加攻、加成、伤害；倍率只翻倍超出 1 的部分）。没有金色数字的卡用不上，适合刻玻璃刃。（docs/设计-铭文与传说.md 3.1）' },
+      desc: '刻入兵纹槽：本卡卡面上的金色数字翻倍（出手时给这一刀的加攻、加成、伤害；倍率只翻倍超出 1 的部分）。没有金色数字的卡用不上，适合刻玻璃刃。' },
 
     // ── 二、魂印槽（8 种：改变行动机制、经济与跨回合成长）──
     { id: 's_vanguard', slot: 'soul', tier: 'B',   short: '先锋印', chip: '先锋号令',  name: '魂印 B · 先锋印',   color: '#79d2ff', shade: '#256ba8', needsHero: true,
@@ -126,11 +126,11 @@
       desc: '刻入魂印槽：每场战斗前 3 次上阵后，各在下回合生成 1 张临时【残影】卡（复制攻击与兵纹，无魂印）入手。' },
 
     { id: 's_volley',   slot: 'soul', tier: 'S',   short: '援护印', chip: '留手援护',  name: '魂印 S · 援护印',   color: '#ffb84d', shade: '#b85c14', needsHero: true,
-      desc: '刻入魂印槽：回合末若留在手牌区，从场下对 Boss 出手一次（120% 攻击）。（体系重做：原兵纹「援护纹」，加的是「留在手里时」的时机所以归魂印）' },
+      desc: '刻入魂印槽：回合末若留在手牌区，从场下对 Boss 出手一次（120% 攻击）。' },
     { id: 's_exit',     slot: 'soul', tier: 'A',   short: '退场印', chip: '退场全队+20',  name: '魂印 A · 退场印',   color: '#e288ff', shade: '#7a2fa8', needsHero: true,
-      desc: '刻入魂印槽：退场时，全队本场 +20 攻。（体系重做：献祭的魂印）' },
+      desc: '刻入魂印槽：退场时，全队本场 +20 攻。' },
     { id: 's_resonance', slot: 'soul', tier: 'S',  short: '共鸣印', chip: '被动×2',   name: '魂印 S · 共鸣印',   color: '#9fe7c8', shade: '#2f8f6b', needsHero: true,
-      desc: '刻入魂印槽：本卡「在场或在手时」的效果生效 2 次（卡面金色数字；每回合次数一起翻倍）。没有被动效果的卡用不上。（docs/设计-铭文与传说.md 3.3）' },
+      desc: '刻入魂印槽：本卡「在场或在手时」的效果生效 2 次（卡面金色数字；每回合次数一起翻倍）。没有被动效果的卡用不上。' },
 
     // ── 三、秘卷（8 种：一次性即时牌组手术，不占槽位）──
     { id: 'sc_banish',  slot: 'scroll', tier: 'B',   short: '驱逐卷', chip: '驱逐1人',   name: '秘卷 B · 驱逐卷',   color: '#ffb84d', shade: '#9e5414', needsHero: true, minRoster: 8,
@@ -616,6 +616,16 @@
     effects: [], note: '', isCurse: true
   });
   ALL_HERO_MAP[CURSE_TPL.id] = CURSE_TPL;
+
+  // 进阶厄咒：高进阶开局塞入的不可净化占位卡（换牌弃掉会进弃牌堆，洗牌时回到牌堆；本场战斗结束后消失）
+  const ASC_CURSE_TPL = finishUnitTpl({
+    id: 'curse_ascension', kind: 'curse', enabled: true, theme: 'core', tier: 'C',
+    shortName: '厄咒', name: '进阶厄咒', atk: 0, cost: 0, tag: '厄咒',
+    short: '0 攻 · 不可净化', desc: '高进阶塞进来的占位废牌：0 攻，不能上场，也无法被换牌净化（弃掉后进入弃牌堆，洗牌时回到牌堆；本场战斗结束后消失）。',
+    isBridge: false, unitId: 'neutral_fog', vfx: 'pfx_shadow_tendrils', placeholder: false,
+    effects: [], note: '', isCurse: true, unpurifiable: true
+  });
+  ALL_HERO_MAP[ASC_CURSE_TPL.id] = ASC_CURSE_TPL;
 
   const OUTPOST_POOL = [
     // —— 第 1–3 章 ——
@@ -1622,6 +1632,7 @@
     INTENT_NUM,
     INTENT_LABELS,
     CURSE_TPL,
+    ASC_CURSE_TPL,
     WAVE_CONFIG,
     SQUAD_MAX_HP: 100,
     MAX_ROUNDS: 4,            // 旧字段（界面兜底）；核心循环 v2 起速胜看 RHYTHM.speedHits，没有狂暴

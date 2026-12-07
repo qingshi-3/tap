@@ -7,7 +7,7 @@ const { loadGame, checkDrift, writeLock, loadOverridesFile } = require('./lib/lo
 const { Pool } = require('./lib/pool');
 const S = require('./lib/stats');
 
-const DEFAULT_THEMES = ['discard', 'shield', 'poison'];
+const DEFAULT_THEMES = ['discard', 'frost', 'poison'];
 const REPORT_DIR = path.join(__dirname, 'reports');
 
 function parseArgs(argv) {
@@ -903,10 +903,10 @@ const HELP = `
 《日蚀战团》强度回归模拟器
 
   node sim/cli.js economy [--runs 300] [--ramp 30] [--ad-rate 0.8]   局外解锁节奏推算
-  node sim/cli.js run   [--runs 500] [--hero hero_01] [--asc 0] [--themes discard,shield,poison|random]
+  node sim/cli.js run   [--runs 500] [--hero hero_01] [--asc 0] [--themes discard,frost,poison|random]
                         [--force-card id,...] [--force-relic id,...] [--ban-card id,...] [--ads]
                         [--override 文件.json] [--level expert|novice] [--ai ai参数.json] [--seed 1] [--workers N] [--name 报告名]
-  node sim/cli.js scan  cards|relics|heroes|bosses [--runs 300] [--only id,...] [--theme shield] [--wave 4] [--fast] [--unit 0.5]
+  node sim/cli.js scan  cards|relics|heroes|bosses [--runs 300] [--only id,...] [--theme frost] [--wave 4] [--fast] [--unit 0.5]
   node sim/cli.js scan  evos [--runs 400] [--heroes hero_01,...] [--stages 2,3] [--gen-hero hero_01] [--no-gen] [--only id,...] [--unit 0.3]
   node sim/cli.js tune  --target 0.30 [--knob wave.hp] [--metric clear|reach4|waves] [--range lo,hi]
   node sim/cli.js tune  --knob card.c_lone_wolf.atk --force-card c_lone_wolf --target-delta 0.03

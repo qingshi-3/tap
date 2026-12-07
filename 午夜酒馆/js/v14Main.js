@@ -4093,7 +4093,7 @@
       while (b.hand.length < lim) {
         if (b.drawPile.length === 0) {
           if (opts.noReshuffle) break;
-          const back = (b.exhaustPile || []).filter((h) => h && !h.isTemporary && !h.isCurse);
+          const back = (b.exhaustPile || []).filter((h) => h && !h.isTemporary && (!h.isCurse || h.unpurifiable));
           if (b.discardPile.length === 0 && back.length === 0) break;
           b.drawPile = shuffle(b.discardPile.concat(back));
           b.discardPile = [];
@@ -4372,7 +4372,7 @@
             b.slots = b.slots.map((s) => (s && pickedUids.has(s.uid) ? null : s));
             // 核心循环 v2（docs/设计-核心循环v2.md 2.3 节）：换掉的牌进弃牌堆；抽牌堆空了照常洗牌
             const rs0 = b.reshuffleCount || 0;
-            b.discardPile.push(...moved.filter((h) => h && !h.isCurse));
+            b.discardPile.push(...moved.filter((h) => h && (!h.isCurse || h.unpurifiable)));
             this.drawToHandSize();
             if ((b.reshuffleCount || 0) > rs0) b.roundClimax = 1; // 洗牌高潮：本回合换牌触发了洗牌
             if (L) L.onDiscard(this.run, b, moved, { pure: true, isAdFilter: true });
@@ -4425,9 +4425,9 @@
           const res = E.onDiscard(b, discarded, remainingHand, this.run.roster);
           if (L) L.onDiscard(this.run, b, discarded, { pure: false });
           // 核心循环 v2（docs/设计-核心循环v2.md 2.3 节）：换掉的非诅咒牌进弃牌堆（诅咒牌直接净化移除）；抽牌堆空了照常洗牌
-          const purifiedCurses = discarded.filter((h) => h && h.isCurse).length;
+          const purifiedCurses = discarded.filter((h) => h && h.isCurse && !h.unpurifiable).length;
           const rs0 = b.reshuffleCount || 0;
-          b.discardPile.push(...discarded.filter((h) => h && !h.isCurse));
+          b.discardPile.push(...discarded.filter((h) => h && (!h.isCurse || h.unpurifiable)));
           if (purifiedCurses > 0) this.toast(`✨ 换牌净化了 ${purifiedCurses} 张【诅咒】！`);
           this.drawToHandSize();
           if (b.extraDrawPending > 0) {
@@ -6188,23 +6188,33 @@
       const prevHits = this._lastForecastHits || 0;
       if (this._fcRollRaf) { cancelAnimationFrame(this._fcRollRaf); this._fcRollRaf = 0; }
       if (hasAnyActive) {
-        const isLethalFc = Boolean(fc.willDirectKill || fc.willPoisonKill || fc.willBreak);
-        const poisonWarnBeforeTick = !fc.willDirectKill && !fc.willPoisonKill && fc.poisonEndDmg >= b.bossHp;
-        const dmgDelta = fc.directDmg - prevDmg;
+        const isWinLower = Boolean(fcWin && fcWin.directDmg < fc.directDmg);
+        const fcMin = isWinLower ? fcWin : fc;
+        const fcMax = fcWin && fcWin.directDmg > fc.directDmg ? fcWin : fc;
+        const hasLuckRange = Boolean(fcWin && fcWin.directDmg !== fc.directDmg);
+        const luckRangeText = isWinLower
+          ? `正面 ${fcMin.directDmg} ~ 反面 ${fcMax.directDmg}`
+          : `反面 ${fcMin.directDmg} ~ 正面 ${fcMax.directDmg}`;
+        const luckRangeTitle = isWinLower
+          ? '有奇运判定：左侧按保底低值（全正面）算，这里按厄运/反面触发的高值算'
+          : '有奇运判定：左侧按保底低值（全反面）算，这里按全正面算';
+        const isLethalFc = Boolean(fcMin.willDirectKill || fc.willPoisonKill || fc.willBreak);
+        const poisonWarnBeforeTick = !fcMin.willDirectKill && !fc.willPoisonKill && fc.poisonEndDmg >= b.bossHp;
+        const dmgDelta = fcMin.directDmg - prevDmg;
         const hitsDelta = fc.hits - prevHits;
         const bumpCls = dmgDelta > 0 ? 'fc-bump-up' : (dmgDelta < 0 ? 'fc-bump-down' : '');
         const hitBumpCls = hitsDelta > 0 ? 'fc-hit-bump' : '';
         fcCore.innerHTML = `
           <div class="v14-fc-metrics ${isLethalFc ? 'is-lethal' : ''}">
-            <span class="v14-fc-pill direct ${fc.willDirectKill || fc.willBreak ? 'is-lethal' : ''} ${bumpCls}">
+            <span class="v14-fc-pill direct ${fcMin.willDirectKill || fc.willBreak ? 'is-lethal' : ''} ${bumpCls}">
               <span class="fc-blade-ico">${pxIcon('atk', 'lg')}</span>
-              <span class="fc-dmg-num">${prevDmg > 0 && dmgDelta !== 0 ? prevDmg : fc.directDmg}</span>${fc.willDirectKill ? '<span class="fc-kill-tag"> 斩杀!</span>' : ''}
+              <span class="fc-dmg-num">${prevDmg > 0 && dmgDelta !== 0 ? prevDmg : fcMin.directDmg}</span>${fcMin.willDirectKill ? '<span class="fc-kill-tag"> 斩杀!</span>' : ''}
             </span>
             ${fc.poisonEndDmg > 0 ? `<span class="v14-fc-pill poison ${fc.willPoisonKill ? 'is-lethal' : ''}">${pxIcon('poison')} ${fc.poisonEndDmg}${fc.willPoisonKill ? '<span class="fc-kill-tag"> 毒杀!</span>' : (poisonWarnBeforeTick ? '<span class="fc-warn-tag" style="color:#ff8a8a;font-size:11px;margin-left:3px;">(先受击!)</span>' : '')}</span>` : ''}
             ${(b.intent && b.intent.cat === 'hit')
               ? `<span class="v14-fc-pill shield ${fc.incomingLost > 0 ? 'is-leak' : ''}" title="护盾（守值合计等）/ 本回合来袭">${pxIcon('shield')} ${fc.shieldTotal} / 来袭 ${fc.incomingDmg || 0}${fc.incomingLost > 0 ? ` · 掉 ${fc.incomingLost}` : ' · 全挡'}</span>`
               : (fc.shieldTotal > 0 ? `<span class="v14-fc-pill shield" title="本回合 Boss 不攻击">${pxIcon('shield')} ${fc.shieldTotal}</span>` : '')}
-            ${fcWin && fcWin.directDmg > fc.directDmg ? `<span class="v14-fc-pill luck" title="有奇运判定：左边的伤害按全部反面算，这里按全部正面算">🎲 反面 ${fc.directDmg} ~ 正面 ${fcWin.directDmg}${fcWin.willDirectKill && !fc.willDirectKill ? ' 可斩杀' : ''}</span>` : ''}
+            ${hasLuckRange ? `<span class="v14-fc-pill luck" title="${luckRangeTitle}">🎲 ${luckRangeText}${fcMax.willDirectKill && !fcMin.willDirectKill ? ' 可斩杀' : ''}</span>` : ''}
             <span class="v14-fc-pill hits ${hitBumpCls}"><span class="fc-bolt-ico">${pxIcon('hit')}</span> ${fc.hits}段</span>
             ${fc.willBreak ? `<span class="v14-fc-pill break">可破招</span>` : ''}
           </div>
@@ -6213,7 +6223,7 @@
         const numEl = fcCore.querySelector('.fc-dmg-num');
         if (numEl && prevDmg > 0 && dmgDelta !== 0) {
           const fromVal = prevDmg;
-          const toVal = fc.directDmg;
+          const toVal = fcMin.directDmg;
           const startTs = performance.now();
           const dur = 190;
           const stepRoll = (now) => {
@@ -6225,7 +6235,7 @@
           };
           this._fcRollRaf = requestAnimationFrame(stepRoll);
         }
-        this._lastForecastDmg = fc.directDmg;
+        this._lastForecastDmg = fcMin.directDmg;
         this._lastForecastHits = fc.hits;
       } else {
         fcCore.innerHTML = '';

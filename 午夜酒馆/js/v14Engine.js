@@ -1335,6 +1335,9 @@
       state.roundExileAtk = (state.roundExileAtk || 0) + (card.atk || 0);
       state.roundExiledCards = [...(state.roundExiledCards || []), card];
       events.push({ type: 'toast', text: `🃏 挑牌：【${card.shortName || card.name}】烧进离场区` });
+    } else if (card.unpurifiable) {
+      if (Array.isArray(state.discardPile)) state.discardPile.push(card);
+      events.push({ type: 'toast', text: `☠ 【${card.shortName || card.name}】不可净化，已移入弃牌堆` });
     } else {
       events.push({ type: 'toast', text: `✨ 挑牌净化：【${card.shortName || card.name}】已彻底移除` });
     }
@@ -1399,6 +1402,9 @@
           state.roundExileAtk += (pick.atk || 0);
           state.roundExiledCards.push(pick);
           events.push({ type: 'toast', text: `🃏 挑牌：【${pick.shortName || pick.name}】烧进离场区` });
+        } else if (pick.unpurifiable) {
+          if (Array.isArray(state.discardPile)) state.discardPile.push(pick);
+          events.push({ type: 'toast', text: `☠ 【${pick.shortName || pick.name}】不可净化，已移入弃牌堆` });
         } else {
           events.push({ type: 'toast', text: `✨ 挑牌净化：【${pick.shortName || pick.name}】已彻底移除` });
         }
@@ -1421,9 +1427,18 @@
     battle.slotRunes = fx.slotEngrave ? (run.slotRunes || null) : null;
     if (run.carryPoison > 0) { battle.bossPoison = (battle.bossPoison || 0) + run.carryPoison; run.carryPoison = 0; }
     const D = window.MT.V14_DATA;
-    const nCurse = Math.max(0, Math.round(fx.curseCards || 0));
-    for (let i = 0; i < nCurse && D && D.CURSE_TPL && Array.isArray(battle.drawPile); i++) {
-      battle.drawPile.splice(Math.floor(Math.random() * (battle.drawPile.length + 1)), 0, D.makeHeroInstance(D.CURSE_TPL));
+    const M = window.MT && window.MT.V14_META;
+    const asc = (!run || run.isTutorial || !M || !Array.isArray(M.ASCENSIONS))
+      ? null
+      : (M.ASCENSIONS.find((a) => a.lv === (run.ascension || 0)) || null);
+    const nHeroCurse = Math.max(0, Math.round(fx.curseCards || 0));
+    for (let i = 0; i < nHeroCurse && D && D.CURSE_TPL && Array.isArray(battle.drawPile); i++) {
+      battle.drawPile.splice(RNG().rollInt(0, battle.drawPile.length), 0, D.makeHeroInstance(D.CURSE_TPL));
+    }
+    const nAscCurse = Math.max(0, Math.round((asc && asc.curseCards) || 0));
+    const ascCurseTpl = D && (D.ASC_CURSE_TPL || D.CURSE_TPL);
+    for (let i = 0; i < nAscCurse && ascCurseTpl && Array.isArray(battle.drawPile); i++) {
+      battle.drawPile.splice(RNG().rollInt(0, battle.drawPile.length), 0, D.makeHeroInstance(ascCurseTpl));
     }
     // 换牌流开局补给：往抽牌堆随机混入 2 张低阶优先的【影子牌】（绝不复制 SSS，不继承铭文/永久成长，离场后下次洗牌消散）
     if (!run.isTutorial && Array.isArray(run.activeThemes) && run.activeThemes.includes('discard') && Array.isArray(battle.drawPile) && D && D.makeShadowInstance) {

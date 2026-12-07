@@ -256,7 +256,7 @@ class SimRun {
     const discRes = this.E.onDiscard(b, discarded, remainingHand, this.run.roster);
     // 核心循环 v2（镜像 v14Main 换牌）：换掉的非诅咒牌进弃牌堆（诅咒直接净化移除）；抽牌堆空了照常洗牌
     const rs0 = b.reshuffleCount || 0;
-    b.discardPile.push(...discarded.filter((h) => h && !h.isCurse));
+    b.discardPile.push(...discarded.filter((h) => h && (!h.isCurse || h.unpurifiable)));
     this.drawToHandSize();
     if (b.extraDrawPending > 0) {
       const lim0 = b.handLimit;
