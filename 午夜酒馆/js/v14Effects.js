@@ -549,17 +549,19 @@
       bv.state.fightTeamAtkBonus = (bv.state.fightTeamAtkBonus || 0) + n;
       return n;
     } },
-    '取回': { desc: '从离场区取回 数值 张牌到手里（攻击最高的优先；临时卡不取）', run(bv, o, v) {
+    '取回': { desc: '从离场区（参数填 弃牌堆 则从弃牌堆）取回 数值 张牌到手里（攻击最高的优先；临时卡不取）', run(bv, o, v, p) {
       const st = bv.state;
-      if (bv.isDryRun || !Array.isArray(st.exhaustPile) || !Array.isArray(st.hand)) return 0;
+      const fromDiscard = String(p || '').trim() === '弃牌堆';
+      const pile = fromDiscard ? st.discardPile : st.exhaustPile;
+      if (bv.isDryRun || !Array.isArray(pile) || !Array.isArray(st.hand)) return 0;
       let n = Math.max(1, Math.round(v || 1)); let got = 0;
       while (n-- > 0) {
         let bi = -1;
-        st.exhaustPile.forEach((h, i) => { if (h && !h.isTemporary && !h.isCurse && (bi < 0 || (h.atk || 0) > (st.exhaustPile[bi].atk || 0))) bi = i; });
+        pile.forEach((h, i) => { if (h && !h.isTemporary && !h.isCurse && (bi < 0 || (h.atk || 0) > (pile[bi].atk || 0))) bi = i; });
         if (bi < 0) break;
-        const [c] = st.exhaustPile.splice(bi, 1);
+        const [c] = pile.splice(bi, 1);
         st.hand.push(c); got += 1;
-        pushEv(bv, { type: 'toast', text: `${ownerName(o)}：从离场区取回【${c.shortName || c.name}】` });
+        pushEv(bv, { type: 'toast', text: `${ownerName(o)}：从${fromDiscard ? '弃牌堆' : '离场区'}取回【${c.shortName || c.name}】` });
       }
       return got;
     } },

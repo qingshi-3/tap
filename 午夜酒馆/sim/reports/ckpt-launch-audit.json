@@ -1,0 +1,1146 @@
+{
+ "runs": 40,
+ "seed": 7,
+ "results": {
+  "asc:hero_01:a0": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0.025,
+   "ci": [
+    0.004426717407794919,
+    0.1288165948800778
+   ],
+   "avgWaves": 4.275,
+   "avgProg": 9.759911640487754,
+   "medianPeak": 1455,
+   "wavePass": [
+    "100%",
+    "100%",
+    "100%",
+    "75%",
+    "35%",
+    "10%",
+    "5%",
+    "3%"
+   ],
+   "condPass": [
+    "100%",
+    "100%",
+    "100%",
+    "75%",
+    "47%",
+    "29%",
+    "50%",
+    "50%"
+   ],
+   "themeAvgPick": null,
+   "topCards": []
+  },
+  "asc:hero_01:a1": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0.025,
+   "ci": [
+    0.004426717407794919,
+    0.1288165948800778
+   ],
+   "avgWaves": 3.85,
+   "avgProg": 8.990594628437053,
+   "medianPeak": 1077,
+   "wavePass": [
+    "100%",
+    "100%",
+    "93%",
+    "60%",
+    "20%",
+    "8%",
+    "3%",
+    "3%"
+   ],
+   "condPass": [
+    "100%",
+    "100%",
+    "93%",
+    "65%",
+    "33%",
+    "38%",
+    "33%",
+    "100%"
+   ],
+   "themeAvgPick": null,
+   "topCards": []
+  },
+  "asc:hero_01:a2": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0.025,
+   "ci": [
+    0.004426717407794919,
+    0.1288165948800778
+   ],
+   "avgWaves": 3.7,
+   "avgProg": 8.702814968451744,
+   "medianPeak": 1116,
+   "wavePass": [
+    "100%",
+    "100%",
+    "95%",
+    "45%",
+    "15%",
+    "10%",
+    "3%",
+    "3%"
+   ],
+   "condPass": [
+    "100%",
+    "100%",
+    "95%",
+    "47%",
+    "33%",
+    "67%",
+    "25%",
+    "100%"
+   ],
+   "themeAvgPick": null,
+   "topCards": []
+  },
+  "asc:hero_01:a3": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0.025,
+   "ci": [
+    0.004426717407794919,
+    0.1288165948800778
+   ],
+   "avgWaves": 3.65,
+   "avgProg": 8.703158073854432,
+   "medianPeak": 1204,
+   "wavePass": [
+    "100%",
+    "100%",
+    "90%",
+    "50%",
+    "15%",
+    "5%",
+    "3%",
+    "3%"
+   ],
+   "condPass": [
+    "100%",
+    "100%",
+    "90%",
+    "56%",
+    "30%",
+    "33%",
+    "50%",
+    "100%"
+   ],
+   "themeAvgPick": null,
+   "topCards": []
+  },
+  "asc:hero_01:a4": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0,
+   "ci": [
+    -6.330876522670002e-18,
+    0.08762453925039232
+   ],
+   "avgWaves": 3.05,
+   "avgProg": 7.460118804854059,
+   "medianPeak": 867,
+   "wavePass": [
+    "100%",
+    "100%",
+    "73%",
+    "23%",
+    "8%",
+    "3%",
+    "0%",
+    "0%"
+   ],
+   "condPass": [
+    "100%",
+    "100%",
+    "73%",
+    "31%",
+    "33%",
+    "33%",
+    "0%",
+    "0%"
+   ],
+   "themeAvgPick": null,
+   "topCards": []
+  },
+  "asc:hero_01:a5": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0,
+   "ci": [
+    -6.330876522670002e-18,
+    0.08762453925039232
+   ],
+   "avgWaves": 2.425,
+   "avgProg": 6.228684378032862,
+   "medianPeak": 519,
+   "wavePass": [
+    "100%",
+    "85%",
+    "43%",
+    "13%",
+    "3%",
+    "0%",
+    "0%",
+    "0%"
+   ],
+   "condPass": [
+    "100%",
+    "85%",
+    "50%",
+    "29%",
+    "20%",
+    "0%",
+    "0%",
+    "0%"
+   ],
+   "themeAvgPick": null,
+   "topCards": []
+  },
+  "asc:hero_03:a0": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0.25,
+   "ci": [
+    0.14186967895549518,
+    0.40194259066970106
+   ],
+   "avgWaves": 5.375,
+   "avgProg": 11.736329868116952,
+   "medianPeak": 3756,
+   "wavePass": [
+    "100%",
+    "100%",
+    "100%",
+    "90%",
+    "55%",
+    "40%",
+    "28%",
+    "25%"
+   ],
+   "condPass": [
+    "100%",
+    "100%",
+    "100%",
+    "90%",
+    "61%",
+    "73%",
+    "69%",
+    "91%"
+   ],
+   "themeAvgPick": null,
+   "topCards": []
+  },
+  "asc:hero_03:a1": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0.1,
+   "ci": [
+    0.03957888759557486,
+    0.230520743804739
+   ],
+   "avgWaves": 4.55,
+   "avgProg": 10.377787873852517,
+   "medianPeak": 2126,
+   "wavePass": [
+    "100%",
+    "100%",
+    "100%",
+    "85%",
+    "35%",
+    "15%",
+    "10%",
+    "10%"
+   ],
+   "condPass": [
+    "100%",
+    "100%",
+    "100%",
+    "85%",
+    "41%",
+    "43%",
+    "67%",
+    "100%"
+   ],
+   "themeAvgPick": null,
+   "topCards": []
+  },
+  "asc:hero_03:a2": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0.15,
+   "ci": [
+    0.07061091708507436,
+    0.2907262603902002
+   ],
+   "avgWaves": 4.625,
+   "avgProg": 10.53279678653468,
+   "medianPeak": 2695,
+   "wavePass": [
+    "100%",
+    "100%",
+    "98%",
+    "75%",
+    "38%",
+    "23%",
+    "15%",
+    "15%"
+   ],
+   "condPass": [
+    "100%",
+    "100%",
+    "98%",
+    "77%",
+    "50%",
+    "60%",
+    "67%",
+    "100%"
+   ],
+   "themeAvgPick": null,
+   "topCards": []
+  },
+  "asc:hero_03:a3": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0.05,
+   "ci": [
+    0.013820377146101093,
+    0.165041708179252
+   ],
+   "avgWaves": 4.35,
+   "avgProg": 10.023407828743128,
+   "medianPeak": 2443,
+   "wavePass": [
+    "100%",
+    "100%",
+    "100%",
+    "78%",
+    "30%",
+    "13%",
+    "10%",
+    "5%"
+   ],
+   "condPass": [
+    "100%",
+    "100%",
+    "100%",
+    "78%",
+    "39%",
+    "42%",
+    "80%",
+    "50%"
+   ],
+   "themeAvgPick": null,
+   "topCards": []
+  },
+  "asc:hero_03:a4": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0,
+   "ci": [
+    -6.330876522670002e-18,
+    0.08762453925039232
+   ],
+   "avgWaves": 3.55,
+   "avgProg": 8.452190203161523,
+   "medianPeak": 1414,
+   "wavePass": [
+    "100%",
+    "100%",
+    "85%",
+    "53%",
+    "15%",
+    "3%",
+    "0%",
+    "0%"
+   ],
+   "condPass": [
+    "100%",
+    "100%",
+    "85%",
+    "62%",
+    "29%",
+    "17%",
+    "0%",
+    "0%"
+   ],
+   "themeAvgPick": null,
+   "topCards": []
+  },
+  "asc:hero_03:a5": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0,
+   "ci": [
+    -6.330876522670002e-18,
+    0.08762453925039232
+   ],
+   "avgWaves": 3.125,
+   "avgProg": 7.530487071652866,
+   "medianPeak": 1190,
+   "wavePass": [
+    "100%",
+    "100%",
+    "78%",
+    "30%",
+    "3%",
+    "3%",
+    "0%",
+    "0%"
+   ],
+   "condPass": [
+    "100%",
+    "100%",
+    "78%",
+    "39%",
+    "8%",
+    "100%",
+    "0%",
+    "0%"
+   ],
+   "themeAvgPick": null,
+   "topCards": []
+  },
+  "asc:hero_06:a0": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0,
+   "ci": [
+    -6.330876522670002e-18,
+    0.08762453925039232
+   ],
+   "avgWaves": 4.65,
+   "avgProg": 10.604740144868101,
+   "medianPeak": 2558,
+   "wavePass": [
+    "100%",
+    "100%",
+    "100%",
+    "83%",
+    "50%",
+    "25%",
+    "8%",
+    "0%"
+   ],
+   "condPass": [
+    "100%",
+    "100%",
+    "100%",
+    "83%",
+    "61%",
+    "50%",
+    "30%",
+    "0%"
+   ],
+   "themeAvgPick": null,
+   "topCards": []
+  },
+  "asc:hero_06:a1": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0.05,
+   "ci": [
+    0.013820377146101093,
+    0.165041708179252
+   ],
+   "avgWaves": 4.6,
+   "avgProg": 10.326608757506358,
+   "medianPeak": 2175,
+   "wavePass": [
+    "100%",
+    "100%",
+    "100%",
+    "78%",
+    "43%",
+    "20%",
+    "15%",
+    "5%"
+   ],
+   "condPass": [
+    "100%",
+    "100%",
+    "100%",
+    "78%",
+    "55%",
+    "47%",
+    "75%",
+    "33%"
+   ],
+   "themeAvgPick": null,
+   "topCards": []
+  },
+  "asc:hero_06:a2": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0,
+   "ci": [
+    -6.330876522670002e-18,
+    0.08762453925039232
+   ],
+   "avgWaves": 4.3,
+   "avgProg": 9.901270791334785,
+   "medianPeak": 2140,
+   "wavePass": [
+    "100%",
+    "100%",
+    "98%",
+    "83%",
+    "35%",
+    "10%",
+    "5%",
+    "0%"
+   ],
+   "condPass": [
+    "100%",
+    "100%",
+    "98%",
+    "85%",
+    "42%",
+    "29%",
+    "50%",
+    "0%"
+   ],
+   "themeAvgPick": null,
+   "topCards": []
+  },
+  "asc:hero_06:a3": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0,
+   "ci": [
+    -6.330876522670002e-18,
+    0.08762453925039232
+   ],
+   "avgWaves": 3.95,
+   "avgProg": 9.123718528656857,
+   "medianPeak": 1581,
+   "wavePass": [
+    "100%",
+    "100%",
+    "95%",
+    "73%",
+    "25%",
+    "3%",
+    "0%",
+    "0%"
+   ],
+   "condPass": [
+    "100%",
+    "100%",
+    "95%",
+    "76%",
+    "34%",
+    "10%",
+    "0%",
+    "0%"
+   ],
+   "themeAvgPick": null,
+   "topCards": []
+  },
+  "asc:hero_06:a4": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0.05,
+   "ci": [
+    0.013820377146101093,
+    0.165041708179252
+   ],
+   "avgWaves": 3.775,
+   "avgProg": 8.754077714990157,
+   "medianPeak": 1238,
+   "wavePass": [
+    "100%",
+    "100%",
+    "93%",
+    "55%",
+    "13%",
+    "8%",
+    "5%",
+    "5%"
+   ],
+   "condPass": [
+    "100%",
+    "100%",
+    "93%",
+    "59%",
+    "23%",
+    "60%",
+    "67%",
+    "100%"
+   ],
+   "themeAvgPick": null,
+   "topCards": []
+  },
+  "asc:hero_06:a5": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0,
+   "ci": [
+    -6.330876522670002e-18,
+    0.08762453925039232
+   ],
+   "avgWaves": 3.075,
+   "avgProg": 7.374044225661001,
+   "medianPeak": 917,
+   "wavePass": [
+    "100%",
+    "95%",
+    "75%",
+    "30%",
+    "8%",
+    "0%",
+    "0%",
+    "0%"
+   ],
+   "condPass": [
+    "100%",
+    "95%",
+    "79%",
+    "40%",
+    "25%",
+    "0%",
+    "0%",
+    "0%"
+   ],
+   "themeAvgPick": null,
+   "topCards": []
+  },
+  "asc:hero_01:a5:ads": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0,
+   "ci": [
+    -6.330876522670002e-18,
+    0.08762453925039232
+   ],
+   "avgWaves": 2.5,
+   "avgProg": 6.446039315424865,
+   "medianPeak": 553,
+   "wavePass": [
+    "100%",
+    "88%",
+    "50%",
+    "8%",
+    "5%",
+    "0%",
+    "0%",
+    "0%"
+   ],
+   "condPass": [
+    "100%",
+    "88%",
+    "57%",
+    "15%",
+    "67%",
+    "0%",
+    "0%",
+    "0%"
+   ],
+   "themeAvgPick": null,
+   "topCards": []
+  },
+  "theme:base": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0.025,
+   "ci": [
+    0.004426717407794919,
+    0.1288165948800778
+   ],
+   "avgWaves": 4.15,
+   "avgProg": 9.638194795356547,
+   "medianPeak": 1525,
+   "wavePass": [
+    "100%",
+    "100%",
+    "100%",
+    "70%",
+    "33%",
+    "8%",
+    "3%",
+    "3%"
+   ],
+   "condPass": [
+    "100%",
+    "100%",
+    "100%",
+    "70%",
+    "46%",
+    "23%",
+    "33%",
+    "100%"
+   ],
+   "themeAvgPick": null,
+   "topCards": []
+  },
+  "theme:frost": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0.05,
+   "ci": [
+    0.013820377146101093,
+    0.165041708179252
+   ],
+   "avgWaves": 4.1,
+   "avgProg": 9.444104264201934,
+   "medianPeak": 1328,
+   "wavePass": [
+    "100%",
+    "100%",
+    "100%",
+    "70%",
+    "23%",
+    "8%",
+    "5%",
+    "5%"
+   ],
+   "condPass": [
+    "100%",
+    "100%",
+    "100%",
+    "70%",
+    "32%",
+    "33%",
+    "67%",
+    "100%"
+   ],
+   "themeAvgPick": 0.4245786620786621,
+   "topCards": [
+    {
+     "id": "t_frz_bridge",
+     "name": "极寒 S · 霜角铁枷骑",
+     "tier": "S",
+     "offered": 9,
+     "pickRate": 0.8888888888888888,
+     "owned": 7,
+     "winRate": 0
+    },
+    {
+     "id": "t_frz_lord",
+     "name": "极寒 SSS · 寒角巨剑骑",
+     "tier": "SSS",
+     "offered": 7,
+     "pickRate": 1,
+     "owned": 7,
+     "winRate": 0
+    },
+    {
+     "id": "t_frz_shatter",
+     "name": "极寒 A · 霜角巨犀",
+     "tier": "A",
+     "offered": 13,
+     "pickRate": 0.46153846153846156,
+     "owned": 6,
+     "winRate": 0
+    },
+    {
+     "id": "u_frz_avalanche",
+     "name": "极寒 S · 冰环霜女巫",
+     "tier": "S",
+     "offered": 7,
+     "pickRate": 0.8571428571428571,
+     "owned": 6,
+     "winRate": 0.3333333333333333
+    },
+    {
+     "id": "u_frz_queen",
+     "name": "极寒 SSS · 狼灵冰剑姬",
+     "tier": "SSS",
+     "offered": 5,
+     "pickRate": 1,
+     "owned": 5,
+     "winRate": 0.2
+    }
+   ]
+  },
+  "theme:hand": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0.025,
+   "ci": [
+    0.004426717407794919,
+    0.1288165948800778
+   ],
+   "avgWaves": 4.025,
+   "avgProg": 9.30111798485407,
+   "medianPeak": 1293,
+   "wavePass": [
+    "100%",
+    "100%",
+    "100%",
+    "68%",
+    "23%",
+    "8%",
+    "3%",
+    "3%"
+   ],
+   "condPass": [
+    "100%",
+    "100%",
+    "100%",
+    "68%",
+    "33%",
+    "33%",
+    "33%",
+    "100%"
+   ],
+   "themeAvgPick": 0.512949523243641,
+   "topCards": [
+    {
+     "id": "t_hnd_lord",
+     "name": "留手 SSS · 双月金戟姬",
+     "tier": "SSS",
+     "offered": 7,
+     "pickRate": 1,
+     "owned": 8,
+     "winRate": 0.125
+    },
+    {
+     "id": "c_veteran",
+     "name": "留手 A · 苍蓝雄狮",
+     "tier": "A",
+     "offered": 11,
+     "pickRate": 0.7272727272727273,
+     "owned": 7,
+     "winRate": 0
+    },
+    {
+     "id": "u_hnd_borrow",
+     "name": "留手 S · 紫翼蚀月灵",
+     "tier": "S",
+     "offered": 8,
+     "pickRate": 0.875,
+     "owned": 7,
+     "winRate": 0
+    },
+    {
+     "id": "t_hnd_bridge",
+     "name": "留手 S · 金面胡狼祭",
+     "tier": "S",
+     "offered": 9,
+     "pickRate": 0.7777777777777778,
+     "owned": 6,
+     "winRate": 0.16666666666666666
+    },
+    {
+     "id": "u_hnd_conductor",
+     "name": "留手 A · 双球蓝角巫",
+     "tier": "A",
+     "offered": 17,
+     "pickRate": 0.35294117647058826,
+     "owned": 6,
+     "winRate": 0
+    }
+   ]
+  },
+  "theme:summon": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0.025,
+   "ci": [
+    0.004426717407794919,
+    0.1288165948800778
+   ],
+   "avgWaves": 3.775,
+   "avgProg": 8.85295198042921,
+   "medianPeak": 1112,
+   "wavePass": [
+    "100%",
+    "100%",
+    "88%",
+    "55%",
+    "25%",
+    "5%",
+    "3%",
+    "3%"
+   ],
+   "condPass": [
+    "100%",
+    "100%",
+    "88%",
+    "63%",
+    "45%",
+    "20%",
+    "50%",
+    "100%"
+   ],
+   "themeAvgPick": 0.36135061519676903,
+   "topCards": [
+    {
+     "id": "t_sac_lord",
+     "name": "献祭 SSS · 提灯冥女巫",
+     "tier": "SSS",
+     "offered": 7,
+     "pickRate": 1,
+     "owned": 6,
+     "winRate": 0
+    },
+    {
+     "id": "u_sac_ashes",
+     "name": "献祭 A · 双角红镰女",
+     "tier": "A",
+     "offered": 8,
+     "pickRate": 0.875,
+     "owned": 6,
+     "winRate": 0
+    },
+    {
+     "id": "t_sac_bridge",
+     "name": "献祭 S · 幽核巨岩魔",
+     "tier": "S",
+     "offered": 8,
+     "pickRate": 0.625,
+     "owned": 5,
+     "winRate": 0.2
+    },
+    {
+     "id": "t_sac_legacy",
+     "name": "献祭 A · 黑角骨剑骑",
+     "tier": "A",
+     "offered": 6,
+     "pickRate": 0.6666666666666666,
+     "owned": 4,
+     "winRate": 0
+    },
+    {
+     "id": "u_sac_glutton",
+     "name": "献祭 S · 炎颅祭徒",
+     "tier": "S",
+     "offered": 9,
+     "pickRate": 0.4444444444444444,
+     "owned": 4,
+     "winRate": 0.25
+    }
+   ]
+  },
+  "theme:blood": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0.025,
+   "ci": [
+    0.004426717407794919,
+    0.1288165948800778
+   ],
+   "avgWaves": 4.175,
+   "avgProg": 9.635837310910027,
+   "medianPeak": 1337,
+   "wavePass": [
+    "100%",
+    "100%",
+    "95%",
+    "70%",
+    "33%",
+    "13%",
+    "5%",
+    "3%"
+   ],
+   "condPass": [
+    "100%",
+    "100%",
+    "95%",
+    "74%",
+    "46%",
+    "38%",
+    "40%",
+    "50%"
+   ],
+   "themeAvgPick": 0.39577171194818256,
+   "topCards": [
+    {
+     "id": "t_bld_bridge",
+     "name": "燃血 S · 赤拳武僧",
+     "tier": "S",
+     "offered": 13,
+     "pickRate": 0.6923076923076923,
+     "owned": 8,
+     "winRate": 0
+    },
+    {
+     "id": "t_bld_lord",
+     "name": "燃血 SSS · 幽镰收割姬",
+     "tier": "SSS",
+     "offered": 6,
+     "pickRate": 1,
+     "owned": 8,
+     "winRate": 0
+    },
+    {
+     "id": "u_bld_count",
+     "name": "燃血 S · 青鬃红魔猿",
+     "tier": "S",
+     "offered": 8,
+     "pickRate": 0.875,
+     "owned": 7,
+     "winRate": 0
+    },
+    {
+     "id": "u_bld_pact",
+     "name": "燃血 A · 赤瞳黑影犬",
+     "tier": "A",
+     "offered": 17,
+     "pickRate": 0.29411764705882354,
+     "owned": 4,
+     "winRate": 0
+    },
+    {
+     "id": "t_bld_leech",
+     "name": "燃血 A · 裂爪紫魔",
+     "tier": "A",
+     "offered": 12,
+     "pickRate": 0.25,
+     "owned": 3,
+     "winRate": 0
+    }
+   ]
+  },
+  "theme:dice": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0,
+   "ci": [
+    -6.330876522670002e-18,
+    0.08762453925039232
+   ],
+   "avgWaves": 4.075,
+   "avgProg": 9.358269671832565,
+   "medianPeak": 1443,
+   "wavePass": [
+    "100%",
+    "100%",
+    "95%",
+    "73%",
+    "23%",
+    "15%",
+    "3%",
+    "0%"
+   ],
+   "condPass": [
+    "100%",
+    "100%",
+    "95%",
+    "76%",
+    "31%",
+    "67%",
+    "17%",
+    "0%"
+   ],
+   "themeAvgPick": 0.39701692642869113,
+   "topCards": [
+    {
+     "id": "u_dic_jester",
+     "name": "奇运 S · 碧钢重装机",
+     "tier": "S",
+     "offered": 13,
+     "pickRate": 0.6923076923076923,
+     "owned": 10,
+     "winRate": 0
+    },
+    {
+     "id": "u_dic_rebound",
+     "name": "奇运 A · 金白星灵使",
+     "tier": "A",
+     "offered": 10,
+     "pickRate": 0.7,
+     "owned": 6,
+     "winRate": 0
+    },
+    {
+     "id": "u_dic_wheel",
+     "name": "奇运 SSS · 赤焰铁魔像",
+     "tier": "SSS",
+     "offered": 6,
+     "pickRate": 1,
+     "owned": 6,
+     "winRate": 0
+    },
+    {
+     "id": "t_dic_lord",
+     "name": "奇运 SSS · 双刃星冠巫",
+     "tier": "SSS",
+     "offered": 5,
+     "pickRate": 1,
+     "owned": 5,
+     "winRate": 0
+    },
+    {
+     "id": "u_dic_astro",
+     "name": "奇运 A · 绯刃夜行贼",
+     "tier": "A",
+     "offered": 17,
+     "pickRate": 0.29411764705882354,
+     "owned": 4,
+     "winRate": 0
+    }
+   ]
+  },
+  "theme:random": {
+   "runs": 40,
+   "errors": 0,
+   "errorSample": null,
+   "clearRate": 0,
+   "ci": [
+    -6.330876522670002e-18,
+    0.08762453925039232
+   ],
+   "avgWaves": 3.975,
+   "avgProg": 9.20801674024048,
+   "medianPeak": 1207,
+   "wavePass": [
+    "100%",
+    "100%",
+    "98%",
+    "68%",
+    "23%",
+    "8%",
+    "3%",
+    "0%"
+   ],
+   "condPass": [
+    "100%",
+    "100%",
+    "98%",
+    "69%",
+    "33%",
+    "33%",
+    "33%",
+    "0%"
+   ],
+   "themeAvgPick": null,
+   "topCards": []
+  }
+ }
+}

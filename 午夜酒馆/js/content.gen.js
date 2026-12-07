@@ -1,7 +1,7 @@
 // 由 tools/content.cjs 从 数据表/*.xlsx 生成，请勿手改（改表后运行 node tools/content.cjs build）
 window.MT = window.MT || {};
 window.MT.CONTENT = {
- "version": 1796623995668,
+ "version": 1796630777530,
  "units": [
   {
    "id": "st_blade",
@@ -1647,7 +1647,7 @@ window.MT.CONTENT = {
    "cost": 7,
    "tag": "终结",
    "short": "×(1+0.25×正面+0.1×反面)",
-   "desc": "出手时：本场每有 1 次正面，本次 +45%；每有 1 次反面，本次 +20%。",
+   "desc": "出手时：本次 ×(1 + 0.25 × 本场正面次数 + 0.1 × 本场反面次数)。奇运的高潮。",
    "isBridge": false,
    "unitId": "f3_altgeneraltier2",
    "vfx": "pfx_royal_crit",
@@ -1662,8 +1662,8 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-07 奇运/献祭单卡重做",
-   "descTpl": "出手时：本场每有 1 次正面，本次 +{1:45}%；每有 1 次反面，本次 +{1:20}%。"
+   "note": "2026-12-07 P0 修复（v2 适配与文案/状态对齐）",
+   "descTpl": "出手时：本次 ×(1 + {1:0.25} × 本场正面次数 + 0.1 × 本场反面次数)。奇运的高潮。"
   },
   {
    "id": "u_core_pikeman",
@@ -2036,8 +2036,8 @@ window.MT.CONTENT = {
    "atk": 32,
    "cost": 4,
    "tag": "弃牌/养成",
-   "short": "出手取回离场1张",
-   "desc": "出手时：从离场区取回 1 张牌到手里。",
+   "short": "出手取回弃牌1张",
+   "desc": "出手时：从弃牌堆取回 1 张攻击最高的牌到手里。",
    "isBridge": false,
    "unitId": "neutral_fog",
    "vfx": "pfx_mana_burst",
@@ -2048,11 +2048,11 @@ window.MT.CONTENT = {
      "cond": "",
      "action": "取回",
      "value": "1",
-     "param": "",
+     "param": "弃牌堆",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-07 P0 修复（v2 适配与文案/状态对齐）"
   },
   {
    "id": "u_disc_gambit",
@@ -2153,8 +2153,8 @@ window.MT.CONTENT = {
    "atk": 44,
    "cost": 7,
    "tag": "弃牌/终结",
-   "short": "换空牌堆 离场×15%",
-   "desc": "在场或在手时：换牌把抽牌堆换空时，本回合全队 + 离场张数 × 15%。",
+   "short": "换牌洗牌 本场弃牌×15%",
+   "desc": "在场或在手时：本回合换牌触发洗牌时，本回合全队 + 本场弃牌数 × 15%。",
    "isBridge": false,
    "unitId": "f2_tier2general",
    "vfx": "pfx_scythe_reap",
@@ -2164,7 +2164,7 @@ window.MT.CONTENT = {
      "trigger": "任意出手",
      "cond": "(in_hand || slot>0) && climax",
      "action": "增伤",
-     "value": "exile*0.15",
+     "value": "wave_discards*0.15",
      "param": "",
      "limit": ""
     },
@@ -2172,13 +2172,13 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "climax",
      "action": "增伤",
-     "value": "exile*0.15",
+     "value": "wave_discards*0.15",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）",
-   "descTpl": "在场或在手时：换牌把抽牌堆换空时，本回合全队 + 离场张数 × {1:15}%。"
+   "note": "2026-12-07 P0 修复（v2 适配与文案/状态对齐）",
+   "descTpl": "在场或在手时：本回合换牌触发洗牌时，本回合全队 + 本场弃牌数 × {1:15}%。"
   },
   {
    "id": "u_shd_squire",
@@ -3222,7 +3222,7 @@ window.MT.CONTENT = {
    "name": "献祭 普通 · 独角大刀鬼",
    "atk": 36,
    "cost": 4,
-   "tag": "献祭/金币",
+   "tag": "献祭/成长",
    "short": "开打献祭 继承10%",
    "desc": "开打时：献祭手牌中的 1 名队员（退场），永久继承它 10% 的攻击。默认献祭攻击最低的；在出战位上再点它一下可以换祭品。",
    "isBridge": false,
@@ -3247,7 +3247,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-07 奇运/献祭单卡重做"
+   "note": "2026-12-07 P0 修复（v2 适配与文案/状态对齐）"
   },
   {
    "id": "u_sac_ashes",
@@ -3356,7 +3356,7 @@ window.MT.CONTENT = {
    "cost": 7,
    "tag": "退场/终结",
    "short": "退场时效果×2 每退场本场+15%",
-   "desc": "在场或在手时：所有「退场时」效果多触发 1 次。",
+   "desc": "在场或在手时：所有「退场时」效果多触发 1 次；每有 1 名队员退场，自身本场出手 +15%。",
    "isBridge": false,
    "unitId": "f4_3rdgeneral",
    "vfx": "pfx_hex_sigil",
@@ -3387,8 +3387,8 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-07 奇运/献祭单卡重做",
-   "descTpl": "在场或在手时：所有「退场时」效果多触发 {1:1} 次。"
+   "note": "2026-12-07 P0 修复（v2 适配与文案/状态对齐）",
+   "descTpl": "在场或在手时：所有「退场时」效果多触发 {1:1} 次；每有 1 名队员退场，自身本场出手 +15%。"
   },
   {
    "id": "u_sac_bomber",
@@ -4049,7 +4049,7 @@ window.MT.CONTENT = {
    "cost": 7,
    "tag": "奇运/终结",
    "short": "厄运阈值−1 必中时易伤",
-   "desc": "在场或在手时：厄运阈值 −1（默认满 3 层必中，最低 1 层）。",
+   "desc": "在场或在手时：厄运阈值 −1（默认满 3 层必中，最低 1 层）；每次厄运必中时，Boss 本回合易伤（受伤 ×1.4）。",
    "isBridge": false,
    "unitId": "neutral_chaoselemental",
    "vfx": "pfx_royal_crit",
@@ -4072,8 +4072,8 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-07 奇运/献祭单卡重做",
-   "descTpl": "在场或在手时：厄运阈值 −{1:1}（默认满 3 层必中，最低 1 层）。"
+   "note": "2026-12-07 P0 修复（v2 适配与文案/状态对齐）",
+   "descTpl": "在场或在手时：厄运阈值 −{1:1}（默认满 3 层必中，最低 1 层）；每次厄运必中时，Boss 本回合易伤（受伤 ×1.4）。"
   },
   {
    "id": "u_dic_chaser",
@@ -4087,7 +4087,7 @@ window.MT.CONTENT = {
    "cost": 5,
    "tag": "追打",
    "short": "每次判定 追打1次",
-   "desc": "在场或在手时：队员每抛出 1 次正面，自身追打 1 次（每回合最多 3 次）。",
+   "desc": "在场或在手时：队员每做 1 次判定（正面反面都算），自身追打 1 次（每回合最多 3 次）。",
    "isBridge": false,
    "unitId": "f1_ranged",
    "vfx": "pfx_royal_crit",
@@ -4102,8 +4102,8 @@ window.MT.CONTENT = {
      "limit": "每回合3"
     }
    ],
-   "note": "2026-12-07 奇运/献祭单卡重做",
-   "descTpl": "在场或在手时：队员每抛出 1 次正面，自身追打 1 次（每回合最多 {1:#3} 次）。"
+   "note": "2026-12-07 P0 修复（v2 适配与文案/状态对齐）",
+   "descTpl": "在场或在手时：队员每做 1 次判定（正面反面都算），自身追打 1 次（每回合最多 {1:#3} 次）。"
   },
   {
    "id": "st_app_discard",
@@ -4396,7 +4396,7 @@ window.MT.CONTENT = {
    "atk": 10,
    "cost": 3,
    "tag": "衍生/祭品",
-   "short": "退场 全队+10攻",
+   "short": "退场 全队+8%",
    "desc": "临时卡（本场有效，离场即消失）。被吞噬或退场时：本回合全队 +8%。",
    "isBridge": false,
    "unitId": "neutral_shadow1",
@@ -4412,7 +4412,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-07 奇运/献祭单卡重做"
+   "note": "2026-12-07 P0 修复（v2 适配与文案/状态对齐）"
   },
   {
    "id": "u_core_echo",
@@ -4875,7 +4875,7 @@ window.MT.CONTENT = {
    "cat": "scale",
    "short": "每次再动 全队本场+6%",
    "desc": "每次再动，全队本场 +6%。",
-   "status": "当前 ×{1+min(2,倍)}",
+   "status": "本场 +{round(波.倍*100)}%",
    "init": {},
    "isBridge": false,
    "icon": "./assets/icons/relic_r_retrig_scale.png",
@@ -4898,7 +4898,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-07 P0 修复（v2 适配与文案/状态对齐）"
   },
   {
    "id": "r_wave_scale",
@@ -4911,7 +4911,7 @@ window.MT.CONTENT = {
    "cat": "scale",
    "short": "每个首领 永久+12%",
    "desc": "每击败 1 名首领，全队伤害永久 +12%。",
-   "status": "当前 ×{1+倍}",
+   "status": "当前 +{round(倍*100)}%",
    "init": {
     "倍": 0.12
    },
@@ -4936,7 +4936,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-07 P0 修复（v2 适配与文案/状态对齐）"
   },
   {
    "id": "r_first_encore",
@@ -5169,14 +5169,14 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "任意出手",
-     "cond": "vuln || stunned",
+     "cond": "vuln",
      "action": "增伤",
      "value": "0.3",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-07 P0 修复（v2 适配与文案/状态对齐）"
   },
   {
    "id": "r_finisher_mask",
@@ -6655,8 +6655,8 @@ window.MT.CONTENT = {
    "name": "剧毒 A · 炼金毒雷",
    "cost": 5,
    "cat": "rule",
-   "short": "引爆 +30% 可破招",
-   "desc": "引爆类效果（立刻结算剧毒）的伤害算作本回合伤害，可以破招，并且 +30%。",
+   "short": "引爆 +30% 可削 Boss 读条",
+   "desc": "引爆类效果（立刻结算剧毒）的伤害算作本回合伤害，可削减 Boss 蓄力 / 回复 / 蓄怒，并且 +30%。",
    "status": "",
    "init": {},
    "requiresSource": "poison",
@@ -6673,7 +6673,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+   "note": "2026-12-07 P0 修复（v2 适配与文案/状态对齐）"
   },
   {
    "id": "r_dic_astrolabe",

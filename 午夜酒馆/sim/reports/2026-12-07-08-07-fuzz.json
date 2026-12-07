@@ -1,0 +1,77 @@
+{
+ "cfg": {
+  "heroId": "random",
+  "ascension": 0,
+  "themes": "random",
+  "ads": false,
+  "forceCards": [],
+  "forceRelics": [],
+  "banCards": [],
+  "noEvo": false,
+  "overrides": null,
+  "aiParams": {},
+  "fuzz": true,
+  "policy": "mix",
+  "slowMs": 300
+ },
+ "errors": [],
+ "vioTotals": {
+  "限次超出": 17
+ },
+ "vioRuns": {
+  "限次超出": 2
+ },
+ "top": [
+  {
+   "seed": 23,
+   "policy": "heuristic",
+   "hero": "hero_03",
+   "themes": [
+    "discard",
+    "summon",
+    "frost"
+   ],
+   "ms": 5344,
+   "won": true,
+   "wavesCleared": 8,
+   "peakHit": 28878,
+   "roster": [
+    "c_lone_wolf",
+    "st_blade",
+    "st_guard",
+    "st_scout",
+    "st_drummer",
+    "st_app_discard",
+    "st_app_summon",
+    "st_app_frost",
+    "u_frz_lancer",
+    "u_disc_gambit",
+    "u_frz_warden",
+    "u_frz_iceguard",
+    "u_frz_lancer",
+    "u_frz_lancer",
+    "t_disc_scav"
+   ],
+   "relics": [
+    "r_frz_retrig",
+    "r_disc_mult",
+    "r_frz_keep",
+    "r_ghost_invite",
+    "r_frz_nova"
+   ],
+   "violations": [],
+   "vioCount": {},
+   "slowest": {
+    "ms": 1,
+    "act": {
+     "type": "strike",
+     "cards": [
+      "st_guard",
+      "c_lone_wolf",
+      "st_drummer"
+     ]
+    }
+   }
+  }
+ ]
+}
