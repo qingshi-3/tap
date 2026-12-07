@@ -6178,6 +6178,8 @@
 
       const remainingHand = this.getRemainingHand();
       const fc = E.forecast(b, b.slots, remainingHand);
+      // 奇运：预估默认按反面算；有判定时再按正面算一遍，显示「反面 ~ 正面」区间
+      const fcWin = fc.hasGamble ? E.forecast(b, b.slots, remainingHand, { luck: 'win' }) : null;
       this.renderHeroBurstButton(b);
       if (this.battleStage.syncSynergyLinks) this.battleStage.syncSynergyLinks(fc.links);
       const fcCore = $('fc-core-content');
@@ -6202,6 +6204,7 @@
             ${(b.intent && b.intent.cat === 'hit')
               ? `<span class="v14-fc-pill shield ${fc.incomingLost > 0 ? 'is-leak' : ''}" title="护盾（守值合计等）/ 本回合来袭">${pxIcon('shield')} ${fc.shieldTotal} / 来袭 ${fc.incomingDmg || 0}${fc.incomingLost > 0 ? ` · 掉 ${fc.incomingLost}` : ' · 全挡'}</span>`
               : (fc.shieldTotal > 0 ? `<span class="v14-fc-pill shield" title="本回合 Boss 不攻击">${pxIcon('shield')} ${fc.shieldTotal}</span>` : '')}
+            ${fcWin && fcWin.directDmg > fc.directDmg ? `<span class="v14-fc-pill luck" title="有奇运判定：左边的伤害按全部反面算，这里按全部正面算">🎲 反面 ${fc.directDmg} ~ 正面 ${fcWin.directDmg}${fcWin.willDirectKill && !fc.willDirectKill ? ' 可斩杀' : ''}</span>` : ''}
             <span class="v14-fc-pill hits ${hitBumpCls}"><span class="fc-bolt-ico">${pxIcon('hit')}</span> ${fc.hits}段</span>
             ${fc.willBreak ? `<span class="v14-fc-pill break">可破招</span>` : ''}
           </div>

@@ -759,7 +759,7 @@
     } },
     '掷骰': { desc: '掷 1~6 点（幸运概率修正 ≥0.25 时掷两次取高），5~6 点算幸运正面。之后的行用 roll 判断', run(bv, o, v, p, ev, chain) {
       const adv = queryMod(bv, '幸运概率') >= 0.25 || queryMod(bv, '概率翻倍') > 0;
-      let roll = bv.isDryRun ? 1 : RNG().rollInt(1, 6, { advantage: adv });
+      let roll = bv.isDryRun ? (bv.state._fcLuck === 'win' ? 6 : 1) : RNG().rollInt(1, 6, { advantage: adv }); // 预估：反面按 1 点、正面按 6 点
       // 厄运满了：必定 6 点（预估也算）
       const pityAt = bv.api.badLuckThreshold ? bv.api.badLuckThreshold() : 99;
       if ((bv.state.waveBadLuck || 0) >= pityAt) { bv.state.waveBadLuck = 0; roll = 6; pushEv(bv, { type: 'pity', dice: true }); }

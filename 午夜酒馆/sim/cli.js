@@ -26,7 +26,8 @@ function parseArgs(argv) {
 const list = (v) => (v && v !== true ? String(v).split(',').map((s) => s.trim()).filter(Boolean) : []);
 
 function baseCfg(args) {
-  const themes = args.themes === 'random' ? 'random' : (list(args.themes).length ? list(args.themes) : DEFAULT_THEMES);
+  // 'random' 和 'with:流派'（本流派 + 随机 2 个搭档）要原样传给 runOne，不能拆成列表
+  const themes = (args.themes === 'random' || String(args.themes || '').startsWith('with:')) ? args.themes : (list(args.themes).length ? list(args.themes) : DEFAULT_THEMES);
   let overrides = loadOverridesFile(args.override);
   const aiParams = args.ai ? JSON.parse(fs.readFileSync(path.resolve(args.ai), 'utf8')) : {};
   if (args.level) aiParams.level = args.level;
@@ -104,7 +105,7 @@ function saveReport(name, md, json) {
 }
 
 function cfgLabel(cfg) {
-  const t = cfg.themes === 'random' ? '随机3流派' : cfg.themes.join('/');
+  const t = cfg.themes === 'random' ? '随机3流派' : typeof cfg.themes === 'string' ? (cfg.themes.startsWith('with:') ? `${cfg.themes.slice(5)} + 随机 2 个` : cfg.themes) : cfg.themes.join('/');
   const bits = [(cfg.aiParams && cfg.aiParams.level === 'novice') ? '新手AI' : '老手AI', `英雄 ${cfg.heroId}`, `进阶 ${cfg.ascension}`, `流派 ${t}`, cfg.ads ? '含广告复活' : '零广告'];
   if (cfg.forceCards.length) bits.push('强制带卡 ' + cfg.forceCards.join(','));
   if (cfg.forceRelics.length) bits.push('强制秘宝 ' + cfg.forceRelics.join(','));

@@ -184,7 +184,8 @@
           }
         } else {
           const r2 = FX().queryMod(bv, '概率翻倍') > 0 ? Math.min(0.9, rate * 2) : rate; // 第 2 层·天命
-          win = RNG().chance(r2, { dryRun: bv.isDryRun });
+          // 预估：默认按反面算；forecast(…, { luck: 'win' }) 时按正面算，用来给出「反面 ~ 正面」的区间
+          win = bv.isDryRun ? st._fcLuck === 'win' : RNG().chance(r2);
           // 洛蒂·星骰：本回合下一次反面重掷一次
           if (!win && st.roundRerollArmed && !bv.isDryRun) {
             st.roundRerollArmed = false;
@@ -829,8 +830,9 @@
   // ---------------------------------------------------------------------------
   // 出手阶段：上阵 → 左到右行动 → 主循环后 → 手末追打 → 手末
   // ---------------------------------------------------------------------------
-  function simulateOrExecuteStrike(state, slots, remainingHand, isDryRun, roster = null) {
+  function simulateOrExecuteStrike(state, slots, remainingHand, isDryRun, roster = null, fcOpts = null) {
     const workState = isDryRun ? cloneStateForDryRun(state) : state;
+    if (isDryRun) workState._fcLuck = (fcOpts && fcOpts.luck) || 'lose';
     const workSlots = isDryRun ? slots.map(cloneUnit) : slots.slice();
     // 扰阵（核心循环 v2 动作 13）：本回合号位左右翻转后出手
     if (state.intent && state.intent.kind === 'mirror') workSlots.reverse();
@@ -1880,7 +1882,8 @@
     onRoundStart,
     onDiscard,
     onCardsDrawn,
-    forecast: (state, slots, remainingHand) => simulateOrExecuteStrike(state, slots, remainingHand, true, null),
+    // opts.luck：'lose'（默认，判定全按反面）/ 'win'（全按正面）
+    forecast: (state, slots, remainingHand, opts = null) => simulateOrExecuteStrike(state, slots, remainingHand, true, null, opts),
     executeStrike: (state, slots, remainingHand, roster) => simulateOrExecuteStrike(state, slots, remainingHand, false, roster),
     onBossActAndRoundEnd,
     triggerExhaustHooks,

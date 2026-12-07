@@ -13326,3 +13326,6 @@ button, input, select, textarea, optgroup, option {
 .bwb-warn { color: #ff5c72; font-weight: 900; animation: bwbWarnPulse 0.9s ease-in-out infinite alternate; }
 .bwb-next { color: #ffb36b; font-weight: 900; }
 @keyframes bwbWarnPulse { from { opacity: 0.65; } to { opacity: 1; } }
+
+/* 奇运判定的伤害区间（反面 ~ 正面） */
+.v14-fc-pill.luck { color: #ffe066 !important; border-color: rgba(255, 224, 102, 0.55) !important; font-size: 12px; }

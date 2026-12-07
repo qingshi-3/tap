@@ -171,6 +171,16 @@ class HeuristicAI {
   // 用 E.forecast 粗估方案价值：本波结束时预期剩余血量
   quickScore(sim, b, slots, rem) {
     const fc = sim.E.forecast(b, slots, rem);
+    if (!fc.hasGamble) return this._quickFrom(sim, b, slots, fc);
+    // 奇运：预估默认按反面算，会系统性低估判定卡。正反面各算一遍，按约 45% 正面加权（厄运必中已在预估里按命中算）
+    const fcW = sim.E.forecast(b, slots, rem, { luck: 'win' });
+    const lo = this._quickFrom(sim, b, slots, fc);
+    const hi = this._quickFrom(sim, b, slots, fcW);
+    const W = 0.45;
+    return { score: lo.score + W * (hi.score - lo.score), fc, kill: lo.kill };
+  }
+
+  _quickFrom(sim, b, slots, fc) {
     const bossTotal = b.bossHp + b.bossShield;
     if (fc.willDirectKill) return { score: b.squadHp + 0.01 * fc.directDmg, fc, kill: true };
     const hpLoss = Math.max(0, fc.incomingLost || 0); // 核心循环 v2：引擎直接给出本回合出伤预计掉血
