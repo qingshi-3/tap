@@ -1578,9 +1578,9 @@
           return `剧毒×1.25 挂${p}毒`;
         }
         case 'u_dic_roulette':
-          return f > 0 ? `运势${f} 本次+${f * 12}攻` : (h.short || tpl.short || '运势×12攻');
+          return f > 0 ? `运势${f} 本次+${f * 12}%` : (h.short || tpl.short || '本次 +运势×12%');
         case 'u_dic_stargazer':
-          return f > 0 ? `留手+1运 本次+${f * 15}攻` : (h.short || tpl.short || '留手运势+1 运势×15攻');
+          return f > 0 ? `留手+1运 本次+${f * 15}%` : (h.short || tpl.short || '养运势 本次+运势×15%');
         default:
           return h.short || tpl.short || '无特殊效果';
       }

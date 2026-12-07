@@ -1,7 +1,7 @@
 // 由 tools/content.cjs 从 数据表/*.xlsx 生成，请勿手改（改表后运行 node tools/content.cjs build）
 window.MT = window.MT || {};
 window.MT.CONTENT = {
- "version": 1796498039509,
+ "version": 1796623995668,
  "units": [
   {
    "id": "st_blade",
@@ -1256,8 +1256,8 @@ window.MT.CONTENT = {
    "atk": 34,
    "cost": 5,
    "tag": "召灵",
-   "short": "有空位 召剑灵",
-   "desc": "出手时：本回合每有 1 个空出战位，召唤 1 名剑灵补砍（继承它 80% 的攻击）。",
+   "short": "空位+本回合退场 召灵",
+   "desc": "行动后：本回合每有 1 个空出战位或 1 名退场的队员，召唤 1 名剑灵补砍（继承它 80% 的攻击，最多 3 名）。",
    "isBridge": true,
    "unitId": "f4_juggernaut",
    "vfx": "pfx_spawn_portal",
@@ -1265,14 +1265,14 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "自身行动后",
-     "cond": "empty>0",
+     "cond": "empty+round_exits>0",
      "action": "召灵",
      "value": "0.8",
-     "param": "",
+     "param": "空位退场",
      "limit": ""
     }
    ],
-   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
+   "note": "2026-12-07 奇运/献祭单卡重做"
   },
   {
    "id": "t_sac_lord",
@@ -1285,8 +1285,8 @@ window.MT.CONTENT = {
    "atk": 40,
    "cost": 7,
    "tag": "终结",
-   "short": "每退场1人 +1出手",
-   "desc": "出手时：本场每有 1 名队员退场，自身本回合多出手 1 次（最多 4 次）。",
+   "short": "每退场1人 ×1.15 多出手",
+   "desc": "出手时：本场每有 1 名队员退场，本次 ×1.15（最多 ×2），并多出手 1 次（最多 3 次）。献祭的高潮。",
    "isBridge": false,
    "unitId": "f4_altgeneral",
    "vfx": "pfx_dark_explosion",
@@ -1296,12 +1296,20 @@ window.MT.CONTENT = {
      "trigger": "出手次数",
      "cond": "wave_exhaust>0",
      "action": "额外出手",
-     "value": "min(4,wave_exhaust)",
+     "value": "min(3,wave_exhaust)",
+     "param": "",
+     "limit": ""
+    },
+    {
+     "trigger": "自身出手",
+     "cond": "wave_exhaust>0",
+     "action": "倍率",
+     "value": "min(2,1.15^wave_exhaust)",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
+   "note": "2026-12-07 奇运/献祭单卡重做"
   },
   {
    "id": "t_bld_slash",
@@ -1638,7 +1646,7 @@ window.MT.CONTENT = {
    "atk": 38,
    "cost": 7,
    "tag": "终结",
-   "short": "每次正面+45% 反面+20%",
+   "short": "×(1+0.25×正面+0.1×反面)",
    "desc": "出手时：本场每有 1 次正面，本次 +45%；每有 1 次反面，本次 +20%。",
    "isBridge": false,
    "unitId": "f3_altgeneraltier2",
@@ -1648,13 +1656,13 @@ window.MT.CONTENT = {
     {
      "trigger": "自身出手",
      "cond": "gamble_wins+gamble_losses>0",
-     "action": "增伤",
-     "value": "gamble_wins*0.45+gamble_losses*0.2",
+     "action": "倍率",
+     "value": "1+0.25*gamble_wins+0.1*gamble_losses",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-05 弱势流派下限（献祭起步 / 奇运反面收益）",
+   "note": "2026-12-07 奇运/献祭单卡重做",
    "descTpl": "出手时：本场每有 1 次正面，本次 +{1:45}%；每有 1 次反面，本次 +{1:20}%。"
   },
   {
@@ -3157,8 +3165,8 @@ window.MT.CONTENT = {
    "atk": 30,
    "cost": 4,
    "tag": "退场时",
-   "short": "退场 +30盾",
-   "desc": "退场时：小队获得 30 护盾。",
+   "short": "退场 本场换牌+1",
+   "desc": "退场时：本场换牌次数 +1。",
    "isBridge": false,
    "unitId": "f4_engulfingshadow",
    "vfx": "pfx_dark_explosion",
@@ -3167,13 +3175,13 @@ window.MT.CONTENT = {
     {
      "trigger": "自身退场",
      "cond": "",
-     "action": "护盾",
-     "value": "30",
+     "action": "加换牌",
+     "value": "1",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-07 奇运/献祭单卡重做"
   },
   {
    "id": "u_sac_acolyte",
@@ -3215,8 +3223,8 @@ window.MT.CONTENT = {
    "atk": 36,
    "cost": 4,
    "tag": "献祭/金币",
-   "short": "祭手牌 继承15%",
-   "desc": "开打时：献祭手牌中的 1 名队员（退场），永久继承它 15% 的攻击。默认献祭攻击最低的；在出战位上再点它一下可以换祭品。",
+   "short": "开打献祭 继承10%",
+   "desc": "开打时：献祭手牌中的 1 名队员（退场），永久继承它 10% 的攻击。默认献祭攻击最低的；在出战位上再点它一下可以换祭品。",
    "isBridge": false,
    "unitId": "f2_demononi",
    "vfx": "pfx_void_scythe",
@@ -3234,12 +3242,12 @@ window.MT.CONTENT = {
      "trigger": "上阵",
      "cond": "last>0",
      "action": "成长",
-     "value": "round(last*0.15)",
+     "value": "round(last*0.10)",
      "param": "自身",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：玩家可以在出战位上点它切换选择"
+   "note": "2026-12-07 奇运/献祭单卡重做"
   },
   {
    "id": "u_sac_ashes",
@@ -3347,7 +3355,7 @@ window.MT.CONTENT = {
    "atk": 32,
    "cost": 7,
    "tag": "退场/终结",
-   "short": "退场时效果触发2次",
+   "short": "退场时效果×2 每退场本场+15%",
    "desc": "在场或在手时：所有「退场时」效果多触发 1 次。",
    "isBridge": false,
    "unitId": "f4_3rdgeneral",
@@ -3361,9 +3369,25 @@ window.MT.CONTENT = {
      "value": "1",
      "param": "退场时触发",
      "limit": ""
+    },
+    {
+     "trigger": "退场",
+     "cond": "in_hand || slot>0",
+     "action": "计数",
+     "value": "1",
+     "param": "波.冥后",
+     "limit": ""
+    },
+    {
+     "trigger": "自身出手",
+     "cond": "波.冥后>0",
+     "action": "增伤",
+     "value": "0.15*波.冥后",
+     "param": "",
+     "limit": ""
     }
    ],
-   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）",
+   "note": "2026-12-07 奇运/献祭单卡重做",
    "descTpl": "在场或在手时：所有「退场时」效果多触发 {1:1} 次。"
   },
   {
@@ -3725,8 +3749,8 @@ window.MT.CONTENT = {
    "atk": 36,
    "cost": 4,
    "tag": "抛币",
-   "short": "抛币 +60%/+25攻",
-   "desc": "出手时抛币：正面本次 +60%；反面本次 +25 攻。",
+   "short": "正面+70% 反面+30%厄运+1",
+   "desc": "出手时抛币：正面本次 +70%；反面本次 +30%，厄运额外 +1。",
    "isBridge": false,
    "unitId": "neutral_mechaz0rsword",
    "vfx": "pfx_coin_drop",
@@ -3744,20 +3768,28 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "win",
      "action": "增伤",
-     "value": "0.6",
+     "value": "0.7",
      "param": "",
      "limit": ""
     },
     {
      "trigger": "自身出手",
      "cond": "!win",
-     "action": "加攻",
-     "value": "25",
+     "action": "增伤",
+     "value": "0.3",
+     "param": "",
+     "limit": ""
+    },
+    {
+     "trigger": "自身出手",
+     "cond": "!win",
+     "action": "厄运",
+     "value": "1",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-07 奇运/献祭单卡重做"
   },
   {
    "id": "u_dic_luckycat",
@@ -3807,8 +3839,8 @@ window.MT.CONTENT = {
    "atk": 40,
    "cost": 4,
    "tag": "运势",
-   "short": "运势×12攻",
-   "desc": "回合开始：掷出运势（1–6）。出手时：本次 + 运势 × 12 攻。",
+   "short": "本次 +运势×12%",
+   "desc": "回合开始：掷出运势（1–6）。出手时：本次 + 运势 × 12%。",
    "isBridge": false,
    "unitId": "neutral_mercarcanelimiter",
    "vfx": "pfx_star_fall",
@@ -3832,14 +3864,14 @@ window.MT.CONTENT = {
     },
     {
      "trigger": "自身出手",
-     "cond": "",
-     "action": "加攻",
-     "value": "fortune*12",
+     "cond": "fortune>0",
+     "action": "增伤",
+     "value": "fortune*0.12",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：重做为运势卡（docs/设计-定稿卡表.md 9.1）"
+   "note": "2026-12-07 奇运/献祭单卡重做"
   },
   {
    "id": "u_dic_highroller",
@@ -3905,8 +3937,8 @@ window.MT.CONTENT = {
    "atk": 30,
    "cost": 5,
    "tag": "奇运/养成",
-   "short": "每次正面 永久+6",
-   "desc": "每次正面：自身永久 +6 攻。",
+   "short": "正面永久+10 反面+4",
+   "desc": "在场或在手时：队员每抛出 1 次正面，自身永久 +10 攻；每 1 次反面，永久 +4 攻。",
    "isBridge": false,
    "unitId": "f2_mage4winds",
    "vfx": "pfx_collect_burst",
@@ -3916,12 +3948,20 @@ window.MT.CONTENT = {
      "trigger": "奇运",
      "cond": "win && (in_hand || slot>0)",
      "action": "成长",
-     "value": "6",
+     "value": "10",
+     "param": "自身",
+     "limit": ""
+    },
+    {
+     "trigger": "奇运",
+     "cond": "!win && (in_hand || slot>0)",
+     "action": "成长",
+     "value": "4",
      "param": "自身",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-07 奇运/献祭单卡重做"
   },
   {
    "id": "u_dic_jester",
@@ -3934,8 +3974,8 @@ window.MT.CONTENT = {
    "atk": 40,
    "cost": 5,
    "tag": "连抛",
-   "short": "连抛3次 正面+50%",
-   "desc": "出手时连续抛币直到反面（最多 3 次），每次正面本次 +50%。",
+   "short": "连抛 每正面+50% 永久+6攻",
+   "desc": "出手时连续抛币直到反面（最多 3 次）：每次正面本次 +50%，并自身永久 +6 攻。",
    "isBridge": false,
    "unitId": "neutral_mechaz0rsuper",
    "vfx": "pfx_star_fall",
@@ -3956,9 +3996,17 @@ window.MT.CONTENT = {
      "value": "last*0.5",
      "param": "",
      "limit": ""
+    },
+    {
+     "trigger": "自身出手",
+     "cond": "last>0",
+     "action": "成长",
+     "value": "last*6",
+     "param": "自身",
+     "limit": ""
     }
    ],
-   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
+   "note": "2026-12-07 奇运/献祭单卡重做"
   },
   {
    "id": "u_dic_rebound",
@@ -3971,8 +4019,8 @@ window.MT.CONTENT = {
    "atk": 38,
    "cost": 5,
    "tag": "厄运",
-   "short": "耗厄运 每层+60%",
-   "desc": "出手时：本次 ×(1 + 0.6 × 厄运层数)，然后清空厄运。",
+   "short": "本次×(1+0.15×本场反面)",
+   "desc": "出手时：本次 ×(1 + 0.15 × 本场反面次数)。输得越多，这一刀越狠。",
    "isBridge": false,
    "unitId": "f3_nimbus",
    "vfx": "pfx_star_fall",
@@ -3980,22 +4028,14 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "自身出手",
-     "cond": "bad_luck>0",
+     "cond": "gamble_losses>0",
      "action": "倍率",
-     "value": "1+0.6*bad_luck",
-     "param": "",
-     "limit": ""
-    },
-    {
-     "trigger": "自身出手",
-     "cond": "bad_luck>0",
-     "action": "清厄运",
-     "value": "",
+     "value": "1+0.15*gamble_losses",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：按定稿卡表改写（docs/设计-定稿卡表.md）"
+   "note": "2026-12-07 奇运/献祭单卡重做"
   },
   {
    "id": "u_dic_wheel",
@@ -4008,7 +4048,7 @@ window.MT.CONTENT = {
    "atk": 44,
    "cost": 7,
    "tag": "奇运/终结",
-   "short": "厄运满2层必中",
+   "short": "厄运阈值−1 必中时易伤",
    "desc": "在场或在手时：厄运阈值 −1（默认满 3 层必中，最低 1 层）。",
    "isBridge": false,
    "unitId": "neutral_chaoselemental",
@@ -4022,9 +4062,17 @@ window.MT.CONTENT = {
      "value": "-1",
      "param": "厄运阈值",
      "limit": ""
+    },
+    {
+     "trigger": "厄运必中",
+     "cond": "in_hand || slot>0",
+     "action": "易伤",
+     "value": "",
+     "param": "",
+     "limit": ""
     }
    ],
-   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）",
+   "note": "2026-12-07 奇运/献祭单卡重做",
    "descTpl": "在场或在手时：厄运阈值 −{1:1}（默认满 3 层必中，最低 1 层）。"
   },
   {
@@ -4038,7 +4086,7 @@ window.MT.CONTENT = {
    "atk": 34,
    "cost": 5,
    "tag": "追打",
-   "short": "每次正面 追打1次",
+   "short": "每次判定 追打1次",
    "desc": "在场或在手时：队员每抛出 1 次正面，自身追打 1 次（每回合最多 3 次）。",
    "isBridge": false,
    "unitId": "f1_ranged",
@@ -4047,14 +4095,14 @@ window.MT.CONTENT = {
    "effects": [
     {
      "trigger": "奇运",
-     "cond": "win && (in_hand || slot>0)",
+     "cond": "in_hand || slot>0",
      "action": "再动",
      "value": "",
      "param": "自身",
      "limit": "每回合3"
     }
    ],
-   "note": "2026-12-04 单位重做 B 批（docs/设计-单位重做.md）",
+   "note": "2026-12-07 奇运/献祭单卡重做",
    "descTpl": "在场或在手时：队员每抛出 1 次正面，自身追打 1 次（每回合最多 {1:#3} 次）。"
   },
   {
@@ -4349,7 +4397,7 @@ window.MT.CONTENT = {
    "cost": 3,
    "tag": "衍生/祭品",
    "short": "退场 全队+10攻",
-   "desc": "临时卡（本场有效，离场即消失）。被吞噬或退场时：本回合全队 +10 攻。",
+   "desc": "临时卡（本场有效，离场即消失）。被吞噬或退场时：本回合全队 +8%。",
    "isBridge": false,
    "unitId": "neutral_shadow1",
    "vfx": "pfx_void_scythe",
@@ -4358,13 +4406,13 @@ window.MT.CONTENT = {
     {
      "trigger": "自身退场",
      "cond": "",
-     "action": "本回合加攻",
-     "value": "10",
+     "action": "本回合增伤",
+     "value": "0.08",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+   "note": "2026-12-07 奇运/献祭单卡重做"
   },
   {
    "id": "u_core_echo",
@@ -4596,8 +4644,8 @@ window.MT.CONTENT = {
    "atk": 26,
    "cost": 4,
    "tag": "吞噬/祭品",
-   "short": "开打 生成残魂",
-   "desc": "开打时：手里生成 1 张临时「残魂」（攻击 10；被吞噬或退场时，本回合全队 +10 攻；离场即消失）。",
+   "short": "开打生成残魂 退场全队+8%",
+   "desc": "开打时：手里生成 1 张临时「残魂」（攻击 10；被吞噬或退场时，本回合全队 +8%；离场即消失）。",
    "isBridge": false,
    "unitId": "neutral_tribalcaster",
    "vfx": "pfx_void_scythe",
@@ -4612,7 +4660,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+   "note": "2026-12-07 奇运/献祭单卡重做"
   },
   {
    "id": "u_poi_burst",
@@ -4654,8 +4702,8 @@ window.MT.CONTENT = {
    "atk": 40,
    "cost": 4,
    "tag": "厄运",
-   "short": "每层厄运 +15攻",
-   "desc": "出手时：每有 1 层厄运，本次 +15 攻（不清空）。",
+   "short": "每层厄运 本次+20%",
+   "desc": "出手时：每有 1 层厄运，本次 +20%（不清空）。",
    "isBridge": false,
    "unitId": "neutral_tribalmelee2",
    "vfx": "pfx_star_fall",
@@ -4664,13 +4712,13 @@ window.MT.CONTENT = {
     {
      "trigger": "自身出手",
      "cond": "bad_luck>0",
-     "action": "加攻",
-     "value": "bad_luck*15",
+     "action": "增伤",
+     "value": "bad_luck*0.2",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+   "note": "2026-12-07 奇运/献祭单卡重做"
   },
   {
    "id": "u_dic_astro",
@@ -4683,8 +4731,8 @@ window.MT.CONTENT = {
    "atk": 34,
    "cost": 5,
    "tag": "运势/站位",
-   "short": "运势≥5 右侧+50%",
-   "desc": "回合开始：掷出运势。运势 ≥ 5 时，紧邻右侧队友本回合 +50%。",
+   "short": "右邻 +运势×10%",
+   "desc": "回合开始：掷出运势。紧邻右侧队友本回合每次出手 + 运势 × 10%。",
    "isBridge": false,
    "unitId": "neutral_xyle03",
    "vfx": "pfx_star_fall",
@@ -4708,14 +4756,14 @@ window.MT.CONTENT = {
     },
     {
      "trigger": "任意出手",
-     "cond": "fortune>=5 && slot>0 && striker==slot+1",
+     "cond": "fortune>0 && slot>0 && striker==slot+1",
      "action": "增伤",
-     "value": "0.5",
+     "value": "fortune*0.1",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+   "note": "2026-12-07 奇运/献祭单卡重做"
   },
   {
    "id": "u_dic_stargazer",
@@ -4728,8 +4776,8 @@ window.MT.CONTENT = {
    "atk": 28,
    "cost": 4,
    "tag": "运势/在手",
-   "short": "留手+1运 运势×15攻",
-   "desc": "在手时：自身的运势不重掷，每回合 +1（最多 6）。出手时：本次 + 运势 × 15 攻。",
+   "short": "养运势 本次+运势×15%",
+   "desc": "在手时：自身的运势不重掷，每回合 +1（最多 6）。出手时：本次 + 运势 × 15%。",
    "isBridge": false,
    "unitId": "neutral_xyle01",
    "vfx": "pfx_star_fall",
@@ -4754,13 +4802,13 @@ window.MT.CONTENT = {
     {
      "trigger": "自身出手",
      "cond": "fortune>0",
-     "action": "加攻",
-     "value": "fortune*15",
+     "action": "增伤",
+     "value": "fortune*0.15",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-02 体系重做：新卡（docs/设计-定稿卡表.md）"
+   "note": "2026-12-07 奇运/献祭单卡重做"
   }
  ],
  "relics": [

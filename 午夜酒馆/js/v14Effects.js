@@ -175,6 +175,7 @@
     '掉血':       { id: 'hp_loss',      scope: 'all', desc: '小队掉血（含自扣与挨打）。变量 lost=掉血量。' },
     '自扣血':     { id: 'self_hp_loss', scope: 'all', desc: '队员主动扣血（动作「扣血」真的扣到血）后。挨打不算。变量 lost=扣血量。（单位重做：紫袍焰杖巫）' },
     '奇运':       { id: 'gamble',       scope: 'all', desc: '每次抛币/掷骰判定后。变量 win=1/0。' },
+    '厄运必中':   { id: 'pity_win',     scope: 'all', desc: '厄运满阈值、判定必定正面的那一次（2026-12-07 奇运单卡重做）。' },
     '再动':       { id: 'retrigger',    scope: 'all', desc: '每次发生再动/跟打/追打/召灵。' },
     '过波':       { id: 'wave_clear',   scope: 'deck', desc: '打赢一波后结算奖励时。动作 金币 计入过波收入。' },
     '商店花费':   { id: 'shop_spend',   scope: 'deck', desc: '商店每次花钱。变量 spend=金额。' },
@@ -198,7 +199,7 @@
     shield: '小队护盾', hp: '小队血量', max_hp: '小队最大血量', hp_pct: '小队血量比例 0~1', lost_pct: '小队已损失血量百分比 0~100',
     gold: '当前金币', round: '第几回合', wave: '第几波', relics: '秘宝数量', deck: '牌组人数',
     wave_discards: '本波已弃牌数', round_discards: '本回合已弃牌数', used_discard: '本回合换过牌=1',
-    wave_exhaust: '本波退场人数', summons: '本波召灵次数', gamble_wins: '本波幸运正面次数', gamble_losses: '本波反面次数',
+    wave_exhaust: '本波退场人数', round_exits: '本回合退场人数', summons: '本波召灵次数', gamble_wins: '本波幸运正面次数', gamble_losses: '本波反面次数',
     victim_atk: '[退场 / 自身退场] 退场队员的攻击',
     bad_luck: '本场厄运层数（每次奇运判定输了 +1，满阈值下一次必中并清零）',
     is_outpost: '本场是前哨战=1（首领战=0）',
@@ -434,6 +435,7 @@
         case 'round_discards': return st.roundDiscardsCount || 0;
         case 'used_discard': return st.roundUsedDiscard ? 1 : 0;
         case 'wave_exhaust': return st.waveExhaustCount || 0;
+        case 'round_exits': return st.roundExitCount || 0;
         case 'summons': return st.waveSummonCount || 0;
         case 'gamble_wins': return st.waveGambleWins || 0;
         case 'gamble_losses': return st.waveGambleLosses || 0;
@@ -566,6 +568,10 @@
       bv.state.nextRoundTeamAtk = (bv.state.nextRoundTeamAtk || 0) + n;
       pushEv(bv, { type: 'toast', text: `${ownerName(o)}：下一手全队 +${n} 攻` });
       return n;
+    } },
+    '加换牌': { desc: '本场换牌次数 +数值（2026-12-07 献祭单卡重做）', run(bv, o, v) {
+      const n = Math.max(0, Math.round(v)); if (!n) return 0;
+      bv.state.discardsLeft = (bv.state.discardsLeft || 0) + n; return n;
     } },
     '多抽': { desc: '（被弃 等换牌时机）换牌补牌后额外再抽 数值 张（不触发洗牌）', run(bv, o, v) {
       const n = Math.max(0, Math.round(v)); if (!n) return 0;
@@ -737,9 +743,12 @@
       if (!bv.api.sacrifice) return 0;
       return bv.api.sacrifice(o, String(p || '手牌最低攻').trim());
     } },
-    '召灵': { desc: '召唤剑灵补砍 1 刀（攻击 = 拥有者攻击×数值，吃秘宝加成）', run(bv, o, v) {
+    '召灵': { desc: '召唤剑灵补砍 1 刀（攻击 = 拥有者攻击×数值，吃秘宝加成）。参数「空位退场」：按 本回合空位数 + 本回合退场人数 召唤，最多 3 名', run(bv, o, v, p) {
       if (!bv.api.summon || o.kind !== 'unit') return 0;
-      bv.api.summon(o, v); return 1;
+      let n = 1;
+      if (String(p || '') === '空位退场') n = Math.min(3, Math.max(0, (bv.emptySlots || 0) + (bv.state.roundExitCount || 0)));
+      for (let i = 0; i < n; i++) bv.api.summon(o, v);
+      return n;
     } },
     '抛币': { desc: '奇运判定（正面概率 0.5 + 修正 幸运概率；厄运满了必中）。之后的行用 win 判断。模拟预估时除必中外按反面算', run(bv, o, v, p, ev, chain) {
       const win = bv.api.rollWin ? bv.api.rollWin(gambleRate(bv)) : RNG().chance(gambleRate(bv), { dryRun: bv.isDryRun });
@@ -762,7 +771,7 @@
       let roll = bv.isDryRun ? (bv.state._fcLuck === 'win' ? 6 : 1) : RNG().rollInt(1, 6, { advantage: adv }); // 预估：反面按 1 点、正面按 6 点
       // 厄运满了：必定 6 点（预估也算）
       const pityAt = bv.api.badLuckThreshold ? bv.api.badLuckThreshold() : 99;
-      if ((bv.state.waveBadLuck || 0) >= pityAt) { bv.state.waveBadLuck = 0; roll = 6; pushEv(bv, { type: 'pity', dice: true }); }
+      if ((bv.state.waveBadLuck || 0) >= pityAt) { bv.state.waveBadLuck = 0; roll = 6; pushEv(bv, { type: 'pity', dice: true }); fire(bv, '厄运必中', {}); }
       chain.roll = roll; chain.win = roll >= 5 ? 1 : 0; bv.api.gamble(roll >= 5);
       if (bv.isDryRun && bv.forecastFlags) bv.forecastFlags.gamble = true;
       return roll;

@@ -177,6 +177,7 @@
           win = true;
           const isLottieJp = Boolean(st.heroPassive && st.heroPassive.id === 'hero_12' && hfx.forcedWinPct);
           pushEv(bv, { type: 'pity', lottieJackpot: isLottieJp });
+          FX().fire(bv, '厄运必中', {});
           // 洛蒂 Ⅱ·天降鸿运：必中的那一次，那次出手 +X%
           if (hfx.forcedWinPct && bv.strike && bv.strike.addPct) {
             bv.strike.addPct(null, hfx.forcedWinPct);
@@ -309,6 +310,7 @@
     // 易伤默认只持续一回合；「持续」类效果（破甲斥候 5 级）让它多留一回合
     if ((state.vulnHold || 0) > 0) { state.vulnHold -= 1; } else { state.bossVuln = false; state.vulnExtra = 0; }
     state.roundTeamPct = 0; // 本回合全队百分比加成（换牌学徒）
+    state.roundExitCount = 0; // 本回合退场人数（幽核巨岩魔）
     state.roundSoulDiscardUsed = false;
     // 碎盾：每回合开始清掉小队一半护盾
     if (bossHasTrait(state, 'shatter') && (state.squadShield || 0) > 0 && (state.round || 1) > 1) {
@@ -1787,6 +1789,7 @@
       return false;
     } else {
       st.waveExhaustCount = (st.waveExhaustCount || 0) + 1;
+      st.roundExitCount = (st.roundExitCount || 0) + 1;
     }
     lastWords = Math.max(1, lastWords) + Math.max(0, Math.round(FX().queryMod(bv, '退场时触发'))); // 第 2 层·安魂 / 蓝角冥魔后（共鸣印下 +2；不再写死最多 +1）
     const ev = { saved: false, victim_atk: victim.atk || 0 };
