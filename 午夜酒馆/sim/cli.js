@@ -269,19 +269,30 @@ async function cmdScan(args) {
     md = [`# Boss 扫描 · 统一放在第 ${bossWave} 波`, '', cfgLabel(cfg0) + ` · 每个 ${runs} 局`, '', S.mdTable(head, body)].join('\n');
   } else {
     rows.sort((a, b) => b.pts - a.pts);
-    // 和标尺预算比：差距超过 max(0.5 点, 95% 区间) 才下结论
+    // 2026-12-08 起（reports/2026-12-08-legend-budget.md）：「开局强制带 1 张」的测法整条标尺都低于 CARD_TIER_BUDGET，
+    // 所以卡 / 铭文的「判断」改和本次扫描的同档中位数比（同档 ≥ 3 项时），预算只作设计目标展示；秘宝仍和价格预算比。
+    const median = (a) => { const s = [...a].sort((x, y) => x - y), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+    const tierMed = {};
+    if (what === 'cards' || what === 'inscriptions') {
+      const byTier = {};
+      for (const r of rows) (byTier[r.tier] = byTier[r.tier] || []).push(r.pts);
+      for (const [t, a] of Object.entries(byTier)) if (a.length >= 3) tierMed[t] = median(a);
+    }
+    const ref = (r) => (tierMed[r.tier] !== undefined ? tierMed[r.tier] : r.budget);
+    // 差距超过 max(0.5 点, 95% 区间) 才下结论
     const flag = (r) => {
-      if (r.budget === undefined) return '';
-      const gap = r.pts - r.budget;
+      if (ref(r) === undefined) return '';
+      const gap = r.pts - ref(r);
       const tol = Math.max(0.5, 1.96 * r.ptsSe);
       return gap > tol ? '超模' : gap < -tol ? '欠模' : '';
     };
     const sgn = (x, d = 1) => (x >= 0 ? '+' : '') + x.toFixed(d);
-    const head = ['名称', 'id', '档', '价', '点数', '±', '预算', '差', '判断', '通关率变化', '多打波数'];
+    const head = ['名称', 'id', '档', '价', '点数', '±', '预算', '同档中位', '差', '判断', '通关率变化', '多打波数'];
     const body = rows.map((r) => [r.name, r.id, r.tier, r.cost !== undefined ? r.cost + 'G' : '-', sgn(r.pts), (1.96 * r.ptsSe).toFixed(1),
-      r.budget !== undefined ? r.budget.toFixed(1) : '-', r.budget !== undefined ? sgn(r.pts - r.budget) : '-', flag(r),
+      r.budget !== undefined ? r.budget.toFixed(1) : '-', tierMed[r.tier] !== undefined ? sgn(tierMed[r.tier], 2) : '-',
+      ref(r) !== undefined ? sgn(r.pts - ref(r)) : '-', flag(r),
       (r.delta >= 0 ? '+' : '') + S.pct(r.delta), sgn(r.dWaves, 2)]);
-    console.log(S.table(head, body, [22, 16, 3, 3, 6, 5, 5, 6, 4, 10, 8]));
+    console.log(S.table(head, body, [22, 16, 3, 3, 6, 5, 5, 7, 6, 4, 10, 8]));
     md = [
       `# ${what === 'cards' ? '侠客卡' : what === 'relics' ? '秘宝' : what === 'inscriptions' ? '铭文' : '英雄'}强度扫描（A/B · 标尺点数）`,
       '',
@@ -289,7 +300,7 @@ async function cmdScan(args) {
       '',
       what === 'heroes' ? '- 「点数」= 用该英雄 − 用英雄01 的进度分差 ÷ 1 点。' : '- 「点数」= 开局强制带上它 − 不带 的进度分差 ÷ 1 点（流派卡会自动打开它所属的流派）。',
       `- **1 点 = 进度分 +${unit}**（全程全队伤害 +10%，见 docs/设计-标杆.md）。± 是 95% 区间半宽。`,
-      what === 'heroes' ? '' : `- 预算（初值）：单位 ${Object.entries(CARD_TIER_BUDGET).map(([t, v]) => `${t} ${v}`).join(' / ')}；秘宝 = 价格 × ${PTS_PER_GOLD}。「判断」= 和预算差距超过 max(0.5, ±)。`,
+      what === 'heroes' ? '' : `- 预算（初值）：单位 ${Object.entries(CARD_TIER_BUDGET).map(([t, v]) => `${t} ${v}`).join(' / ')}；秘宝 = 价格 × ${PTS_PER_GOLD}。预算是设计目标，仅展示。「差 / 判断」= 和本次扫描同档中位数比（同档不足 3 项、或秘宝时和预算比），差距超过 max(0.5, ±) 才标记。`,
       '',
       S.mdTable(head, body)
     ].join('\n');
