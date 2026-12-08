@@ -82,7 +82,10 @@ class CheckedRun extends SimRun {
         FX.effectsOf(h).forEach((e, i) => {
           const m = e.limit && LIMIT_RE.exec(String(e.limit).trim());
           if (!m) return;
-          const max = m[2] ? Number(m[2]) : 1;
+          // 共鸣印（魂印或刻位）让这一行配额翻倍（v14Effects runOwner：limMax = max × (1 + 共鸣)）；
+          // 卡可能在共鸣刻位上用完配额后回手，所以本场有共鸣刻位也按翻倍算
+          const res = h.soulSeal === 's_resonance' || (b.slotRunes || []).some((r) => r && r.s === 's_resonance') ? 1 : 0;
+          const max = (m[2] ? Number(m[2]) : 1) * (1 + res);
           const used = FX.getCounter({ kind: 'unit', ref: h }, (m[1] === '局' ? '' : m[1] + '.') + '#' + i, b);
           if (used > max) this.vio('限次超出', `${h.tplId} 第 ${i + 1} 条效果「${e.limit}」用了 ${used} 次`);
         });
