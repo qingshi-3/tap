@@ -600,7 +600,7 @@
       let want = toFloor ? Math.max(0, st.squadHp - Math.ceil(st.squadMaxHp * v)) : Math.round(v);
       if (queryMod(bv, '血誓') > 0) { if (!toFloor) want *= 2; if (bv.strike) bv.strike.bloodOath = true; } // 第 2 层·血誓
       const hfx = (st.heroPassive && st.heroPassive.evoFx) || {};
-      if (hfx.bloodMult > 1) { if (!toFloor) want = Math.round(want * hfx.bloodMult); if (bv.strike) bv.strike.bloodHero = hfx.bloodMult; } // 红叶·燃血凝刃
+      if (hfx.bloodMult > 1) { if (!toFloor) want = Math.round(want * (hfx.bloodCostMult || hfx.bloodMult)); if (bv.strike) bv.strike.bloodHero = hfx.bloodMult; } // 红叶·燃血凝刃（2026-12-07：扣血 ×1.25、伤害仍 ×1.5）
       const cost = Math.min(Math.max(0, st.squadHp - 1), want);
       if (cost > 0) { st.squadHp -= cost; bv.api.hpLoss(cost); fire(bv, '自扣血', { lost: cost }); }
       if (cost > 0 && hfx.bloodShield) bv.api.addShield(cost, '血盾'); // 红叶 Ⅲ·血盾
@@ -779,7 +779,7 @@
       return roll;
     } },
     // 运势（体系重做 · 奇运，docs/设计-流派重写-奇运.md）：回合开始（或被抽到时）给拥有者掷 1~6，显示在卡上，玩家看着运势决定派谁
-    '掷运势': { desc: '给拥有者掷运势 1~6（幸运概率修正 ≥0.25 时掷两次取高；参数 hold = 留在手里时不重掷、改为 +1），结果记在卡上，变量 fortune 读取', run(bv, o, v, p) {
+    '掷运势': { desc: '给拥有者掷运势 1~6（幸运概率修正 ≥0.25 时掷两次取高；参数 hold = 留在手里时不重掷、改为 +1），结果记在卡上，变量 fortune 读取。每次真正掷出算 1 次判定（4~6 正面），厄运满时必定 6 点', run(bv, o, v, p) {
       if (bv.isDryRun || !o || o.kind !== 'unit' || !o.ref) return o && o.ref ? (o.ref.fortune || 0) : 0;
       const keep = (String(p || '').includes('hold') || queryMod(bv, '运势留驻') > 0) && o.ref.fortune > 0 && o.handIdx >= 0;
       let f;
@@ -788,6 +788,11 @@
         f = RNG().rollInt(1, 6, { advantage: queryMod(bv, '幸运概率') >= 0.25 });
         const cloudy = bv.state.bossCfg && bv.state.bossCfg.traits && bv.state.bossCfg.traits.includes('cloudy') ? -1 : 0; // 阴天
         const fb = Math.round(queryMod(bv, '运势加成')) + cloudy; if (fb) f = Math.max(1, Math.min(6, f + fb));
+        // 2026-12-07 奇运子资源接通：每次掷运势算 1 次判定——4~6 算正面、1~3 算反面（反面照常 +1 厄运）；
+        // 厄运满了时，这次运势必定 6 点并清空厄运（触发「厄运必中」）
+        const pityAt = bv.api.badLuckThreshold ? bv.api.badLuckThreshold() : 99;
+        if ((bv.state.waveBadLuck || 0) >= pityAt) { bv.state.waveBadLuck = 0; f = 6; pushEv(bv, { type: 'pity', dice: true }); fire(bv, '厄运必中', {}); }
+        if (bv.api.gamble) bv.api.gamble(f >= 4);
       }
       o.ref.fortune = f;
       pushEv(bv, { type: 'fortune', heroUid: o.ref.uid, value: f });

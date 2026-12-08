@@ -1,7 +1,7 @@
 // 由 tools/content.cjs 从 数据表/*.xlsx 生成，请勿手改（改表后运行 node tools/content.cjs build）
 window.MT = window.MT || {};
 window.MT.CONTENT = {
- "version": 1796630777530,
+ "version": 1796698104745,
  "units": [
   {
    "id": "st_blade",
@@ -1404,8 +1404,8 @@ window.MT.CONTENT = {
    "atk": 44,
    "cost": 5,
    "tag": "转盾",
-   "short": "扣6血 +60% +50盾",
-   "desc": "出手时：小队扣 6 血，本次 +60%，获得 50 护盾。",
+   "short": "扣6血 +60% +24盾",
+   "desc": "出手时：小队扣 6 血，本次 +60%，获得 24 护盾。",
    "isBridge": true,
    "unitId": "f2_ogremonk02",
    "vfx": "pfx_blood_smite",
@@ -1423,7 +1423,7 @@ window.MT.CONTENT = {
      "trigger": "自身出手",
      "cond": "",
      "action": "护盾",
-     "value": "50",
+     "value": "24",
      "param": "",
      "limit": ""
     },
@@ -1436,7 +1436,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-04 单位重做（docs/设计-单位重做.md）"
+   "note": "2026-12-07 第二轮修正"
   },
   {
    "id": "t_bld_lord",
@@ -3224,7 +3224,7 @@ window.MT.CONTENT = {
    "cost": 4,
    "tag": "献祭/成长",
    "short": "开打献祭 继承10%",
-   "desc": "开打时：献祭手牌中的 1 名队员（退场），永久继承它 10% 的攻击。默认献祭攻击最低的；在出战位上再点它一下可以换祭品。",
+   "desc": "开打时：献祭手牌中的 1 名队员（退场），永久继承它 7% 的攻击。默认献祭攻击最低的；在出战位上再点它一下可以换祭品。",
    "isBridge": false,
    "unitId": "f2_demononi",
    "vfx": "pfx_void_scythe",
@@ -3242,12 +3242,12 @@ window.MT.CONTENT = {
      "trigger": "上阵",
      "cond": "last>0",
      "action": "成长",
-     "value": "round(last*0.10)",
+     "value": "round(last*0.07)",
      "param": "自身",
      "limit": ""
     }
    ],
-   "note": "2026-12-07 P0 修复（v2 适配与文案/状态对齐）"
+   "note": "2026-12-07 第二轮修正"
   },
   {
    "id": "u_sac_ashes",
@@ -4351,7 +4351,7 @@ window.MT.CONTENT = {
    "cost": 3,
    "tag": "学徒",
    "short": "运势×10%",
-   "desc": "回合开始：掷出运势（1–6）。出手时：本次 + 运势 × 10%（每升 1 级每点 +2%）。",
+   "desc": "回合开始：掷出运势（1–6，4 点以上算正面，否则算反面并 +1 厄运）。出手时：本次 + 运势 × 10%（每升 1 级每点 +2%）。",
    "isBridge": false,
    "unitId": "neutral_highhand",
    "vfx": "pfx_coin_drop",
@@ -4382,7 +4382,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-03 基础卡第二版：一卡一事、相对量（docs/设计-基础卡.md）",
+   "note": "2026-12-07 第二轮修正",
    "isStarter": true
   },
   {
@@ -4396,8 +4396,8 @@ window.MT.CONTENT = {
    "atk": 10,
    "cost": 3,
    "tag": "衍生/祭品",
-   "short": "退场 全队+8%",
-   "desc": "临时卡（本场有效，离场即消失）。被吞噬或退场时：本回合全队 +8%。",
+   "short": "退场 全队+15%",
+   "desc": "临时卡（本场有效，离场即消失）。被吞噬或退场时：本回合全队 +15%。",
    "isBridge": false,
    "unitId": "neutral_shadow1",
    "vfx": "pfx_void_scythe",
@@ -4407,12 +4407,12 @@ window.MT.CONTENT = {
      "trigger": "自身退场",
      "cond": "",
      "action": "本回合增伤",
-     "value": "0.08",
+     "value": "0.15",
      "param": "",
      "limit": ""
     }
    ],
-   "note": "2026-12-07 P0 修复（v2 适配与文案/状态对齐）"
+   "note": "2026-12-07 第二轮修正"
   },
   {
    "id": "u_core_echo",
@@ -4644,8 +4644,8 @@ window.MT.CONTENT = {
    "atk": 26,
    "cost": 4,
    "tag": "吞噬/祭品",
-   "short": "开打生成残魂 退场全队+8%",
-   "desc": "开打时：手里生成 1 张临时「残魂」（攻击 10；被吞噬或退场时，本回合全队 +8%；离场即消失）。",
+   "short": "开打生成残魂 退场全队+15%",
+   "desc": "开打时：手里生成 1 张临时「残魂」（攻击 10；被吞噬或退场时，本回合全队 +15%；离场即消失）。",
    "isBridge": false,
    "unitId": "neutral_tribalcaster",
    "vfx": "pfx_void_scythe",
@@ -4660,7 +4660,7 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-07 奇运/献祭单卡重做"
+   "note": "2026-12-07 第二轮修正"
   },
   {
    "id": "u_poi_burst",

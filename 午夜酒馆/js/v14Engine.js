@@ -112,9 +112,10 @@
   function baseApi(bv) {
     const st = bv.state;
     return {
-      addShield(n, label) {
+      addShield(n, label, opts = null) {
         if (!(n > 0)) return;
-        if (FX().queryMod(bv, '护盾翻倍') > 0) n *= 2; // 第 2 层·坚壁
+        // 第 2 层·坚壁：只翻倍「效果给的护盾」；守值（防御层基础值）不翻倍，否则会把防御变成要么用不上、要么免疫出伤
+        if (!(opts && opts.raw) && FX().queryMod(bv, '护盾翻倍') > 0) n *= 2;
         st.squadShield = (st.squadShield || 0) + n;
         pushEv(bv, { type: 'shield_gain', amount: n, total: st.squadShield, label: label || '' });
         FX().fire(bv, '获得护盾', { stacks: n });
@@ -922,7 +923,7 @@
         defTotal += i === bv.markIdx ? Math.round(dv * (R0.markDefMult || 1.5)) : dv;
       }
       workState.roundDefTotal = defTotal;
-      if (defTotal > 0) bv.api.addShield(defTotal, '守值');
+      if (defTotal > 0) bv.api.addShield(defTotal, '守值', { raw: true });
     }
 
     const activeCount = workSlots.filter(Boolean).length;
@@ -1301,7 +1302,7 @@
       const extra = st.roundDefTotal || 0;
       if (left > 0) {
         st.fightBashUsed = (st.fightBashUsed || 0) + 1;
-        if (extra > 0) bv.api.addShield(extra, '壁垒');
+        if (extra > 0) bv.api.addShield(extra, '壁垒', { raw: true });
         pushEv(bv, { type: 'toast', text: `🛡 壁垒：本回合守值翻倍（+${extra} 护盾）` });
       }
       st.skillArmed = false;
@@ -1309,6 +1310,7 @@
       const n = goldRainAmount(st);
       if (n > 0 && !st.roundRainUsed) {
         st.gold = (st.gold || 0) - n;
+        st.fightRainSpent = (st.fightRainSpent || 0) + n;
         st.roundRainUsed = true;
         const dmg = Math.round(n * (fx.rainPct || 0.02) * (st.bossMaxHp || 0));
         pushEv(bv, { type: 'hero_skill', kind: 'goldRain', dmg, gold: n, canBreak: Boolean(fx.rainBreak), debt: st.gold < 0 });
@@ -1847,7 +1849,9 @@
     const st = { ...(battleState || {}), relics, gold: 0 };
     const bv = makeBV(st, [], [], roster || [], [], false);
     FX().fire(bv, '过波', {});
-    return st.gold || 0;
+    // 维奥拉·金币雨（2026-12-07）：本场花掉的金币，胜利后返还一半（雨是投资，不是纯消耗）
+    const rainBack = Math.floor(((battleState && battleState.fightRainSpent) || 0) / 2);
+    return (st.gold || 0) + rainBack;
   }
 
   // 只看秘宝的修正（开波时读换牌次数等）
