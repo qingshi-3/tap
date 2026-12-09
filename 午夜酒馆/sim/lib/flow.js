@@ -663,6 +663,17 @@ class SimRun {
     const roster = this.run.roster;
     if (!ins || !D.isInscriptionUsable(ins, roster, this.run.activeThemes)) return false;
     if (ins.slot === 'weapon' || ins.slot === 'soul') {
+      // 镜像 v14Main 塞拉·刻位：target = { engraveSlot: 0..2 } 时刻到出战位上
+      if (target && target.engraveSlot !== undefined) {
+        const cap = (this.run.hero && this.run.hero.evoFx && this.run.hero.evoFx.slotEngrave) || 0;
+        if (!cap) return false;
+        const runes = this.run.slotRunes || [{}, {}, {}];
+        const si = target.engraveSlot;
+        runes[si] = cap <= 1 ? {} : { ...(runes[si] || {}) };
+        runes[si][ins.slot === 'weapon' ? 'w' : 's'] = ins.id;
+        this.run.slotRunes = runes;
+        return true;
+      }
       if (!target || !roster.includes(target)) return false;
       D.equipInscriptionOnHero(target, ins);
       return true;

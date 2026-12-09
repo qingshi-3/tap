@@ -1,0 +1,72 @@
+{
+ "cfg": {
+  "heroId": "hero_01",
+  "ascension": 0,
+  "themes": "random",
+  "ads": false,
+  "forceCards": [],
+  "forceRelics": [],
+  "banCards": [],
+  "noEvo": false,
+  "overrides": null,
+  "aiParams": {
+   "topK": 3,
+   "discardSamples": 1
+  }
+ },
+ "runs": 200,
+ "rows": [
+  {
+   "id": "hero_05",
+   "name": "琳恩",
+   "tier": "-",
+   "theme": "core",
+   "clearA": 0.405,
+   "clearB": 0.42,
+   "delta": -0.015,
+   "se": 0.041519573697233476,
+   "dWaves": 0.095,
+   "pts": 0.2999496554397531,
+   "ptsSe": 0.36565193782157834
+  },
+  {
+   "id": "hero_01",
+   "name": "露西娅",
+   "tier": "-",
+   "theme": "core",
+   "clearA": 0.42,
+   "clearB": 0.42,
+   "delta": 0,
+   "se": 0,
+   "dWaves": 0,
+   "pts": 0,
+   "ptsSe": 0
+  },
+  {
+   "id": "hero_04",
+   "name": "维奥拉",
+   "tier": "-",
+   "theme": "core",
+   "clearA": 0.36,
+   "clearB": 0.42,
+   "delta": -0.06,
+   "se": 0.04101219330881976,
+   "dWaves": -0.115,
+   "pts": -0.2368133141689582,
+   "ptsSe": 0.3633581786759765
+  },
+  {
+   "id": "hero_08",
+   "name": "塞拉",
+   "tier": "-",
+   "theme": "core",
+   "clearA": 0.28,
+   "clearB": 0.42,
+   "delta": -0.14,
+   "se": 0.03810511776651525,
+   "dWaves": -0.845,
+   "pts": -3.0817205170204693,
+   "ptsSe": 0.4457756877662009
+  }
+ ]
+}

@@ -6,6 +6,7 @@
 // 商店：按 档位 × 流派契合度 / 价格 打分贪心购买，参数都在 DEFAULT_PARAMS 里可调。
 
 const DEFAULT_PARAMS = {
+  rainGoldHp: 12,          // 维奥拉金币雨：每花 1G 在评分里折算成多少小队血（金币在商店里的价值）
   level: 'expert',         // expert = 全量推演 + 换牌抽样；novice = 只挑本手伤害最高、不换牌（新手下限）
   topK: 6,                 // 粗筛后进入完整模拟的方案数
   discardSamples: 2,       // 每个换牌方案抽样次数
@@ -215,7 +216,7 @@ class HeuristicAI {
     const bossBefore = b.bossHp + b.bossShield;
     const res = sim.E.executeStrike(b, slots, rem, box.roster);
     const goldSpent = Math.max(0, goldBefore - (b.gold || 0));
-    const goldPen = (skillOpt && skillOpt.skillArmed && goldSpent > 0) ? goldSpent * 0.9 : 0;
+    const goldPen = (skillOpt && skillOpt.skillArmed && goldSpent > 0) ? goldSpent * this.p.rainGoldHp : 0;
     if (b.bossHp <= 0) return { score: b.squadHp + 0.01 * res.directDmg - goldPen * 0.3, dmg: res.directDmg, kill: true, shield: b.squadShield };
     const shieldBeforeBoss = b.squadShield;
     const willUlt = b.bossCharging && !b.bossStunned && !b.bossFrozen;
@@ -233,7 +234,7 @@ class HeuristicAI {
     const maxSlot = b.slot3Locked ? 2 : 3;
     // 只有空位有收益时才枚举派不满 3 人：手牌里的卡、秘宝的条件或数值里出现 empty（空位）就算
     const usesEmpty = (o) => sim.G.FX.effectsOf(o).some((e) => /empty/.test(e.cond + e.value));
-    const partial = b.hand.some((h) => (h.ui && (h.ui.emptyScale || h.ui.devour)) || usesEmpty(h)) || (b.heroPassive && b.heroPassive.emptySlotExtraMult) || b.relics.some(usesEmpty);
+    const partial = b.hand.some((h) => (h.ui && (h.ui.emptyScale || h.ui.devour)) || usesEmpty(h)) || (b.heroPassive && b.heroPassive.emptySlotExtraMult) || (b.heroPassive && b.heroPassive.evoFx && b.heroPassive.evoFx.lynn) || b.relics.some(usesEmpty);
     const playable = b.disarmedUid ? b.hand.filter((h) => h.uid !== b.disarmedUid) : b.hand; // 缴械的牌不能上场
     const cands = arrangements(playable, maxSlot, partial);
     const scored = [];
@@ -638,6 +639,14 @@ class HeuristicAI {
           sim.applyUpgradePick(best);
         } else {
           const mv = this.bestInscriptionMove(sim, content.picks);
+          // 塞拉·刻位：兵纹 / 魂印优先刻到还空着的出战位上（谁站这里谁享受，比只装一张卡吃得多）
+          const engrave = (sim.run.hero && sim.run.hero.evoFx && sim.run.hero.evoFx.slotEngrave) || 0;
+          if (mv && engrave && (mv.ins.slot === 'weapon' || mv.ins.slot === 'soul')) {
+            const runes = sim.run.slotRunes || [{}, {}, {}];
+            const key = mv.ins.slot === 'weapon' ? 'w' : 's';
+            const si = [0, 1, 2].find((k) => { const r = runes[k] || {}; return engrave <= 1 ? !(r.w || r.s) : !r[key]; });
+            if (si !== undefined) mv.t = { engraveSlot: si };
+          }
           if (mv) {
             const firstT = Array.isArray(mv.t) ? mv.t[0] : mv.t;
             sim.applyInscription(mv.ins, mv.t, mv.extra);
