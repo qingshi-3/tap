@@ -1,7 +1,7 @@
 // 由 tools/content.cjs 从 数据表/*.xlsx 生成，请勿手改（改表后运行 node tools/content.cjs build）
 window.MT = window.MT || {};
 window.MT.CONTENT = {
- "version": 1796698104745,
+ "version": 1796786626921,
  "units": [
   {
    "id": "st_blade",
@@ -1916,21 +1916,13 @@ window.MT.CONTENT = {
    "atk": 30,
    "cost": 7,
    "tag": "再动/规则",
-   "short": "不攻击 每次再动全队×",
-   "desc": "在场时：自身不攻击；本回合每发生 1 次再动，全队之后每次出手 ×(1 + 0.12 × 再动次数)。",
+   "short": "每次再动 全队之后×",
+   "desc": "在场时：本回合每发生 1 次再动，全队之后每次出手 ×(1 + 0.12 × 再动次数)。",
    "isBridge": false,
    "unitId": "neutral_astralcrusader",
    "vfx": "pfx_holy_pillar",
    "placeholder": false,
    "effects": [
-    {
-     "trigger": "常驻",
-     "cond": "",
-     "action": "修正",
-     "value": "1",
-     "param": "不攻击",
-     "limit": ""
-    },
     {
      "trigger": "再动",
      "cond": "slot>0",
@@ -1948,8 +1940,8 @@ window.MT.CONTENT = {
      "limit": ""
     }
    ],
-   "note": "2026-12-05 铭文与传说（docs/设计-铭文与传说.md）",
-   "descTpl": "在场时：自身不攻击；本回合每发生 1 次再动，全队之后每次出手 ×(1 + {3:0.12} × 再动次数)。"
+   "note": "2026-12-09 去掉自身不攻击（死弱托底），再动倍率不变",
+   "descTpl": "在场时：本回合每发生 1 次再动，全队之后每次出手 ×(1 + {2:0.12} × 再动次数)。"
   },
   {
    "id": "u_disc_herald",

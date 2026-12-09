@@ -1,0 +1,38 @@
+{
+ "cfg": {
+  "heroId": "hero_01",
+  "ascension": 0,
+  "themes": [
+   "discard",
+   "frost",
+   "poison"
+  ],
+  "ads": false,
+  "forceCards": [],
+  "forceRelics": [],
+  "banCards": [],
+  "noEvo": false,
+  "overrides": null,
+  "aiParams": {
+   "topK": 3,
+   "discardSamples": 1
+  }
+ },
+ "runs": 200,
+ "rows": [
+  {
+   "id": "u_core_conductor",
+   "name": "通用 传说 · 赤氅青剑骑",
+   "tier": "SSS",
+   "theme": "core",
+   "clearA": 0.52,
+   "clearB": 0.585,
+   "delta": -0.065,
+   "se": 0.03812971282346617,
+   "dWaves": -0.2,
+   "pts": -0.6241300317527138,
+   "ptsSe": 0.3181437641935537,
+   "budget": 3
+  }
+ ]
+}
