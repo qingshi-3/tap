@@ -1,0 +1,46 @@
+{
+ "cfg": {
+  "heroId": "hero_01",
+  "ascension": 0,
+  "themes": "random",
+  "ads": false,
+  "forceCards": [],
+  "forceRelics": [],
+  "banCards": [],
+  "noEvo": false,
+  "overrides": null,
+  "aiParams": {
+   "topK": 3,
+   "discardSamples": 1
+  }
+ },
+ "runs": 200,
+ "rows": [
+  {
+   "id": "hero_01",
+   "name": "露西娅",
+   "tier": "-",
+   "theme": "core",
+   "clearA": 0.43,
+   "clearB": 0.43,
+   "delta": 0,
+   "se": 0,
+   "dWaves": 0,
+   "pts": 0,
+   "ptsSe": 0
+  },
+  {
+   "id": "hero_08",
+   "name": "塞拉",
+   "tier": "-",
+   "theme": "core",
+   "clearA": 0.47,
+   "clearB": 0.43,
+   "delta": 0.04,
+   "se": 0.044631827208842796,
+   "dWaves": -0.245,
+   "pts": -0.9901135433004596,
+   "ptsSe": 0.5104844742507754
+  }
+ ]
+}

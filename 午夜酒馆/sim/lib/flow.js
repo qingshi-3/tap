@@ -412,6 +412,14 @@ class SimRun {
       const bigId = this.G.random() < 0.5 ? 'pack_hero_deluxe' : 'pack_inscription_big';
       packOffers[0] = { idx: 0, packId: bigId, sold: false, free: true, contents: this._rollPackContents(bigId, extraPackChoices) };
     }
+    // 塞拉·刻纹（镜像 v14Main.openShop）：首领战胜利后的商店，一个卡包位换成免费的兵纹 / 魂印 3 选 1
+    const engraveFx = this.run.hero && this.run.hero.evoFx;
+    if (engraveFx && engraveFx.bossEngravePack && this.run.lastClearedStage === 'boss' && packOffers.length > 0) {
+      const pi = packOffers[0].free && packOffers.length > 1 ? 1 : 0;
+      const scrollIds = D.INSCRIPTIONS.filter((x) => x.slot === 'scroll').map((x) => x.id);
+      const pickIds = D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, 3 + extraPackChoices, false, scrollIds);
+      packOffers[pi] = { idx: pi, packId: 'pack_inscription', sold: false, free: true, contents: { type: 'inscription', pickIds } };
+    }
     const isBossShop = (this.run.lastClearedStage === 'boss');
     let contractOffer = null;
     if (isBossShop && Array.isArray(D.CONTRACTS)) {

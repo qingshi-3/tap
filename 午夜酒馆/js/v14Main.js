@@ -7220,6 +7220,14 @@
           contents: this._rollPackContents(bigId, extraPackChoices)
         };
       }
+      // 塞拉·刻纹（2026-12-09）：首领战胜利后的商店，把一个卡包位换成免费的兵纹 / 魂印 3 选 1（不含卷轴）
+      const engraveFx = this.run.hero && this.run.hero.evoFx;
+      if (engraveFx && engraveFx.bossEngravePack && this.run.lastClearedStage === 'boss' && packOffers.length > 0) {
+        const pi = packOffers[0].free && packOffers.length > 1 ? 1 : 0;
+        const scrollIds = D.INSCRIPTIONS.filter((x) => x.slot === 'scroll').map((x) => x.id);
+        const pickIds = D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, 3 + extraPackChoices, false, scrollIds);
+        packOffers[pi] = { idx: pi, packId: 'pack_inscription', sold: false, free: true, contents: { type: 'inscription', pickIds } };
+      }
 
       // Contract slot: appears ONLY in post-Boss shops; persists until bought
       let contractOffer = null;

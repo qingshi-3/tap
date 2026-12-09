@@ -1,6 +1,6 @@
 {
-  "note": "2026-12-07 第二轮修正",
-  "updatedAt": "2026-12-08T03:03:32.126Z",
+  "note": "2026-12-09 塞拉刻纹：首领后商店免费兵纹/魂印包（flow.openShop 已镜像）",
+  "updatedAt": "2026-12-09T04:56:23.209Z",
   "methods": {
     "startNewRun": "dc70d9e916c3",
     "startWaveBattle": "248ebde3bf76",
@@ -8,7 +8,7 @@
     "handleDiscardButton": "7a6e098e3516",
     "handleStrikeButton": "a0f4b133f389",
     "finishBattle": "f80165b4c23f",
-    "openShop": "a4ce52d13235",
+    "openShop": "cf68d5199987",
     "rerollShop": "569c52acb510",
     "buyGoodsOffer": "62ed9a8f2681",
     "buyContract": "ef5e6038144b",
