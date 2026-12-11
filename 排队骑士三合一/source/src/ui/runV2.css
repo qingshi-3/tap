@@ -1,0 +1,139 @@
+/* v2 完整跑团流程样式（适配 1280×720 横屏舞台） */
+.v2r-root {
+  display: flex; flex-direction: column; width: 100%; height: 100%;
+  background: radial-gradient(circle at 50% 0%, #1d2638 0%, #0d121c 75%);
+  color: #edf1f8; font-size: 13px; overflow: hidden;
+}
+
+.v2r-hud {
+  display: flex; align-items: center; gap: 12px; padding: 8px 16px;
+  background: rgba(10, 14, 22, 0.92); border-bottom: 1px solid #2b384e; flex-shrink: 0;
+}
+.v2r-hud-title { font-weight: 800; color: #f6d57a; font-size: 15px; letter-spacing: 0.04em; }
+.v2r-stat {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px;
+  border-radius: 6px; background: #161f2e; border: 1px solid #2c3b54; font-weight: 700;
+}
+.v2r-stat.hp { color: #ff8e98; border-color: #66323a; }
+.v2r-stat.gold { color: #ffd76c; border-color: #6b5523; }
+.v2r-stat.xp { color: #8ad8ff; border-color: #2c5574; }
+.v2r-stat.hero { color: #d8c2ff; border-color: #4f3a75; }
+.v2r-relics { display: flex; gap: 5px; flex-wrap: nowrap; overflow-x: auto; max-width: 340px; }
+.v2r-relic-chip {
+  padding: 2px 7px; border-radius: 5px; font-size: 11px; white-space: nowrap;
+  background: #232d40; border: 1px solid #485b7c; color: #f2dc9b; cursor: help;
+}
+.v2r-hud-right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+
+.v2r-body { flex: 1; overflow-y: auto; padding: 14px 18px; display: flex; flex-direction: column; gap: 12px; }
+.v2r-banner {
+  padding: 7px 12px; border-radius: 7px; background: rgba(45, 72, 112, 0.35);
+  border: 1px solid #3c5b8c; color: #cfe2ff; font-size: 12px; display: flex; justify-content: space-between; align-items: center;
+}
+.v2r-banner.warn { background: rgba(130, 52, 52, 0.32); border-color: #8f3b3b; color: #ffc7c7; }
+
+/* 开局选英雄 */
+.v2r-pick { max-width: 980px; margin: auto; display: flex; flex-direction: column; gap: 16px; width: 100%; }
+.v2r-pick h1 { margin: 0; font-size: 26px; color: #f6d57a; }
+.v2r-pick-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.v2r-card-opt {
+  text-align: left; padding: 14px; border-radius: 10px; border: 1px solid #30415c;
+  background: rgba(20, 28, 42, 0.9); color: #e8eef8; cursor: pointer; display: flex; flex-direction: column; gap: 6px;
+}
+.v2r-card-opt:hover { border-color: #6b88b8; background: rgba(28, 39, 58, 0.95); }
+.v2r-card-opt.on { border-color: #f6d57a; box-shadow: 0 0 0 1px #f6d57a inset; background: rgba(45, 38, 22, 0.65); }
+.v2r-card-opt b { font-size: 15px; color: #f8e2a3; }
+.v2r-card-opt small { color: #9db0cb; line-height: 1.45; }
+
+/* 3 幕分叉地图 */
+.v2r-map-wrap {
+  position: relative; flex: 1; min-height: 440px; border-radius: 12px;
+  background: linear-gradient(90deg, rgba(18, 25, 38, 0.9), rgba(26, 22, 34, 0.92));
+  border: 1px solid #2b384e; padding: 18px 24px; display: flex; flex-direction: column; justify-content: space-between;
+}
+.v2r-map-stage { position: relative; flex: 1; min-height: 360px; }
+.v2r-map-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.v2r-node {
+  position: absolute; transform: translate(-50%, -50%); width: 112px; padding: 8px 6px;
+  border-radius: 9px; border: 1px solid #354764; background: #161f2f; color: #b8c6dc;
+  display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: default; text-align: center;
+}
+.v2r-node b { font-size: 13px; }
+.v2r-node small { font-size: 10px; opacity: 0.85; }
+.v2r-node.k-elite { border-color: #8f4747; color: #ffc5c5; }
+.v2r-node.k-boss { border-color: #d49b38; background: #2c1e16; color: #ffe09a; width: 128px; }
+.v2r-node.k-campfire { border-color: #b86832; color: #ffd4a8; }
+.v2r-node.k-tavern { border-color: #3f8a6e; color: #b7f5da; }
+.v2r-node.k-treasure { border-color: #a68c32; color: #fff0a8; }
+.v2r-node.k-event { border-color: #5b559e; color: #d5d0ff; }
+.v2r-node.visited { opacity: 0.45; }
+.v2r-node.current { opacity: 1; border-color: #8ad8ff; box-shadow: 0 0 12px rgba(110, 195, 255, 0.45); }
+.v2r-node.selectable {
+  opacity: 1; cursor: pointer; border-color: #f6d57a; background: #222d42;
+  box-shadow: 0 0 14px rgba(246, 213, 122, 0.35); color: #fff;
+}
+.v2r-node.selectable:hover { transform: translate(-50%, -50%) scale(1.06); }
+
+/* 整备 / 酒馆 */
+.v2r-enemy-bar {
+  display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 9px;
+  background: rgba(48, 22, 26, 0.72); border: 1px solid #6e353d;
+}
+.v2r-enemy-meta { min-width: 190px; display: flex; flex-direction: column; gap: 2px; }
+.v2r-enemy-meta b { color: #ffb4bc; font-size: 13px; }
+.v2r-enemy-meta small { color: #d8a6ac; font-size: 11px; }
+.v2r-enemy-list { display: flex; gap: 8px; flex-wrap: wrap; flex: 1; }
+.v2r-mini {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 7px;
+  background: rgba(16, 22, 34, 0.85); border: 1px solid #3a4c68; font-size: 12px;
+}
+.v2r-mini img { width: 28px; height: 28px; image-rendering: pixelated; object-fit: contain; }
+.v2r-mini i { font-style: normal; color: #f6d57a; font-size: 11px; }
+
+.v2r-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.v2r-sec-head h2 { margin: 0; font-size: 13px; color: #f6d57a; letter-spacing: 0.04em; }
+.v2r-row { display: flex; gap: 8px; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
+
+.v2r-unit {
+  width: 196px; min-width: 184px; padding: 8px; border-radius: 9px;
+  background: #151e2e; border: 1px solid #324461; display: flex; flex-direction: column; gap: 5px;
+  position: relative;
+}
+.v2r-unit.selected { border-color: #f6d57a; box-shadow: 0 0 0 1px #f6d57a inset; }
+.v2r-unit.f-shield { border-top: 3px solid #f0c96e; }
+.v2r-unit.f-blade { border-top: 3px solid #e06c88; }
+.v2r-unit.f-abyss { border-top: 3px solid #a975e8; }
+.v2r-unit.f-frost { border-top: 3px solid #6ec7f0; }
+.v2r-unit.f-neutral { border-top: 3px solid #96a4ba; }
+.v2r-unit-top { display: flex; align-items: center; gap: 7px; }
+.v2r-unit-top img { width: 42px; height: 42px; image-rendering: pixelated; object-fit: contain; background: rgba(0,0,0,0.28); border-radius: 6px; }
+.v2r-unit-info { flex: 1; min-width: 0; }
+.v2r-unit-name { font-weight: 800; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2r-unit-sub { font-size: 11px; color: #9eb0cb; display: flex; gap: 6px; margin-top: 2px; }
+.v2r-unit-stats { font-weight: 800; color: #ffd978; }
+.v2r-unit-text { font-size: 11px; color: #c7d4e8; line-height: 1.38; min-height: 30px; }
+.v2r-unit-acts { display: flex; gap: 4px; flex-wrap: wrap; margin-top: auto; }
+.v2r-mini-btn {
+  padding: 3px 6px; border-radius: 5px; border: 1px solid #3c4f6e; background: #1e2a3f;
+  color: #e4ecf8; font-size: 11px; cursor: pointer;
+}
+.v2r-mini-btn:hover:not(:disabled) { border-color: #f6d57a; color: #fff; }
+.v2r-mini-btn.hi { background: #384e2d; border-color: #77b35d; color: #e2ffd5; }
+.v2r-mini-btn.gold { background: #4a3b18; border-color: #d4a644; color: #ffe9a8; }
+.v2r-mini-btn.danger { background: #3b2025; border-color: #7d3c47; color: #ffc6cf; }
+.v2r-mini-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.v2r-shop-bar {
+  display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 9px;
+  background: rgba(16, 23, 36, 0.92); border: 1px solid #2f405c;
+}
+.v2r-shop-go { margin-left: auto; display: flex; gap: 8px; }
+
+/* 奖励 / 营火 / 事件 / 结算 */
+.v2r-modal-box {
+  max-width: 920px; width: 100%; margin: auto; padding: 20px 22px; border-radius: 12px;
+  background: rgba(17, 24, 38, 0.96); border: 1px solid #3d5274; display: flex; flex-direction: column; gap: 14px;
+}
+.v2r-modal-box h2 { margin: 0; font-size: 20px; color: #f6d57a; }
+.v2r-modal-box p { margin: 0; color: #b8c6dc; line-height: 1.5; }
+.v2r-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }

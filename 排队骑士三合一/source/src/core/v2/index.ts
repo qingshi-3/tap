@@ -11,6 +11,9 @@ export { CARDS, POOL, ENEMY_POOL, FACTION_NAME } from './cards';
 export { STAGES, ENCOUNTERS, ENC_SCALE, makeTeam, makeEncounter, mulberry } from './teams';
 export type { Stage, StageKey, EncScale, Rng } from './teams';
 export { arrangeTeam, choosePre, playWithHero, rollout, value, score } from './ai';
+export { RELICS, RELIC_LIST, rollRelicChoices } from './relics';
+export type { RelicDef, RelicGroup } from './relics';
+export * from './run';
 
 /**
  * 引擎开关：地址栏带 `?engine=v2`，或 localStorage `engine` 为 `v2` 时使用新引擎。

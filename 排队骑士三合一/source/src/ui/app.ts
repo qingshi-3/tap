@@ -19,7 +19,7 @@ import { clearAll, DIFFS, load, lvlOf, maxLives, newRun, save, saveStatus, begin
 import { Game } from './prep';
 import { codexScreen } from './codex';
 import { heroCampScreen } from './heroCamp';
-import { v2BattleScreen } from './battleV2';
+import { v2RunScreen } from './runV2';
 
 // ── 本地战绩 ──
 const REC_KEY = 'pdqs3_records';
@@ -208,11 +208,11 @@ export class App {
       inRun ? null : h('div', { class: 'data-tools danger-zone' }, wipe)), 'audio-dialog', document.body);
   }
 
-  /** v2 战斗试玩（逻辑替换第 2 步；入口 ?engine=v2） */
+  /** v2 完整跑团流程（逻辑替换第 3、4 步；入口 ?engine=v2，内置战斗沙盒入口） */
   toV2Battle() {
     this.leaveGame();
     setTitleMusic(false);
-    const screen = v2BattleScreen(this.fx, () => this.toTitle());
+    const screen = v2RunScreen(this.fx, () => this.toTitle());
     this.show(screen.el, screen.dispose);
   }
 

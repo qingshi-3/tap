@@ -105,6 +105,9 @@ export interface BattleState {
   redeploy?: boolean;
   /** 时停生效的轮次 */
   halt?: number;
+  /** 跑团传入的遗物 id（未传时与原型完全一致） */
+  relics?: string[];
+  relicUses?: Record<string, number>;
 }
 
 export interface Payload {
@@ -174,4 +177,4 @@ export interface HeroSkill {
 
 export interface HeroAction { type: string; a?: number; b?: number }
 
-export interface BattleOpts { regroup?: number; hero?: HeroId; branches?: string }
+export interface BattleOpts { regroup?: number; hero?: HeroId; branches?: string; relics?: string[] }

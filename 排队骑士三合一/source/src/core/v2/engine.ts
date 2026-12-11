@@ -65,6 +65,17 @@ export function makeUnit(s: BattleState, side: Side, spec: UnitSpec): Unit {
   };
 }
 
+const hasR = (s: BattleState, id: string): boolean => !!s.relics?.includes(id);
+const relicCap = (s: BattleState): number => CFG.energyCap + (hasR(s, 'r_sandtable') ? 1 : 0);
+function useRelic(s: BattleState, id: string, max: number): boolean {
+  if (!hasR(s, id)) return false;
+  s.relicUses ??= {};
+  const n = s.relicUses[id] || 0;
+  if (n >= max) return false;
+  s.relicUses[id] = n + 1;
+  return true;
+}
+
 export function createBattle(left: UnitSpec[], right: UnitSpec[], seed = 1, opts: BattleOpts = {}): BattleState {
   const s: BattleState = {
     seed: (seed >>> 0) || 1, nextUid: 1, units: {}, lines: [[], []], round: 0,
@@ -74,12 +85,15 @@ export function createBattle(left: UnitSpec[], right: UnitSpec[], seed = 1, opts
     branches: (opts.branches ?? CFG.branches ?? '').split(/[+,]/).filter(Boolean),
     frontUid: [0, 0], atomic: 0, depth: 0, reg: {}, grave: [[], []],
     stats: { heroActions: 0, refills: [0, 0] },
+    ...(opts.relics?.length ? { relics: [...opts.relics], relicUses: {} } : {}),
   };
+  if (hasR(s, 'r_urgent')) s.energy = Math.min(relicCap(s), s.energy + 2);
   for (const [side, specs] of [[0, left], [1, right]] as const) {
+    const maxCap = CFG.capacity + (side === 0 && hasR(s, 'r_drum') ? 1 : 0);
     let used = 0;
     for (const sp of specs) {
       const u = makeUnit(s, side, sp);
-      if (used + u.size > CFG.capacity) continue;
+      if (used + u.size > maxCap) continue;
       used += u.size;
       s.units[u.uid] = u;
       s.lines[side].push(u.uid);
@@ -147,10 +161,11 @@ function buff(s: BattleState, u: Unit | undefined, atk = 0, hp = 0): void {
   log(s, 'buff', { uid: u.uid, atk, hp });
 }
 function heal(s: BattleState, u: Unit | undefined, n: number): void {
-  if (!alive(u) || u.obstacle || u.hp >= u.maxHp) return;
+  if (!alive(u) || u.obstacle || n <= 0) return;
   const v = Math.min(n, u.maxHp - u.hp);
-  u.hp += v;
-  log(s, 'heal', { uid: u.uid, n: v });
+  const over = n - v;
+  if (v > 0) { u.hp += v; log(s, 'heal', { uid: u.uid, n: v }); }
+  if (over > 0 && u.side === 0 && hasR(s, 'r_bandage')) addShield(s, u, over);
 }
 function useOnce(u: Unit, key: string, max: number): boolean {
   const n = u.uses[key] || 0;
@@ -193,7 +208,10 @@ function attackHit(s: BattleState, src: Unit, tgt: Unit | undefined, atkVal: num
   else dmg = Math.max(0, dmg - tgt.armor);
   log(s, 'hit', { src: src.uid, uid: tgt.uid, raw: atkVal, dmg, blockUsed, kind: opts.label || 'attack' });
   emit(s, 'hit', { unit: tgt, src, blockUsed });
-  if (blockUsed) emit(s, 'blockConsumed', { unit: tgt });
+  if (blockUsed) {
+    emit(s, 'blockConsumed', { unit: tgt });
+    if (tgt.side === 0 && useRelic(s, 'r_dawn', 1)) for (const a of line(s, 0)) if (!a.obstacle) addBlock(s, a, 1);
+  }
   if (dmg > 0) injure(s, tgt, dmg, src, 'attack');
 }
 
@@ -240,8 +258,9 @@ function extraAttack(s: BattleState, src: Unit, getTgt: () => Unit | undefined, 
     let t = getTgt();
     if (!alive(t)) return;
     if (opts.snipe) t = redirect(s, t, 'snipe');
+    const bonus = opts.label === 'combo' && src.side === 0 && hasR(s, 'r_twin') ? 1 : 0;
     log(s, 'attack', { src: src.uid, uid: t.uid, label: opts.label });
-    attackHit(s, src, t, src.atk, opts);
+    attackHit(s, src, t, src.atk + bonus, opts);
   }, opts.label || 'extra');
 }
 
@@ -303,7 +322,7 @@ function freeze(s: BattleState, u: Unit | undefined, src: Unit | null = null): b
 const used = (s: BattleState, side: Side): number => line(s, side).reduce((n, u) => n + u.size, 0);
 // 扩编（零件 27）：容量 = 基础 + 在场扩编光环
 export const cap = (s: BattleState, side: Side): number =>
-  CFG.capacity + line(s, side).reduce((n, u) => n + (alive(u) && CARDS[u.id].expand ? CARDS[u.id].expand!(u) : 0), 0);
+  CFG.capacity + (side === 0 && hasR(s, 'r_drum') ? 1 : 0) + line(s, side).reduce((n, u) => n + (alive(u) && CARDS[u.id].expand ? CARDS[u.id].expand!(u) : 0), 0);
 export const freeSlots = (s: BattleState, side: Side): number => cap(s, side) - used(s, side);
 export const isFull = (s: BattleState, side: Side): boolean => freeSlots(s, side) <= 0;
 
@@ -313,6 +332,10 @@ function summon(s: BattleState, side: Side, id: string, lvl: Lvl = 1, where: 'fr
   if (used(s, side) + u.size > cap(s, side)) {
     log(s, 'summonFail', { side, id, src: src?.uid });
     emit(s, 'summonFail', { side, src });
+    if (side === 0 && hasR(s, 'r_horn')) {
+      const allies = line(s, 0).filter((a) => alive(a) && !a.obstacle);
+      if (allies.length) buff(s, allies[Math.floor(rand(s) * allies.length)], 1, 1);
+    }
     return null;
   }
   s.units[u.uid] = u;
@@ -362,6 +385,7 @@ function refreshFront(s: BattleState): void {
     log(s, 'enterFront', { uid: f.uid, side });
     emit(s, 'enterFront', { unit: f });
     emit(s, 'sideRefill', { side, unit: f });
+    if (side === 0 && useRelic(s, 'r_scroll', 3)) buff(s, f, 2, 0);
     heroPassive(s, side === 0 ? 'ownMove' : 'enemyRefill');
   }
 }
@@ -383,7 +407,8 @@ function resolveDeaths(s: BattleState): void {
       const rattles = [CARDS[u.id], ...u.extra.map((id) => CARDS[id])].map((d) => d.on?.death).filter((h): h is Hook => !!h);
       if (rattles.length) {
         // 触发共鸣（零件 24）：持有者在场存活时亡语触发两次
-        const times = line(s, u.side).some((x) => alive(x) && CARDS[x.id].resonance) ? 2 : 1;
+        let times = line(s, u.side).some((x) => alive(x) && CARDS[x.id].resonance) ? 2 : 1;
+        if (u.side === 0 && useRelic(s, 'r_bonebell', 1)) times++;
         for (let k = 0; k < times; k++) {
           for (const h of rattles) h(s, u, {}, API);
           log(s, 'deathrattle', { uid: u.uid });
@@ -392,6 +417,9 @@ function resolveDeaths(s: BattleState): void {
         }
       }
       emit(s, 'allyDeath', { unit: u });
+      if (u.side === 0 && hasR(s, 'r_pact') && s.grave[0].length % 2 === 0 && useRelic(s, 'r_pact', 2)) {
+        for (const a of line(s, 0)) if (!a.obstacle) buff(s, a, 1, 0);
+      }
     }
     refreshFront(s);
   }
@@ -420,7 +448,7 @@ function heroPassive(s: BattleState, kind: PassiveKind): void {
 }
 function gainEnergy(s: BattleState, n: number, why: string): void {
   const before = s.energy;
-  s.energy = Math.min(CFG.energyCap, s.energy + n);
+  s.energy = Math.min(relicCap(s), s.energy + n);
   if (s.energy !== before) log(s, 'energy', { n: s.energy - before, why });
 }
 
@@ -621,6 +649,16 @@ export function startBattle(s: BattleState): BattleState {
   s.atomic++;
   emit(s, 'start', {});
   if (s.redeploy) { drain(s); resolveDeaths(s); s.atomic++; emit(s, 'start', {}, 0); }
+  if (s.relics?.length) {
+    const allies = line(s, 0);
+    if (hasR(s, 'r_vanguard') && allies[0] && !allies[0].obstacle) buff(s, allies[0], 2, 0);
+    if (hasR(s, 'r_rearguard') && allies.length) {
+      const tail = allies[allies.length - 1];
+      if (!tail.obstacle) { addBlock(s, tail, 1); tail.armor += 1; }
+    }
+    if (hasR(s, 'r_drum')) for (const a of allies) if (a.hp > 1) { a.hp--; a.maxHp = Math.max(1, a.maxHp - 1); }
+    if (hasR(s, 'r_frostht')) freeze(s, front(s, 1));
+  }
   drain(s);
   resolveDeaths(s);
   if (!checkEnd(s)) s.phase = 'window';
@@ -708,8 +746,9 @@ export function advance(s: BattleState): BattleState {
   }
   if (checkEnd(s)) return s;
   // ⑥ 交锋后：疲劳 → 自动触发器 → 英雄
-  if (s.round >= CFG.fatigueStart) {
-    const n = s.round - CFG.fatigueStart + 1;
+  const fatigueStart = CFG.fatigueStart + (hasR(s, 'r_lantern') ? 3 : 0);
+  if (s.round >= fatigueStart) {
+    const n = s.round - fatigueStart + 1;
     log(s, 'fatigue', { n });
     for (const side of [0, 1] as const) for (const u of line(s, side)) injure(s, u, n, null, 'fatigue');
     resolveDeaths(s);

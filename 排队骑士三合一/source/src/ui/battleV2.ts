@@ -12,7 +12,7 @@ import { initialOf, LogConverter, registerV2Cards, v2Card } from '../core/v2brid
 import {
   BRANCHES, CFG, CARDS, ENCOUNTERS, ENC_SCALE, HERO_SKILLS, HEROES, STAGES,
   advance, createBattle, heroAct, heroOptions, makeEncounter, makeTeam, mulberry, startBattle,
-  type BattleState, type HeroAction, type HeroId, type UnitSpec,
+  type BattleState, type HeroAction, type HeroId, type Result, type UnitSpec,
 } from '../core/v2';
 import './battleV2.css';
 
@@ -78,7 +78,9 @@ export function v2BattleScreen(fx: FX, onBack: () => void): { el: HTMLElement; d
   };
 
   const showBattle = () => {
-    const b = battle(fx, setup, () => showSetup(), onBack);
+    const b = mountV2Battle(fx, {
+      stage: setup.stage, mine: setup.mine, foe: setup.foe, hero: setup.hero, branches: setup.branches, regroup: 2,
+    }, { onAgain: () => showSetup(), onBack });
     current = b;
     root.replaceChildren(b.el);
   };
@@ -87,15 +89,45 @@ export function v2BattleScreen(fx: FX, onBack: () => void): { el: HTMLElement; d
   return { el: root, dispose: () => current?.dispose() };
 }
 
-function battle(fx: FX, setup: { stage: number; mine: UnitSpec[]; foe: UnitSpec[]; hero: HeroId; branches: string[] }, onSetup: () => void, onBack: () => void) {
+export interface V2BattleConfig {
+  stage: number;
+  mine: UnitSpec[];
+  foe: UnitSpec[];
+  hero: HeroId;
+  branches: string[];
+  regroup?: number;
+  relics?: string[];
+  seed?: number;
+}
+
+export interface V2BattleOutcome {
+  result: Result;
+  remainingRegroup: number;
+  rounds: number;
+  heroActions: number;
+}
+
+export interface V2BattleCallbacks {
+  onAgain?: () => void;
+  onBack?: () => void;
+  onContinue?: (out: V2BattleOutcome) => void;
+  continueLabel?: string;
+}
+
+/** 可复用的 v2 分步战斗屏：供沙盒试玩与完整跑团共用 */
+export function mountV2Battle(fx: FX, setup: V2BattleConfig, cbs: V2BattleCallbacks) {
+  registerV2Cards();
   const board = new Board();
   const bar = h('div', { class: 'battle-bar on' });
   const panel = h('div', { class: 'v2-hero' });
   const toast = h('div', { class: 'v2-toast' });
   const el = h('div', { class: 'screen game in-battle v2-battle' }, board.el, bar, panel, toast);
-  let scene: SceneHandle | null = mountScene(el, SCENE[STAGES[setup.stage].key]);
+  let scene: SceneHandle | null = mountScene(el, SCENE[STAGES[setup.stage]?.key ?? 'mid']);
   const player = new BattlePlayer(board, fx, bar);
-  const s: BattleState = createBattle(setup.mine, setup.foe, (Date.now() & 0x7fffffff) || 1, { hero: setup.hero, branches: setup.branches.join('+'), regroup: 2 });
+  const s: BattleState = createBattle(
+    setup.mine, setup.foe, setup.seed ?? ((Date.now() & 0x7fffffff) || 1),
+    { hero: setup.hero, branches: setup.branches.join('+'), regroup: setup.regroup ?? 2, relics: setup.relics },
+  );
   const conv = new LogConverter(s.log[0].snap);
   if (location.search.includes('debug')) (globalThis as unknown as { __v2: unknown }).__v2 = { s, conv, player };
   let logIdx = 1;
@@ -220,7 +252,8 @@ function battle(fx: FX, setup: { stage: number; mine: UnitSpec[]; foe: UnitSpec[
     const pre = s.phase === 'setup';
     const inWindow = !busy && !s.result && (s.phase === 'window' || pre);
     const opts = inWindow ? heroOptions(s) : [];
-    const pips = h('span', { class: 'v2-pips' }, ...Array.from({ length: CFG.energyCap }, (_, i) => h('i', { class: i < s.energy ? 'on' : '' })));
+    const cap = CFG.energyCap + (s.relics?.includes('r_sandtable') ? 1 : 0);
+    const pips = h('span', { class: 'v2-pips' }, ...Array.from({ length: cap }, (_, i) => h('i', { class: i < s.energy ? 'on' : '' })));
     const ult = s.ultUsed ? '已用' : `${Math.min(s.ultMeter, CFG.ultCharge)}/${CFG.ultCharge}`;
     const skills = Object.entries(HERO_SKILLS).filter(([, sk]) => sk.hero === s.hero && !!sk.pre === pre).map(([type, sk]) => {
       const br = s.branches.map((k) => BRANCHES[k]).find((x) => x.skill === type);
@@ -247,14 +280,30 @@ function battle(fx: FX, setup: { stage: number; mine: UnitSpec[]; foe: UnitSpec[
     auto = false;
     player.finish(s.result!);
     render();
-    const again = h('button', { class: 'btn primary', type: 'button' }, '再打一次');
-    again.addEventListener('click', () => { sfx.click(); onSetup(); });
-    const back = h('button', { class: 'btn ghost', type: 'button' }, '返回标题');
-    back.addEventListener('click', () => { sfx.click(); onBack(); });
+    const btns: HTMLElement[] = [];
+    if (cbs.onContinue) {
+      const cont = h('button', { class: 'btn primary', type: 'button' }, cbs.continueLabel ?? '继续远征');
+      cont.addEventListener('click', () => {
+        sfx.click();
+        cbs.onContinue!({ result: s.result!, remainingRegroup: s.regroup, rounds: s.round, heroActions: s.stats.heroActions });
+      });
+      btns.push(cont);
+    } else {
+      if (cbs.onBack) {
+        const back = h('button', { class: 'btn ghost', type: 'button' }, '返回标题');
+        back.addEventListener('click', () => { sfx.click(); cbs.onBack!(); });
+        btns.push(back);
+      }
+      if (cbs.onAgain) {
+        const again = h('button', { class: 'btn primary', type: 'button' }, '再打一次');
+        again.addEventListener('click', () => { sfx.click(); cbs.onAgain!(); });
+        btns.push(again);
+      }
+    }
     el.append(h('div', { class: `v2-result ${s.result}` },
       h('h2', null, s.result === 'win' ? '胜利' : s.result === 'lose' ? '失败' : '平局'),
       h('p', null, `${s.round} 轮 · 英雄操作 ${s.stats.heroActions} 次`),
-      h('div', { class: 'v2-btns' }, back, again)));
+      h('div', { class: 'v2-btns' }, ...btns)));
   };
 
   void (async () => {

@@ -18,7 +18,7 @@
     "test:targeting": "vite-node scripts/targeting-test.ts",
     "test:ui:targeting": "node scripts/targeting-ui-test.mjs",
     "test:ui:understanding": "node scripts/card-understanding-ui-test.mjs",
-    "test:v2": "vite-node scripts/v2-parity-test.ts"
+    "test:v2": "vite-node scripts/v2-parity-test.ts && vite-node scripts/v2-run-test.ts"
   },
   "devDependencies": {
     "@fontsource/cinzel": "^5.3.0",
