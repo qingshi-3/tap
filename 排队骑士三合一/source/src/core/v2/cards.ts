@@ -319,7 +319,129 @@ card({ id: 'soul', name: '噬魂者', faction: 'enemy', boss: true, tier: 3, rol
     afterClash(s, u, p, A) { A.buff(s, u, 1, 0); },
   } });
 
+// ================= 跑团扩展中立技术卡（8 张，补齐 CONTENT-DESIGN.md 第 8 章 12/12） =================
+card({ id: 'oracle', name: '护旗先知', faction: 'neutral', runOnly: true, tier: 1, role: '中立', pos: 'front', atk: 1, hp: 4, art: 'n_oracle',
+  text: '光环：后邻友军 +1 伤害', lv3: '后邻友军 +2 伤害',
+  backAtkAura: (u) => (u.lvl >= 3 ? 2 : 1) });
+
+card({ id: 'needler', name: '穿刺佣兵', faction: 'neutral', runOnly: true, tier: 2, role: '中立', pos: 'front', atk: 3, hp: 4, art: 'n_pirate',
+  text: '攻击命中附带破甲 1（目标护甲 −1）', lv3: '破甲 2', armorShred: 1 });
+
+card({ id: 'firestarter', name: '纵火者', faction: 'neutral', runOnly: true, tier: 2, role: '中立', pos: 'mid', atk: 2, hp: 4, art: 'n_grenadier',
+  text: '交锋后：敌方 1 号位获得 1 层灼烧（每轮交锋后受到等同层数的灼烧伤害）', lv3: '获得 2 层灼烧',
+  on: { afterClash(s, u, p, A) { A.addBurn(s, A.enemyFront(s, u), A.lv3(u) ? 2 : 1); } } });
+
+card({ id: 'spellbinder', name: '破咒佣兵', faction: 'neutral', runOnly: true, tier: 3, role: '中立', pos: 'front', atk: 3, hp: 5, art: 'n_mindwarp',
+  text: '攻击前：清空敌方 1 号位的临时护盾（破盾）', lv3: '破盾后对其施法 2 点',
+  on: { beforeAttack(s, u, p, A) {
+    const f = A.enemyFront(s, u);
+    if (f && A.clearShield(s, f) && A.lv3(u)) A.castDamage(s, u, f, 2, '破咒');
+  } } });
+
+card({ id: 'warlock', name: '血焰术士', faction: 'neutral', runOnly: true, tier: 3, role: '中立', pos: 'mid', atk: 4, hp: 4, art: 'e_pyre',
+  text: '攻击命中使敌人获得重伤（本场无法被治疗）', lv3: '同时施加 1 层灼烧', woundOnHit: true,
+  on: { hit(s, u, p, A) { if (p.src === u && A.lv3(u) && p.unit) A.addBurn(s, p.unit, 1); } } });
+
+card({ id: 'limiter', name: '奥术限制者', faction: 'neutral', runOnly: true, tier: 4, role: '中立', pos: 'back', atk: 4, hp: 7, art: 'n_justicar',
+  text: '开战时：沉默敌方血量最高的单位（清除触发器、光环、蓄力与亡语）', lv3: '同时沉默敌方 1 号位',
+  on: { start(s, u, p, A) {
+    const E = A.line(s, opp(u)).filter((x) => !x.silenced);
+    if (!E.length) return;
+    const top = [...E].sort((a, b) => b.hp - a.hp)[0];
+    A.silence(s, top);
+    if (A.lv3(u)) {
+      const f = A.enemyFront(s, u);
+      if (f && f !== top) A.silence(s, f);
+    }
+  } } });
+
+card({ id: 'icegolem', name: '寒冰魔像', faction: 'neutral', runOnly: true, tier: 4, role: '中立', pos: 'front', atk: 5, hp: 10, art: 'n_icegolem',
+  text: '稳固（免疫敌方位移）；开战时获得 1 层格挡', lv3: '获得 2 层格挡', steady: true,
+  on: { start(s, u, p, A) { A.addBlock(s, u, A.lv3(u) ? 2 : 1); } } });
+
+card({ id: 'akrane', name: '剑圣阿克兰', faction: 'neutral', runOnly: true, tier: 4, role: '中立', pos: 'front', atk: 6, hp: 7, art: 'e_twin',
+  text: '顺劈（常规攻击同时命中敌方 1、2 号位）', lv3: '每次顺劈后自身 +1 伤害', cleave: true,
+  on: { clashAttack(s, u, p, A) { if (me(u, p) && A.lv3(u)) A.buff(s, u, 1, 0); } } });
+
+// ================= 正式幕末首领（CONTENT-DESIGN.md §11.4，不进玩家卡池） =================
+card({ id: 'boss_wolfpunch', name: '狼拳', faction: 'enemy', boss: true, tier: 3, role: '第一幕首领', pos: 'front', atk: 2, hp: 14, art: 'v_fenrir',
+  text: '高频连击：位于 1 号位时，每轮常规攻击连击两次', lv3: '—',
+  answer: '圣盾格挡吸收连击；推阵者震退到队尾；时序者冰冻打断',
+  intent: () => '每轮二连击',
+  on: { beforeAttack(s, u, p, A) { if (A.idx(s, u) === 0) u.combo = 2; } } });
+
+card({ id: 'boss_obelisk', name: '沙暴方尖碑', faction: 'enemy', boss: true, tier: 2, role: '首领随从', pos: 'front', atk: 0, hp: 7, obstacle: true, art: 'd_goldob',
+  text: '障碍物（稳固、不攻击）。交锋后：使己方队尾蓄力 +1', lv3: '—',
+  intent: () => '护盾蓄能',
+  on: { afterClash(s, u, p, A) {
+    const L = A.line(s, u.side);
+    const tail = L[L.length - 1];
+    if (tail && tail !== u && A.def(tail).charge) A.addCharge(s, tail, 1);
+  } } });
+
+card({ id: 'boss_sandpanther', name: '沙豹', faction: 'enemy', boss: true, tier: 3, role: '第一幕首领', pos: 'back', atk: 2, hp: 13, art: 'd_onyx',
+  text: '交锋后蓄力 +1；蓄满 3 时对敌方 1、2 号位各施法 5 点（受援护拦截）', lv3: '—',
+  answer: '用钩索/狙击绕过方尖碑直取沙豹，或用迟滞拖慢炮击',
+  charge: () => 3,
+  intent: (x) => `${x.charge}/3 → 前2位 ${Math.floor(5 * emul(x))}`,
+  fire(s, u, A) {
+    const dmg = Math.floor(5 * emul(u));
+    const E = A.line(s, opp(u)).slice(0, 2);
+    for (const t of E) A.castDamage(s, u, t, dmg, '沙暴炮');
+  },
+  on: { afterClash(s, u, p, A) { A.addCharge(s, u, 1); } } });
+
+card({ id: 'boss_soulstealer', name: '噬魂者·真身', faction: 'enemy', boss: true, tier: 4, role: '第二幕首领', pos: 'front', atk: 3, hp: 16, art: 'e_void',
+  text: '开战时沉默玩家 2 号位；场上任意单位阵亡时自身 +2/+2；每轮交锋后 +1 伤害', lv3: '—',
+  answer: '调整站位让次要单位吃沉默；速杀护卫前先震退或冰冻噬魂者',
+  intent: () => '开战沉默·噬魂成长',
+  on: {
+    start(s, u, p, A) {
+      const E = A.line(s, opp(u));
+      const tgt = E[1] || E[0];
+      if (tgt) A.silence(s, tgt);
+    },
+    allyDeath(s, u, p, A) { if (p.unit && p.unit !== u) A.buff(s, u, 2, 2); },
+    afterClash(s, u, p, A) { A.buff(s, u, 1, 0); },
+  } });
+
+card({ id: 'boss_boreal', name: '北境巨兽', faction: 'enemy', boss: true, tier: 4, role: '第二幕首领', pos: 'front', size: 3, atk: 4, hp: 28, steady: true, art: 'e_frostq',
+  text: '巨型（3 格横扫）· 稳固（免疫位移）。每 2 轮交锋后冰冻敌方 1 号位', lv3: '—',
+  answer: '用护甲、格挡与重伤正面抗压；破甲与灼烧可快速削减巨兽血量',
+  intent: () => '3格横扫·稳固·冰冻',
+  on: { afterClash(s, u, p, A) { if (s.round % 2 === 0) A.freeze(s, A.enemyFront(s, u), u); } } });
+
+card({ id: 'mech_chassis', name: '机甲底盘', faction: 'enemy', boss: true, mechPart: true, tier: 4, role: '主宰部位', pos: 'front', atk: 2, hp: 14, armor: 2, art: 'e_shield',
+  text: '机甲部位。护甲 2；援护邻格；开战时自身与后邻获得 1 层格挡', lv3: '—',
+  taunt: () => 'adjacent',
+  intent: () => '重盾援护',
+  on: { start(s, u, p, A) { A.addBlock(s, u, 1); const b = A.back(s, u); if (b) A.addBlock(s, b, 1); } } });
+
+card({ id: 'mech_sword', name: '机甲剑臂', faction: 'enemy', boss: true, mechPart: true, tier: 4, role: '主宰部位', pos: 'mid', atk: 4, hp: 13, cleave: true, art: 'l_caliber',
+  text: '机甲部位。顺劈（常规攻击同时命中敌方 1、2 号位）', lv3: '—',
+  intent: () => '顺劈前2位' });
+
+card({ id: 'mech_helm', name: '机甲头盔', faction: 'enemy', boss: true, mechPart: true, tier: 4, role: '主宰部位', pos: 'back', atk: 2, hp: 12, art: 'n_mechcannon',
+  text: '机甲部位。交锋后蓄力 +1；蓄满 3 时对敌方 1 号位施法 6 点', lv3: '—',
+  charge: () => 3,
+  intent: (x) => `${x.charge}/3 → 1号位 ${Math.floor(6 * emul(x))}`,
+  fire(s, u, A) { A.castDamage(s, u, () => A.enemyFront(s, u), Math.floor(6 * emul(u)), '主炮'); },
+  on: { afterClash(s, u, p, A) { A.addCharge(s, u, 1); } } });
+
+card({ id: 'mech_wing', name: '机甲机翼', faction: 'enemy', boss: true, mechPart: true, tier: 4, role: '主宰部位', pos: 'back', atk: 2, hp: 12, art: 'v_wyvern',
+  text: '机甲部位。每 2 轮交锋后冰冻敌方 1 号位', lv3: '—',
+  intent: () => '每2轮冰冻',
+  on: { afterClash(s, u, p, A) { if (s.round % 2 === 0) A.freeze(s, A.enemyFront(s, u), u); } } });
+
+card({ id: 'mech_prime', name: '机甲主宰·Prime', faction: 'enemy', boss: true, tier: 5, role: '终幕二阶段', pos: 'front', size: 2, atk: 6, hp: 22, armor: 1, steady: true, art: 'm_titan',
+  text: '二阶段核心：巨型（2 格横扫）· 稳固 · 护甲 1。交锋后对敌方 1 号位施加 1 层灼烧', lv3: '—',
+  answer: '击破任意 2 个机甲部位会触发 Prime 形态降临，留好奥义与破甲/灼烧收割',
+  intent: () => '2格横扫·灼烧',
+  on: { afterClash(s, u, p, A) { A.addBurn(s, A.enemyFront(s, u), 1); } } });
+
 export const FACTION_NAME: Record<Faction, string> = { shield: '圣盾', blade: '影刃', abyss: '深渊', frost: '霜境', neutral: '中立', enemy: '敌人', token: '召唤物' };
-/** 玩家卡池（不含机制敌人和召唤物） */
-export const POOL: CardDef[] = Object.values(CARDS).filter((c) => c.faction !== 'enemy' && c.faction !== 'token');
+/** 原型对等卡池（44 张，与 prototype/cards.js 顺序完全一致） */
+export const POOL: CardDef[] = Object.values(CARDS).filter((c) => c.faction !== 'enemy' && c.faction !== 'token' && !c.runOnly);
+/** 跑团完整卡池（52 张：40 张四流派 + 12 张中立技术卡） */
+export const RUN_POOL: CardDef[] = Object.values(CARDS).filter((c) => c.faction !== 'enemy' && c.faction !== 'token');
 export const ENEMY_POOL: CardDef[] = Object.values(CARDS).filter((c) => c.faction === 'enemy');

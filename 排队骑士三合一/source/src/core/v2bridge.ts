@@ -38,7 +38,7 @@ type SnapUnit = Snapshot['lines'][number][number];
 export function toOldSnap(u: SnapUnit, side: 0 | 1): Snap {
   return {
     uid: u.uid, side, def: v2Def(u.id), lvl: u.lvl, atk: u.atk, hp: u.hp, maxHp: u.maxHp, block: u.block, kws: [],
-    shield: u.shield, burn: 0, charge: u.charge, mark: u.mark, rounds: 0, stun: u.stun,
+    shield: u.shield, burn: u.burn ?? 0, charge: u.charge, mark: u.mark, rounds: 0, stun: u.stun,
   };
 }
 
@@ -58,7 +58,7 @@ export function initialOf(snap: Snapshot): { init: Snap[]; initOrder: Order } {
 
 const LABEL: Record<string, string> = { combo: '连击', assist: '协同', snipe: '狙击' };
 const MOVE_WHY: Record<string, string> = {
-  swap: '换位', knockback: '击退', pull: '拉拽', insert: '插队', rotate: '轮换', hunt: '围猎', scout: '侦察换位', regroup: '重整',
+  swap: '换位', knockback: '击退', pull: '拉拽', insert: '插队', rotate: '轮换', hunt: '围猎', scout: '侦察换位', regroup: '重整', ouroboros: '轮回',
 };
 
 /**
@@ -119,7 +119,7 @@ export class LogConverter {
           const f = at(uid);
           if (f) out.push({
             t: 'dmg', src: (e.src as number | undefined) ?? null, tgt: uid, n: e.n as number, blocked: false,
-            kind: e.kind === 'attack' ? 'melee' : e.kind === 'fatigue' ? 'burn' : 'shot', hp: f.u.hp, block: f.u.block, shield: f.u.shield,
+            kind: e.kind === 'attack' ? 'melee' : (e.kind === 'fatigue' || e.kind === 'burn') ? 'burn' : 'shot', hp: f.u.hp, block: f.u.block, shield: f.u.shield,
           });
           break;
         }
@@ -131,7 +131,29 @@ export class LogConverter {
         }
         case 'shield': {
           const f = at(uid);
-          if (f) out.push({ t: 'stat', uid, shield: f.u.shield, burn: 0 });
+          if (f) out.push({ t: 'stat', uid, shield: f.u.shield, burn: f.u.burn ?? 0 });
+          break;
+        }
+        case 'burn': {
+          const f = at(uid);
+          if (f) out.push({ t: 'stat', uid, shield: f.u.shield, burn: f.u.burn ?? 0 });
+          out.push({ t: 'trigger', uid, label: `灼烧 +${e.n}` });
+          break;
+        }
+        case 'breakShield': {
+          const f = at(uid);
+          if (f) out.push({ t: 'stat', uid, shield: 0, burn: f.u.burn ?? 0 });
+          out.push({ t: 'fizzle', uid, label: '破盾' });
+          break;
+        }
+        case 'silence': out.push({ t: 'fizzle', uid, label: '沉默' }); break;
+        case 'wound': out.push({ t: 'fizzle', uid, label: '重伤' }); break;
+        case 'rebirth': out.push({ t: 'trigger', uid, label: '复生' }); break;
+        case 'banish': this.order = orderOf(snap); out.push({ t: 'fizzle', uid, label: '放逐2轮' }); break;
+        case 'unbanish': this.order = orderOf(snap); out.push({ t: 'trigger', uid, label: '归队' }); break;
+        case 'phase2': {
+          const f = snap.lines[1][0];
+          if (f) out.push({ t: 'trigger', uid: f.uid, label: 'Prime 形态降临！' });
           break;
         }
         case 'buff': {
@@ -170,7 +192,7 @@ export class LogConverter {
         case 'insert': out.push({ t: 'trigger', uid, label: '插队' }); break;
         case 'mark': out.push({ t: 'trigger', uid, label: '围猎' }); break;
         case 'vuln': out.push({ t: 'trigger', uid, label: `易伤 +${Math.round((e.pct as number) * 100)}%` }); break;
-        case 'stagger': out.push({ t: 'fizzle', uid, label: '破甲 1' }); break;
+        case 'stagger': out.push({ t: 'fizzle', uid, label: `破甲 ${e.n ?? 1}` }); break;
         case 'end': out.push({ t: 'end', result: e.result as 'win' | 'lose' | 'draw' }); break;
         default: break; // setup / start / enterFront / energy / hero / halt / void / fatigue / delay / anchored …：由英雄面板或快照同步表现
       }

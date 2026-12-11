@@ -1,7 +1,7 @@
-// v2 组队与机制遭遇：从 prototype/teams.js 移植（模拟和平衡工具用；正式的敌阵生成在接入跑团时再做）。
-// 随机组队按局内阶段限制阶层和等级，再按卡面的站位偏好粗排（前排 → 中 → 后排）。
+// v2 组队、机制遭遇、精英词缀与正式首领（按 CONTENT-DESIGN.md §11.3、§11.4）。
+// 随机组队（makeTeam / makeEncounter）保持与 prototype/teams.js 100% 一致，供对等测试与平衡模拟使用。
 import { POOL } from './cards';
-import type { Faction, Lvl, UnitSpec } from './types';
+import type { AffixId, Faction, Lvl, UnitSpec } from './types';
 
 export type StageKey = 'early' | 'mid' | 'late';
 export interface Stage { key: StageKey; name: string; tiers: number[]; lvls: Lvl[]; giant: boolean }
@@ -27,6 +27,20 @@ export function mulberry(seed: number): Rng {
 
 const POS = { front: 0, mid: 1, back: 2 } as const;
 
+// 精英词缀目录（CONTENT-DESIGN.md §11.3）
+export interface AffixDef { id: AffixId; name: string; text: string }
+export const AFFIXES: Record<AffixId, AffixDef> = {
+  silencer:   { id: 'silencer',   name: '沉默者', text: '开战时沉默玩家 2 号位（清除技能、光环与亡语）' },
+  suppressor: { id: 'suppressor', name: '压制者', text: '本场玩家战斗容量 −1' },
+  shatterer:  { id: 'shatterer',  name: '碎甲者', text: '敌方攻击附带碎盾（清格挡）与破甲 1' },
+  corrupter:  { id: 'corrupter',  name: '腐蚀者', text: '敌方攻击命中施加重伤（本场无法被治疗）' },
+  haster:     { id: 'haster',     name: '疾令者', text: '敌方蓄力技能每轮额外 +1 充能' },
+  banisher:   { id: 'banisher',   name: '放逐者', text: '开战时放逐玩家队尾 2 轮，2 轮后归队' },
+  steadfast:  { id: 'steadfast',  name: '磐石',   text: '敌方全体稳固（免疫推拉位移）' },
+  undying:    { id: 'undying',    name: '不死',   text: '敌方全体复生（首次阵亡后以 1 血原位复生）' },
+};
+export const AFFIX_IDS: AffixId[] = Object.keys(AFFIXES) as AffixId[];
+
 // 机制遭遇：一个机制敌人 + 护卫。lvl 按幕替换（第一幕 1 级，第二幕 1～2 级，第三幕 2～3 级）
 export const ENCOUNTERS: Record<string, Array<{ id: string }>> = {
   '炮台阵': [{ id: 'golem' }, { id: 'sworn' }, { id: 'cannon' }, { id: 'lion' }],
@@ -51,6 +65,59 @@ export const ENC_SCALE: Record<string, Record<StageKey, EncScale>> = {
   '双机制': { early: 1, mid: 1.35, late: { hp: 2.35, atk: 1.34 } },
   '三机制': { early: 0.85, mid: 1, late: { hp: 2.25, atk: 1.31 } },
 };
+
+// 5 个正式幕末首领遭遇（CONTENT-DESIGN.md §11.4）
+export interface BossEncounterDef {
+  id: string;
+  name: string;
+  act: 0 | 1 | 2;
+  units: Array<{ id: string; lvl?: Lvl }>;
+  scale: EncScale;
+  hint: string;
+}
+
+export const BOSS_ENCOUNTERS: Record<string, BossEncounterDef> = {
+  wolfpunch: {
+    id: 'wolfpunch', name: '狼拳', act: 0,
+    units: [{ id: 'boss_wolfpunch', lvl: 1 }, { id: 'squire', lvl: 1 }, { id: 'fox', lvl: 1 }],
+    scale: { hp: 1.05, atk: 0.95 },
+    hint: '狼拳在 1 号位每轮二连击：用格挡抗住、震退到队尾或冰冻打断',
+  },
+  sandpanther: {
+    id: 'sandpanther', name: '沙豹', act: 0,
+    units: [{ id: 'boss_obelisk', lvl: 1 }, { id: 'boss_obelisk', lvl: 1 }, { id: 'boss_sandpanther', lvl: 1 }],
+    scale: { hp: 1.0, atk: 0.95 },
+    hint: '两座方尖碑在前为沙豹加速蓄力：钩索/狙击直取沙豹，或用迟滞拖慢炮击',
+  },
+  soulstealer: {
+    id: 'soulstealer', name: '噬魂者', act: 1,
+    units: [{ id: 'squire', lvl: 2 }, { id: 'crawler', lvl: 2 }, { id: 'nightsorrow', lvl: 2 }, { id: 'boss_soulstealer', lvl: 2 }],
+    scale: { hp: 1.25, atk: 1.08 },
+    hint: '开战沉默玩家 2 号位，护卫阵亡会不断强化后排噬魂者：用钩索/狙击先切后排或留好控制',
+  },
+  boreal: {
+    id: 'boreal', name: '北境巨兽', act: 1,
+    units: [{ id: 'boss_boreal', lvl: 2 }, { id: 'dryad', lvl: 2 }, { id: 'snowchaser', lvl: 2 }],
+    scale: { hp: 1.12, atk: 1.02 },
+    hint: '3 格巨型横扫 + 稳固免疫位移，每 2 轮冰冻队首：叠护甲/格挡或用破甲/灼烧速杀',
+  },
+  decepticle: {
+    id: 'decepticle', name: '机甲主宰', act: 2,
+    units: [{ id: 'mech_chassis', lvl: 2 }, { id: 'mech_sword', lvl: 2 }, { id: 'mech_helm', lvl: 2 }, { id: 'mech_wing', lvl: 2 }],
+    scale: { hp: 1.05, atk: 0.98 },
+    hint: '多部位首领（底盘重盾/剑臂顺劈/头盔主炮/机翼冰冻）：击破 2 个部位后将召唤 Prime 二阶段形态',
+  },
+};
+
+export function makeBossEncounter(bossId: string, factor = 1): UnitSpec[] {
+  const b = BOSS_ENCOUNTERS[bossId];
+  if (!b) throw new Error('unknown boss ' + bossId);
+  const rawHp = typeof b.scale === 'number' ? b.scale : b.scale.hp;
+  const rawAtk = typeof b.scale === 'number' ? b.scale : b.scale.atk;
+  const hp = Number((rawHp * factor).toFixed(2));
+  const atk = Number((rawAtk * (1 + (factor - 1) * 0.65)).toFixed(2));
+  return b.units.map((u) => ({ id: u.id, lvl: u.lvl ?? 1, scale: hp, atkScale: atk }));
+}
 
 export function makeEncounter(name: string, stage: Stage, rnd: Rng, scale: EncScale = ENC_SCALE[name]?.[stage.key] ?? 1): UnitSpec[] {
   const hp = typeof scale === 'number' ? scale : scale.hp, atk = typeof scale === 'number' ? scale : scale.atk;

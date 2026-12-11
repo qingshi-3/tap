@@ -1,11 +1,11 @@
-// v2 排队战斗引擎：实现《排队战斗系统核心设计文档》v1.1（含 R1～R12）和 CONTENT-DESIGN.md 的英雄、流派规则。
-// 从 prototype/engine.js 逐行移植，行为必须与原型一致（scripts/v2-parity-test.ts 逐局对比）。
+// v2 排队战斗引擎：实现《排队战斗系统核心设计文档》v1.1（含 R1～R12）和 CONTENT-DESIGN.md 的英雄、流派、遗物、精英词缀规则。
+// 从 prototype/engine.js 逐行移植，未传 relics/affixes/runMode 时行为必须与原型 100% 一致（scripts/v2-parity-test.ts 逐局对比）。
 // 状态是纯数据（可 structuredClone），流程是显式状态机：
 //   createBattle → [heroAct 整局技] → startBattle → [heroAct*] → advance → [heroAct*] → advance … 直到 s.result
 // 每次 advance 跑完一整轮（攻击前 → 交锋 → 交锋后），停在英雄操作窗口。
 import { CARDS } from './cards';
 import type {
-  BattleOpts, BattleState, CardDef, EventName, GraveEntry, HeroAction, HeroId, HeroSkill, Hook, LogEntry, Lvl, Payload, Side, Snapshot, Unit, UnitSpec,
+  AffixId, BattleOpts, BattleState, CardDef, EventName, GraveEntry, HeroAction, HeroId, HeroSkill, Hook, LogEntry, Lvl, Payload, Side, Snapshot, Unit, UnitSpec,
 } from './types';
 
 export const CFG = {
@@ -20,6 +20,7 @@ export const front = (s: BattleState, side: Side): Unit | undefined => s.units[s
 export const idx = (s: BattleState, u: Unit): number => s.lines[u.side].indexOf(u.uid);
 const foe = (side: Side): Side => (1 - side) as Side;
 const alive = (u: Unit | undefined | null): u is Unit => !!u && !u.dead;
+const active = (u: Unit | undefined | null): u is Unit => alive(u) && !u.silenced;
 export const lv3 = (u: Unit): boolean => u.lvl >= 3;
 export const def = (u: Unit): CardDef => CARDS[u.id];
 
@@ -36,6 +37,10 @@ export function snapshot(s: BattleState): Snapshot {
         uid: u.uid, id: u.id, lvl: u.lvl, atk: u.atk, hp: u.hp, maxHp: u.maxHp, block: u.block, shield: u.shield, armor: u.armor,
         charge: u.charge, size: u.size, combo: u.combo, stun: u.stun, thaw: u.thaw, mark: u.mark, vuln: u.vulnRounds ? u.vuln : 0,
         scale: u.scale, atkScale: u.atkScale, obstacle: u.obstacle, extra: u.extra.slice(),
+        ...(u.burn ? { burn: u.burn } : {}),
+        ...(u.wounded ? { wounded: true } : {}),
+        ...(u.silenced ? { silenced: true } : {}),
+        ...(u.rebirth ? { rebirth: true } : {}),
       };
     })),
     energy: s.energy, ultMeter: s.ultMeter, ultUsed: s.ultUsed, round: s.round,
@@ -66,6 +71,7 @@ export function makeUnit(s: BattleState, side: Side, spec: UnitSpec): Unit {
 }
 
 const hasR = (s: BattleState, id: string): boolean => !!s.relics?.includes(id);
+const hasAffix = (s: BattleState, id: AffixId): boolean => !!s.affixes?.includes(id);
 const relicCap = (s: BattleState): number => CFG.energyCap + (hasR(s, 'r_sandtable') ? 1 : 0);
 function useRelic(s: BattleState, id: string, max: number): boolean {
   if (!hasR(s, id)) return false;
@@ -74,6 +80,27 @@ function useRelic(s: BattleState, id: string, max: number): boolean {
   if (n >= max) return false;
   s.relicUses[id] = n + 1;
   return true;
+}
+
+function aheadUnit(s: BattleState, u: Unit): Unit | undefined {
+  const L = line(s, u.side);
+  const i = L.indexOf(u);
+  if (i < 0) return undefined;
+  const rev = u.side === 0 && hasR(s, 'r_compass') && i % 2 === 1;
+  return L[rev ? i + 1 : i - 1];
+}
+
+function backUnit(s: BattleState, u: Unit): Unit | undefined {
+  const L = line(s, u.side);
+  const i = L.indexOf(u);
+  if (i >= 0 && u.side === 0 && hasR(s, 'r_compass') && i % 2 === 1) return L[i - 1];
+  return L[i + 1];
+}
+
+function effAtk(s: BattleState, u: Unit): number {
+  const a = aheadUnit(s, u);
+  const aura = a && active(a) && CARDS[a.id].backAtkAura ? CARDS[a.id].backAtkAura!(a) : 0;
+  return u.atk + aura;
 }
 
 export function createBattle(left: UnitSpec[], right: UnitSpec[], seed = 1, opts: BattleOpts = {}): BattleState {
@@ -86,10 +113,12 @@ export function createBattle(left: UnitSpec[], right: UnitSpec[], seed = 1, opts
     frontUid: [0, 0], atomic: 0, depth: 0, reg: {}, grave: [[], []],
     stats: { heroActions: 0, refills: [0, 0] },
     ...(opts.relics?.length ? { relics: [...opts.relics], relicUses: {} } : {}),
+    ...(opts.affixes?.length ? { affixes: [...opts.affixes] } : {}),
+    ...(opts.runMode ? { runMode: true } : {}),
   };
   if (hasR(s, 'r_urgent')) s.energy = Math.min(relicCap(s), s.energy + 2);
   for (const [side, specs] of [[0, left], [1, right]] as const) {
-    const maxCap = CFG.capacity + (side === 0 && hasR(s, 'r_drum') ? 1 : 0);
+    const maxCap = Math.max(1, CFG.capacity + (side === 0 && hasR(s, 'r_drum') ? 1 : 0) - (side === 0 && hasAffix(s, 'suppressor') ? 1 : 0));
     let used = 0;
     for (const sp of specs) {
       const u = makeUnit(s, side, sp);
@@ -140,10 +169,10 @@ function emit(s: BattleState, ev: EventName, payload: Payload = {}, onlySide: Si
     if (id) order.push(s.units[id]);
   }
   for (const u of order) {
-    if (!alive(u) || (onlySide !== null && u.side !== onlySide)) continue;
+    if (!active(u) || (onlySide !== null && u.side !== onlySide)) continue;
     const hs: Array<Hook | undefined> = [CARDS[u.id].on?.[ev], ...u.extra.map((id) => CARDS[id].on?.[ev])];
     hs.forEach((h, k) => {
-      if (!h || !alive(u)) return;
+      if (!h || !active(u)) return;
       const key = `${s.atomic}|${u.uid}|${ev}|${payload.unit?.uid ?? ''}|${k}`;
       if (s.reg[key]) return;
       s.reg[key] = 1;
@@ -155,13 +184,36 @@ function emit(s: BattleState, ev: EventName, payload: Payload = {}, onlySide: Si
 // ---------- 状态修改（直接结算） ----------
 function addBlock(s: BattleState, u: Unit | undefined, n = 1): void { if (!alive(u)) return; u.block += n; log(s, 'block', { uid: u.uid, n }); }
 function addShield(s: BattleState, u: Unit | undefined, n: number): void { if (!alive(u)) return; u.shield += n; log(s, 'shield', { uid: u.uid, n }); }
+function addBurn(s: BattleState, u: Unit | undefined, n = 1): void {
+  if (!alive(u) || u.obstacle || n <= 0) return;
+  u.burn = (u.burn || 0) + n;
+  log(s, 'burn', { uid: u.uid, n });
+}
+function wound(s: BattleState, u: Unit | undefined): void {
+  if (!alive(u) || u.obstacle || u.wounded) return;
+  u.wounded = true;
+  log(s, 'wound', { uid: u.uid });
+}
+function silence(s: BattleState, u: Unit | undefined): void {
+  if (!alive(u) || u.silenced) return;
+  u.silenced = true;
+  u.charge = 0;
+  log(s, 'silence', { uid: u.uid });
+}
+function clearShield(s: BattleState, u: Unit | undefined): boolean {
+  if (!alive(u) || u.shield <= 0) return false;
+  const n = u.shield;
+  u.shield = 0;
+  log(s, 'breakShield', { uid: u.uid, n });
+  return true;
+}
 function buff(s: BattleState, u: Unit | undefined, atk = 0, hp = 0): void {
   if (!alive(u)) return;
   u.atk += atk; u.hp += hp; u.maxHp += hp;
   log(s, 'buff', { uid: u.uid, atk, hp });
 }
 function heal(s: BattleState, u: Unit | undefined, n: number): void {
-  if (!alive(u) || u.obstacle || n <= 0) return;
+  if (!alive(u) || u.obstacle || u.wounded || n <= 0) return;
   const v = Math.min(n, u.maxHp - u.hp);
   const over = n - v;
   if (v > 0) { u.hp += v; log(s, 'heal', { uid: u.uid, n: v }); }
@@ -179,7 +231,7 @@ function injure(s: BattleState, tgt: Unit | undefined, dmg: number, src: Unit | 
   if (!alive(tgt) || dmg <= 0) return 0;
   // 伤害分摊（零件 17）：铁崖守护者
   if (!noShare) {
-    const sharer = line(s, tgt.side).find((x) => alive(x) && x !== tgt && CARDS[x.id].share);
+    const sharer = line(s, tgt.side).find((x) => active(x) && x !== tgt && CARDS[x.id].share);
     if (sharer) {
       const part = Math.floor(dmg * CARDS[sharer.id].share!(sharer));
       if (part > 0) { dmg -= part; injure(s, sharer, part, src, kind, true); }
@@ -200,9 +252,11 @@ interface AttackOpts { shatter?: boolean; snipe?: boolean; label?: string }
 // 一次攻击命中一个目标：受击（碎盾 → 格挡 → 护甲）→ 受伤
 function attackHit(s: BattleState, src: Unit, tgt: Unit | undefined, atkVal: number, opts: AttackOpts = {}): void {
   if (!alive(tgt)) return;
-  let dmg = atkVal + (tgt.mark && atkVal > 0 ? CFG.huntBonus : 0);
+  const markBonus = tgt.mark && atkVal > 0 ? (s.runMode ? Math.max(CFG.huntBonus, Math.round(atkVal * 0.35)) : CFG.huntBonus) : 0;
+  let dmg = atkVal + markBonus;
   if (tgt.vulnRounds && dmg > 0) dmg = Math.round(dmg * (1 + tgt.vuln)); // 分支的按比例易伤
-  if (opts.shatter && tgt.block > 0) { tgt.block = 0; log(s, 'shatter', { uid: tgt.uid }); }
+  const doShatter = opts.shatter || (src.side === 1 && hasAffix(s, 'shatterer'));
+  if (doShatter && tgt.block > 0) { tgt.block = 0; log(s, 'shatter', { uid: tgt.uid }); }
   let blockUsed = false;
   if (dmg > 0 && tgt.block > 0) { tgt.block--; dmg = 0; blockUsed = true; }
   else dmg = Math.max(0, dmg - tgt.armor);
@@ -213,6 +267,13 @@ function attackHit(s: BattleState, src: Unit, tgt: Unit | undefined, atkVal: num
     if (tgt.side === 0 && useRelic(s, 'r_dawn', 1)) for (const a of line(s, 0)) if (!a.obstacle) addBlock(s, a, 1);
   }
   if (dmg > 0) injure(s, tgt, dmg, src, 'attack');
+  // 跑团扩展命中词条：破甲、重伤（同步交锋时攻击者可能已标 dead，仅检查未沉默）
+  const shred = (!src.silenced && CARDS[src.id].armorShred ? (CARDS[src.id].armorShred! * (lv3(src) ? 2 : 1)) : 0)
+    + (src.side === 1 && hasAffix(s, 'shatterer') ? 1 : 0);
+  if (shred > 0 && alive(tgt)) { tgt.armor -= shred; log(s, 'stagger', { uid: tgt.uid, n: shred }); }
+  if (alive(tgt) && ((!src.silenced && CARDS[src.id].woundOnHit) || (src.side === 1 && hasAffix(s, 'corrupter')))) {
+    wound(s, tgt);
+  }
 }
 
 // 援护 / 范围嘲讽（零件 11，含 R6：也拦截狙击）
@@ -221,7 +282,7 @@ function redirect(s: BattleState, tgt: Unit, kind: string): Unit {
   const ln = line(s, tgt.side);
   const ti = ln.indexOf(tgt);
   for (const g of ln) {
-    if (!alive(g) || g === tgt) continue;
+    if (!active(g) || g === tgt) continue;
     const t = CARDS[g.id].taunt?.(g);
     if (!t) continue;
     const gi = ln.indexOf(g);
@@ -245,9 +306,10 @@ function castDamage(s: BattleState, src: Unit, tgt: Target, n: number, label = '
     if (!alive(t)) return;
     t = redirect(s, t, 'cast');
     // 霜龙：被冰冻的敌人受到的施法 +1
-    const m = t.stun && line(s, src.side).some((x) => alive(x) && CARDS[x.id].frostCast) ? 1 : 0;
-    log(s, 'cast', { src: src.uid, uid: t.uid, n: n + m, label });
-    injure(s, t, n + m, src, 'cast');
+    const m = t.stun && line(s, src.side).some((x) => active(x) && CARDS[x.id].frostCast) ? 1 : 0;
+    const finalN = Math.max(0, n + m - (src.side === 0 && hasR(s, 'r_ring') ? 1 : 0));
+    log(s, 'cast', { src: src.uid, uid: t.uid, n: finalN, label });
+    if (finalN > 0) injure(s, t, finalN, src, 'cast');
   }, label);
 }
 
@@ -260,7 +322,7 @@ function extraAttack(s: BattleState, src: Unit, getTgt: () => Unit | undefined, 
     if (opts.snipe) t = redirect(s, t, 'snipe');
     const bonus = opts.label === 'combo' && src.side === 0 && hasR(s, 'r_twin') ? 1 : 0;
     log(s, 'attack', { src: src.uid, uid: t.uid, label: opts.label });
-    attackHit(s, src, t, src.atk + bonus, opts);
+    attackHit(s, src, t, effAtk(s, src) + bonus, opts);
   }, opts.label || 'extra');
 }
 
@@ -282,12 +344,16 @@ function swapUnits(s: BattleState, a: Unit, b: Unit): boolean {
   return true;
 }
 
-// 重力井：敌方位移效果对己方失效
-const anchored = (s: BattleState, side: Side): boolean => line(s, side).some((x) => alive(x) && CARDS[x.id].anchor);
+// 重力井：敌方位移效果对己方失效；稳固 / 磐石词缀免疫位移
+const anchored = (s: BattleState, side: Side): boolean => line(s, side).some((x) => active(x) && CARDS[x.id].anchor);
+const isSteady = (s: BattleState, u: Unit): boolean =>
+  !!u.steady || (active(u) && !!CARDS[u.id].steady) || (u.side === 1 && hasAffix(s, 'steadfast'));
+
 function knockback(s: BattleState, side: Side): void {
   if (anchored(s, side)) { log(s, 'anchored', { side }); return; }
   const f = front(s, side);
   if (!alive(f) || s.lines[side].length < 2 || f.obstacle) return;
+  if (isSteady(s, f)) { log(s, 'anchored', { side, uid: f.uid }); return; }
   if (f.size > 1) { f.armor -= 1; log(s, 'stagger', { uid: f.uid }); return; } // 巨型免疫轻度位移，改为破甲 1
   s.lines[side].push(s.lines[side].shift()!);
   moved(s, side, [f], 'knockback');
@@ -296,6 +362,7 @@ function knockback(s: BattleState, side: Side): void {
 function pullToFront(s: BattleState, u: Unit): void {
   if (!alive(u) || idx(s, u) <= 0 || u.obstacle) return;
   if (anchored(s, u.side)) { log(s, 'anchored', { side: u.side }); return; }
+  if (isSteady(s, u)) { log(s, 'anchored', { side: u.side, uid: u.uid }); return; }
   if (u.size > 1) { u.armor -= 1; log(s, 'stagger', { uid: u.uid }); return; }
   const L = s.lines[u.side];
   L.splice(L.indexOf(u.uid), 1);
@@ -320,15 +387,17 @@ function freeze(s: BattleState, u: Unit | undefined, src: Unit | null = null): b
 
 // ---------- 召唤 / 吞噬 / 复活 ----------
 const used = (s: BattleState, side: Side): number => line(s, side).reduce((n, u) => n + u.size, 0);
-// 扩编（零件 27）：容量 = 基础 + 在场扩编光环
+// 扩编（零件 27）：容量 = 基础 + 遗物/词缀 + 在场扩编光环
 export const cap = (s: BattleState, side: Side): number =>
-  CFG.capacity + (side === 0 && hasR(s, 'r_drum') ? 1 : 0) + line(s, side).reduce((n, u) => n + (alive(u) && CARDS[u.id].expand ? CARDS[u.id].expand!(u) : 0), 0);
+  Math.max(1, CFG.capacity + (side === 0 && hasR(s, 'r_drum') ? 1 : 0) - (side === 0 && hasAffix(s, 'suppressor') ? 1 : 0))
+  + line(s, side).reduce((n, u) => n + (active(u) && CARDS[u.id].expand ? CARDS[u.id].expand!(u) : 0), 0);
 export const freeSlots = (s: BattleState, side: Side): number => cap(s, side) - used(s, side);
 export const isFull = (s: BattleState, side: Side): boolean => freeSlots(s, side) <= 0;
 
 // 召唤（零件 26）：默认填入 1 号位，按召唤入场（不触发补位时）；满格失败，广播 summonFail 供溢出转化读取
-function summon(s: BattleState, side: Side, id: string, lvl: Lvl = 1, where: 'front' | 'back' = 'front', src: Unit | null = null): Unit | null {
-  const u = makeUnit(s, side, { id, lvl });
+function summon(s: BattleState, side: Side, id: string, lvl: Lvl = 1, where: 'front' | 'back' = 'front', src: Unit | null = null, scale?: number, atkScale?: number): Unit | null {
+  if (where === 'front' && side === 0 && s.inDeathrattle && hasR(s, 'r_tailgrave')) where = 'back';
+  const u = makeUnit(s, side, { id, lvl, scale, atkScale });
   if (used(s, side) + u.size > cap(s, side)) {
     log(s, 'summonFail', { side, id, src: src?.uid });
     emit(s, 'summonFail', { side, src });
@@ -396,30 +465,61 @@ function resolveDeaths(s: BattleState): void {
     const n = Math.max(s.lines[0].length, s.lines[1].length);
     for (let i = 0; i < n; i++) for (const side of [0, 1] as const) {
       const u = s.units[s.lines[side][i]];
-      if (u && u.dead) dead.push(u);
+      if (u && u.dead) {
+        if (u.rebirth && !u.silenced) {
+          u.rebirth = false;
+          u.dead = false;
+          u.hp = 1;
+          log(s, 'rebirth', { uid: u.uid });
+        } else {
+          dead.push(u);
+        }
+      }
     }
     if (!dead.length) break;
     for (const u of dead) u.deadIdx = s.lines[u.side].indexOf(u.uid);
     for (const u of dead) s.lines[u.side] = s.lines[u.side].filter((id) => id !== u.uid);
+    let lastMech: Unit | null = null;
     for (const u of dead) {
       log(s, 'death', { uid: u.uid });
       if (!u.token) s.grave[u.side].push({ id: u.id, lvl: u.lvl, tier: CARDS[u.id].tier });
-      const rattles = [CARDS[u.id], ...u.extra.map((id) => CARDS[id])].map((d) => d.on?.death).filter((h): h is Hook => !!h);
+      if (u.side === 1 && CARDS[u.id].mechPart) {
+        s.partsBroken = (s.partsBroken || 0) + 1;
+        lastMech = u;
+      }
+      const rattles = u.silenced
+        ? []
+        : [CARDS[u.id], ...u.extra.map((id) => CARDS[id])].map((d) => d.on?.death).filter((h): h is Hook => !!h);
       if (rattles.length) {
         // 触发共鸣（零件 24）：持有者在场存活时亡语触发两次
-        let times = line(s, u.side).some((x) => alive(x) && CARDS[x.id].resonance) ? 2 : 1;
+        let times = line(s, u.side).some((x) => active(x) && CARDS[x.id].resonance) ? 2 : 1;
         if (u.side === 0 && useRelic(s, 'r_bonebell', 1)) times++;
+        s.inDeathrattle = true;
         for (let k = 0; k < times; k++) {
           for (const h of rattles) h(s, u, {}, API);
           log(s, 'deathrattle', { uid: u.uid });
           emit(s, 'deathrattle', { unit: u });
           if (u.side === 0) heroPassive(s, 'ownMove');
         }
+        s.inDeathrattle = false;
       }
       emit(s, 'allyDeath', { unit: u });
       if (u.side === 0 && hasR(s, 'r_pact') && s.grave[0].length % 2 === 0 && useRelic(s, 'r_pact', 2)) {
         for (const a of line(s, 0)) if (!a.obstacle) buff(s, a, 1, 0);
       }
+    }
+    // 轮回之环：己方队首阵亡后，队尾单位立即轮转到 1 号位
+    if (hasR(s, 'r_ouroboros') && dead.some((u) => u.side === 0 && u.deadIdx === 0) && s.lines[0].length >= 2) {
+      const tailId = s.lines[0].pop()!;
+      s.lines[0].unshift(tailId);
+      log(s, 'move', { side: 0, why: 'ouroboros', uids: [tailId] });
+    }
+    // 第三幕多部位首领（机甲主宰）：击破 2 个部位后进入第二阶段 Prime 形态
+    if (lastMech && !s.bossPhase && (s.partsBroken || 0) >= 2 && s.lines[1].length > 0 && CARDS.mech_prime) {
+      s.bossPhase = 2;
+      log(s, 'phase2', { side: 1 });
+      summon(s, 1, 'mech_prime', 1, 'front', null, lastMech.scale, lastMech.atkScale);
+      for (const e of line(s, 1)) if (e.id !== 'mech_prime') buff(s, e, 1, 1);
     }
     refreshFront(s);
   }
@@ -462,19 +562,19 @@ export const HEROES: Record<HeroId, { name: string; verb: string; passive: strin
 export const HERO_SKILLS: Record<string, HeroSkill> = {
   // 调度者
   order:   { hero: 'dispatcher', name: '号令', cost: 2, pick: 'ally1', text: '立即触发一名友军自身的一个触发技能（开战时 / 补位时 / 交锋后 / 亡语 / 战备结束时，按卡面；亡语不会令其阵亡）' },
-  rotate:  { hero: 'dispatcher', name: '轮换', cost: 3, pick: 'none', text: '把 1 号位友军送到队尾并恢复 3 点血量，后排补位（触发补位时）' },
+  rotate:  { hero: 'dispatcher', name: '轮换', cost: 3, pick: 'none', text: '把 1 号位友军送到队尾并恢复血量，后排补位（触发补位时）' },
   rally:   { hero: 'dispatcher', name: '总动员', cost: 'ult', pick: 'none', text: '奥义（充能满后可用，每场 1 次）：己方全体从队首到队尾，各触发一次自身的触发技能（同号令），并各获得 1 层格挡' },
   redeploy:{ hero: 'dispatcher', name: '再部署', cost: 0, pick: 'none', pre: true, text: '整局技（每局 2 次）：本场己方的【战备结束时】和【开战时】效果各再触发一次' },
   // 推阵者
   hook:    { hero: 'pusher', name: '钩索', cost: 2, pick: 'enemy1', text: '把一名敌方后排单位拉到 1 号位（受援护拦截；巨型改为破甲 1）' },
   shove:   { hero: 'pusher', name: '震退', cost: 3, pick: 'none', text: '把敌方 1 号位击退到队尾（巨型改为破甲 1）' },
-  hunt:    { hero: 'pusher', name: '围猎', cost: 'ult', pick: 'enemy1', text: '奥义（充能满后可用，每场 1 次）：把任意一名敌人拉到 1 号位（无视援护和稳固，可拉巨型），它 2 轮内受到的攻击伤害 +3' },
+  hunt:    { hero: 'pusher', name: '围猎', cost: 'ult', pick: 'enemy1', text: '奥义（充能满后可用，每场 1 次）：把任意一名敌人拉到 1 号位（无视援护和稳固，可拉巨型），2 轮内受到的攻击伤害提高' },
   scout:   { hero: 'pusher', name: '侦察', cost: 0, pick: 'enemy2', pre: true, text: '整局技（每局 2 次）：第一轮之前交换两名敌人的位置' },
   // 时序者
   haste:   { hero: 'chrono', name: '加速', cost: 2, pick: 'ally1', text: '一名友军的蓄力 +2（蓄满立即释放）' },
   delay:   { hero: 'chrono', name: '迟滞', cost: 3, pick: 'enemy1', text: '一名敌人的蓄力 −2；若它没有蓄力技能，改为冰冻一轮（下一轮不能攻击；不能连续两轮冰冻同一目标，每个目标每场最多冰冻 2 次）' },
   timestop:{ hero: 'chrono', name: '时停', cost: 'ult', pick: 'none', text: '奥义（充能满后可用，每场 1 次）：下一轮敌方全体停摆：不攻击，蓄力不增长（不计入冰冻次数）' },
-  rehearse:{ hero: 'chrono', name: '预演', cost: 0, pick: 'none', pre: true, text: '整局技（每局 2 次）：开战前己方全部蓄力 +1' },
+  rehearse:{ hero: 'chrono', name: '预演', cost: 0, pick: 'none', pre: true, text: '整局技（每局 2 次）：开战前己方全部蓄力 +1（跑团模式下无蓄力技能的友军改为获得 1 层格挡）' },
 };
 
 export function heroOptions(s: BattleState): HeroAction[] {
@@ -487,10 +587,10 @@ export function heroOptions(s: BattleState): HeroAction[] {
   if (s.phase === 'setup' || s.round === 0) {
     if (s.regroup <= 0) return out;
     const pre = s.phase === 'setup';
-    if (pre && s.hero === 'dispatcher' && !s.redeploy && L.some((u) => CARDS[u.id].on?.prep || CARDS[u.id].on?.start)) out.push({ type: 'redeploy' });
+    if (pre && s.hero === 'dispatcher' && !s.redeploy && L.some((u) => active(u) && (CARDS[u.id].on?.prep || CARDS[u.id].on?.start))) out.push({ type: 'redeploy' });
     if (pre && s.hero === 'pusher') for (let i = 0; i < E.length; i++) for (let j = i + 1; j < E.length; j++)
       if (E[i].size === 1 && E[j].size === 1) out.push({ type: 'scout', a: E[i].uid, b: E[j].uid });
-    if (pre && s.hero === 'chrono' && L.some((u) => CARDS[u.id].charge)) out.push({ type: 'rehearse' });
+    if (pre && s.hero === 'chrono' && (L.some((u) => active(u) && CARDS[u.id].charge) || (s.runMode && L.some((u) => !u.obstacle)))) out.push({ type: 'rehearse' });
     return out;
   }
   if (s.hero === 'dispatcher') {
@@ -504,8 +604,8 @@ export function heroOptions(s: BattleState): HeroAction[] {
     if (ultOk()) for (const u of E) out.push({ type: 'hunt', a: u.uid });
   }
   if (s.hero === 'chrono') {
-    if (can('haste')) for (const u of L) if (CARDS[u.id].charge || (hasB(s, 'c_hasteEmpower') && u.atk > 0 && !u.obstacle && !u.uses.empower)) out.push({ type: 'haste', a: u.uid });
-    if (can('delay')) for (const u of E) if (CARDS[u.id].charge ? u.charge > 0 : !u.obstacle && !u.stun && !u.thaw && u.frozen < CFG.freezeMax) out.push({ type: 'delay', a: u.uid });
+    if (can('haste')) for (const u of L) if ((active(u) && CARDS[u.id].charge) || (hasB(s, 'c_hasteEmpower') && u.atk > 0 && !u.obstacle && !u.uses.empower)) out.push({ type: 'haste', a: u.uid });
+    if (can('delay')) for (const u of E) if (active(u) && CARDS[u.id].charge ? u.charge > 0 : !u.obstacle && !u.stun && !u.thaw && u.frozen < CFG.freezeMax) out.push({ type: 'delay', a: u.uid });
     if (ultOk() && E.length) out.push({ type: 'timestop' });
   }
   return out;
@@ -528,7 +628,8 @@ export function heroAct(s: BattleState, act: HeroAction): boolean {
     case 'rotate': {
       const f = front(s, 0)!;
       s.lines[0].push(s.lines[0].shift()!);
-      if (hasB(s, 'd_rotateHeal')) { heal(s, f, Math.max(3, Math.round(f.maxHp * 0.5))); addBlock(s, f, 1); } else heal(s, f, 3);
+      if (hasB(s, 'd_rotateHeal')) { heal(s, f, Math.max(3, Math.round(f.maxHp * 0.5))); addBlock(s, f, 1); }
+      else heal(s, f, s.runMode ? Math.max(3, Math.round(f.maxHp * 0.25)) : 3);
       moved(s, 0, [f], 'rotate');
       break;
     }
@@ -555,11 +656,16 @@ export function heroAct(s: BattleState, act: HeroAction): boolean {
       if (hasB(s, 'c_hasteEmpower') && A.atk > 0 && !A.uses.empower) { A.uses.empower = 1; buff(s, A, pctAtk(A, 0.2), 0); }
       break;
     case 'delay':
-      if (hasB(s, 'c_delayAll')) for (const x of line(s, 1)) if (x !== A && CARDS[x.id].charge && x.charge > 0) { x.charge--; log(s, 'delay', { uid: x.uid }); }
-      if (CARDS[A.id].charge) { A.charge = Math.max(0, A.charge - 2); log(s, 'delay', { uid: A.uid }); }
+      if (hasB(s, 'c_delayAll')) for (const x of line(s, 1)) if (x !== A && active(x) && CARDS[x.id].charge && x.charge > 0) { x.charge--; log(s, 'delay', { uid: x.uid }); }
+      if (active(A) && CARDS[A.id].charge) { A.charge = Math.max(0, A.charge - 2); log(s, 'delay', { uid: A.uid }); }
       else { A.stun = 1; A.frozen++; log(s, 'stun', { uid: A.uid }); }
       break;
-    case 'rehearse': for (const u of line(s, 0)) if (CARDS[u.id].charge) addCharge(s, u, 1); break;
+    case 'rehearse':
+      for (const u of line(s, 0)) {
+        if (active(u) && CARDS[u.id].charge) addCharge(s, u, 1);
+        else if (s.runMode && !u.obstacle) addBlock(s, u, 1);
+      }
+      break;
     case 'timestop':
       s.halt = s.round + 1;
       for (const u of line(s, 1)) if (!u.obstacle) u.stun = 1;
@@ -606,26 +712,29 @@ function expose(s: BattleState, u: Unit, pct: number, rounds: number): void {
 // 调度者：单位自身可被"号令"触发的技能（按卡面顺序取第一个）
 const TRIG = ['start', 'enterFront', 'afterClash', 'death', 'prep'] as const;
 export function triggerOf(u: Unit): { d: CardDef; k: (typeof TRIG)[number] } | null {
+  if (u.silenced) return null;
   for (const d of [CARDS[u.id], ...u.extra.map((id) => CARDS[id])]) for (const k of TRIG) if (d.on?.[k]) return { d, k };
   return null;
 }
 function fireTrigger(s: BattleState, u: Unit): void {
   const tg = triggerOf(u);
-  if (!tg || !alive(u)) return;
+  if (!tg || !active(u)) return;
   log(s, 'order', { uid: u.uid, kind: tg.k });
   const h = tg.d.on![tg.k]!;
   if (tg.k === 'death') {
     // 亡语不令其阵亡；"后邻"按当前位置的后一格
     u.deadIdx = idx(s, u) + 1;
-    const times = line(s, u.side).some((x) => alive(x) && CARDS[x.id].resonance) ? 2 : 1;
+    const times = line(s, u.side).some((x) => active(x) && CARDS[x.id].resonance) ? 2 : 1;
+    s.inDeathrattle = true;
     for (let k = 0; k < times; k++) { h(s, u, {}, API); log(s, 'deathrattle', { uid: u.uid }); emit(s, 'deathrattle', { unit: u }); }
+    s.inDeathrattle = false;
   } else h(s, u, { unit: u }, API);
 }
 
 // 蓄力：增加计数，满了就释放并重置（零件 25）
 function addCharge(s: BattleState, u: Unit, n: number): void {
   const d = CARDS[u.id];
-  if (!alive(u) || !d.charge) return;
+  if (!active(u) || !d.charge) return;
   if (u.side === 1 && n > 0 && s.halt === s.round) return; // 时停：敌方蓄力不增长
   u.charge = Math.max(0, u.charge + n);
   const need = d.charge(u);
@@ -641,6 +750,23 @@ export function startBattle(s: BattleState): BattleState {
   s.frontUid = [s.lines[0][0] || 0, s.lines[1][0] || 0];
   s.phase = 'start';
   log(s, 'start');
+  // 精英词缀开战前生效：沉默者、放逐者、不死
+  if (s.affixes?.length) {
+    if (hasAffix(s, 'undying')) {
+      for (const e of line(s, 1)) if (!e.obstacle) e.rebirth = true;
+    }
+    if (hasAffix(s, 'silencer')) {
+      const L0 = line(s, 0);
+      const tgt = L0[1] || L0[0];
+      if (tgt) silence(s, tgt);
+    }
+    if (hasAffix(s, 'banisher') && s.lines[0].length >= 2) {
+      const tailId = s.lines[0].pop()!;
+      s.banished ??= [];
+      s.banished.push({ uid: tailId, side: 0, returnRound: 2 });
+      log(s, 'banish', { uid: tailId, rounds: 2 });
+    }
+  }
   s.atomic++;
   emit(s, 'prep', {}); // 战备结束时（吞噬等）
   drain(s);
@@ -656,7 +782,12 @@ export function startBattle(s: BattleState): BattleState {
       const tail = allies[allies.length - 1];
       if (!tail.obstacle) { addBlock(s, tail, 1); tail.armor += 1; }
     }
+    if (hasR(s, 'r_ring')) for (const a of allies) if (!a.obstacle) a.armor += 1;
     if (hasR(s, 'r_drum')) for (const a of allies) if (a.hp > 1) { a.hp--; a.maxHp = Math.max(1, a.maxHp - 1); }
+    if (hasR(s, 'r_ouroboros')) for (const a of allies) {
+      a.maxHp = Math.max(1, Math.round(a.maxHp * 0.75));
+      a.hp = Math.min(a.hp, a.maxHp);
+    }
     if (hasR(s, 'r_frostht')) freeze(s, front(s, 1));
   }
   drain(s);
@@ -671,22 +802,43 @@ function clash(s: BattleState): void {
   const A = front(s, 0), B = front(s, 1);
   if (!A || !B) return;
   // 同步快照（安全锁 1）
-  const snapAtk: Record<number, number> = { [A.uid]: A.atk, [B.uid]: B.atk };
+  const snapAtk: Record<number, number> = { [A.uid]: effAtk(s, A), [B.uid]: effAtk(s, B) };
   const plans: Plan[] = [];
+  const makeTargets = (att: Unit, side: Side): Unit[] => {
+    const targetsSide = foe(side);
+    if (att.size > 1) {
+      const ts: Unit[] = [];
+      let slots = 0;
+      for (const v of line(s, targetsSide)) { if (slots >= att.size) break; ts.push(v); slots += v.size; }
+      return ts;
+    }
+    if (active(att) && CARDS[att.id].cleave) return line(s, targetsSide).slice(0, 2);
+    if (side === 1 && hasR(s, 'r_twincrown') && s.lines[0].length >= 2) {
+      const pick = (s.twinToggle || 0) % 2;
+      s.twinToggle = (s.twinToggle || 0) + 1;
+      return [line(s, 0)[pick] || front(s, 0)!];
+    }
+    return [front(s, targetsSide)!];
+  };
+
   for (const [first, side] of [[A, 0], [B, 1]] as const) {
     let att: Unit | undefined = first;
-    if (att.obstacle) { att = line(s, side)[1]; if (!att || att.obstacle) continue; snapAtk[att.uid] = att.atk; }
+    if (att.obstacle) { att = line(s, side)[1]; if (!att || att.obstacle) continue; snapAtk[att.uid] = effAtk(s, att); }
     if (att.stun) { log(s, 'stunned', { uid: att.uid }); continue; }
-    if (att.atk <= 0) continue;
-    const targetsSide = foe(side);
-    let targets: Unit[];
-    if (att.size > 1) {
-      // 巨型横扫前 N 格
-      targets = [];
-      let slots = 0;
-      for (const v of line(s, targetsSide)) { if (slots >= att.size) break; targets.push(v); slots += v.size; }
-    } else targets = [front(s, targetsSide)!];
-    plans.push({ att, side, targets });
+    const aVal = snapAtk[att.uid];
+    if (aVal <= 0) continue;
+    plans.push({ att, side, targets: makeTargets(att, side) });
+    // 双王冠：己方 1、2 号位都参与常规交锋
+    if (side === 0 && hasR(s, 'r_twincrown') && att === first && att.size === 1) {
+      const second = line(s, 0)[1];
+      if (second && !second.obstacle && !second.stun && second.size === 1) {
+        const sVal = effAtk(s, second);
+        if (sVal > 0) {
+          snapAtk[second.uid] = sVal;
+          plans.push({ att: second, side: 0, targets: makeTargets(second, 0) });
+        }
+      }
+    }
   }
   // 插队（R4）：队首将受致命一击时，插队者顶上并承受这一击
   for (const p of plans) {
@@ -695,7 +847,7 @@ function clash(s: BattleState): void {
     if (!f || !p.targets.includes(f)) continue;
     const dmg = f.block > 0 ? 0 : Math.max(0, snapAtk[p.att.uid] - f.armor);
     if (dmg < f.hp + f.shield) continue;
-    const ins = line(s, tside).find((x) => alive(x) && x !== f && x.size === 1 && CARDS[x.id].insert?.(s, x));
+    const ins = line(s, tside).find((x) => active(x) && x !== f && x.size === 1 && CARDS[x.id].insert?.(s, x));
     if (!ins) continue;
     log(s, 'insert', { uid: ins.uid, saved: f.uid });
     moveToFront(s, ins, 'insert');
@@ -707,7 +859,11 @@ function clash(s: BattleState): void {
     s.atomic++;
     log(s, 'attack', { src: p.att.uid, uids: p.targets.map((t) => t.uid), label: 'clash' });
     // 巨型横扫：第 2 格起按 CFG.sweepRatio 结算
-    p.targets.forEach((t, k) => attackHit(s, p.att, t, k ? Math.floor(snapAtk[p.att.uid] * CFG.sweepRatio) : snapAtk[p.att.uid], { shatter: CARDS[p.att.id].shatter, label: 'clash' }));
+    p.targets.forEach((t, k) => attackHit(
+      s, p.att, t,
+      k && p.att.size > 1 ? Math.floor(snapAtk[p.att.uid] * CFG.sweepRatio) : snapAtk[p.att.uid],
+      { shatter: !p.att.silenced && CARDS[p.att.id].shatter, label: 'clash' },
+    ));
     emit(s, 'clashAttack', { unit: p.att, target: p.targets[0] });
   }
   // 连击
@@ -745,7 +901,7 @@ export function advance(s: BattleState): BattleState {
     if (u.tmpAtk) { u.atk -= u.tmpAtk; u.tmpAtk = 0; }
   }
   if (checkEnd(s)) return s;
-  // ⑥ 交锋后：疲劳 → 自动触发器 → 英雄
+  // ⑥ 交锋后：疲劳 → 灼烧 → 自动触发器 → 疾令者/放逐归队 → 英雄
   const fatigueStart = CFG.fatigueStart + (hasR(s, 'r_lantern') ? 3 : 0);
   if (s.round >= fatigueStart) {
     const n = s.round - fatigueStart + 1;
@@ -754,10 +910,35 @@ export function advance(s: BattleState): BattleState {
     resolveDeaths(s);
     if (checkEnd(s)) return s;
   }
+  let anyBurn = false;
+  for (const side of [0, 1] as const) for (const u of line(s, side)) {
+    if (u.burn && u.burn > 0) {
+      anyBurn = true;
+      injure(s, u, u.burn, null, 'burn');
+    }
+  }
+  if (anyBurn) {
+    resolveDeaths(s);
+    if (checkEnd(s)) return s;
+  }
   s.atomic++;
   emit(s, 'afterClash', {});
+  if (hasAffix(s, 'haster')) {
+    for (const e of line(s, 1)) if (active(e) && CARDS[e.id].charge) addCharge(s, e, 1);
+  }
   drain(s);
   resolveDeaths(s);
+  if (s.banished?.length) {
+    const stay: NonNullable<BattleState['banished']> = [];
+    for (const b of s.banished) {
+      if (s.round >= b.returnRound) {
+        s.lines[b.side].push(b.uid);
+        log(s, 'unbanish', { uid: b.uid, side: b.side });
+      } else stay.push(b);
+    }
+    s.banished = stay.length ? stay : undefined;
+    refreshFront(s);
+  }
   if (checkEnd(s)) return s;
   gainEnergy(s, CFG.energyPerRound, 'round');
   if (!s.ultUsed && s.ultMeter < CFG.ultCharge) s.ultMeter++;
@@ -774,11 +955,11 @@ export function runToEnd(s: BattleState): BattleState {
 
 // ---------- 给卡牌用的接口 ----------
 export const API = {
-  line, front, idx, lv3, useOnce, addBlock, addShield, buff, heal,
+  line, front, idx, lv3, useOnce, addBlock, addShield, addBurn, wound, silence, clearShield, buff, heal,
   castDamage, extraAttack, swapUnits, knockback, pullToFront, redirect, rand, addCharge,
   summon, devour, revive, freeSlots, injure, freeze, cap, isFull, def, log,
-  back: (s: BattleState, u: Unit): Unit | undefined => { const L = line(s, u.side); return L[L.indexOf(u) + 1]; },
-  ahead: (s: BattleState, u: Unit): Unit | undefined => { const L = line(s, u.side); return L[L.indexOf(u) - 1]; },
+  back: backUnit,
+  ahead: aheadUnit,
   behind: (s: BattleState, u: Unit): Unit[] => { const L = line(s, u.side); return L.slice(L.indexOf(u) + 1); },
   enemyFront: (s: BattleState, u: Unit): Unit | undefined => front(s, foe(u.side)),
   enemyTail: (s: BattleState, u: Unit): Unit | undefined => { const L = line(s, foe(u.side)); return L[L.length - 1]; },

@@ -10,9 +10,9 @@ import { hideTip } from '../qb/tip';
 import { BattlePlayer } from './battle';
 import { initialOf, LogConverter, registerV2Cards, v2Card } from '../core/v2bridge';
 import {
-  BRANCHES, CFG, CARDS, ENCOUNTERS, ENC_SCALE, HERO_SKILLS, HEROES, STAGES,
+  AFFIXES, BRANCHES, CFG, CARDS, ENCOUNTERS, ENC_SCALE, HERO_SKILLS, HEROES, STAGES,
   advance, createBattle, heroAct, heroOptions, makeEncounter, makeTeam, mulberry, startBattle,
-  type BattleState, type HeroAction, type HeroId, type Result, type UnitSpec,
+  type AffixId, type BattleState, type HeroAction, type HeroId, type Result, type UnitSpec,
 } from '../core/v2';
 import './battleV2.css';
 
@@ -97,6 +97,8 @@ export interface V2BattleConfig {
   branches: string[];
   regroup?: number;
   relics?: string[];
+  affixes?: AffixId[];
+  runMode?: boolean;
   seed?: number;
 }
 
@@ -126,7 +128,7 @@ export function mountV2Battle(fx: FX, setup: V2BattleConfig, cbs: V2BattleCallba
   const player = new BattlePlayer(board, fx, bar);
   const s: BattleState = createBattle(
     setup.mine, setup.foe, setup.seed ?? ((Date.now() & 0x7fffffff) || 1),
-    { hero: setup.hero, branches: setup.branches.join('+'), regroup: setup.regroup ?? 2, relics: setup.relics },
+    { hero: setup.hero, branches: setup.branches.join('+'), regroup: setup.regroup ?? 2, relics: setup.relics, affixes: setup.affixes, runMode: setup.runMode },
   );
   const conv = new LogConverter(s.log[0].snap);
   if (location.search.includes('debug')) (globalThis as unknown as { __v2: unknown }).__v2 = { s, conv, player };
@@ -267,8 +269,9 @@ export function mountV2Battle(fx: FX, setup: V2BattleConfig, cbs: V2BattleCallba
     nextBtn.addEventListener('click', () => { sfx.click(); void next(); });
     const autoBtn = h('button', { class: `btn ghost${auto ? ' on' : ''}`, type: 'button', disabled: !!s.result }, auto ? '自动中' : '自动');
     autoBtn.addEventListener('click', () => { sfx.click(); auto = !auto; render(); if (auto && !busy) void next(); });
+    const affixNote = s.affixes?.length ? ` · 词缀：${s.affixes.map((a) => AFFIXES[a]?.name ?? a).join('/')}` : '';
     const tip = pick ? `选择目标：${HERO_SKILLS[pick.type].name}（再点一次技能取消）`
-      : busy ? '结算中…' : s.result ? '' : pre ? '开战前：可以用整局技，或直接开战' : `第 ${s.round} 轮交锋后：可以用技能，或进入下一轮`;
+      : busy ? '结算中…' : s.result ? '' : pre ? `开战前：可以用整局技，或直接开战${affixNote}` : `第 ${s.round} 轮交锋后：可以用技能，或进入下一轮${affixNote}`;
     panel.replaceChildren(
       h('div', { class: 'v2-hero-head' }, h('b', { title: H.passive }, H.name), pips, h('span', { class: 'v2-ult' }, `奥义 ${ult}`)),
       h('div', { class: 'v2-skills' }, ...skills),

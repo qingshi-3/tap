@@ -8,8 +8,8 @@ import { hideTip } from '../qb/tip';
 import { unitPxUrl } from '../qb/unitArt';
 import { registerV2Cards, v2Def } from '../core/v2bridge';
 import {
-  ACT_NAMES, BRANCHES, CARDS, CFG, FACTION_NAME, HERO_SKILLS, HEROES, RELICS, V2_DIFFS, V2_EVENTS, XP_NEED,
-  benchFromTeam, buyOffer, currentNode, deployFromHand, enterNode, feedGlobalXp, finishNodeBattle,
+  ACT_NAMES, AFFIXES, BRANCHES, CARDS, CFG, FACTION_NAME, HERO_SKILLS, HEROES, RELICS, V2_DIFFS, V2_EVENTS, XP_NEED,
+  benchFromTeam, buyOffer, currentNode, deployFromHand, enterNode, feedGlobalXp, finishNodeBattle, hasRelic,
   leaveTavernNode, loadV2Run, maxHandSize, maxTeamSlots, mergeSameUnit, moveTeamUnit, newV2Run,
   pickBranchReward, pickCampfire, pickDiscoverReward, pickEventOption, pickRelicReward, pickTreasure,
   prepareBattleLaunch, refreshShop, saveV2Run, selectableNodeIds, sellUnit, tavernDirectLevelUp,
@@ -70,6 +70,7 @@ export function v2RunScreen(fx: FX, onTitle: () => void): { el: HTMLElement; dis
       h('span', { class: 'v2r-stat xp' }, `经验 ${r.xp}`),
       h('span', { class: 'v2r-stat hero', title: `${HEROES[r.hero].passive}\n整局技剩余：${r.regroup} 次` },
         `${heroName}${branchNames ? ` · ${branchNames}` : ''}（整局技 ${r.regroup}）`),
+      r.committedFaction ? h('span', { class: 'v2r-relic-chip', title: '酒馆刷新更易出现该流派' }, `誓约·${FACTION_NAME[r.committedFaction]}`) : null,
       relicsEl,
       h('div', { class: 'v2r-hud-right' }, toMenu, toTitle),
     );
@@ -106,9 +107,10 @@ export function v2RunScreen(fx: FX, onTitle: () => void): { el: HTMLElement; dis
     const contBtn = saved ? h('button', { class: 'btn primary', type: 'button' },
       `继续存档（${ACT_NAMES[saved.act].slice(0, 3)} · ${HEROES[saved.hero].name} · ♥${saved.lives}）`) : null;
     contBtn?.addEventListener('click', () => {
+      if (!saved) return;
       sfx.start();
+      if (saved.phase === 'battle') saved.phase = 'prep';
       run = saved;
-      if (run.phase === 'battle') run.phase = 'prep';
       notice = '';
       render();
     });
@@ -125,7 +127,7 @@ export function v2RunScreen(fx: FX, onTitle: () => void): { el: HTMLElement; dis
 
     root.replaceChildren(h('div', { class: 'v2r-body' }, h('div', { class: 'v2r-pick' },
       h('h1', null, '排队骑士 · v2 远征试玩'),
-      h('div', { class: 'v2r-banner' }, '3 幕分叉路线 · v2 四流派卡池（44 张）· 同名合入 + 全局经验升级 · 英雄分支与遗物'),
+      h('div', { class: 'v2r-banner' }, '3 幕分叉路线 · 52 张完整卡池（四流派 + 12 中立技术卡）· 8 精英词缀 · 5 正式首领 · 26 遗物 · 15 事件'),
       h('div', { class: 'v2r-sec-head' }, h('h2', null, '选择英雄')),
       h('div', { class: 'v2r-pick-grid' }, ...heroCards),
       h('div', { class: 'v2r-sec-head' }, h('h2', null, '选择难度')),
@@ -158,8 +160,12 @@ export function v2RunScreen(fx: FX, onTitle: () => void): { el: HTMLElement; dis
       const sel = canPick.has(n.id);
       const isCur = n.id === r.currentNodeId;
       const cls = `v2r-node k-${n.kind}${n.visited ? ' visited' : ''}${isCur ? ' current' : ''}${sel ? ' selectable' : ''}`;
-      const sub = n.kind === 'boss' || n.kind === 'elite' ? (n.enemyName?.split('·')[1]?.trim() ?? n.label) : `第 ${n.layer + 1} 层`;
-      const btn = h('button', { class: cls, type: 'button', style: `left:${p.x}%;top:${p.y}%`, disabled: !sel },
+      const affixTag = n.affixes?.length ? ` [${n.affixes.map((a) => AFFIXES[a]?.name ?? a).join('/')}]` : '';
+      const sub = n.kind === 'boss' || n.kind === 'elite' ? `${n.enemyName?.split('·')[1]?.trim() ?? n.label}${affixTag}` : `第 ${n.layer + 1} 层`;
+      const tipText = (hasRelic(r, 'r_starchart') || r.bossScouted) && n.enemy
+        ? `${n.enemyName}${affixTag}\n阵容：${n.enemy.map((u) => CARDS[u.id].name).join(' / ')}\n${n.enemyHint ?? ''}`
+        : n.enemyName ?? n.label;
+      const btn = h('button', { class: cls, type: 'button', style: `left:${p.x}%;top:${p.y}%`, disabled: !sel, title: tipText },
         h('b', null, n.label), h('small', null, sub));
       if (sel) btn.addEventListener('click', () => {
         sfx.click();
@@ -173,8 +179,13 @@ export function v2RunScreen(fx: FX, onTitle: () => void): { el: HTMLElement; dis
     });
 
     const bossNode = r.nodes.find((n) => n.kind === 'boss');
-    const bossInfo = r.bossScouted && bossNode?.enemy
-      ? h('div', { class: 'v2r-banner' }, `已侦察本幕首领【${bossNode.enemyName}】：${bossNode.enemy.map((u) => CARDS[u.id].name).join(' / ')}`)
+    const starChart = hasRelic(r, 'r_starchart');
+    const elitePreview = starChart
+      ? r.nodes.filter((n) => n.kind === 'elite' && n.enemy).map((n) => `L${n.layer + 1} ${n.enemyName}${n.affixes?.length ? `[${n.affixes.map((a) => AFFIXES[a].name).join('/')}]` : ''}: ${n.enemy!.map((u) => CARDS[u.id].name).join('/')}`).join(' | ')
+      : '';
+    const bossInfo = (r.bossScouted || starChart) && bossNode?.enemy
+      ? h('div', { class: 'v2r-banner' },
+        `【${starChart ? '星图透视' : '已侦察'}】本幕首领 ${bossNode.enemyName}${bossNode.affixes?.length ? ` [${bossNode.affixes.map((a) => AFFIXES[a].name).join('/')}]` : ''}：${bossNode.enemy.map((u) => CARDS[u.id].name).join(' / ')}${elitePreview ? ` ｜ 精英：${elitePreview}` : ''}`)
       : null;
 
     root.replaceChildren(
@@ -273,7 +284,7 @@ export function v2RunScreen(fx: FX, onTitle: () => void): { el: HTMLElement; dis
       ? h('div', { class: 'v2r-banner' }, '酒馆特殊节点：购买单位 −1 金，本次免费刷新 1 次，且可花 5 金让 1 名单位直接升 1 级。')
       : h('div', { class: 'v2r-enemy-bar' },
         h('div', { class: 'v2r-enemy-meta' },
-          h('b', null, `敌阵预告：${node?.enemyName ?? '未知敌人'}`),
+          h('b', null, `敌阵预告：${node?.enemyName ?? '未知敌人'}${node?.affixes?.length ? ` · 词缀【${node.affixes.map((a) => AFFIXES[a].name).join('/')}】` : ''}`),
           h('small', null, node?.enemyHint ?? '')),
         h('div', { class: 'v2r-enemy-list' }, ...(node?.enemy ?? []).map((e, i) => {
           const d = CARDS[e.id];

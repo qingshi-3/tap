@@ -11,6 +11,17 @@ export type Result = 'win' | 'lose' | 'draw';
 export type Phase = 'setup' | 'start' | 'window' | 'round' | 'end';
 export type TauntKind = 'all' | 'adjacent' | 'behind';
 
+/** 精英词缀（CONTENT-DESIGN.md §11.3） */
+export type AffixId =
+  | 'silencer'
+  | 'suppressor'
+  | 'shatterer'
+  | 'corrupter'
+  | 'haster'
+  | 'banisher'
+  | 'steadfast'
+  | 'undying';
+
 /** 开战时的一个单位：卡牌 id、等级，遭遇另带数值系数（scale 乘血量，atkScale 乘伤害，缺省同 scale） */
 export interface UnitSpec {
   id: string;
@@ -57,12 +68,23 @@ export interface Unit {
   extra: string[];
   /** 阵亡时在队列中的位置（亡语找"后邻"用） */
   deadIdx?: number;
+  /** 跑团扩展状态（未触发时不写入快照，保持与原型 100% 兼容） */
+  burn?: number;
+  wounded?: boolean;
+  silenced?: boolean;
+  steady?: boolean;
+  rebirth?: boolean;
 }
 
 export interface GraveEntry { id: string; lvl: Lvl; tier: number }
 
 export interface Snapshot {
-  lines: Array<Array<Pick<Unit, 'uid' | 'id' | 'lvl' | 'atk' | 'hp' | 'maxHp' | 'block' | 'shield' | 'armor' | 'charge' | 'size' | 'combo' | 'stun' | 'thaw' | 'mark' | 'vuln' | 'scale' | 'atkScale' | 'obstacle' | 'extra'>>>;
+  lines: Array<Array<Pick<Unit, 'uid' | 'id' | 'lvl' | 'atk' | 'hp' | 'maxHp' | 'block' | 'shield' | 'armor' | 'charge' | 'size' | 'combo' | 'stun' | 'thaw' | 'mark' | 'vuln' | 'scale' | 'atkScale' | 'obstacle' | 'extra'> & {
+    burn?: number;
+    wounded?: boolean;
+    silenced?: boolean;
+    rebirth?: boolean;
+  }>>;
   energy: number;
   ultMeter: number;
   ultUsed: boolean;
@@ -108,6 +130,19 @@ export interface BattleState {
   /** 跑团传入的遗物 id（未传时与原型完全一致） */
   relics?: string[];
   relicUses?: Record<string, number>;
+  /** 跑团传入的精英词缀 */
+  affixes?: AffixId[];
+  /** 跑团模式开关（启用预演兜底、基础英雄技比例缩放等） */
+  runMode?: boolean;
+  /** 被放逐暂离队列的单位 */
+  banished?: Array<{ uid: number; side: Side; returnRound: number }>;
+  /** 亡语结算标记（葬于队尾遗物用） */
+  inDeathrattle?: boolean;
+  /** 双王冠交替受击计数 */
+  twinToggle?: number;
+  /** 多部位首领（机甲主宰）二阶段状态 */
+  bossPhase?: number;
+  partsBroken?: number;
 }
 
 export interface Payload {
@@ -146,6 +181,20 @@ export interface CardDef {
   armor?: number;
   obstacle?: boolean;
   boss?: boolean;
+  /** 仅跑团卡池（不进入原型 44 张 POOL，保证 v2-parity-test 100% 一致） */
+  runOnly?: boolean;
+  /** 攻击附带破甲 */
+  armorShred?: number;
+  /** 命中施加重伤（无法被治疗） */
+  woundOnHit?: boolean;
+  /** 稳固（免疫敌方位移） */
+  steady?: boolean;
+  /** 顺劈（常规攻击同时命中敌方 1、2 号位） */
+  cleave?: boolean;
+  /** 光环：后邻友军攻击加成 */
+  backAtkAura?: (u: Unit) => number;
+  /** 机甲主宰部位标记 */
+  mechPart?: boolean;
   /** 解法提示（机制敌人） */
   answer?: string;
   intent?: (x: Snapshot['lines'][number][number]) => string;
@@ -177,4 +226,11 @@ export interface HeroSkill {
 
 export interface HeroAction { type: string; a?: number; b?: number }
 
-export interface BattleOpts { regroup?: number; hero?: HeroId; branches?: string; relics?: string[] }
+export interface BattleOpts {
+  regroup?: number;
+  hero?: HeroId;
+  branches?: string;
+  relics?: string[];
+  affixes?: AffixId[];
+  runMode?: boolean;
+}

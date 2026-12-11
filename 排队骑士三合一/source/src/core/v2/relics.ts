@@ -1,7 +1,7 @@
-// v2 遗物目录（按 CONTENT-DESIGN.md 第 10 章，首批 16 件：四流派放大器 + 通用规则 + 经济）。
+// v2 遗物目录（按 CONTENT-DESIGN.md 第 10 章，26 件：四流派放大器 8 + 通用规则 8 + 经济 6 + 传说破规 4）。
 import type { Rng } from './teams';
 
-export type RelicGroup = 'shield' | 'blade' | 'abyss' | 'frost' | 'common' | 'econ';
+export type RelicGroup = 'shield' | 'blade' | 'abyss' | 'frost' | 'common' | 'econ' | 'legendary';
 
 export interface RelicDef {
   id: string;
@@ -20,26 +20,33 @@ export const RELICS: Record<string, RelicDef> = {
   r_pact:     { id: 'r_pact',     name: '冥途契约', group: 'abyss',  text: '每场第 2 名友军阵亡时，全队本场 +1 伤害（每场最多 2 次）' },
   r_frostht:  { id: 'r_frostht',  name: '冰封之心', group: 'frost',  text: '开战时：冰冻敌方 1 号位一轮' },
   r_horn:     { id: 'r_horn',     name: '狼群号角', group: 'frost',  text: '召唤溢出失败时，随机友军本场 +1/+1' },
-  // 通用规则
+  // 通用规则（8 件）
   r_drum:     { id: 'r_drum',     name: '行军鼓',   group: 'common', text: '扩编：己方战斗容量 +1，但开战时全队 −1 血量（至少留 1 血）' },
   r_lantern:  { id: 'r_lantern',  name: '守夜灯',   group: 'common', text: '疲劳推迟 3 轮触发' },
   r_rearguard:{ id: 'r_rearguard',name: '后卫徽章', group: 'common', text: '队尾友军开战时获得 1 层格挡与 1 点护甲' },
   r_vanguard: { id: 'r_vanguard', name: '先锋旗',   group: 'common', text: '1 号位友军开战时 +2 伤害' },
   r_sandtable:{ id: 'r_sandtable',name: '战术沙盘', group: 'common', text: '英雄能量上限 +1' },
   r_urgent:   { id: 'r_urgent',   name: '急令',     group: 'common', text: '英雄开战时 +2 能量' },
-  // 经济与成长
+  r_starchart:{ id: 'r_starchart',name: '星图',     group: 'common', text: '地图上可提前看到本幕所有精英与首领的敌阵与词缀预告' },
+  r_ring:     { id: 'r_ring',     name: '坚固盾环', group: 'common', text: '全队护甲 +1，但己方施法伤害 −1' },
+  // 经济与成长（6 件）
   r_pouch:    { id: 'r_pouch',    name: '钱袋',     group: 'econ',   text: '每场战斗额外 +1 金币' },
   r_member:   { id: 'r_member',   name: '会员券',   group: 'econ',   text: '每次整备第 1 次刷新免费' },
   r_bounty:   { id: 'r_bounty',   name: '赏金令',   group: 'econ',   text: '精英战胜利额外 +5 金币' },
   r_contract: { id: 'r_contract', name: '雇佣契约', group: 'econ',   text: '手牌位 +1' },
   r_shelf:    { id: 'r_shelf',    name: '双倍货架', group: 'econ',   text: '酒馆货架 +1' },
   r_manual:   { id: 'r_manual',   name: '学徒手册', group: 'econ',   text: '每场战斗胜利多获得 1 点经验' },
+  // 传说破规遗物（4 件）
+  r_compass:  { id: 'r_compass',  name: '逆向罗盘', group: 'legendary', text: '【传说】偶数格（2、4 号位）友军的前邻与后邻方向反转' },
+  r_ouroboros:{ id: 'r_ouroboros',name: '轮回之环', group: 'legendary', text: '【传说】己方队首阵亡后，队尾友军立即轮转到 1 号位；开战时全队血量上限 −25%' },
+  r_tailgrave:{ id: 'r_tailgrave',name: '葬于队尾', group: 'legendary', text: '【传说】己方亡语召唤物改为进入队尾' },
+  r_twincrown:{ id: 'r_twincrown',name: '双王冠',   group: 'legendary', text: '【传说】己方 1、2 号位都参与常规交锋，敌方单攻在两者间交替' },
 };
 
 export const RELIC_LIST: RelicDef[] = Object.values(RELICS);
 
-export function rollRelicChoices(owned: string[], rng: Rng, count = 3): RelicDef[] {
-  const pool = RELIC_LIST.filter((r) => !owned.includes(r.id));
+export function rollRelicChoices(owned: string[], rng: Rng, count = 3, includeLegendary = true): RelicDef[] {
+  const pool = RELIC_LIST.filter((r) => !owned.includes(r.id) && (includeLegendary || r.group !== 'legendary'));
   const out: RelicDef[] = [];
   const copy = pool.slice();
   while (out.length < count && copy.length) {

@@ -7,9 +7,12 @@ export {
   line, front, idx, cap, freeSlots, isFull,
 } from './engine';
 export type { Branch } from './engine';
-export { CARDS, POOL, ENEMY_POOL, FACTION_NAME } from './cards';
-export { STAGES, ENCOUNTERS, ENC_SCALE, makeTeam, makeEncounter, mulberry } from './teams';
-export type { Stage, StageKey, EncScale, Rng } from './teams';
+export { CARDS, POOL, RUN_POOL, ENEMY_POOL, FACTION_NAME } from './cards';
+export {
+  STAGES, ENCOUNTERS, ENC_SCALE, AFFIXES, AFFIX_IDS, BOSS_ENCOUNTERS,
+  makeTeam, makeEncounter, makeBossEncounter, mulberry,
+} from './teams';
+export type { Stage, StageKey, EncScale, Rng, AffixDef, BossEncounterDef } from './teams';
 export { arrangeTeam, choosePre, playWithHero, rollout, value, score } from './ai';
 export { RELICS, RELIC_LIST, rollRelicChoices } from './relics';
 export type { RelicDef, RelicGroup } from './relics';
