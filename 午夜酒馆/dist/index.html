@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>王牌小队</title>
+  <meta name="description" content="王牌小队：选主将、配小队、叠秘宝倍率，连闯八章强敌。" />
+  <meta property="og:title" content="王牌小队" />
+  <meta property="og:description" content="王牌小队：选主将、配小队、叠秘宝倍率，连闯八章强敌。" />
+  <link rel="preload" href="./assets/fonts/fusion-pixel-12px-proportional-zh_hans.ttf.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="./css/v13.css?v=188" />
+  <link rel="stylesheet" href="./css/v14.css?v=319" />
+  <link rel="stylesheet" href="./css/muster-tone.css?v=3" />
+  <link rel="stylesheet" href="./css/camp.css?v=39" />
+  <link rel="stylesheet" href="./css/pack-reveal.css?v=13" />
+  <link rel="stylesheet" href="./css/perf.css?v=2" />
+  <link rel="stylesheet" href="./css/tutorial.css?v=7" />
+  <link rel="stylesheet" href="./css/shogun-ui.css?v=45" />
+  <script>
+    (function () {
+      var classic = new URLSearchParams(window.location.search).get('ui') === 'classic';
+      window.MT = window.MT || {};
+      window.MT.SHOGUN_UI = !classic;
+      if (!classic) document.documentElement.classList.add('shogun-ui');
+    })();
+  </script>
+</head>
+<body>
+  <div id="safe-area-probe" aria-hidden="true"></div>
+  <div id="portrait-guard" class="portrait-guard" role="region" aria-label="横屏游玩提示">
+    <div class="pg-card">
+      <div class="pg-phone-icon" aria-hidden="true">↻</div>
+      <div class="pg-title">请将手机横屏游玩</div>
+      <div class="pg-sub">《王牌小队》专为横屏单局构筑打造 · 旋转屏幕后自动进入</div>
+      <button id="btn-pg-dismiss" type="button" class="pg-dismiss">继续当前方向预览</button>
+    </div>
+  </div>
+  <div id="viewport">
+    <div id="stage">
+
+      <!-- ═══ STARTUP ASSET PRELOADER (PROGRESS BAR FOR CRITICAL GAME ASSETS) ═══ -->
+      <div id="boot-preloader" class="boot-preloader" role="status" aria-live="polite">
+        <div class="boot-card">
+          <div class="boot-emblem" aria-hidden="true">
+            <span class="boot-rule"></span>
+            <svg class="boot-eclipse-svg" viewBox="0 0 18 18" shape-rendering="crispEdges">
+              <rect x="7" y="1" width="4" height="2" fill="#f6ce6b"/>
+              <rect x="4" y="2" width="3" height="2" fill="#f6ce6b"/>
+              <rect x="11" y="2" width="3" height="2" fill="#c9862c"/>
+              <rect x="2" y="4" width="2" height="3" fill="#f6ce6b"/>
+              <rect x="14" y="4" width="2" height="3" fill="#c9862c"/>
+              <rect x="1" y="7" width="2" height="4" fill="#fff6d0"/>
+              <rect x="15" y="7" width="2" height="4" fill="#a86820"/>
+              <rect x="2" y="11" width="2" height="3" fill="#f6ce6b"/>
+              <rect x="14" y="11" width="2" height="3" fill="#a86820"/>
+              <rect x="4" y="14" width="3" height="2" fill="#d99a3a"/>
+              <rect x="11" y="14" width="3" height="2" fill="#8f5418"/>
+              <rect x="7" y="15" width="4" height="2" fill="#c9862c"/>
+              <rect x="8" y="8" width="2" height="2" fill="#fff9df"/>
+            </svg>
+            <span class="boot-rule"></span>
+          </div>
+          <div class="boot-title">王牌小队</div>
+          <div class="boot-sub">ACE SQUAD</div>
+          <div class="boot-bar-frame">
+            <div id="boot-bar-fill" class="boot-bar-fill" style="width: 4%"></div>
+          </div>
+          <div class="boot-meta-row">
+            <span id="boot-stage-text" class="boot-stage-text">正在预加载主将立绘与核心资源...</span>
+            <span class="boot-nums">
+              <span id="boot-count" class="boot-count">0 / 0</span>
+              <span class="boot-sep" aria-hidden="true">·</span>
+              <b id="boot-pct" class="boot-pct">0%</b>
+            </span>
+          </div>
+          <div class="cn-health-notice is-boot">抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。</div>
+        </div>
+      </div>
+
+      <!-- ═══ TITLE SCREEN: PROCEDURAL PIXEL-ART ECLIPSE SANCTUM & MIRROR LAKE ═══ -->
+      <section id="title-screen-view">
+        <canvas id="title-fx-canvas" width="1280" height="720"></canvas>
+        <div class="title-vignette" aria-hidden="true"></div>
+
+        <div class="title-top-utils">
+          <button id="btn-title-age" class="title-util-btn age-badge-btn" title="适龄提示：12+">12+</button>
+          <button id="btn-title-preview" class="title-util-btn hidden">效果预览</button>
+          <button id="btn-title-hands" class="title-util-btn">卡池图鉴</button>
+          <button id="btn-title-tutorial" class="title-util-btn hidden">教程</button>
+          <button id="btn-title-credits" class="title-util-btn">鸣谢</button>
+          <button id="btn-title-mute" class="title-util-btn">音效：开</button>
+        </div>
+
+        <div class="title-hero-overlay">
+          <div class="title-brand-block">
+            <div class="title-emblem-row" aria-hidden="true">
+              <span class="te-rule"></span>
+              <svg class="te-eclipse-svg" viewBox="0 0 18 18" shape-rendering="crispEdges">
+                <rect x="7" y="1" width="4" height="2" fill="#f6ce6b"/>
+                <rect x="4" y="2" width="3" height="2" fill="#f6ce6b"/>
+                <rect x="11" y="2" width="3" height="2" fill="#c9862c"/>
+                <rect x="2" y="4" width="2" height="3" fill="#f6ce6b"/>
+                <rect x="14" y="4" width="2" height="3" fill="#c9862c"/>
+                <rect x="1" y="7" width="2" height="4" fill="#fff6d0"/>
+                <rect x="15" y="7" width="2" height="4" fill="#a86820"/>
+                <rect x="2" y="11" width="2" height="3" fill="#f6ce6b"/>
+                <rect x="14" y="11" width="2" height="3" fill="#a86820"/>
+                <rect x="4" y="14" width="3" height="2" fill="#d99a3a"/>
+                <rect x="11" y="14" width="3" height="2" fill="#8f5418"/>
+                <rect x="7" y="15" width="4" height="2" fill="#c9862c"/>
+                <rect x="8" y="8" width="2" height="2" fill="#fff9df"/>
+              </svg>
+              <span class="te-rule"></span>
+            </div>
+            <h1 class="ts-main-title">
+              <span class="ts-title-shadow" aria-hidden="true">王牌小队</span>
+              <span class="ts-title-fill">王牌小队</span>
+            </h1>
+            <p class="ts-sub-line">
+              <span class="ts-en">ACE SQUAD</span>
+            </p>
+          </div>
+
+          <div class="title-door-actions">
+            <button id="btn-title-enter" class="title-enter-seal">
+              <svg class="te-cursor-svg" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+                <rect x="2" y="1" width="2" height="10" fill="#ffe89c"/>
+                <rect x="4" y="2" width="2" height="8" fill="#f6c75c"/>
+                <rect x="6" y="3" width="2" height="6" fill="#e5a33d"/>
+                <rect x="8" y="4" width="2" height="4" fill="#fff6d0"/>
+                <rect x="10" y="5" width="2" height="2" fill="#ffffff"/>
+              </svg>
+              <span class="te-main">开始游戏</span>
+              <span class="te-hint" aria-hidden="true">ENTER</span>
+            </button>
+            <div id="title-saved-slot" class="title-saved-slot"></div>
+          </div>
+        </div>
+        <div class="cn-health-notice is-title" aria-hidden="true">抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。</div>
+      </section>
+
+      <!-- ═══ BEAT 1: OUTDOOR MIRROR-LAKE 4-ROUND ACTIVE-BOSS BATTLE ═══ -->
+      <div id="battle-view" class="hidden">
+        <canvas id="battle-canvas" width="1280" height="720"></canvas>
+
+        <div id="battle-top-bar">
+          <div class="bt-squad-box steel-panel">
+            <button id="bt-hero-medallion" class="bt-hero-medallion" type="button" aria-label="查看出战英雄被动与进化">
+              <span class="bhm-aura" aria-hidden="true"></span>
+              <img id="bt-hero-avatar" class="bhm-img" src="" alt="" />
+              <span class="bhm-rim" aria-hidden="true"></span>
+              <span id="bt-hero-tier-badge" class="bhm-tier-badge">Ⅰ</span>
+            </button>
+            <div id="bt-hero-proc-toast" class="bhm-proc-toast hidden" aria-live="polite"></div>
+            <div id="bt-blade-gauge" class="bt-blade-gauge hidden" aria-label="剑势">
+              <canvas class="bbg-canvas" width="224" height="68"></canvas>
+              <span class="bbg-num">0</span>
+            </div>
+            <div class="bt-squad-main">
+              <div class="bt-sq-head">
+                <span id="bt-title">W1/8 · 第 1/4 回合</span>
+                <span id="bt-squad-hp-text">小队 100/100</span>
+              </div>
+              <div class="bt-sq-bar-wrap">
+                <div class="squad-hp-track">
+                  <div id="bt-squad-hp-lag" class="squad-hp-lag" style="width:100%"></div>
+                  <div id="bt-squad-hp-fill" style="width:100%"></div>
+                  <div id="bt-squad-shield-fill" style="width:0%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="bt-wave-banner" class="bt-wave-banner" aria-live="polite">
+            <div class="bwb-main">
+              <span id="bt-wave-text" class="bwb-wave">第 1 / 8 波</span>
+              <span class="bwb-sep" aria-hidden="true">·</span>
+              <span id="bt-round-text" class="bwb-round">第 1 / 4 回合</span>
+            </div>
+            <div id="bt-wave-pips" class="bwb-pips" aria-hidden="true"></div>
+          </div>
+
+          <div class="bt-tools-box">
+            <button id="btn-bt-roster" class="steel-btn hud-mini-btn">牌组</button>
+            <button id="btn-bt-hands" class="steel-btn hud-mini-btn">图鉴</button>
+            <button id="btn-bt-preview" class="steel-btn hud-mini-btn hidden">预览</button>
+            <button id="bt-speed-btn" class="steel-btn" aria-label="战斗速度 1 倍">1×</button>
+            <button id="btn-bt-home" class="steel-btn hud-mini-btn bt-home-btn" title="返回游戏首页（保留本场开战前进度）">首页</button>
+          </div>
+        </div>
+
+        <div id="bt-boss-box" class="bt-boss-box steel-panel">
+          <div class="bt-boss-head">
+            <span id="bt-boss-name">Boss</span>
+            <span id="bt-boss-hp-text">0 / 0</span>
+          </div>
+          <div id="bt-boss-hp-bar"></div>
+        </div>
+
+        <div id="bt-relic-chain" class="steel-panel"></div>
+
+        <div id="bt-forecast-bar" class="bt-forecast-bar v14-forecast">
+          <div class="fc-piles">
+            <button id="btn-draw-pile" class="steel-btn pile-btn">抽牌 <b>2</b></button>
+            <button id="btn-discard-pile" class="steel-btn pile-btn">弃牌 <b>0</b></button>
+          </div>
+          <div id="fc-core-content" style="display:flex;align-items:center;justify-content:space-between;flex:1;gap:10px;"></div>
+          <button id="btn-hero-burst" class="hero-burst-btn hidden" type="button" aria-pressed="false"></button>
+        </div>
+
+        <div id="v14-card-tip" class="v14-body-text hidden"></div>
+        <div id="v14-slots-bar"></div>
+        <div id="bt-discard-counter" class="bt-discard-counter hidden" aria-live="polite"></div>
+
+        <section id="bt-hand-dock" class="bottom-dock steel-panel">
+          <button id="btn-bt-discard" class="steel-btn gold dock-wing-btn"></button>
+          <button id="btn-shadow-box" class="shadow-box-slot empty hidden"></button>
+          <div id="bt-cards-row"></div>
+          <button id="btn-bt-strike" class="steel-btn crimson dock-wing-btn"></button>
+        </section>
+        <div id="bt-swap-fx-layer" class="swap-fx-layer" aria-hidden="true"></div>
+
+        <div id="bt-hero-tip" class="bt-hero-tip hidden" role="tooltip"></div>
+        <div id="bt-hero-cutin" class="bt-hero-cutin hidden" aria-hidden="true">
+          <div class="bhc-band">
+            <div class="bhc-speedlines"></div>
+            <div class="bhc-portrait-wrap">
+              <div class="bhc-halo"></div>
+              <img id="bt-cutin-char" class="bhc-char" src="" alt="" />
+            </div>
+            <div class="bhc-copy">
+              <div id="bt-cutin-kicker" class="bhc-kicker"></div>
+              <div id="bt-cutin-title" class="bhc-title"></div>
+              <div id="bt-cutin-sub" class="bhc-sub"></div>
+            </div>
+          </div>
+        </div>
+        <div id="battle-live-telemetry" class="steel-panel hidden">
+          <div id="bt-hand-pill"></div>
+          <div id="bt-chain-stats"></div>
+        </div>
+        <canvas id="battle-overlay-canvas" width="1280" height="720"></canvas>
+      </div>
+
+      <!-- ═══ BEAT 2: FULL-SCREEN WALNUT TAVERN TABLETOP & UNIFIED BAIZE MARKET ═══ -->
+      <div id="tavern-view" class="frame-float">
+        <canvas id="altar-bg-canvas" width="1280" height="720"></canvas>
+
+        <!-- Sculpted Riveted Brass & Walnut Top Ledger Beam (72px) -->
+        <header id="top-hud" class="camp-top hidden">
+          <div class="camp-top-l">
+            <div class="camp-wave"><b id="hud-wave">第 1 / 8 波</b></div>
+            <div id="camp-wave-pips" class="camp-wave-pips" aria-hidden="true"></div>
+            <div id="hud-hearts" class="camp-hero-line" aria-label="英雄与宝珠"></div>
+          </div>
+          <div id="top-relic-rack" class="camp-relics"></div>
+          <div class="camp-top-r">
+            <div class="camp-gold" aria-label="金币">
+              <i class="camp-coin" aria-hidden="true"></i>
+              <b id="hud-gold">0G</b>
+            </div>
+            <div class="camp-tools">
+              <button class="camp-tool hidden" id="btn-shop-preview">预览</button>
+              <button class="camp-tool" id="btn-hands-open">图鉴</button>
+              <button class="camp-tool" id="btn-mute">音效</button>
+              <button class="camp-tool" id="btn-restart">重开</button>
+              <button class="camp-tool" id="btn-tavern-home" title="返回游戏首页（进度已自动保存）">首页</button>
+            </div>
+          </div>
+        </header>
+
+        <div id="relic-inspect-bar" class="camp-relic-inspect hidden"></div>
+
+        <main id="market-main-stage" class="camp-stage hidden">
+          <div id="deck-overview-panel" class="camp-squad" role="button" tabindex="0" aria-label="查看小队名册">
+            <div id="squad-ledger-strip" class="camp-squad-head"></div>
+            <div id="squad-roam-zone" class="camp-squad-hits"></div>
+          </div>
+
+          <section class="camp-vs" aria-label="下一战">
+            <div id="boss-bounty-panel" class="camp-boss"></div>
+            <div class="camp-vs-actions">
+              <button id="btn-shop-next" class="camp-cta" data-pressable></button>
+              <button id="btn-shop-skip" class="camp-skip-btn hidden" data-pressable></button>
+            </div>
+          </section>
+          <button type="button" id="camp-boss-hitbox" class="camp-boss-hitbox" aria-label="点击查看敌人详情"></button>
+
+          <section class="camp-shelf" aria-label="商店">
+            <div class="camp-shelf-head">
+              <span class="camp-shop-title">商店</span>
+              <span class="camp-sec-note">点一下看详情，再点一下购买</span>
+              <span class="camp-shelf-tools">
+                <button id="btn-shop-ad-reroll" class="camp-btn ghost" data-pressable></button>
+                <button id="btn-shop-reroll" class="camp-btn gold" data-pressable></button>
+              </span>
+            </div>
+            <div class="camp-shelf-row">
+              <div class="camp-group relics"><div class="camp-row-label">商品 <i>秘宝与强化</i></div><div id="shop-relics-row" class="camp-relics-row"></div></div>
+              <div id="shop-packs-row" class="camp-lower"></div>
+            </div>
+          </section>
+        </main>
+        <div id="shop-detail-popover" class="shop-detail-popover hidden" role="dialog" aria-label="商品详情与购买确认"></div>
+      </div>
+
+      <!-- ═══ v14.1 HERO PREP HALL (10 NEUTRAL HEROES + ORBS + THEME PACKS) ═══ -->
+      <div id="deck-select-modal" class="tabletop-contracts-layer hidden">
+        <header class="contracts-top-rail">
+          <button id="btn-contracts-back" class="steel-btn tavern-btn hud-mini-btn">返回</button>
+          <div class="contracts-rail-title" style="display:flex;align-items:center;gap:12px;">
+            <h2 class="crt-main">雨夜庭院 · 点将台</h2>
+            <span id="meta-orbs-badge" class="v14-orbs-badge">宝珠 10</span>
+            <button id="btn-meta-daily-ad" class="v14-ad-btn">每日签到 (领 5~10 碎片)</button>
+          </div>
+          <div class="contracts-rail-tools" style="display:flex;gap:6px;align-items:center;">
+            <span id="meta-sync-badge" class="v15-sync-pill">已保存</span>
+            <button id="btn-prep-themes-top" class="steel-btn tavern-btn hud-mini-btn">8大主题包</button>
+            <button id="btn-meta-board" class="steel-btn tavern-btn hud-mini-btn">排行榜</button>
+            <button id="btn-meta-ach" class="steel-btn tavern-btn hud-mini-btn">成就</button>
+            <button id="btn-contracts-hands" class="steel-btn tavern-btn hud-mini-btn">卡池</button>
+            <button id="btn-contracts-mute" class="steel-btn tavern-btn hud-mini-btn">音效</button>
+          </div>
+        </header>
+        <div id="deck-select-grid" class="v14-prep-body"></div>
+      </div>
+
+      <!-- ═══ SHOWSTOPPER: FULL-SCREEN BOOSTER PACK OPENING CEREMONY ═══ -->
+      <div id="pack-ceremony-modal" class="hidden">
+        <canvas id="pack-fx-canvas" width="1280" height="720"></canvas>
+        <div class="pack-ceremony-hud">
+          <div class="pack-header">
+            <div id="pack-ceremony-title">秘宝秘匣</div>
+            <div id="pack-ceremony-sub"></div>
+          </div>
+          <div id="pack-sealed-stage"><div id="pack-foil-envelope"></div></div>
+          <div id="pack-reveal-stage" class="hidden"><div id="pack-cards-grid"></div></div>
+          <div id="pack-target-stage" class="hidden">
+            <div id="pack-target-title"></div>
+            <div id="pack-target-grid"></div>
+            <div class="pack-target-actions">
+              <button id="btn-pack-target-back" class="steel-btn tavern-btn hud-mini-btn" type="button">← 返回重选铭文</button>
+              <button id="btn-pack-target-confirm" class="steel-btn tavern-btn pack-target-confirm hidden" type="button">确认施加</button>
+            </div>
+          </div>
+          <div class="pack-footer" style="display:flex;gap:12px;justify-content:center;">
+            <button id="btn-pack-ad-reroll" class="v14-ad-btn">重抽本包 (1/1)</button>
+            <button id="btn-pack-abandon" class="steel-btn tavern-btn">放弃本包 (+2G)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ v16.5 VICTORY & SETTLEMENT PIXEL VAULT MODAL ═══ -->
+      <div id="payout-modal" class="modal-backdrop tavern-backdrop hidden" role="dialog" aria-modal="true" aria-label="讨伐结算">
+        <canvas id="po-fx-canvas" class="po-fx-canvas" width="1280" height="720" aria-hidden="true"></canvas>
+        <div id="po-card" class="v16-po-vault is-win">
+          <div class="v16-po-top-bar" aria-hidden="true"></div>
+          <header class="v16-po-head">
+            <div id="po-emblem" class="v16-po-emblem"></div>
+            <div class="v16-po-head-text">
+              <div id="po-kicker" class="v16-po-kicker">WAVE CLEARED</div>
+              <div id="po-title" class="v16-po-title">第 1 波讨伐成功</div>
+            </div>
+            <div id="po-rank-seal" class="v16-po-rank-seal"></div>
+          </header>
+          <div id="po-boss-banner" class="v16-po-boss-banner"></div>
+          <div id="po-rows" class="v16-po-rows"></div>
+          <div id="po-total-bar" class="v16-po-total-bar"></div>
+          <div id="po-extra-actions" class="v16-po-extra"></div>
+          <button id="po-next-btn" class="v16-po-cta">进入商店 · 构筑齿轮 →</button>
+        </div>
+      </div>
+
+      <!-- ═══ HERO EVOLUTION CEREMONY MODAL (after W2 -> II, after W5 -> III) ═══ -->
+      <div id="hero-evo-modal" class="modal-backdrop tavern-backdrop hidden" role="dialog" aria-modal="true" aria-label="主将进化">
+        <div class="v20-evo-shell">
+          <div class="v20-evo-left">
+            <div class="v20-evo-portrait-frame">
+              <div class="v20-evo-aura" aria-hidden="true"></div>
+              <img id="v20-evo-portrait" class="v20-evo-portrait" src="" alt="" />
+              <div class="v20-evo-vignette" aria-hidden="true"></div>
+              <div class="v20-evo-nameplate">
+                <span id="v20-evo-code" class="v20-evo-code">NO.01 · CRIMSON BLADE</span>
+                <strong id="v20-evo-hero-name" class="v20-evo-hero-name">露西娅</strong>
+              </div>
+            </div>
+            <p id="v20-evo-quote" class="v20-evo-quote"></p>
+            <div id="v20-evo-current-traits" class="v20-evo-current-traits"></div>
+          </div>
+          <div class="v20-evo-right">
+            <header class="v20-evo-head">
+              <span id="v20-evo-stage-badge" class="v20-evo-stage-badge">阶段突破 · Ⅰ → Ⅱ</span>
+              <h2 class="v20-evo-title">主将进化抉择</h2>
+              <p class="v20-evo-sub">三选一永久写入主将词条 · 不占用秘宝槽位</p>
+            </header>
+            <div id="v20-evo-cards" class="v20-evo-cards"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ v20.3 DNF-STYLE PURE-CHARACTER AWAKENING CUT-IN OVERLAY ═══ -->
+      <div id="dnf-cutin-overlay" class="v20-dnf-cutin hidden" role="presentation">
+        <div class="v20-dnf-curtain"></div>
+        <div class="v20-dnf-flash" aria-hidden="true"></div>
+        <div class="v20-dnf-beam" aria-hidden="true"></div>
+        <canvas id="v20-dnf-fx-canvas" class="v20-dnf-fx-canvas" width="1280" height="720" aria-hidden="true"></canvas>
+        <div class="v20-dnf-ghost-wrap" aria-hidden="true">
+          <img id="v20-dnf-ghost" class="v20-dnf-char" src="" alt="" />
+        </div>
+        <div class="v20-dnf-char-wrap">
+          <img id="v20-dnf-char" class="v20-dnf-char" src="" alt="" />
+        </div>
+        <canvas id="v20-dnf-fg-canvas" class="v20-dnf-fg-canvas" width="1280" height="720" aria-hidden="true"></canvas>
+        <div class="v20-dnf-typo">
+          <span id="v20-dnf-kicker" class="v20-dnf-kicker">AWAKENING · Ⅱ</span>
+          <strong id="v20-dnf-title" class="v20-dnf-title">主将觉醒</strong>
+        </div>
+      </div>
+
+      <!-- ═══ ROSTER / CODEX / ACHIEVEMENTS / LEADERBOARD VAULT MODAL ═══ -->
+      <div id="roster-modal" class="modal-backdrop tavern-backdrop hidden" role="dialog" aria-modal="true" aria-label="图鉴与殿堂">
+        <div class="roster-box tavern-tome-modal">
+          <div class="rm-head">
+            <div id="rm-tabs-wrap" class="rm-tabs">
+              <button id="rm-tab-roster" class="steel-btn tavern-btn rm-tab active">当前牌组</button>
+              <button id="rm-tab-hands" class="steel-btn tavern-btn rm-tab">全卡池图鉴</button>
+              <button id="rm-tab-wiki" class="steel-btn tavern-btn rm-tab">机制百科</button>
+            </div>
+            <div id="rm-mode-title" class="rm-mode-title hidden"></div>
+            <button id="rm-close-btn" class="steel-btn tavern-btn hud-mini-btn">关闭</button>
+          </div>
+          <div id="rm-summary"></div>
+          <div id="rm-body" tabindex="0"></div>
+        </div>
+      </div>
+
+      <!-- ═══ REWARDED AD SIMULATOR MODAL (3s placeholder for TapTap IAA SDK) ═══ -->
+      <div id="ad-sim-modal" class="modal-backdrop tavern-backdrop hidden" role="dialog" aria-modal="true">
+        <div class="v14-ad-modal-box">
+          <div class="v14-ad-tag">激励视频广告（原型 3 秒模拟）</div>
+          <h3 id="ad-sim-title">正在播放激励视频...</h3>
+          <div class="v14-ad-progress-wrap"><div id="ad-sim-bar"></div></div>
+          <div id="ad-sim-countdown">剩余 3 秒发放奖励</div>
+        </div>
+      </div>
+
+      <div id="hero-sortie-veil" class="hero-sortie-veil hidden" aria-hidden="true">
+        <div class="hsv-blade hsv-blade-top"></div>
+        <div class="hsv-blade hsv-blade-bot"></div>
+        <div class="hsv-slash-beam"></div>
+        <div class="hsv-hero-stage">
+          <div class="hsv-halo"></div>
+          <img id="hsv-char-img" class="hsv-char" src="" alt="" />
+        </div>
+        <div class="hsv-banner">
+          <span id="hsv-code" class="hsv-code"></span>
+          <strong id="hsv-name" class="hsv-name"></strong>
+          <span id="hsv-sub" class="hsv-sub">出征</span>
+        </div>
+      </div>
+
+      <div id="toast-banner"></div>
+    </div>
+  </div>
+
+  <!-- Duelyst H5 Kit, MIT pixelfx Procedural VFX Engine & v16.6 Scripts -->
+  <script src="./assets/duelyst/duelyst-h5.js?v=197"></script>
+  <script src="./assets/duelyst/assets/manifest.js?v=201"></script>
+  <script src="./js/perf.js?v=3"></script>
+  <script src="./js/pxFrame.js?v=1"></script>
+  <script src="./js/livingUI.js?v=19"></script>
+  <script src="./js/pixelfxBundle.js?v=214"></script>
+  <script src="./js/audio.js?v=213"></script>
+  <script src="./js/vfxPlayer.js?v=244"></script>
+  <script src="./js/sprites.js?v=243"></script>
+  <script src="./js/v13AltarBg.js?v=145"></script>
+  <script src="./js/v14TapBridge.js?v=250"></script>
+  <script src="./js/v14Rng.js?v=1"></script>
+    <script>window.MT=window.MT||{};window.MT.KEEP_PREVIEW_HERO_IDS=["bk_01","bk_06","exp_03","exp_14","exp_17"];</script>
+  <script src="./js/v14Meta.js?v=279"></script>
+  <script src="./js/v14Effects.js?v=16"></script>
+  <script src="./js/content.gen.js?v=24"></script>
+  <script src="./js/v14Data.js?v=282"></script>
+  <script src="./js/v14Engine.js?v=278"></script>
+  <script src="./js/v14Battle.js?v=276"></script>
+  <script src="./js/v15HeroMusterStage.js?v=244"></script>
+  <script src="./js/v15TavernShopStage.js?v=209"></script>
+  <script src="./js/v15PackCeremonyFX.js?v=210"></script>
+  <script src="./js/tutorial.js?v=12"></script>
+  <script src="./js/packReveal.js?v=9"></script>
+  <script src="./js/v14Main.js?v=373"></script>
+</body>
+</html>

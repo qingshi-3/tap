@@ -1,0 +1,456 @@
+/* ═══ Pack reveal overlay (js/packReveal.js) ═════════════════════════════
+   Card backs leak their rarity colour before the flip; S/SSS get rays and a
+   stamp after it. Same warm palette as the camp. */
+
+.pr-root {
+  position: absolute; inset: 0; width: 1280px; height: 720px;
+  z-index: 900;
+  color: #ece4d4;
+  --best: #ffd36b;
+}
+.pr-root.hidden { display: none; }
+.pr-dim {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 52%, rgba(34, 26, 18, 0.95), rgba(8, 6, 5, 0.99) 70%);
+  animation: prFade 0.3s ease-out;
+}
+@keyframes prFade { from { opacity: 0; } }
+.pr-shake { position: absolute; inset: 0; }
+.pr-shake.go { animation: prShake var(--skd, 400ms) cubic-bezier(.36, .07, .19, .97); }
+@keyframes prShake {
+  10% { transform: translate(calc(var(--sk) * -1), calc(var(--sk) * 0.5)); }
+  25% { transform: translate(var(--sk), calc(var(--sk) * -0.6)); }
+  40% { transform: translate(calc(var(--sk) * -0.7), calc(var(--sk) * 0.3)); }
+  55% { transform: translate(calc(var(--sk) * 0.5), calc(var(--sk) * 0.4)); }
+  70% { transform: translate(calc(var(--sk) * -0.3), calc(var(--sk) * -0.2)); }
+  85% { transform: translate(calc(var(--sk) * 0.15), 0); }
+}
+.pr-flash { position: absolute; inset: 0; pointer-events: none; background: #fff6e0; opacity: 0; }
+.pr-flash.go { animation: prFlash 0.42s ease-out; }
+@keyframes prFlash { 0% { opacity: var(--fa, 0.7); } 100% { opacity: 0; } }
+.pr-fx { position: absolute; inset: 0; width: 1280px; height: 720px; pointer-events: none; z-index: 5; image-rendering: pixelated; }
+
+.pr-rays {
+  position: absolute; left: 50%; top: 372px; width: 900px; height: 900px; margin: -450px 0 0 -450px;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--best) 14%, transparent) 0deg 6deg, transparent 6deg 18deg);
+  -webkit-mask: radial-gradient(circle, #000 0%, transparent 62%);
+  mask: radial-gradient(circle, #000 0%, transparent 62%);
+  animation: prSpin 26s linear infinite;
+  opacity: 0.6; pointer-events: none;
+  transition: opacity 0.5s;
+}
+.pr-root.is-dealt .pr-rays { opacity: 0.22; }
+@keyframes prSpin { to { transform: rotate(360deg); } }
+
+.pr-title { position: absolute; top: 56px; left: 0; right: 0; text-align: center; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+.pr-title b { font-size: 30px; font-weight: 400; color: #f2dba2; letter-spacing: 8px; text-shadow: 0 3px 10px rgba(0, 0, 0, 0.8); }
+.pr-title span { font-size: 14px; color: #9d9383; letter-spacing: 2px; }
+
+.pr-hint {
+  position: absolute; left: 0; right: 0; top: 552px; text-align: center;
+  font-size: 15px; color: #f2dba2; letter-spacing: 4px; pointer-events: none;
+  text-shadow: 0 2px 6px #000;
+}
+.pr-root.is-open .pr-hint { top: 168px; }
+.pr-hint.pop { animation: prHint 0.5s ease-out, prHintBreath 2.2s ease-in-out 0.5s infinite; }
+@keyframes prHint { from { opacity: 0; transform: translateY(6px); } }
+@keyframes prHintBreath { 50% { opacity: 0.55; } }
+
+.pr-foot { position: absolute; left: 0; right: 0; bottom: 44px; display: flex; justify-content: center; gap: 12px; z-index: 6; }
+.pr-root.is-sealed .pr-foot [data-act="all"],
+.pr-root.is-sealed .pr-foot [data-act="reroll"] { display: none; }
+.pr-btn {
+  height: 38px; padding: 0 20px; font: inherit; font-size: 14px;
+  color: #ece4d4; background: rgba(30, 25, 19, 0.92); border: 0; cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(212, 174, 104, 0.5);
+}
+.pr-btn:hover:not(:disabled) { box-shadow: inset 0 0 0 1px #d4ae68; color: #fff6dc; background: rgba(48, 40, 30, 0.95); }
+.pr-btn:disabled { opacity: 0.35; cursor: default; }
+.pr-btn.ad { color: #1a1208; background: linear-gradient(180deg, #f2dba2, #c9a259); box-shadow: inset 0 0 0 1px #fff2c8; }
+.pr-btn.ad:disabled { color: #9d9383; background: rgba(30, 25, 19, 0.92); box-shadow: inset 0 0 0 1px rgba(212, 174, 104, 0.3); }
+.pr-btn.ghost { color: #9d9383; background: transparent; box-shadow: inset 0 0 0 1px rgba(212, 174, 104, 0.22); }
+.pr-root.picking-out .pr-foot { opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+
+/* ─── the sealed pack ───────────────────────────────────────────────── */
+.pr-pack {
+  position: absolute; left: 50%; top: 372px; width: 204px; height: 316px; margin: -158px 0 0 -102px;
+  padding: 0; border: 0; background: none; cursor: pointer; z-index: 3;
+  --pk1: #7d1927; --pk2: #380910; --pk-hi: #ff9c8a; --pk-rim: #e6c178;
+}
+.kind-ins .pr-pack { --pk1: #412178; --pk2: #190a36; --pk-hi: #c8a2ff; --pk-rim: #d8c2ff; }
+.kind-upgrade .pr-pack { --pk1: #165e36; --pk2: #0a2a18; --pk-hi: #8cf59a; --pk-rim: #b8ffbf; }
+.pr-pack.gone, .pr-root.is-open .pr-pack:not(.torn) { display: none; }
+.pr-pack-foil { position: absolute; inset: 0; display: block; filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.72)); animation: prPackFloat 3s ease-in-out infinite; }
+@keyframes prPackFloat { 50% { transform: translateY(-8px) rotate(-1deg); } }
+.pr-pack:hover .pr-pack-foil { filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.72)) drop-shadow(0 0 22px color-mix(in srgb, var(--pk-hi) 55%, transparent)); }
+.pr-pack.drop .pr-pack-foil { animation: prPackDrop 0.7s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes prPackDrop { from { transform: translateY(-420px) rotate(-14deg); } 60% { transform: translateY(10px) rotate(2deg); } }
+.pr-crimp {
+  position: absolute; left: 0; right: 0; height: 16px; display: block; z-index: 3;
+  background:
+    linear-gradient(180deg, rgba(255, 248, 224, 0.48) 0 42%, transparent 42% 78%, rgba(16, 10, 6, 0.78) 78% 100%),
+    repeating-linear-gradient(90deg, #ebd296 0 2px, #9e7430 2px 4px, #cfa756 4px 6px);
+}
+.pr-crimp.top {
+  top: 0;
+  clip-path: polygon(
+    0% 42%, 3.125% 0%, 6.25% 42%, 9.375% 0%, 12.5% 42%, 15.625% 0%, 18.75% 42%, 21.875% 0%,
+    25% 42%, 28.125% 0%, 31.25% 42%, 34.375% 0%, 37.5% 42%, 40.625% 0%, 43.75% 42%, 46.875% 0%,
+    50% 42%, 53.125% 0%, 56.25% 42%, 59.375% 0%, 62.5% 42%, 65.625% 0%, 68.75% 42%, 71.875% 0%,
+    75% 42%, 78.125% 0%, 81.25% 42%, 84.375% 0%, 87.5% 42%, 90.625% 0%, 93.75% 42%, 96.875% 0%,
+    100% 42%, 100% 100%, 0% 100%
+  );
+}
+.pr-crimp.bottom {
+  bottom: 0;
+  clip-path: polygon(
+    0% 0%, 100% 0%, 100% 58%, 96.875% 100%, 93.75% 58%, 90.625% 100%, 87.5% 58%, 84.375% 100%,
+    81.25% 58%, 78.125% 100%, 75% 58%, 71.875% 100%, 68.75% 58%, 65.625% 100%, 62.5% 58%, 59.375% 100%,
+    56.25% 58%, 53.125% 100%, 50% 58%, 46.875% 100%, 43.75% 58%, 40.625% 100%, 37.5% 58%, 34.375% 100%,
+    31.25% 58%, 28.125% 100%, 25% 58%, 21.875% 100%, 18.75% 58%, 15.625% 100%, 12.5% 58%, 9.375% 100%,
+    6.25% 58%, 3.125% 100%, 0% 58%
+  );
+}
+.pr-pack-face {
+  position: absolute; inset: 15px 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: 18px 12px 18px;
+  border-radius: 0;
+  background:
+    linear-gradient(126deg, transparent 0% 24%, rgba(255, 246, 224, 0.08) 24.5% 32%, transparent 32.5% 54%, rgba(255, 246, 224, 0.05) 54.5% 60%, transparent 60.5% 100%),
+    repeating-linear-gradient(45deg, rgba(255, 244, 214, 0.03) 0 1px, transparent 1px 10px),
+    radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--pk-hi) 36%, transparent), transparent 64%),
+    linear-gradient(165deg, var(--pk1) 0%, color-mix(in srgb, var(--pk1) 58%, var(--pk2)) 54%, var(--pk2) 100%);
+  box-shadow:
+    inset 0 0 0 2px #0b080a,
+    inset 0 0 0 4px rgba(235, 206, 146, 0.65),
+    inset 0 10px 12px -6px rgba(0, 0, 0, 0.72),
+    inset 0 -10px 12px -6px rgba(0, 0, 0, 0.78);
+  overflow: hidden;
+}
+.pr-pack-face::before {
+  content: '';
+  position: absolute;
+  left: 8px; right: 8px; top: 6px;
+  height: 1px;
+  border-top: 1px dashed rgba(242, 219, 162, 0.35);
+  pointer-events: none;
+}
+.pr-pack-corners {
+  display: none;
+}
+.pr-pack-count {
+  position: relative; z-index: 1;
+  font-size: 13px; color: #f7e4b6; letter-spacing: 3px; padding: 3px 16px;
+  background: rgba(12, 9, 7, 0.88);
+  box-shadow: inset 0 0 0 1px rgba(242, 219, 162, 0.58), 0 2px 6px rgba(0, 0, 0, 0.5);
+  clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0 50%);
+}
+.pr-pack-emblem {
+  position: relative; z-index: 1; width: 122px; height: 122px;
+  display: flex; align-items: center; justify-content: center;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.6));
+}
+.pr-pack-svg { width: 118px; height: 118px; display: block; }
+.pr-pack-banner {
+  position: relative; z-index: 1; width: calc(100% + 12px);
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 6px 8px 5px;
+  background: linear-gradient(90deg, transparent 0%, rgba(12, 8, 7, 0.9) 14%, rgba(12, 8, 7, 0.9) 86%, transparent 100%);
+  border-top: 1px solid rgba(242, 219, 162, 0.52);
+  border-bottom: 1px solid rgba(242, 219, 162, 0.32);
+}
+.pr-pack-name { font-size: 19px; color: #fff4df; letter-spacing: 3px; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85); }
+.pr-pack-sub { font-size: 10px; color: var(--pk-rim); letter-spacing: 2.2px; opacity: 0.82; }
+.pr-pack-sheen { position: absolute; inset: 14px 0; display: block; pointer-events: none; overflow: hidden; z-index: 3; }
+.pr-pack-sheen::before {
+  content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 50%;
+  background: linear-gradient(115deg, transparent 10%, rgba(255, 245, 220, 0.28) 50%, transparent 90%);
+  animation: prSheen 3.2s ease-in-out infinite;
+}
+@keyframes prSheen { 0%, 50% { transform: translateX(0); } 100% { transform: translateX(340%); } }
+/* glowing horizontal crack seam that flashes during the hitstop freeze-beat */
+.pr-pack-crack {
+  position: absolute; left: -18px; right: -18px; top: 26%; height: 4px; z-index: 4;
+  pointer-events: none; opacity: 0; transform: scaleX(0.1);
+  background: linear-gradient(90deg, transparent, #fffaf0 22%, var(--best) 50%, #fffaf0 78%, transparent);
+  box-shadow: 0 0 18px 4px var(--best), 0 0 32px 6px #fff6d6;
+}
+/* light leaking from the seams in the colour of the best card inside */
+.pr-pack-leak {
+  position: absolute; inset: -48px; display: block; opacity: 0; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--best) 85%, transparent) 28%, color-mix(in srgb, var(--best) 32%, transparent) 66%, transparent 100%);
+}
+/* Beat 1: dim theater + pack rises & trembles with escalating tension */
+.pr-root.pack-focus .pr-dim { background: rgba(3, 2, 2, 0.98); transition: background 0.28s; }
+.pr-root.pack-focus .pr-title { opacity: 0.28; transition: opacity 0.25s; }
+.pr-root.pack-focus .pr-rays { opacity: 0.95; transition: opacity 0.25s; }
+.pr-pack.charging .pr-pack-foil { animation: prCharge 0.66s ease-in forwards; }
+.pr-pack.charging .pr-pack-leak { animation: prLeak 0.66s ease-in forwards; }
+@keyframes prCharge {
+  0%   { transform: translateY(0) scale(1); }
+  20%  { transform: translateY(-6px) scale(0.97) rotate(-2deg) translateX(-2px); }
+  40%  { transform: translateY(-10px) scale(0.96) rotate(2.6deg) translateX(3px); }
+  60%  { transform: translateY(-14px) scale(0.95) rotate(-3.4deg) translateX(-5px); }
+  80%  { transform: translateY(-18px) scale(0.94) rotate(4deg) translateX(6px); }
+  100% { transform: translateY(-22px) scale(1.06) rotate(-1deg); }
+}
+@keyframes prLeak { 0% { opacity: 0; transform: scale(0.65); } 100% { opacity: 1; transform: scale(1.38); } }
+/* Beat 2: dead-stop HITSTOP freeze (顿挫感) — snaps still, swells, crack flashes */
+.pr-pack.hitstop .pr-pack-foil {
+  animation: none;
+  transform: translateY(-26px) scale(1.14);
+  filter: brightness(1.32) drop-shadow(0 0 28px var(--best)) drop-shadow(0 20px 28px rgba(0, 0, 0, 0.85));
+  transition: transform 0.06s cubic-bezier(.2, 1.5, .4, 1), filter 0.06s;
+}
+.pr-pack.hitstop .pr-pack-leak { opacity: 1; transform: scale(1.55); transition: transform 0.08s ease-out; }
+.pr-pack.hitstop .pr-pack-crack { opacity: 1; transform: scaleX(1.12); transition: transform 0.08s cubic-bezier(.1, 1, .2, 1), opacity 0.05s; }
+/* Beat 3: explosive tear */
+.pr-pack.torn { pointer-events: none; }
+.pr-pack.torn .pr-pack-foil { animation: prTorn 0.36s ease-out forwards; }
+.pr-pack.torn .pr-pack-leak { opacity: 1; animation: prTornLeak 0.48s ease-out forwards; }
+@keyframes prTorn { 0% { transform: translateY(-26px) scale(1.16); opacity: 1; } 100% { transform: translateY(-34px) scale(1.65); opacity: 0; } }
+@keyframes prTornLeak { to { transform: scale(2.6); opacity: 0; } }
+
+/* ─── cards ─────────────────────────────────────────────────────────────
+   234×312 = the battle hand card (156×208) at 1.5×; the front IS that card. */
+.pr-cards { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.pr-card {
+  position: absolute; width: 234px; height: 312px;
+  perspective: 1100px; pointer-events: auto; cursor: pointer;
+  transition: transform 0.5s cubic-bezier(.2, 1.25, .4, 1), opacity 0.35s;
+}
+.pr-card.pr-in { transform: translate(var(--dx), var(--dy)) scale(0.3) rotate(var(--r0)); opacity: 0; pointer-events: none; }
+.pr-card.landing { transition: transform 0.38s cubic-bezier(.2, 1.4, .45, 1), opacity 0.2s; }
+.pr-inner {
+  position: absolute; inset: 0; transform-style: preserve-3d;
+  transition: transform 0.42s cubic-bezier(.4, 0, .2, 1);
+}
+.pr-card.flipped .pr-inner { transform: rotateY(180deg); }
+.pr-back, .pr-front { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.pr-front { transform: rotateY(180deg); }
+
+/* the real hand card, scaled up; its own hover/tilt/fan transforms are neutralised */
+#pr-root .pr-front .v14-card {
+  position: absolute !important; left: 0; top: 0;
+  width: 156px !important; height: 208px !important; margin: 0 !important;
+  transform: scale(1.5) !important; transform-origin: 0 0 !important;
+  transition: box-shadow 0.2s !important;
+  animation: none !important;
+  cursor: inherit;
+}
+#pr-root .pr-front .pr-ins-card .v14-card-hero-stage { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+#pr-root .pr-front .pr-ins-icon { width: 60px; height: 60px; object-fit: contain; image-rendering: pixelated; margin: 6px 0 4px; }
+
+.pr-back {
+  background: #120c14;
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(242, 219, 162, 0.36);
+  overflow: hidden;
+  display: block;
+}
+.pr-back-art {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  image-rendering: pixelated;
+  pointer-events: none;
+  user-select: none;
+}
+.pr-back-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+}
+.pr-back-sheen::before {
+  content: '';
+  position: absolute;
+  top: -10%;
+  bottom: -10%;
+  left: -75%;
+  width: 48%;
+  background: linear-gradient(112deg, transparent 15%, rgba(255, 244, 214, 0.22) 50%, transparent 85%);
+  transform: translateX(0);
+  transition: transform 0.55s ease;
+}
+.pr-card:hover:not(.flipped) .pr-back-sheen::before,
+.pr-card.pressing:not(.flipped) .pr-back-sheen::before {
+  transform: translateX(360%);
+}
+.pr-back-rim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  box-shadow: inset 0 0 0 1.5px rgba(242, 219, 162, 0.55);
+  transition: box-shadow 0.22s ease;
+}
+
+/* rarity glow behind the card. No blur filter: the softness is in the gradient,
+   and it only ever animates opacity. */
+.pr-card-glow {
+  position: absolute; inset: -46px; pointer-events: none; opacity: 0; z-index: -1;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--tc) 70%, transparent) 55%, color-mix(in srgb, var(--tc) 22%, transparent) 78%, transparent 100%);
+  transition: opacity 0.5s;
+}
+/* face-down: the tease */
+.pr-root.is-dealt .pr-card.tier-B:not(.flipped) .pr-card-glow { opacity: 0.16; }
+.pr-root.is-dealt .pr-card.tier-A:not(.flipped) .pr-card-glow { opacity: 0.5; animation: prBreath 2.4s ease-in-out infinite; }
+.pr-root.is-dealt .pr-card.tier-S:not(.flipped) .pr-card-glow { opacity: 0.8; animation: prBreath 1.6s ease-in-out infinite; }
+.pr-root.is-dealt .pr-card.tier-SSS:not(.flipped) .pr-card-glow {
+  opacity: 1; inset: -60px; animation: prBreath 0.9s ease-in-out infinite;
+  background: radial-gradient(closest-side, rgba(255, 220, 140, 0.85) 45%, rgba(255, 107, 139, 0.6) 66%, rgba(255, 107, 139, 0.18) 84%, transparent 100%);
+}
+@keyframes prBreath { 50% { opacity: 0.45; } }
+.pr-root.is-dealt .pr-card.tier-SSS:not(.flipped) .pr-inner { animation: prTremble 1.4s ease-in-out infinite; }
+@keyframes prTremble { 0%, 80%, 100% { transform: none; } 84% { transform: translateX(-1px) rotate(-0.6deg); } 88% { transform: translateX(1px) rotate(0.6deg); } 92% { transform: translateX(-1px); } }
+
+/* face-down backs keep a clean uniform border (no tier-colored rims) */
+.pr-root.is-dealt .pr-card:not(.flipped) .pr-back-rim {
+  box-shadow: inset 0 0 0 1px rgba(242, 219, 162, 0.35);
+}
+
+/* hover lift (face-down: the glow swells) */
+/* press and hold (touch): the card lifts, its light swells; SSS shakes harder */
+.pr-root.is-dealt .pr-card.pressing:not(.flipped) { transform: translateY(-18px) scale(1.06); transition: transform 0.25s cubic-bezier(.2, 1.2, .4, 1); }
+.pr-root.is-dealt .pr-card.pressing:not(.flipped) .pr-card-glow { opacity: 1; inset: -70px; animation: none; transition: opacity 0.2s, inset 0.6s; }
+.pr-root.is-dealt .pr-card.tier-SSS.pressing:not(.flipped) .pr-inner { animation: prSSSHold 0.18s linear infinite; }
+@keyframes prSSSHold { 25% { transform: translateX(-2px) rotate(-1deg); } 75% { transform: translateX(2px) rotate(1deg); } }
+.pr-card { -webkit-tap-highlight-color: transparent; touch-action: none; user-select: none; }
+@media (hover: hover) and (pointer: fine) {
+  .pr-root.is-dealt .pr-card:not(.flipped):not(.pressing):hover { transform: translateY(-10px) scale(1.03); }
+  .pr-root.is-dealt .pr-card:not(.flipped):not(.pressing):hover .pr-card-glow { opacity: 1; animation: none; }
+}
+.pr-root.is-dealt .pr-card.flipped { cursor: default; }
+
+/* S: a short squeeze before flipping */
+.pr-card.charging-s .pr-inner { animation: prSqueeze 0.26s ease-in; }
+@keyframes prSqueeze { 50% { transform: scale(0.95) rotate(-2deg); } 100% { transform: scale(1.03); } }
+
+/* SSS focus: the rest of the table dims (opacity, not filter), the card rises and shakes */
+.pr-root.focus .pr-card:not(.focus) { opacity: 0.25; }
+.pr-root.focus .pr-dim { background: rgba(4, 3, 2, 0.97); transition: background 0.3s; }
+.pr-root.focus .pr-rays { opacity: 0.05; }
+.pr-card.focus { z-index: 3; transform: translateY(-30px) scale(1.12); transition: transform 0.6s cubic-bezier(.2, .9, .3, 1); }
+.pr-card.focus .pr-card-glow { inset: -90px; opacity: 1; animation: none; }
+.pr-card.charging .pr-inner { animation: prSSSCharge 0.9s ease-in forwards; }
+@keyframes prSSSCharge {
+  0% { transform: none; }
+  30% { transform: translateX(-2px) rotate(-1deg); }
+  45% { transform: translateX(3px) rotate(1.5deg); }
+  60% { transform: translateX(-4px) rotate(-2deg); }
+  75% { transform: translateX(5px) rotate(2.5deg); }
+  90% { transform: translateX(-6px) rotate(-3deg) scale(1.03); }
+  100% { transform: scale(1.06); }
+}
+
+/* after reveal: everything settles. One still halo in the tier colour, static
+   rays only behind S/SSS, no rotation, no pulsing. */
+.pr-card-rays {
+  position: absolute; left: 50%; top: 50%; width: 560px; height: 560px; margin: -280px 0 0 -280px;
+  pointer-events: none; opacity: 0; z-index: -2;
+  background: repeating-conic-gradient(from 8deg, color-mix(in srgb, var(--tc) 40%, transparent) 0deg 4deg, transparent 4deg 18deg);
+  -webkit-mask: radial-gradient(circle, #000 18%, transparent 56%);
+  mask: radial-gradient(circle, #000 18%, transparent 56%);
+  transition: opacity 0.6s;
+}
+.pr-card.revealed.tier-S .pr-card-rays { opacity: 0.35; }
+.pr-card.revealed.tier-SSS .pr-card-rays { opacity: 0.6; }
+.pr-card.revealed .pr-card-glow { animation: none; inset: -40px; }
+.pr-card.revealed.tier-B .pr-card-glow, .pr-card.revealed.tier-C .pr-card-glow { opacity: 0; }
+.pr-card.revealed.tier-A .pr-card-glow { opacity: 0.32; }
+.pr-card.revealed.tier-S .pr-card-glow { opacity: 0.5; }
+.pr-card.revealed.tier-SSS .pr-card-glow { opacity: 0.62; }
+
+.pr-stamp {
+  position: absolute; left: 50%; top: -22px; z-index: 6;
+  min-width: 46px; height: 28px; padding: 0 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; color: #1a0d08; letter-spacing: 1px;
+  background: var(--tc);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.72), 0 0 0 2px #1a0d08, 0 4px 10px rgba(0, 0, 0, 0.6);
+  transform: translateX(-50%) scale(2.4); opacity: 0; pointer-events: none;
+}
+.pr-card.stamped .pr-stamp { animation: prStamp 0.36s cubic-bezier(.3, 1.6, .5, 1) 0.12s forwards; }
+.pr-card.tier-SSS .pr-stamp { font-size: 15px; min-width: 62px; }
+@keyframes prStamp { to { transform: translateX(-50%) scale(1); opacity: 1; } }
+
+/* pick phase */
+@media (hover: hover) and (pointer: fine) {
+  .pr-root.is-pick .pr-card:hover { transform: translateY(-14px) scale(1.04); }
+  .pr-root.is-pick .pr-card:hover .pr-card-glow { opacity: 0.85; }
+}
+.pr-root.is-pick .pr-card:active { transform: translateY(-6px) scale(1.02); }
+.pr-root.is-pick .pr-card { cursor: pointer; }
+.pr-card.chosen { z-index: 4; transform: translateY(-36px) scale(1.12); transition: transform 0.4s cubic-bezier(.2, 1.3, .4, 1); }
+.pr-card.dropped { transform: translateY(80px) scale(0.9); opacity: 0; transition: transform 0.45s ease-in, opacity 0.35s; }
+.pr-root.picking-out .pr-card.chosen { animation: prChosenOut 0.5s ease-in 0.18s forwards; }
+@keyframes prChosenOut { to { transform: translate(-380px, 260px) scale(0.3); opacity: 0; } }
+
+.pr-root .tier-C { --tc: #c4ccde; }
+.pr-root .tier-B { --tc: #79d2ff; }
+.pr-root .tier-A { --tc: #c99cff; }
+.pr-root .tier-S { --tc: #ffd36b; }
+.pr-root .tier-SSS { --tc: #ff6b8b; }
+
+#stage.mobile-compact .pr-hint, #stage.mobile-compact .pr-btn { font-size: 17px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pr-rays, .pr-pack-foil, .pr-card-glow, .pr-card .pr-inner { animation: none !important; }
+}
+
+/* inscriptions have no stats row to read, so their perk line wraps freely with zero truncation */
+#pr-root .pr-front .pr-ins-card .v14-card-perk,
+#pr-root .pr-front .item-card .v14-card-perk {
+  white-space: normal !important; height: auto !important; max-height: none !important;
+  flex: 1 1 auto !important;
+  display: flex !important; align-items: center !important; justify-content: center !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  font-size: 11px !important; line-height: 1.34 !important; padding: 4px 6px !important; text-align: center;
+}
+#pr-root .pr-front .pr-ins-card .v14-card-hero-stage,
+#pr-root .pr-front .item-card .v14-card-hero-stage { flex: 0 0 auto !important; }
+
+/* hero cards inside pack reveal: compact sprite + full multi-line player description */
+#pr-root .pr-front .v14-card.pr-hero-card {
+  padding: 7px 7px 6px !important;
+  justify-content: flex-start !important;
+  gap: 3px !important;
+}
+#pr-root .pr-front .v14-card.pr-hero-card .v14-card-hero-stage {
+  flex: 0 0 auto !important;
+  gap: 2px !important;
+  padding: 0 !important;
+}
+#pr-root .pr-front .v14-card.pr-hero-card .v14-card-sprite {
+  width: 54px !important;
+  height: 54px !important;
+}
+#pr-root .pr-front .v14-card.pr-hero-card .v14-card-name {
+  font-size: 12.5px !important;
+  line-height: 1.15 !important;
+}
+#pr-root .pr-front .v14-card.pr-hero-card .v14-card-perk.is-full-desc {
+  flex: 1 1 auto !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  white-space: normal !important;
+  overflow: hidden !important;
+  text-overflow: clip !important;
+  font-size: 9.2px !important;
+  line-height: 1.38 !important;
+  padding: 4px 5px !important;
+  text-align: center !important;
+  color: #eef3ff !important;
+}
+#pr-root .pr-front .v14-card.pr-hero-card .v14-card-badges {
+  flex-shrink: 0 !important;
+  margin-top: 1px !important;
+}
+#pr-root .pr-front .v14-card.pr-hero-card .v14-inscrip-pill {
+  font-size: 8.5px !important;
+  padding: 1px 5px !important;
+}

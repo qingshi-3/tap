@@ -1,0 +1,1244 @@
+/* ═══ 备战营地 · between-wave camp ═══════════════════════════════════════════
+   Same palette as the hero select: warm near-black ground, one gold line
+   colour, rarity colours only as rims and badges. Layout on the 1280×720 stage:
+   top bar 56px · left column 392px (next boss + squad) · right shop panel.
+   Old v13/v14 rules still target these IDs with !important, so the few
+   properties they force are re-set here with !important too. */
+
+#tavern-view {
+  --c-ink: #100e0c;
+  --c-panel: #17130f;
+  --c-panel2: #1e1913;
+  --c-line: rgba(212, 174, 104, 0.22);
+  --c-line-hi: rgba(212, 174, 104, 0.5);
+  --c-gold: #d4ae68;
+  --c-gold-hi: #f2dba2;
+  --c-bone: #ece4d4;
+  --c-mute: #9d9383;
+  --c-dim: #6f675b;
+  --c-red: #b8323f;
+  --t-B: #79d2ff;
+  --t-A: #c99cff;
+  --t-S: #ffd36b;
+  --t-SSS: #ff6b8b;
+  --t-C: #c4ccde;
+  background: var(--c-ink);
+}
+#tavern-view .tier-C { --tc: var(--t-C); }
+#tavern-view .tier-B { --tc: var(--t-B); }
+#tavern-view .tier-A { --tc: var(--t-A); }
+#tavern-view .tier-S { --tc: var(--t-S); }
+#tavern-view .tier-SSS { --tc: var(--t-SSS); }
+
+/* ─── top bar: translucent floating pixel HUD matching battle sky ───────── */
+#stage #tavern-view #top-hud.camp-top {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 74px !important;
+  padding: 10px 16px 4px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  background: linear-gradient(180deg, rgba(8, 7, 14, 0.88) 0%, rgba(8, 7, 14, 0.48) 72%, rgba(8, 7, 14, 0) 100%) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0;
+  overflow: visible;
+  z-index: 40;
+  pointer-events: auto;
+}
+#top-hud.camp-top.hidden { display: none !important; }
+.camp-top-l, .camp-top-r { display: flex; align-items: center; gap: 10px; height: 60px; min-width: 0; }
+.camp-top-r { justify-content: flex-end; gap: 12px; }
+.camp-k { font-size: 13px; color: var(--c-mute); letter-spacing: 1px; text-shadow: 0 2px 0 #07050c; }
+.camp-wave { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+#tavern-view .camp-wave #hud-wave {
+  font-size: 21px; color: #f6e2b3 !important; letter-spacing: 1px;
+  text-shadow: 0 2px 0 #07050c, 0 0 10px rgba(242, 219, 162, 0.28);
+}
+.camp-wave-pips { display: flex; gap: 5px; align-items: center; }
+.camp-wave-pips i {
+  width: 10px; height: 10px;
+  background: rgba(236, 228, 212, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(212, 174, 104, 0.36);
+  transform: rotate(45deg);
+}
+.camp-wave-pips i.done { background: #8f774c; box-shadow: none; }
+.camp-wave-pips i.now { background: #ffe7a8; box-shadow: 0 0 8px rgba(255, 231, 168, 0.78); }
+.camp-wave-pips i.last { width: 14px; height: 14px; box-shadow: inset 0 0 0 1px var(--c-red); }
+.camp-wave-pips i.last.now { background: var(--c-red); box-shadow: 0 0 10px rgba(184, 50, 63, 0.9); }
+.camp-hero-line {
+  display: flex; align-items: center; gap: 8px; font-size: 15px; color: #ece4d4;
+  white-space: nowrap; text-shadow: 0 2px 0 #07050c;
+  align-self: flex-start;
+  order: -1;
+  margin-right: 4px;
+}
+
+.camp-relics { display: flex; align-items: center; justify-content: center; gap: 8px; align-self: start; }
+.camp-rslots { display: flex; gap: 7px; }
+.camp-rslot {
+  position: relative;
+  width: 80px; height: 80px; padding: 0 !important;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(14, 12, 22, 0.78) !important;
+  border: 1.5px solid rgba(212, 174, 104, 0.36) !important;
+  border-image: none !important;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75), 0 2px 0 rgba(5, 4, 10, 0.85) !important;
+  color: rgba(212, 174, 104, 0.46);
+  font-size: 16px;
+}
+.camp-rslot.empty span { opacity: 0.75; }
+.camp-rslot.filled {
+  cursor: pointer;
+  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--tc) 32%, #1a1522), #0f0c14 78%) !important;
+  border-color: color-mix(in srgb, var(--tc) 82%, #fff0c2) !important;
+  box-shadow: 0 0 16px color-mix(in srgb, var(--tc) 34%, transparent), 0 2px 0 rgba(5, 4, 10, 0.9) !important;
+}
+.camp-rslot.filled:hover, .camp-rslot.is-sel { transform: translateY(-2px); box-shadow: 0 0 18px color-mix(in srgb, var(--tc) 55%, transparent), inset 0 0 0 1px var(--tc) !important; }
+.camp-rslot-icon { width: 62px; height: 62px; image-rendering: pixelated; object-fit: contain; }
+.camp-rslots:has(> :nth-child(6)) .camp-rslot { width: 66px !important; height: 66px !important; }
+.camp-rslots:has(> :nth-child(6)) .camp-rslot-icon { width: 50px; height: 50px; }
+.camp-rslot-stat {
+  position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%);
+  max-width: 50px; overflow: hidden; text-overflow: ellipsis;
+  padding: 0 4px; font-size: 10px; line-height: 13px; white-space: nowrap;
+  color: #10100c; background: var(--tc);
+}
+
+.camp-gold {
+  display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0;
+  height: 36px; padding: 0 12px 0 9px;
+  background: linear-gradient(180deg, #271e12, #140f09) !important;
+  border: 1px solid rgba(242, 219, 162, 0.72) !important;
+  border-image: none !important;
+  box-shadow: inset 0 1px 0 rgba(255, 245, 210, 0.25), 0 2px 0 #07050c !important;
+}
+.camp-coin {
+  width: 18px; height: 18px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3b0 0 18%, #f0b636 20% 62%, #9c590c 64%);
+  box-shadow: 0 0 0 1px #3a1c06;
+}
+#tavern-view .camp-gold #hud-gold { font-size: 18px; color: #ffe680 !important; letter-spacing: 0.5px; text-shadow: 0 2px 0 #07050c; white-space: nowrap; }
+.camp-gold.bump { animation: campGoldBump 0.4s ease-out; }
+@keyframes campGoldBump { 40% { transform: scale(1.12); } }
+.camp-tools { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.camp-tool {
+  height: 34px; padding: 0 11px;
+  display: inline-flex; align-items: center; justify-content: center;
+  white-space: nowrap; flex-shrink: 0;
+  font-size: 13px; line-height: 1; color: #e2dacb;
+  background: rgba(16, 14, 24, 0.82) !important;
+  border: 1px solid rgba(212, 174, 104, 0.36) !important;
+  border-image: none !important;
+  box-shadow: inset 0 1px 0 rgba(255, 245, 210, 0.1), 0 2px 0 #07050c !important;
+  cursor: pointer;
+}
+.camp-tool:hover { color: #fff6dc; border-color: rgba(242, 219, 162, 0.78) !important; }
+
+#stage #tavern-view #relic-inspect-bar.camp-relic-inspect {
+  position: absolute; top: 98px; left: 50%; transform: translateX(-50%);
+  z-index: 60;
+  display: flex; align-items: center; gap: 14px;
+  max-width: 880px; padding: 10px 14px;
+  background: rgba(20, 17, 13, 0.98);
+  box-shadow: inset 0 0 0 1px var(--c-line-hi), 0 14px 30px rgba(0, 0, 0, 0.8);
+  color: var(--c-bone); font-size: 13px;
+}
+#tavern-view #relic-inspect-bar.hidden { display: none !important; }
+.camp-ri-name { color: var(--c-gold-hi); white-space: nowrap; }
+.camp-ri-desc { color: #cfc4b1; min-width: 0; }
+.camp-ri-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+/* ─── buttons ─────────────────────────────────────────────────────────── */
+.camp-btn {
+  height: 32px; padding: 0 14px;
+  display: inline-flex; align-items: center; gap: 6px;
+  font: inherit; font-size: 13px; color: var(--c-bone);
+  border: 0; cursor: pointer;
+  background: rgba(30, 25, 19, 0.9);
+  box-shadow: inset 0 0 0 1px var(--c-line-hi);
+  text-shadow: none !important;
+}
+.camp-btn.sm { height: 28px; padding: 0 10px; font-size: 12px; }
+.camp-btn:hover:not(:disabled) { background: rgba(48, 40, 30, 0.95); box-shadow: inset 0 0 0 1px var(--c-gold); color: #fff6dc; }
+.camp-btn:disabled { opacity: 0.45; cursor: default; }
+.camp-btn.gold { color: #1a1208 !important; background: linear-gradient(180deg, #f2dba2, #c9a259); box-shadow: inset 0 0 0 1px #fff2c8, 0 2px 0 #5a4320; }
+.camp-btn.gold * { color: #1a1208 !important; text-shadow: none !important; }
+.camp-btn.gold b { display: inline-flex; align-items: center; gap: 2px; }
+.camp-btn.gold:hover:not(:disabled) { color: #1a1208; background: linear-gradient(180deg, #fff0c4, #d9b468); }
+.camp-btn.danger { color: #ffd9dc; background: rgba(110, 24, 32, 0.8); box-shadow: inset 0 0 0 1px rgba(255, 120, 130, 0.5); }
+
+/* ─── stage: the scene is the canvas; DOM floats on it ──────────────────
+   Coordinates match the canvas (bridge line y=416, lake from y=448). */
+#stage #tavern-view #market-main-stage.camp-stage {
+  position: absolute; inset: 0; display: block;
+  padding: 0; margin: 0; background: none; border: 0; box-shadow: none;
+  z-index: 10; pointer-events: none;
+}
+#tavern-view #market-main-stage.camp-stage.hidden { display: none !important; }
+#market-main-stage.camp-stage > * { pointer-events: auto; }
+.camp-sec-title { font-size: 15px; color: var(--c-gold-hi); letter-spacing: 2px; }
+.camp-sec-note { font-size: 12px; color: var(--c-mute); display: inline-flex; gap: 8px; align-items: baseline; }
+.camp-sec-note b { color: var(--c-bone); font-size: 14px; }
+.camp-link { font-size: 12px; color: var(--c-gold); }
+.camp-stars { font-style: normal; margin: 0 4px 0 8px; letter-spacing: 1px; }
+.camp-stars.t1 { color: #cfa45c; }
+.camp-stars.t2 { color: #ff8a5c; }
+.camp-stars.t3 { color: #ff5a5a; }
+.camp-stars.t4 { color: #ff3f6e; }
+
+/* squad: header + invisible hit areas over the drawn units */
+#stage #tavern-view #deck-overview-panel.camp-squad {
+  position: absolute; left: 0; top: 0; width: 640px; height: 448px;
+  background: none; border: 0; box-shadow: none; margin: 0; padding: 0; cursor: default;
+  pointer-events: none;
+}
+#stage #tavern-view #squad-ledger-strip.camp-squad-head {
+  position: absolute; left: 134px; top: 78px;
+  display: flex; align-items: baseline; gap: 12px;
+  padding: 2px 8px;
+  border-style: solid; border-width: 6px; border-image: var(--cpx-panel) 3 fill / 6px stretch; image-rendering: pixelated;
+  white-space: nowrap !important; overflow: visible !important; text-shadow: 0 2px 4px #000 !important; font-family: inherit !important;
+  pointer-events: auto; cursor: pointer;
+}
+#stage #tavern-view #squad-ledger-strip.camp-squad-head:hover .camp-link { color: var(--c-gold-hi); }
+#stage #tavern-view #squad-roam-zone.camp-squad-hits { position: absolute; inset: 0; background: none; border: 0; padding: 0; pointer-events: none; }
+.camp-hit {
+  position: absolute; width: 86px; height: 118px; transform: translate(-50%, -100%);
+  pointer-events: auto; cursor: pointer;
+}
+.camp-hit.back { height: 128px; }
+.camp-hit-tag {
+  position: absolute; left: 50%; bottom: calc(100% - 6px); transform: translate(-50%, 6px);
+  display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+  padding: 0 4px; font-size: 12px; color: var(--c-bone);
+  border-style: solid; border-width: 6px; border-image: var(--cpx-panel) 3 fill / 6px stretch; image-rendering: pixelated;
+  opacity: 0; transition: opacity 0.15s, transform 0.15s; pointer-events: none;
+}
+.camp-hit-tag b { color: var(--c-gold-hi); font-weight: 400; }
+.camp-hit-tag b.up { color: #8cf59a; }
+
+.camp-more { position: absolute; left: 610px; top: 300px; font-size: 16px; color: var(--c-gold); text-shadow: 0 2px 4px #000; }
+
+/* next boss: a floating versus plate beside the boss */
+.camp-vs {
+  position: absolute; left: 650px; top: 102px; width: 270px;
+  display: flex; flex-direction: column;
+}
+.camp-boss-hitbox {
+  position: absolute;
+  left: 982px;
+  top: 136px;
+  width: 220px;
+  height: 210px;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  cursor: pointer;
+  z-index: 14;
+}
+.camp-boss-peek-hint {
+  font-size: 10.5px !important;
+  color: rgba(242, 219, 162, 0.72) !important;
+  opacity: 0.85;
+}
+.camp-boss-pop-stats {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 2px;
+  white-space: nowrap;
+}
+.camp-boss-pop-stats .cbp-role {
+  padding: 1px 7px;
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 1px;
+  border: 1px solid rgba(255, 118, 134, 0.55);
+  background: rgba(120, 26, 40, 0.45);
+  color: #ffb8c0;
+}
+.camp-boss-pop-stats .cbp-role.is-outpost {
+  border-color: rgba(154, 178, 214, 0.45);
+  background: rgba(34, 46, 68, 0.55);
+  color: #c9d8f0;
+}
+.camp-boss-pop-stats .cbp-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.camp-boss-pop-stats .cbp-stat small {
+  font-size: 11px;
+  color: #9e98ab;
+}
+.camp-boss-pop-stats .cbp-stat b {
+  font-size: 13.5px;
+  color: #f6e7c4;
+  font-weight: 700;
+}
+.camp-boss-pop-empty {
+  font-size: 12px;
+  color: #9e98ab;
+  text-align: center;
+  padding: 4px 0;
+}
+.camp-boss-pop-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+#stage #tavern-view #boss-bounty-panel.camp-boss {
+  display: flex !important; flex-direction: column; gap: 9px; align-items: stretch; text-align: left;
+  padding: 6px 8px 8px !important; margin: 0;
+  background: none !important;
+  border-style: solid !important; border-width: 6px !important; border-radius: 0;
+  border-image: var(--cpx-panel) 3 fill / 6px stretch !important; image-rendering: pixelated;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+.camp-boss-eyebrow { font-size: 12px; color: var(--c-gold); letter-spacing: 2px; }
+.camp-boss-name { display: flex; align-items: baseline; gap: 10px; }
+.camp-boss-name b { font-size: 30px; font-weight: 400; color: #fff3df; letter-spacing: 3px; text-shadow: 0 3px 10px rgba(0, 0, 0, 0.9), 0 0 20px rgba(184, 50, 63, 0.35); }
+.camp-boss-name span { font-size: 12px; color: var(--c-mute); }
+.camp-boss-hp { position: relative; height: 22px; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: #0a0806; }
+.camp-boss-hp i { position: absolute; inset: 3px; background: #b8323f; box-shadow: inset 0 3px 0 #e05561, inset 0 -3px 0 #7c1b26; }
+.camp-boss-hp b, .camp-boss-hp small { position: relative; color: #fff0f0; text-shadow: 0 1px 2px #000; }
+.camp-boss-hp b { font-size: 14px; }
+.camp-boss-hp small { font-size: 10px; color: #ffc9cd; }
+.camp-boss.tier-3 .camp-boss-name b, .camp-boss.tier-4 .camp-boss-name b { color: #ffe1e4; }
+.camp-boss-pattern { display: flex; gap: 4px; }
+#tavern-view .camp-boss-pattern .v152-pat-chip {
+  flex: 1; height: 26px;
+  display: flex; align-items: center; justify-content: center; gap: 3px;
+  font-size: 12px; color: var(--c-bone);
+  background: #0d0a07;
+  box-shadow: inset 0 0 0 2px #0a0806, inset 2px 2px 0 2px #2a2219;
+  border: 0; border-radius: 0; padding: 0;
+}
+#tavern-view .camp-boss-pattern .v152-pat-chip b { font-size: 9px; color: var(--c-dim); font-weight: 400; }
+#tavern-view .camp-boss-pattern .v152-pat-chip.charge { color: #ffb36b; box-shadow: inset 0 0 0 1px rgba(255, 179, 107, 0.4); }
+#tavern-view .camp-boss-pattern .v152-pat-chip.shield { color: #8fd0ff; }
+#tavern-view .camp-boss-pattern .v152-pat-chip.thorns { color: #9fe08a; }
+#tavern-view .camp-boss-pattern .v152-pat-chip.lock { color: #d6a6ff; }
+.camp-boss-eyebrow span {
+  display: inline-block;
+  padding: 2px 9px;
+  font-size: 11.5px; letter-spacing: 1px;
+  color: #f2dba2;
+  background: rgba(14, 11, 9, 0.88);
+  box-shadow: inset 0 0 0 1px rgba(212, 174, 104, 0.42), 0 2px 0 rgba(0, 0, 0, 0.65);
+}
+.camp-boss-pills {
+  display: flex; align-items: center; gap: 8px; margin-top: 4px;
+}
+.camp-boss-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px;
+  background: rgba(14, 11, 9, 0.86);
+  box-shadow: inset 0 0 0 1px rgba(212, 174, 104, 0.3), 0 2px 0 rgba(0, 0, 0, 0.65);
+}
+.camp-boss-pill small { font-size: 11px; color: var(--c-mute); }
+.camp-boss-pill b { font-size: 13px; font-weight: 400; color: #fff4df; }
+.camp-boss-pill.gold {
+  background: rgba(34, 24, 11, 0.9);
+  box-shadow: inset 0 0 0 1px rgba(242, 219, 162, 0.52), 0 2px 0 rgba(0, 0, 0, 0.65);
+}
+.camp-boss-pill.gold b { color: #ffe484; }
+
+#stage #tavern-view #btn-shop-next.camp-cta {
+  position: relative !important;
+  margin-top: 8px;
+  width: 100% !important; height: 58px !important; min-height: 58px !important;
+  display: flex !important; align-items: center !important; justify-content: flex-start !important; gap: 12px;
+  padding: 0 18px !important;
+  font-family: inherit !important; font-size: 15px !important; letter-spacing: 0 !important;
+  color: #fff6e6 !important;
+  text-shadow: 0 2px 0 #4a0c14 !important;
+  background: none !important;
+  border-style: solid !important; border-width: 6px !important; border-radius: 0 !important;
+  border-image: var(--cpx-red) 3 fill / 6px stretch !important; image-rendering: pixelated;
+  box-shadow: 0 4px 0 #0a0806 !important;
+  cursor: pointer !important;
+  overflow: hidden !important;
+  transition: transform 0.12s, filter 0.12s;
+}
+#stage #tavern-view #btn-shop-next.camp-cta:hover { filter: brightness(1.12); transform: translateY(-1px); }
+#stage #tavern-view #btn-shop-next.camp-cta:active { transform: translateY(3px); box-shadow: 0 1px 0 #0a0806 !important; }
+#stage #tavern-view #btn-shop-next.camp-cta::after {
+  content: '' !important; display: block !important; position: absolute; top: 0; bottom: 0; left: -40%;
+  width: 30%; background: linear-gradient(100deg, transparent, rgba(255, 240, 220, 0.25), transparent);
+  animation: campCtaSheen 3.6s ease-in-out infinite;
+}
+@keyframes campCtaSheen { 0%, 60% { transform: translateX(0); } 100% { transform: translateX(533%); } }
+.camp-cta-k { font-size: 24px; letter-spacing: 12px; color: #fff3df; margin-left: 6px; }
+.camp-cta-name { font-size: 14px; color: rgba(255, 236, 220, 0.85); }
+.camp-cta-arrow { margin-left: auto; font-size: 22px; color: var(--c-gold-hi); }
+
+/* squad */
+#stage #tavern-view #deck-overview-panel.camp-squad {
+  flex: 1; display: flex; flex-direction: column; cursor: pointer;
+  border: 0; border-radius: 0; margin: 0;
+}
+#stage #tavern-view #deck-overview-panel.camp-squad:hover { box-shadow: inset 0 0 0 1px var(--c-line-hi), 0 10px 26px rgba(0, 0, 0, 0.5); }
+#stage #tavern-view #squad-roam-zone.camp-squad-grid {
+  flex: 1; position: relative;
+  display: grid; grid-template-columns: repeat(5, 1fr); grid-auto-rows: 1fr;
+  gap: 4px 2px; padding: 0; background: none; border: 0; min-height: 0;
+}
+.camp-unit { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-width: 0; }
+.camp-unit-sprite { position: relative; z-index: 1; height: 54px; display: flex; align-items: flex-end; justify-content: center; margin-bottom: -10px; }
+.camp-unit-sprite .duelyst-dom-sprite { transform-origin: 50% 100%; }
+.camp-unit-base {
+  width: 46px; height: 12px; border-radius: 50%;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--tc) 40%, transparent) 0%, transparent 70%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--tc) 55%, transparent);
+}
+.camp-unit-name { margin-top: 4px; font-size: 11px; color: var(--c-bone); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.camp-unit-atk { display: flex; align-items: center; gap: 2px; font-size: 11px; color: var(--c-mute); }
+.camp-unit-atk.up { color: #8cf59a; }
+.camp-unit-atk .mk { width: 5px; height: 5px; transform: rotate(45deg); background: var(--c-gold); }
+.camp-unit-atk .mk.seal { background: #ff6b8b; }
+.camp-unit-atk .mk.greed { background: #ffd36b; }
+.camp-unit-atk .mk.iron { background: #8fb7d6; }
+.camp-unit-atk .mk.glass { background: #9ff0ff; }
+.camp-unit.more { justify-content: center; font-size: 16px; color: var(--c-gold); }
+
+/* ─── pixel frames (keep only for pack price & boss panel; top bar / shop plaques use crisp obsidian-gold) ─── */
+.px-panel, .camp-boss, .camp-shelf-tab {
+  border-style: solid; border-width: 6px;
+  border-image: var(--cpx-panel) 3 fill / 6px stretch;
+  image-rendering: pixelated;
+}
+.camp-price {
+  border-style: solid !important; border-width: 6px !important; border-radius: 0 !important;
+  border-image: var(--cpx-gold) 3 fill / 6px stretch !important;
+  image-rendering: pixelated;
+  background: none !important; box-shadow: none !important;
+}
+.camp-price.short { border-image: var(--cpx-dark) 3 fill / 6px stretch !important; }
+.camp-price.sold { border-image: var(--cpx-socket) 3 fill / 6px stretch !important; }
+
+/* ─── shop shelf: one row of standing cards ─────────────────────────────
+   Scene ends at y≈368; the shelf owns 372…712. */
+.camp-shelf { position: absolute; left: 16px; right: 16px; top: 370px; bottom: 6px; display: flex; flex-direction: column; gap: 4px; }
+.camp-shelf-head { display: flex; align-items: center; gap: 10px; height: 34px; }
+.camp-shelf-head .camp-sec-note { display: none; }
+.camp-shop-title {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 30px; padding: 0 14px;
+  font-size: 15px; color: #ffe7a8; letter-spacing: 4px;
+  text-shadow: 0 2px 0 #07050c;
+  background: linear-gradient(180deg, #241b13 0%, #140f0b 100%);
+  border: 1px solid rgba(242, 219, 162, 0.62);
+  box-shadow: inset 0 1px 0 rgba(255, 245, 210, 0.22), 0 3px 0 #07050c;
+}
+.camp-shop-title::before, .camp-shop-title::after {
+  content: ''; width: 5px; height: 5px; background: #e8c26b; transform: rotate(45deg);
+}
+.camp-shelf-tools { margin-left: auto; display: flex; gap: 8px; }
+.camp-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 30px; padding: 0 12px; font-size: 12.5px; color: #e8e0d0; gap: 5px;
+  background: linear-gradient(180deg, #221b18 0%, #130f0e 100%);
+  border: 1px solid rgba(212, 174, 104, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 245, 210, 0.14), 0 2px 0 #07050c;
+  text-shadow: 0 1px 0 #07050c;
+  cursor: pointer;
+}
+.camp-btn.gold {
+  color: #ffe680;
+  background: linear-gradient(180deg, #3b2a12 0%, #211608 100%);
+  border: 1px solid rgba(242, 219, 162, 0.78);
+  box-shadow: inset 0 1px 0 rgba(255, 245, 210, 0.28), 0 2px 0 #07050c;
+  text-shadow: 0 1px 0 #07050c;
+}
+.camp-btn.gold b { display: inline-flex; align-items: center; gap: 3px; font-size: 13.5px; color: #fff2b8; }
+.camp-btn:hover:not(:disabled) { filter: brightness(1.16); transform: translateY(-1px); }
+.camp-btn:active:not(:disabled) { transform: translateY(2px); }
+#stage #tavern-view #btn-shop-ad-reroll.camp-btn, #stage #tavern-view #btn-shop-reroll.camp-btn { height: 30px; }
+.camp-shelf-row { flex: 1; display: flex; gap: 14px; min-height: 0; align-items: stretch; }
+.camp-group { display: flex; flex-direction: column; min-height: 0; }
+.camp-row-label { display: none; }
+
+/* coin price plate */
+.camp-price {
+  position: relative; z-index: 3;
+  display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+  height: 32px; min-width: 64px; padding: 0 8px;
+  color: #1a1208; font-size: 13px;
+}
+.camp-price b { font-size: 18px; font-weight: 400; line-height: 1; }
+.camp-price .px-icon, .camp-price svg, .camp-price img { width: 16px; height: 16px; }
+.camp-price.short { color: #ffb4b4; }
+.camp-price.sold { color: var(--c-mute); }
+
+/* relics: an arched altar (living window) + a name plate, NOT a unit card */
+.camp-relics-row { display: flex; gap: 8px; height: 100%; }
+.camp-relic {
+  position: relative; width: 184px; height: calc(100% - 14px);
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  padding: 0; margin: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer;
+  transition: transform 0.14s cubic-bezier(.3, 1.5, .5, 1), filter 0.14s;
+}
+.relic-altar {
+  position: relative; display: block; width: 184px; height: 146px; flex: none;
+}
+.relic-altar canvas.lv-fx { position: absolute; left: 2px; top: 0; width: 180px; height: 146px; image-rendering: pixelated; }
+.relic-icon {
+  position: absolute; left: 50%; top: 18px; width: 96px; height: 96px; margin-left: -48px;
+  display: flex; align-items: center; justify-content: center;
+  animation: relicFloat 3.2s ease-in-out infinite;
+}
+.relic-icon::before {
+  content: ''; position: absolute; inset: 4px; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--tc) 34%, transparent) 0%, color-mix(in srgb, var(--tc) 10%, transparent) 52%, transparent 74%);
+  pointer-events: none;
+}
+.camp-relic:nth-child(2) .relic-icon { animation-delay: -1.1s; }
+.camp-relic:nth-child(3) .relic-icon { animation-delay: -2.2s; }
+@keyframes relicFloat { 50% { transform: translateY(-6px); } }
+.relic-icon-img {
+  position: relative; z-index: 1;
+  width: 92px; height: 92px; object-fit: contain; image-rendering: pixelated;
+  filter: drop-shadow(0 5px 0 rgba(0, 0, 0, 0.65)) drop-shadow(0 0 14px color-mix(in srgb, var(--tc) 42%, transparent));
+}
+.relic-tier {
+  position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); z-index: 2;
+  min-width: 38px; height: 20px; padding: 0 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; color: #120e0a; background: var(--tc);
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 6px 100%, 0 50%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+.relic-plate {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 4px;
+  width: 184px; flex: 1; min-height: 0; padding: 7px 8px 6px;
+  text-align: center;
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 244, 214, 0.02) 0 1px, transparent 1px 8px),
+    linear-gradient(180deg, #221b15 0%, #15100d 62%, #0e0b09 100%);
+  box-shadow:
+    inset 0 0 0 1.5px #090706,
+    inset 0 0 0 2.5px rgba(212, 174, 104, 0.36),
+    inset 0 2px 0 2px color-mix(in srgb, var(--tc) 78%, #ffe7a8),
+    0 5px 12px rgba(0, 0, 0, 0.58);
+}
+.relic-meta-row {
+  display: flex; align-items: center; justify-content: center; gap: 5px; flex-wrap: nowrap;
+}
+.relic-tier-pill {
+  padding: 0 5px; height: 16px; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 10.5px; color: #120e0a; background: var(--tc); font-weight: 900;
+}
+.relic-school { font-size: 11px; letter-spacing: 1px; }
+.relic-name { font-size: 15px; color: #fff4df; letter-spacing: 0.6px; text-shadow: 0 2px 0 #080605; line-height: 1.15; }
+.relic-perk {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  font-size: 11px; line-height: 1.35; color: #d8cebd;
+  overflow: hidden;
+}
+.relic-src {
+  font-size: 10px; padding: 0 4px; line-height: 15px;
+  background: rgba(46, 18, 12, 0.85);
+  box-shadow: inset 0 0 0 1px rgba(255, 179, 107, 0.55);
+}
+.relic-src.ok { color: #8cf59a; background: rgba(16, 42, 22, 0.85); box-shadow: inset 0 0 0 1px rgba(140, 245, 154, 0.45); }
+.relic-src.warn { color: #ffb36b; }
+.relic-foot {
+  width: 100%; display: flex; align-items: center; justify-content: center;
+  padding-top: 4px; border-top: 1px solid rgba(212, 174, 104, 0.16);
+}
+.relic-foot .camp-slot-cta.sold {
+  color: var(--c-mute); background: rgba(24, 20, 16, 0.85); box-shadow: inset 0 0 0 1px rgba(212, 174, 104, 0.2);
+}
+.camp-relic.is-inspected { transform: translateY(-8px); }
+.camp-relic.is-inspected .relic-altar, .camp-relic.is-inspected .relic-plate { filter: brightness(1.14); }
+.camp-relic.poor .relic-altar, .camp-relic.poor .relic-plate { filter: saturate(0.55) brightness(0.8); }
+.camp-relic.sold { cursor: default; }
+.camp-relic.sold .relic-altar, .camp-relic.sold .relic-plate { opacity: 0.3; filter: grayscale(1); }
+.camp-relic.sold .relic-icon { animation: none; }
+/* spotlight flare (livingUI scheduler): the plate rim catches the light */
+
+
+/* item card internals (relic / inscription): icon instead of a sprite, 3-line perk */
+.item-card .v14-card-hero-stage { display: flex !important; flex-direction: column; align-items: center; justify-content: flex-end; flex: 0 0 auto !important; }
+.item-card .item-card-icon { width: 58px; height: 58px; object-fit: contain; image-rendering: pixelated; margin: 4px 0 3px; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.5)); }
+.item-card .v14-card-perk {
+  white-space: normal !important; height: auto !important; max-height: none !important;
+  flex: 1 1 auto !important;
+  display: flex !important; align-items: center !important; justify-content: center !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  font-size: 11px !important; line-height: 1.34 !important; padding: 4px 6px !important; text-align: center;
+}
+
+/* packs: collector-grade gilded foil booster packs */
+.camp-packs { display: flex; gap: 10px; height: 100%; }
+.camp-pack {
+  --pk1: #7d1927; --pk2: #380910; --pk-hi: #ff9c8a; --pk-rim: #e6c178; --pk-rot: 0deg;
+  position: relative; width: 144px; height: calc(100% - 14px);
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0;
+  padding: 0; font: inherit; border: 0; background: none; cursor: pointer;
+}
+.camp-pack:nth-child(1) { --pk-rot: -1.8deg; }
+.camp-pack:nth-child(2) { --pk-rot: 0.7deg; }
+.camp-pack:nth-child(3) { --pk-rot: 1.7deg; }
+.camp-pack.ins { --pk1: #412178; --pk2: #190a36; --pk-hi: #c8a2ff; --pk-rim: #d8c2ff; }
+.camp-pack-foil {
+  position: relative; display: block; width: 144px; height: 248px; flex: none;
+  transform: rotate(var(--pk-rot));
+  filter: drop-shadow(0 6px 0 rgba(8, 6, 5, 0.85)) drop-shadow(0 14px 18px rgba(0, 0, 0, 0.65));
+  transition: transform 0.2s cubic-bezier(.3, 1.5, .5, 1), filter 0.2s;
+  animation: campPackBob 3.6s ease-in-out infinite;
+}
+.camp-pack:nth-child(2) .camp-pack-foil { animation-delay: -1.2s; }
+.camp-pack:nth-child(3) .camp-pack-foil { animation-delay: -2.4s; }
+@keyframes campPackBob {
+  0%, 100% { transform: rotate(var(--pk-rot)) translateY(0); }
+  50% { transform: rotate(calc(var(--pk-rot) - 0.6deg)) translateY(-4px); }
+}
+.camp-pack:hover:not(:disabled) .camp-pack-foil {
+  transform: rotate(0deg) translateY(-8px) scale(1.03);
+}
+.camp-pack.is-inspected .camp-pack-foil { animation: campPackWiggle 0.5s ease-in-out; transform: rotate(0deg) translateY(-10px) scale(1.04); }
+@keyframes campPackWiggle {
+  25% { transform: translateY(-10px) rotate(-3deg) scale(1.04); }
+  60% { transform: translateY(-10px) rotate(2.5deg) scale(1.04); }
+}
+.camp-pack-crimp {
+  position: absolute; left: 0; right: 0; height: 13px; display: block; z-index: 3;
+  background:
+    linear-gradient(180deg, rgba(255, 248, 224, 0.48) 0 42%, transparent 42% 78%, rgba(16, 10, 6, 0.78) 78% 100%),
+    repeating-linear-gradient(90deg, #ebd296 0 2px, #9e7430 2px 4px, #cfa756 4px 6px);
+}
+.camp-pack-crimp::after { display: none; }
+.camp-pack-crimp.top {
+  top: 0;
+  clip-path: polygon(
+    0% 42%, 3.125% 0%, 6.25% 42%, 9.375% 0%, 12.5% 42%, 15.625% 0%, 18.75% 42%, 21.875% 0%,
+    25% 42%, 28.125% 0%, 31.25% 42%, 34.375% 0%, 37.5% 42%, 40.625% 0%, 43.75% 42%, 46.875% 0%,
+    50% 42%, 53.125% 0%, 56.25% 42%, 59.375% 0%, 62.5% 42%, 65.625% 0%, 68.75% 42%, 71.875% 0%,
+    75% 42%, 78.125% 0%, 81.25% 42%, 84.375% 0%, 87.5% 42%, 90.625% 0%, 93.75% 42%, 96.875% 0%,
+    100% 42%, 100% 100%, 0% 100%
+  );
+}
+.camp-pack-crimp.bottom {
+  bottom: 0;
+  clip-path: polygon(
+    0% 0%, 100% 0%, 100% 58%, 96.875% 100%, 93.75% 58%, 90.625% 100%, 87.5% 58%, 84.375% 100%,
+    81.25% 58%, 78.125% 100%, 75% 58%, 71.875% 100%, 68.75% 58%, 65.625% 100%, 62.5% 58%, 59.375% 100%,
+    56.25% 58%, 53.125% 100%, 50% 58%, 46.875% 100%, 43.75% 58%, 40.625% 100%, 37.5% 58%, 34.375% 100%,
+    31.25% 58%, 28.125% 100%, 25% 58%, 21.875% 100%, 18.75% 58%, 15.625% 100%, 12.5% 58%, 9.375% 100%,
+    6.25% 58%, 3.125% 100%, 0% 58%
+  );
+}
+.camp-pack-face {
+  position: absolute; inset: 12px 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: 12px 8px 12px;
+  border-radius: 0;
+  background:
+    linear-gradient(126deg, transparent 0% 24%, rgba(255, 246, 224, 0.08) 24.5% 32%, transparent 32.5% 54%, rgba(255, 246, 224, 0.05) 54.5% 60%, transparent 60.5% 100%),
+    repeating-linear-gradient(45deg, rgba(255, 244, 214, 0.03) 0 1px, transparent 1px 8px),
+    radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--pk-hi) 34%, transparent), transparent 64%),
+    linear-gradient(165deg, var(--pk1) 0%, color-mix(in srgb, var(--pk1) 58%, var(--pk2)) 54%, var(--pk2) 100%);
+  box-shadow:
+    inset 0 0 0 1.5px #0b080a,
+    inset 0 0 0 3px rgba(235, 206, 146, 0.62),
+    inset 0 8px 10px -6px rgba(0, 0, 0, 0.72),
+    inset 0 -8px 10px -6px rgba(0, 0, 0, 0.78);
+  overflow: hidden;
+}
+.camp-pack-face::before {
+  content: '';
+  position: absolute;
+  left: 6px; right: 6px; top: 5px;
+  height: 1px;
+  border-top: 1px dashed rgba(242, 219, 162, 0.32);
+  pointer-events: none;
+}
+.camp-pack-corners {
+  display: none;
+}
+.camp-pack-count {
+  position: relative; z-index: 1;
+  font-size: 11px; color: #f7e4b6; letter-spacing: 2px;
+  padding: 2px 12px;
+  background: rgba(12, 9, 7, 0.86);
+  box-shadow: inset 0 0 0 1px rgba(242, 219, 162, 0.55), 0 2px 4px rgba(0, 0, 0, 0.45);
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 6px 100%, 0 50%);
+}
+.camp-pack-emblem {
+  position: relative; z-index: 1; width: 96px; height: 96px;
+  display: flex; align-items: center; justify-content: center;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.55));
+}
+.camp-pack-svg { width: 92px; height: 92px; display: block; }
+.camp-pack-banner {
+  position: relative; z-index: 1; width: calc(100% + 8px);
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: 5px 6px 4px;
+  background: linear-gradient(90deg, transparent 0%, rgba(12, 8, 7, 0.88) 14%, rgba(12, 8, 7, 0.88) 86%, transparent 100%);
+  border-top: 1px solid rgba(242, 219, 162, 0.5);
+  border-bottom: 1px solid rgba(242, 219, 162, 0.3);
+}
+.camp-pack-name { font-size: 15px; color: #fff4df; letter-spacing: 2px; text-shadow: 0 2px 0 #0a0806; }
+.camp-pack-sub { font-size: 9px; color: var(--pk-rim); letter-spacing: 1.8px; opacity: 0.8; }
+.camp-pack-sheen { position: absolute; inset: 12px 0; pointer-events: none; overflow: hidden; z-index: 3; }
+.camp-pack-sheen::before {
+  content: ''; position: absolute; top: 0; bottom: 0; left: -65%; width: 42%;
+  background: linear-gradient(90deg, transparent, rgba(255, 246, 218, 0.22), transparent);
+  transform-origin: 0 0;
+  animation: campSheen 3.8s ease-in-out infinite;
+}
+.camp-pack.ins .camp-pack-sheen::before { animation-delay: -1.9s; }
+@keyframes campSheen { 0%, 55% { transform: translateX(0) skewX(-20deg); } 100% { transform: translateX(420%) skewX(-20deg); } }
+.camp-pack .camp-price { margin-top: -12px; }
+.camp-pack.poor .camp-pack-foil { filter: saturate(0.5) brightness(0.72) drop-shadow(0 4px 0 #0a0806); }
+.camp-pack.sold { cursor: default; }
+.camp-pack.sold .camp-pack-foil { opacity: 0.25; filter: grayscale(1); animation: none; }
+
+/* slot upgrades: pixel-art gilded rune forge tablets, 2×2 (zero flat SaaS feel!) */
+#shop-packs-row.camp-lower { flex: 1; display: flex; gap: 14px; min-width: 0; min-height: 0; }
+.camp-group.slots { flex: 1; min-width: 0; padding: 6px 0 18px; }
+.camp-slots { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 1fr 1fr; gap: 10px; height: 100%; }
+.camp-slot {
+  position: relative; min-width: 0; overflow: hidden;
+  display: flex; flex-direction: column; justify-content: space-between;
+  padding: 0; font: inherit; text-align: left; color: var(--c-bone); cursor: pointer;
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 244, 214, 0.025) 0 1px, transparent 1px 8px),
+    radial-gradient(circle at 26% 52%, color-mix(in srgb, var(--slot-col) 22%, transparent), transparent 64%),
+    linear-gradient(180deg, #241c17 0%, #16110e 58%, #0f0b09 100%);
+  border: 0;
+  box-shadow:
+    inset 0 0 0 2px #090706,
+    inset 0 0 0 3px rgba(212, 174, 104, 0.48),
+    inset 0 0 0 5px #120e0b,
+    inset 0 2px 0 3px color-mix(in srgb, var(--slot-col) 78%, #ffe7a8),
+    0 6px 14px rgba(0, 0, 0, 0.62);
+  transition: transform 0.14s cubic-bezier(.25, 1.4, .5, 1), box-shadow 0.14s, filter 0.14s;
+}
+.camp-slot-corners {
+  position: absolute; inset: 5px; pointer-events: none; z-index: 2;
+  background:
+    linear-gradient(90deg, #f2dba2 0 7px, transparent 7px) 0 0 / 100% 1.5px no-repeat,
+    linear-gradient(90deg, transparent calc(100% - 7px), #f2dba2 calc(100% - 7px)) 0 0 / 100% 1.5px no-repeat,
+    linear-gradient(90deg, #f2dba2 0 7px, transparent 7px) 0 100% / 100% 1.5px no-repeat,
+    linear-gradient(90deg, transparent calc(100% - 7px), #f2dba2 calc(100% - 7px)) 0 100% / 100% 1.5px no-repeat,
+    linear-gradient(180deg, #f2dba2 0 7px, transparent 7px) 0 0 / 1.5px 100% no-repeat,
+    linear-gradient(180deg, #f2dba2 0 7px, transparent 7px) 100% 0 / 1.5px 100% no-repeat,
+    linear-gradient(180deg, transparent calc(100% - 7px), #f2dba2 calc(100% - 7px)) 0 0 / 1.5px 100% no-repeat,
+    linear-gradient(180deg, transparent calc(100% - 7px), #f2dba2 calc(100% - 7px)) 100% 0 / 1.5px 100% no-repeat;
+  opacity: 0.62;
+}
+.camp-slot.is-inspected {
+  transform: translateY(-4px);
+  box-shadow:
+    inset 0 0 0 2px #090706,
+    inset 0 0 0 3px color-mix(in srgb, var(--slot-col) 75%, #fff0c2),
+    inset 0 0 0 5px #120e0b,
+    0 10px 20px rgba(0, 0, 0, 0.72),
+    0 0 16px color-mix(in srgb, var(--slot-col) 34%, transparent);
+}
+.camp-slot-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 10px 4px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--slot-col) 18%, rgba(10, 8, 7, 0.82)), rgba(10, 8, 7, 0.68));
+  border-bottom: 1px solid rgba(212, 174, 104, 0.22);
+}
+.camp-slot-head b {
+  font-size: 13.5px; font-weight: 400; letter-spacing: 1px;
+  color: color-mix(in srgb, var(--slot-col) 65%, #fff5e0);
+  text-shadow: 0 2px 0 #080605;
+}
+.camp-slot-lv {
+  font-size: 11px; padding: 1px 6px; letter-spacing: 0.5px;
+  color: #fff2c8;
+  background: rgba(10, 8, 7, 0.82);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--slot-col) 60%, rgba(212, 174, 104, 0.45));
+}
+.camp-slot-mid {
+  flex: 1; display: flex; align-items: center; gap: 10px;
+  padding: 4px 10px;
+}
+.camp-slot-crest {
+  position: relative; flex: none;
+  width: 36px; height: 36px;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--slot-col) 28%, #1d1612), #0c0907 78%);
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--slot-col) 68%, #d4ae68),
+    inset 0 2px 6px rgba(0, 0, 0, 0.7),
+    0 2px 0 #070504;
+}
+.camp-slot-svg { width: 24px; height: 24px; display: block; image-rendering: pixelated; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.7)); }
+.camp-slot-stat {
+  font-size: 13.5px; line-height: 1.25; color: #fff4df;
+  text-shadow: 0 2px 0 #080605;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.camp-slot-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 5px 10px 6px;
+  background: rgba(8, 6, 5, 0.72);
+  border-top: 1px solid rgba(212, 174, 104, 0.16);
+}
+.camp-slot-pips { display: flex; gap: 4px; align-items: center; }
+.camp-slot-pips i {
+  width: 6px; height: 6px; transform: rotate(45deg);
+  background: rgba(236, 228, 212, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(212, 174, 104, 0.34);
+}
+.camp-slot-pips i.on {
+  background: var(--slot-col);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--slot-col) 80%, transparent);
+}
+.camp-slot-cta {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 2px 8px;
+  font-size: 12px; color: #181006;
+  background: linear-gradient(180deg, #f6dfa8, #cfa454);
+  box-shadow: inset 0 1px 0 #fff6dc, 0 2px 0 #0a0705;
+}
+.camp-slot-cta .px-icon { width: 13px; height: 13px; }
+.camp-slot-cta b { font-size: 13px; font-weight: 900; color: #181006; }
+.camp-slot-cta.short {
+  color: #ffb4b4;
+  background: rgba(42, 20, 20, 0.86);
+  box-shadow: inset 0 0 0 1px rgba(255, 130, 130, 0.45);
+}
+.camp-slot-cta.short b { color: #ffb4b4; }
+.camp-slot.poor { opacity: 0.78; }
+.camp-slot.poor .camp-slot-crest { filter: saturate(0.55) brightness(0.8); }
+
+/* inspector popover in the camp palette */
+#tavern-view ~ #shop-detail-popover, #shop-detail-popover.shop-detail-popover {
+  border-radius: 0 !important;
+}
+
+/* phone landscape: the stage is scaled down, so lift the small text */
+#stage.mobile-compact .camp-tool, #stage.mobile-compact .camp-k, #stage.mobile-compact .camp-sec-note,
+#stage.mobile-compact .camp-row-label i, #stage.mobile-compact .camp-unit-name, #stage.mobile-compact .camp-unit-atk,
+#stage.mobile-compact .camp-boss-stats span, #stage.mobile-compact .camp-relic-meta, #stage.mobile-compact .camp-src { font-size: 14px !important; }
+#stage.mobile-compact .camp-relic-perk, #stage.mobile-compact .camp-slot-stat, #stage.mobile-compact .camp-boss-pattern .v152-pat-chip,
+#stage.mobile-compact .camp-hero-line, #stage.mobile-compact .camp-cta-name { font-size: 15px !important; }
+#stage.mobile-compact .camp-relic-name, #stage.mobile-compact .camp-pack-name, #stage.mobile-compact .camp-slot-top b { font-size: 18px !important; }
+#stage.mobile-compact .camp-tool, #stage.mobile-compact .camp-btn, #stage.mobile-compact .camp-shop-head *, #stage.mobile-compact .camp-sec-head * { font-family: var(--font-ui-mobile) !important; text-shadow: none !important; }
+
+/* ─── touch first: press feedback everywhere, hover only where a mouse exists ─── */
+[data-pressable] { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.camp-relic.is-pressed, .camp-slot.is-pressed { transform: translateY(2px) scale(0.97) !important; }
+.camp-pack.is-pressed .camp-pack-foil { transform: translateY(2px) scale(0.96) !important; animation: none; }
+#stage #tavern-view #btn-shop-next.camp-cta.is-pressed { transform: translateY(3px); box-shadow: 0 1px 0 #0a0806 !important; }
+.camp-btn.is-pressed { transform: translateY(2px); }
+.camp-hit.show .camp-hit-tag { opacity: 1; transform: translate(-50%, 0); }
+.camp-hit.show::after {
+  content: ''; position: absolute; left: 50%; bottom: -4px; width: 54px; height: 10px; margin-left: -27px;
+  border-radius: 50%; box-shadow: 0 0 0 2px color-mix(in srgb, var(--tc) 80%, transparent); pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .camp-relic:hover:not(:disabled) { transform: translateY(-8px); }
+  .camp-pack:hover:not(:disabled) .camp-pack-foil { animation: campPackWiggle 0.5s ease-in-out; transform: translateY(-10px) scale(1.03); }
+  .camp-slot:hover { transform: translateY(-3px); filter: brightness(1.08); }
+  .camp-hit:hover .camp-hit-tag { opacity: 1; transform: translate(-50%, 0); }
+  .camp-btn:hover:not(:disabled) { filter: brightness(1.15); }
+}
+
+/* phone: slot texts would wrap into three lines at the boosted size */
+#stage.mobile-compact .camp-slot-stat { font-size: 13px !important; }
+#stage.mobile-compact .camp-slot-top b { font-size: 16px !important; }
+#stage.mobile-compact .relic-perk { font-size: 13px !important; -webkit-line-clamp: 3; }
+#stage.mobile-compact .relic-name { font-size: 17px !important; }
+
+/* ═══ Frame style — 悬浮 (frameless, upright) ═══════════════════════════════════
+   No boxes. The living window melts into the dark; the relic reads as a
+   glowing object hovering over the lake. Text floats under it. */
+.frame-float .relic-altar canvas.lv-fx {
+  -webkit-mask-image: radial-gradient(ellipse 52% 52% at 50% 48%, #000 54%, transparent 100%);
+  mask-image: radial-gradient(ellipse 52% 52% at 50% 48%, #000 54%, transparent 100%);
+}
+.frame-float .relic-plate { padding-top: 6px; }
+.frame-float .relic-name { font-size: 17px; }
+.frame-float .relic-name::after {
+  content: ''; display: block; height: 2px; margin: 3px auto 2px; width: 120px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--tc) 85%, transparent), transparent);
+}
+.frame-float .relic-perk, .frame-float .relic-school { text-shadow: 0 1px 0 #000, 0 0 6px #000; }
+.frame-float .camp-relic .camp-price,
+.frame-float .camp-pack .camp-price,
+.frame-float .camp-slot .camp-price {
+  border: 0 !important; border-image: none !important; background: none !important;
+  height: auto; min-width: 0; padding: 0; gap: 4px; color: #f2dba2; text-shadow: 0 2px 0 #0a0806;
+}
+.frame-float .camp-price b { font-size: 20px; }
+.frame-float .camp-slot .camp-price b { font-size: 16px; }
+.frame-float .camp-price.short { color: #e98a8a; }
+.frame-float .camp-price.sold { color: var(--c-mute); }
+.frame-float .camp-relic .camp-price { bottom: -6px; }
+.frame-float .camp-relic.is-inspected .relic-name { color: #fff; text-shadow: 0 0 12px color-mix(in srgb, var(--tc) 80%, transparent), 0 2px 0 #0a0806; }
+/* slots: dark-obsidian gilded rune forge tablets */
+.frame-float .camp-slot { border: 0 !important; border-image: none !important; padding: 0 !important; }
+.frame-float .camp-slot .camp-slot-crest { filter: drop-shadow(0 0 8px color-mix(in srgb, var(--slot-col) 35%, transparent)); }
+.frame-float .camp-slot-head b, .frame-float .camp-slot-stat { text-shadow: 0 2px 0 #080605; }
+/* boss plate: text over a soft shadow pool instead of a box */
+.frame-float #stage #tavern-view #boss-bounty-panel.camp-boss,
+#stage #tavern-view.frame-float #boss-bounty-panel.camp-boss {
+  border: 0 !important; border-image: none !important; padding: 6px 4px !important;
+  background: radial-gradient(ellipse 70% 60% at 40% 50%, rgba(8, 6, 5, 0.78), rgba(8, 6, 5, 0) 100%) !important;
+}
+#stage #tavern-view.frame-float .camp-boss-name b { font-size: 34px; }
+/* CTA: a crimson blade with pointed ends */
+#stage #tavern-view.frame-float #btn-shop-next.camp-cta {
+  border: 0 !important; border-image: none !important;
+  background: linear-gradient(180deg, #d4434f 0%, #b8323f 48%, #8a1f2b 100%) !important;
+  clip-path: polygon(18px 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 18px 100%, 0 50%);
+  box-shadow: none !important; justify-content: center !important; padding: 0 30px !important;
+}
+#stage #tavern-view.frame-float #btn-shop-next.camp-cta .camp-cta-arrow { margin-left: 18px; }
+
+/* Unified obsidian-gold pixel chrome for shop header & top bar (zero jarring yellow blocks) */
+.frame-float .camp-pack .camp-price { margin-top: 6px; }
+.frame-float .camp-shop-title {
+  background: linear-gradient(180deg, #241b13 0%, #140f0b 100%) !important;
+  border: 1px solid rgba(242, 219, 162, 0.62) !important;
+  border-image: none !important;
+  clip-path: none !important;
+  color: #ffe7a8 !important;
+  height: 30px; padding: 0 14px !important;
+  display: inline-flex; align-items: center;
+}
+.frame-float .camp-btn {
+  background: linear-gradient(180deg, #221b18 0%, #130f0e 100%) !important;
+  border: 1px solid rgba(212, 174, 104, 0.48) !important;
+  border-image: none !important;
+  clip-path: none !important;
+  color: #ece4d4 !important;
+  padding: 0 12px !important;
+}
+.frame-float .camp-btn.gold {
+  background: linear-gradient(180deg, #3d2b12 0%, #221608 100%) !important;
+  border: 1px solid rgba(242, 219, 162, 0.8) !important;
+  color: #ffe680 !important;
+}
+.frame-float .camp-btn.gold b { color: #fff4c2 !important; }
+.frame-float .camp-tool {
+  background: rgba(16, 14, 24, 0.82) !important;
+  border: 1px solid rgba(212, 174, 104, 0.36) !important;
+  border-image: none !important;
+  clip-path: none !important;
+  padding: 0 12px !important;
+}
+.frame-float .camp-gold {
+  background: linear-gradient(180deg, #271e12, #140f09) !important;
+  border: 1px solid rgba(242, 219, 162, 0.72) !important;
+  border-image: none !important;
+  clip-path: none !important;
+  padding: 0 14px 0 10px !important;
+  height: 38px !important;
+}
+.frame-float .camp-rslot {
+  width: 80px !important; height: 80px !important;
+  clip-path: none !important;
+  border: 1.5px solid rgba(212, 174, 104, 0.36) !important;
+  border-image: none !important;
+  background: rgba(14, 12, 22, 0.78) !important;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75), 0 2px 0 rgba(5, 4, 10, 0.85) !important;
+}
+.frame-float .camp-rslot.filled {
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--tc) 38%, #1a140e), #0d0a07 78%) !important;
+  border-color: color-mix(in srgb, var(--tc) 78%, #fff0c2) !important;
+}
+.frame-float .camp-rslot-stat { bottom: -6px; }
+
+/* ─── 16-fight chapter/outpost + mixed goods + contract shop layout ─── */
+.camp-vs-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+.camp-skip-btn {
+  --tag-col: #ffd966;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 10px;
+  font: inherit;
+  cursor: pointer;
+  color: #f6ebd6;
+  background: linear-gradient(180deg, rgba(28, 22, 18, 0.94), rgba(14, 11, 9, 0.96));
+  border: 1px solid color-mix(in srgb, var(--tag-col) 62%, #d4ae68);
+  box-shadow: inset 0 1px 0 rgba(255, 245, 210, 0.16), 0 3px 0 #07050c;
+  transition: transform 0.12s, filter 0.12s;
+}
+.camp-skip-btn:hover { filter: brightness(1.16); transform: translateY(-1px); }
+.camp-skip-btn:active { transform: translateY(2px); }
+.camp-skip-top { font-size: 12.5px; color: var(--tag-col); letter-spacing: 0.5px; text-shadow: 0 1px 0 #07050c; }
+.camp-skip-sub { font-size: 10.5px; color: #cfc3ad; }
+
+/* 4-column goods shelf when 扩充货架 contract is owned */
+.camp-relics-row.cols-4 { gap: 6px; }
+.camp-relics-row.cols-4 .camp-relic,
+.camp-relics-row.cols-4 .relic-altar,
+.camp-relics-row.cols-4 .relic-plate { width: 148px; }
+.camp-relics-row.cols-4 .relic-altar canvas.lv-fx { width: 144px; }
+.camp-relics-row.cols-4 .relic-name { font-size: 13.5px; }
+.camp-relics-row.cols-4 .relic-perk { font-size: 10.5px; }
+
+/* Slot upgrade standing card inside the mixed goods shelf — unified hexagonal pixel crest matching relics! */
+.camp-goods-slot .slot-altar {
+  background: transparent;
+  box-shadow: none;
+}
+.camp-goods-slot .slot-altar-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.slot-altar-svg {
+  width: 44px;
+  height: 44px;
+  display: block;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.72));
+}
+.slot-altar-lv {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  padding: 1px 8px;
+  font-size: 10.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: #cfc6b2;
+  background: rgba(10, 8, 6, 0.92);
+  border: 1px solid color-mix(in srgb, var(--slot-col) 70%, #d4ae68);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.72);
+}
+.slot-altar-lv .lv-next {
+  color: var(--slot-col, #ffe266);
+  font-weight: 800;
+}
+.slot-up-pip {
+  position: absolute;
+  right: -4px;
+  bottom: -2px;
+  z-index: 4;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  line-height: 1;
+  color: #0e0a07;
+  background: var(--slot-col, #ffd966);
+  border: 1.5px solid #fff7d6;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.8);
+}
+.camp-goods-slot .slot-lv-inline {
+  font-size: 11px;
+  color: #b7ae9c;
+  letter-spacing: 0.4px;
+}
+.camp-goods-slot .slot-lv-inline b {
+  color: var(--slot-col, #ffe266);
+  font-weight: 800;
+}
+.camp-goods-slot .relic-perk {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: color-mix(in srgb, var(--slot-col, #ffd966) 72%, #fff7df);
+  text-shadow: 0 1px 0 #07050c;
+}
+.relic-tier-pill.slot-pill {
+  background: var(--slot-col, #7ef28a);
+  color: #0e0a07;
+}
+.relic-half-pill {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  padding: 2px 6px;
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #1a0d05;
+  background: linear-gradient(180deg, #ffe98a, #f2a93b);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+}
+.price-orig {
+  font-size: 10.5px;
+  color: rgba(24, 16, 6, 0.55);
+  margin-right: 3px;
+}
+
+/* Upgrade pack & big/free pack variants */
+.camp-pack.upgrade { --pk1: #165e36; --pk2: #0a2a18; --pk-hi: #8cf59a; --pk-rim: #b8ffbf; }
+.camp-pack.is-big .camp-pack-face {
+  box-shadow:
+    inset 0 0 0 2px #0a0806,
+    inset 0 0 0 3.5px #ffe58f,
+    inset 0 0 0 5px #140b08,
+    inset 0 0 14px rgba(255, 224, 128, 0.25),
+    inset 0 -18px 24px rgba(0, 0, 0, 0.55);
+}
+.camp-pack.is-free .camp-pack-count {
+  color: #161006;
+  background: linear-gradient(180deg, #ffe98a, #e2b24e);
+}
+
+/* Contract slot (Boss shops — frameless floating icon + obsidian-gold plate) */
+.camp-group.contract { flex: 1; min-width: 0; padding: 0 0 14px; display: flex; }
+.camp-contract {
+  --c-col: #ffd966;
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0;
+  font: inherit;
+  color: var(--c-bone);
+  text-align: center;
+  cursor: pointer;
+  border: 0;
+  background: none;
+  transition: transform 0.14s cubic-bezier(.3, 1.5, .5, 1), filter 0.14s;
+}
+.camp-contract:hover:not(:disabled) { transform: translateY(-6px); filter: brightness(1.1); }
+.camp-contract.poor .camp-contract-altar, .camp-contract.poor .camp-contract-plate { filter: saturate(0.55) brightness(0.8); }
+.camp-contract.sold { opacity: 0.35; filter: grayscale(1); cursor: default; }
+.camp-contract-altar {
+  width: 100%;
+  height: 120px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.camp-contract-icon {
+  width: 84px;
+  height: 84px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--c-col) 34%, transparent) 0%, color-mix(in srgb, var(--c-col) 10%, transparent) 54%, transparent 76%);
+  animation: relicFloat 3.4s ease-in-out infinite;
+}
+.camp-contract-img {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 5px 0 rgba(0, 0, 0, 0.65)) drop-shadow(0 0 16px color-mix(in srgb, var(--c-col) 48%, transparent));
+}
+.camp-contract-plate {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 8px 12px 7px;
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 244, 214, 0.02) 0 1px, transparent 1px 8px),
+    linear-gradient(180deg, #241c15 0%, #15100d 62%, #0e0b09 100%);
+  box-shadow:
+    inset 0 0 0 1.5px #090706,
+    inset 0 0 0 2.5px rgba(212, 174, 104, 0.42),
+    inset 0 2px 0 2px color-mix(in srgb, var(--c-col) 80%, #ffe7a8),
+    0 5px 12px rgba(0, 0, 0, 0.58);
+}
+.camp-contract-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 11px;
+}
+.camp-contract-tag {
+  padding: 1px 6px;
+  background: var(--c-col);
+  color: #140e08;
+  font-weight: 900;
+}
+.camp-contract-once { color: #d8c9ac; }
+.camp-contract-name { font-size: 17px; color: #fff5de; text-shadow: 0 2px 0 #080605; line-height: 1.15; }
+.camp-contract-short { font-size: 12.5px; color: var(--c-col); font-weight: 700; }
+.camp-contract-desc { font-size: 11px; line-height: 1.35; color: #cfc4b0; }
+.camp-contract-foot { width: 100%; display: flex; justify-content: center; padding-top: 4px; border-top: 1px solid rgba(212, 174, 104, 0.18); }
+
+.camp-contract-locked { cursor: default; }
+.camp-contract-locked:hover { transform: none !important; filter: none !important; }
+.camp-contract-seal {
+  width: 72px;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.72;
+}
+.camp-contract-seal svg { width: 64px; height: 64px; }
+.camp-contract-plate.is-locked {
+  box-shadow:
+    inset 0 0 0 1.5px #090706,
+    inset 0 0 0 2.5px rgba(212, 174, 104, 0.24),
+    0 5px 12px rgba(0, 0, 0, 0.5);
+}
+.camp-contract-tag.is-dim {
+  background: rgba(212, 174, 104, 0.25);
+  color: #e2cfa8;
+}
+.camp-ci-owned {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(212, 174, 104, 0.16);
+}
+.camp-ci-chip {
+  padding: 1px 6px;
+  font-size: 10.5px;
+  background: rgba(12, 10, 8, 0.85);
+  border: 1px solid rgba(212, 174, 104, 0.4);
+}
+.pr-slot-emblem {
+  width: 60px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pr-slot-emblem svg { width: 52px; height: 52px; }
+
+/* 敌人特性 / 本章首领预告 / 广告换首领（docs/设计-敌人与Boss池.md） */
+.camp-boss-traits { display: flex; flex-direction: column; gap: 3px; }
+.camp-boss-trait { display: flex; align-items: baseline; gap: 6px; font-size: 11px; color: var(--c-mute); line-height: 1.3; }
+.camp-boss-trait b { flex: none; font-weight: 400; font-size: 12px; color: var(--tc, #fff4df); padding: 0 5px; background: rgba(0, 0, 0, 0.45); box-shadow: inset 0 0 0 1px var(--tc, #fff4df); }
+.camp-boss-trait em { flex: none; font-style: normal; font-size: 10px; color: #ff9aa8; }
+.camp-boss-next { display: flex; align-items: baseline; gap: 6px; font-size: 11px; color: var(--c-mute); padding-top: 3px; border-top: 1px dashed rgba(255, 228, 132, 0.25); }
+.camp-boss-next small { flex: none; color: var(--c-gold); font-size: 11px; }
+.camp-boss-next b { flex: none; font-weight: 400; font-size: 13px; color: #fff3df; }
+.camp-boss-next span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.camp-boss-reroll { align-self: flex-start; font: inherit; font-size: 11px; color: #ffe484; background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(255, 228, 132, 0.5); padding: 2px 8px; cursor: pointer; }
+.camp-boss-reroll:hover { background: rgba(255, 228, 132, 0.15); }

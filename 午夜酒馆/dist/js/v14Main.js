@@ -1,0 +1,10279 @@
+// v14.1 Main Controller: Live-Gear Heroes x 7-Phase Event Bus x Meta Orbs / 10 Neutral Heroes / 7 Rewarded Ad Placements
+(function () {
+  window.MT = window.MT || {};
+  const D = window.MT.V14_DATA;
+  const E = window.MT.V14_ENGINE;
+  const M = window.MT.V14_META;
+  const T = window.MT.V14_TAP;
+  const L = window.MT.runLogger;
+
+  const $ = (id) => document.getElementById(id);
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  // Unified inline slot & status keyword renderer across all UI copy
+  const KEYWORD_DEFS = [
+    { key: '易伤', cls: 'kw-vuln',   note: '本回合 Boss 后续受伤 ×1.4' },
+    { key: '剧毒', cls: 'kw-poison', note: '回合末每层扣 10 血（无视护盾，结算后保留 60% 层数）' },
+    { key: '冰霜', cls: 'kw-frost',  note: '每层降低 Boss 攻击伤害 5%（最多降 45%，回合末保留 80%）；需配合【冻结】卡主动消耗层数触发冰封' },
+    { key: '冻结', cls: 'kw-frost',  note: '由冻结卡在冰霜达标（初始 8 层，每冻 1 次 +4）时主动消耗层数触发：Boss 跳过本回合行动（打断蓄力）、暂停狂暴倒计时，冰封持续到下一手结束' },
+    { key: '厄运', cls: 'kw-luck',   note: '抛币/掷骰每输 1 次 +1 层；满 3 层时下一次判定必定正面，然后清零' },
+    { key: '退场', cls: 'kw-exhaust', note: '进入离场区，到下一次洗牌回来（触发退场时效果）' },
+    { key: '离场区', cls: 'kw-exhaust', note: '换牌弃掉的非诅咒牌和退场的牌都进这里；抽牌堆空、补牌洗牌时一起洗回。换牌时不会洗牌' },
+    { key: '诅咒', cls: 'kw-exhaust', note: 'Boss 塞进牌堆的 0 攻占位废牌；用【换牌】弃掉可直接净化移除，不会洗回牌堆' },
+    { key: '影子牌', cls: 'kw-shadow', note: '本场战斗临时生成的幻影牌：绝不复制 SSS、不继承魂印与永久成长；被弃照常触发被弃效果，进入离场区后在下次洗牌时消散' },
+    { key: '眩晕', cls: 'kw-stun',   note: 'Boss 跳过本回合行动，本回合受伤 ×1.5' }
+  ];
+
+  function slotBadgeHtml(n, compact = false) {
+    const idx = Number(n);
+    const activeCol = idx === 1 ? '#7ec8ff' : (idx === 2 ? '#ffe484' : '#ff8a7a');
+    const dimCol = 'rgba(255,255,255,0.22)';
+    const svg = `<svg class="slot-pos-ico" viewBox="0 0 11 5" shape-rendering="crispEdges" aria-hidden="true">`
+      + `<rect x="0" y="1" width="3" height="3" fill="${idx === 1 ? activeCol : dimCol}"/>`
+      + `<rect x="4" y="1" width="3" height="3" fill="${idx === 2 ? activeCol : dimCol}"/>`
+      + `<rect x="8" y="1" width="3" height="3" fill="${idx === 3 ? activeCol : dimCol}"/>`
+      + `</svg>`;
+    return `<span class="slot-badge slot-${idx}${compact ? ' compact' : ''}" title="${idx}号位">${svg}<span>${idx}</span></span>`;
+  }
+
+  function richText(s) {
+    return esc(s)
+      .replace(/(^|[^0-9~～-])(?:([123])\s*[、,，]\s*([123])\s*号位?|([123])\s*号位|([123])\s*号(?!位))/g, (_, pre, a, b, nFull, nShort) => {
+        if (a && b) return `${pre}${slotBadgeHtml(a)}${slotBadgeHtml(b)}`;
+        if (nFull) return `${pre}${slotBadgeHtml(nFull)}`;
+        return `${pre}${slotBadgeHtml(nShort, true)}`;
+      })
+      .replace(/【?易伤】?/g, '<span class="kw-badge kw-vuln">易伤</span>')
+      .replace(/【?剧毒】?/g, '<span class="kw-badge kw-poison">剧毒</span>')
+      .replace(/【?冰霜】?/g, '<span class="kw-badge kw-frost">冰霜</span>')
+      .replace(/【?冻结】?/g, '<span class="kw-badge kw-frost">冻结</span>')
+      .replace(/【?厄运】?/g, '<span class="kw-badge kw-luck">厄运</span>')
+      .replace(/【?退场】?/g, '<span class="kw-badge kw-exhaust">退场</span>')
+      .replace(/【?诅咒】?/g, '<span class="kw-badge kw-exhaust">诅咒</span>')
+      .replace(/【?影子牌】?/g, '<span class="kw-badge kw-shadow">影子牌</span>')
+      .replace(/【?眩晕】?/g, '<span class="kw-badge kw-stun">眩晕</span>');
+  }
+
+  function renderKeywordNotes(text) {
+    if (!text) return '';
+    const src = String(text);
+    const hits = KEYWORD_DEFS.filter((k) => src.includes(k.key));
+    if (!hits.length) return '';
+    return `<div class="kw-notes">${hits.map((k) => `<div class="kw-note-row"><span class="kw-badge ${k.cls}">${k.key}</span><span>${k.note}</span></div>`).join('')}</div>`;
+  }
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function pxIcon(kind, cls = '') {
+    const c = `v15-px-ico ${cls}`.trim();
+    if (kind === 'atk') {
+      return `<svg class="${c}" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect x="6" y="0" width="2" height="2" fill="#fff9d6"/><rect x="5" y="1" width="2" height="2" fill="#ffe266"/><rect x="4" y="2" width="2" height="2" fill="#ffe266"/><rect x="3" y="3" width="2" height="2" fill="#ffd24c"/><rect x="1" y="4" width="3" height="1" fill="#d48c1d"/><rect x="2" y="5" width="2" height="2" fill="#d48c1d"/><rect x="0" y="6" width="2" height="2" fill="#ffe266"/></svg>`;
+    }
+    if (kind === 'shield') {
+      return `<svg class="${c}" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect x="1" y="0" width="6" height="5" fill="#3b82f6"/><rect x="2" y="1" width="4" height="4" fill="#7be8ff"/><rect x="2" y="1" width="1" height="3" fill="#ffffff"/><rect x="2" y="5" width="4" height="2" fill="#3b82f6"/><rect x="3" y="7" width="2" height="1" fill="#2563eb"/></svg>`;
+    }
+    if (kind === 'poison') {
+      return `<svg class="${c}" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect x="3" y="0" width="2" height="2" fill="#34d399"/><rect x="2" y="2" width="4" height="4" fill="#22c55e"/><rect x="1" y="3" width="6" height="3" fill="#4ade80"/><rect x="2" y="3" width="2" height="2" fill="#bbf7d0"/><rect x="2" y="6" width="4" height="2" fill="#16a34a"/></svg>`;
+    }
+    if (kind === 'gold') {
+      return `<svg class="${c}" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect x="2" y="0" width="4" height="8" fill="#d48c1d"/><rect x="1" y="1" width="6" height="6" fill="#ffe266"/><rect x="2" y="1" width="2" height="2" fill="#fff9d6"/><rect x="3" y="2" width="2" height="4" fill="#b4690e"/></svg>`;
+    }
+    if (kind === 'hit') {
+      return `<svg class="${c}" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect x="4" y="0" width="2" height="2" fill="#fff9d6"/><rect x="3" y="2" width="3" height="2" fill="#ffe266"/><rect x="1" y="3" width="5" height="2" fill="#ffffff"/><rect x="2" y="5" width="3" height="2" fill="#ffe266"/><rect x="1" y="7" width="2" height="1" fill="#ffd24c"/></svg>`;
+    }
+    if (kind === 'orb') {
+      return `<svg class="${c}" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect x="3" y="0" width="2" height="1" fill="#b4f0ff"/><rect x="2" y="1" width="4" height="2" fill="#6be5ff"/><rect x="1" y="3" width="6" height="2" fill="#38bdf8"/><rect x="2" y="2" width="2" height="2" fill="#ffffff"/><rect x="2" y="5" width="4" height="2" fill="#0284c7"/><rect x="3" y="7" width="2" height="1" fill="#0369a1"/></svg>`;
+    }
+    if (kind === 'play') {
+      return `<svg class="${c}" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect x="1" y="1" width="2" height="6" fill="#fff6d6"/><rect x="3" y="2" width="2" height="4" fill="#ffe266"/><rect x="5" y="3" width="2" height="2" fill="#ffd24c"/></svg>`;
+    }
+    if (kind === 'check') {
+      return `<svg class="${c}" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect x="6" y="1" width="2" height="2" fill="#a7f3d0"/><rect x="5" y="2" width="2" height="2" fill="#7ef28a"/><rect x="4" y="3" width="2" height="2" fill="#4ade80"/><rect x="3" y="4" width="2" height="2" fill="#4ade80"/><rect x="1" y="3" width="2" height="2" fill="#7ef28a"/><rect x="2" y="5" width="2" height="2" fill="#22c55e"/></svg>`;
+    }
+    if (kind === 'cloud') {
+      return `<svg class="${c}" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect x="2" y="2" width="4" height="2" fill="#a5f3fc"/><rect x="1" y="3" width="6" height="3" fill="#6be5ff"/><rect x="2" y="3" width="2" height="1" fill="#ffffff"/></svg>`;
+    }
+    return '';
+  }
+
+  function renderCardTierOrnament(tier, w = 78, h = 104) {
+    const border = tier === 'SSS' ? `<div class="v15-b-border"></div>` : '';
+    const holo = (tier === 'S' || tier === 'SSS') ? `<div class="v15-b-holo"></div>` : '';
+    const spec = tier === 'C' ? '' : `<div class="v15-b-specular"></div>`;
+    return `
+      ${border}
+      <div class="v15-card-window">
+        <canvas class="v15-card-fx-canvas" width="${w}" height="${h}" data-fx="${tier}"></canvas>
+        ${holo}
+        ${spec}
+      </div>
+    `;
+  }
+
+  class V14App {
+    constructor() {
+      this.stage = $('stage');
+      this.audio = window.MT.audio || window.MT.sfx;
+      this.sprites = window.MT.sprites;
+      this.vfx = window.MT.vfx;
+      this.meta = M.manager;
+      this.tap = T ? T.bridge : null;
+      if (this.tap) {
+        this.tap.onSyncStatusChange = (txt) => {
+          const el = $('meta-sync-badge');
+          if (el) el.textContent = `${txt}`;
+        };
+      }
+
+      this.battleStage = new window.MT.V14BattleStage($('battle-canvas'));
+      this.altarBg = null; // Retired v13 tabletop canvas; #altar-bg-canvas is exclusively owned by TavernShopStage
+      this.tavernShopStage = window.MT.TavernShopStage ? new window.MT.TavernShopStage($('altar-bg-canvas'), this.sprites) : null;
+      this.packCeremonyFX = window.MT.PackCeremonyFX ? new window.MT.PackCeremonyFX($('pack-fx-canvas'), this.vfx) : null;
+      if (this.tavernShopStage) this.tavernShopStage.bgProvider = (biome) => this.battleStage.getUpperBgCanvas(biome);
+      this.packReveal = window.MT.PackReveal ? new window.MT.PackReveal(this.stage, this.audio, this.sprites) : null;
+      this.tutorial = window.MT.TutorialDirector ? new window.MT.TutorialDirector(this) : null;
+      if (window.MT.tips) window.MT.tips.app = this;
+      if (this.packReveal) {
+        // while the reveal covers the camp, stop drawing everything underneath it
+        this.packReveal.onOpen = () => {
+          $('tavern-view').classList.add('under-overlay');
+          if (this.tavernShopStage) this.tavernShopStage.stop();
+        };
+        this.packReveal.onClose = () => {
+          $('tavern-view').classList.remove('under-overlay');
+          if (this.tavernShopStage && this.run && this.run.phase === 'shop') this.tavernShopStage.start();
+        };
+      }
+      this.titleRain = window.MT.TitleRainFX ? new window.MT.TitleRainFX($('title-fx-canvas'), this.sprites) : null;
+      this.heroMusterStage = window.MT.HeroMusterStage ? new window.MT.HeroMusterStage(this.sprites, this.meta) : null;
+      const isDevEnv = location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.protocol === 'file:' || new URLSearchParams(location.search).get('dev') === '1';
+      this.isDevEnv = isDevEnv;
+      this.previewStudio = (isDevEnv && window.MT.PreviewStudio) ? new window.MT.PreviewStudio(this) : null;
+      if (isDevEnv && this.previewStudio) {
+        ['btn-title-preview', 'btn-bt-preview', 'btn-shop-preview'].forEach((id) => {
+          const el = $(id);
+          if (el) el.classList.remove('hidden');
+        });
+      }
+      this.themeSanctumStage = window.MT.ThemeSanctumStage ? new window.MT.ThemeSanctumStage() : null;
+      this._livePortraitRaf = 0;
+      this._livePortraitEntries = [];
+
+      this.run = null;
+      this.battle = null;
+      this.shop = null;
+      this.busy = false;
+      this.discardMode = false;
+      this.pureFilterMode = false; // Ad #7: pure filter without triggering discard skills
+      this.discardPicks = new Set();
+      this.swapSlotIdx = -1;
+      this.selectedRelicUid = null;
+      this.inspectedShopKey = null;
+      this.activePackState = null;
+      this.prepTab = 'heroes'; // 'heroes' | 'themes'
+      this.previewHeroId = this.meta.data.selectedHeroId || 'hero_01';
+      const initThemes = this.meta.previewRunThemes ? this.meta.previewRunThemes(this.previewHeroId).themes : ['discard'];
+      this.previewThemeId = initThemes[0] || 'discard';
+      this._prepWishOpen = false;
+      this.codexFilterTheme = 'all';
+      this.codexFilterKind = 'all';
+      this.speed = 1;
+
+      this.bindEvents();
+      this.fitViewport();
+      window.addEventListener('resize', () => this.fitViewport());
+      window.addEventListener('orientationchange', () => setTimeout(() => this.fitViewport(), 120));
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', () => this.fitViewport());
+      }
+      if ($('btn-pg-dismiss')) {
+        $('btn-pg-dismiss').onclick = () => {
+          const pg = $('portrait-guard');
+          if (pg) pg.classList.add('is-dismissed');
+        };
+      }
+      this.boot();
+    }
+
+    async boot() {
+      const preloader = $('boot-preloader');
+      const barFill = $('boot-bar-fill');
+      const stageTxt = $('boot-stage-text');
+      const countEl = $('boot-count');
+      const pctEl = $('boot-pct');
+
+      const state = {
+        portraitsDone: 0, portraitsTotal: (M && M.HEROES_META ? M.HEROES_META.length : 0),
+        spritesDone: 0,   spritesTotal: 1,
+        vfxDone: 0,       vfxTotal: 1,
+        fontDone: 0,      fontTotal: 1
+      };
+
+      const renderProgress = () => {
+        const total = Math.max(1, state.portraitsTotal + state.spritesTotal + state.vfxTotal + state.fontTotal);
+        const done = Math.min(total, state.portraitsDone + state.spritesDone + state.vfxDone + state.fontDone);
+        const pct = Math.min(100, Math.round((done / total) * 100));
+        if (barFill) barFill.style.width = `${Math.max(4, pct)}%`;
+        if (countEl) countEl.textContent = `${done} / ${total}`;
+        if (pctEl) pctEl.textContent = `${pct}%`;
+        if (stageTxt) {
+          if (state.portraitsDone < state.portraitsTotal) {
+            stageTxt.textContent = `预加载英雄立绘 (${state.portraitsDone}/${state.portraitsTotal})`;
+          } else if (state.spritesDone < state.spritesTotal || state.vfxDone < state.vfxTotal) {
+            stageTxt.textContent = '预加载战团单位与秘宝图集...';
+          } else {
+            stageTxt.textContent = '正在载入...';
+          }
+        }
+      };
+
+      renderProgress();
+
+      // Retain decoded layered portrait Image references (bg + transparent character cutout) in memory
+      this._preloadedPortraits = [];
+      const preloadHeroPortraits = () => {
+        const list = (M && M.HEROES_META) ? M.HEROES_META : [];
+        const urls = [];
+        for (const h of list) {
+          if (!h) continue;
+          if (h.portraitBg) urls.push(h.portraitBg);
+          if (h.portraitChar) urls.push(h.portraitChar);
+          else if (h.portrait) urls.push(h.portrait);
+        }
+        state.portraitsTotal = Math.max(1, urls.length);
+        renderProgress();
+        if (!urls.length) {
+          state.portraitsDone = 1;
+          renderProgress();
+          return Promise.resolve();
+        }
+        return Promise.all(urls.map((url) => new Promise((resolve) => {
+          const img = new Image();
+          img.decoding = 'async';
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            state.portraitsDone++;
+            renderProgress();
+            resolve();
+          };
+          img.onload = () => {
+            if (typeof img.decode === 'function') {
+              img.decode().then(finish).catch(finish);
+            } else {
+              finish();
+            }
+          };
+          img.onerror = finish;
+          img.src = url;
+          this._preloadedPortraits.push(img);
+        })));
+      };
+
+      const preloadFonts = () => {
+        if (!document.fonts || !document.fonts.ready) {
+          state.fontDone = 1;
+          renderProgress();
+          return Promise.resolve();
+        }
+        return Promise.race([
+          document.fonts.ready,
+          new Promise((r) => setTimeout(r, 2500))
+        ]).finally(() => {
+          state.fontDone = 1;
+          renderProgress();
+        });
+      };
+
+      const preloadAll = Promise.all([
+        preloadHeroPortraits(),
+        preloadFonts(),
+        this.sprites && this.sprites.load
+          ? this.sprites.load((d, t) => {
+              state.spritesDone = d;
+              state.spritesTotal = Math.max(1, t);
+              renderProgress();
+            }).catch(() => {})
+          : Promise.resolve().then(() => { state.spritesDone = 1; renderProgress(); }),
+        this.vfx && this.vfx.load
+          ? this.vfx.load((d, t) => {
+              state.vfxDone = d;
+              state.vfxTotal = Math.max(1, t);
+              renderProgress();
+            }).catch(() => {})
+          : Promise.resolve().then(() => { state.vfxDone = 1; renderProgress(); })
+      ]);
+
+      try {
+        // Hard 12s safety cap so flaky networks can never stall entry
+        await Promise.race([
+          preloadAll,
+          new Promise((r) => setTimeout(r, 12000))
+        ]);
+      } catch (_) {}
+
+      if (barFill) barFill.style.width = '100%';
+      if (pctEl) pctEl.textContent = '100%';
+      if (stageTxt) stageTxt.textContent = '准备就绪';
+
+      this.meta.syncFromCloud(() => {
+        if (this.run) return;
+        this.updateTitleSavedSlot();
+        if (!$('deck-select-modal').classList.contains('hidden')) this.renderPrepHall();
+      });
+      const isLocalDev = location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.protocol === 'file:';
+      const demo = isLocalDev ? new URLSearchParams(window.location.search).get('demo') : null;
+      if (demo === 'tiers') {
+        this.launchTierShowcase();
+      } else {
+        this.showTitleScreen();
+      }
+
+      if (preloader) {
+        preloader.classList.add('is-done');
+        setTimeout(() => preloader.classList.add('hidden'), 360);
+      }
+    }
+
+    launchTierShowcase() {
+      this.startNewRun('hero_01', true);
+      const b = this.battle;
+      if (!b) return;
+      const pool = D.SHOP_HEROES || [];
+      const pick = (tier, idx = 0) => {
+        const list = pool.filter((h) => h.tier === tier);
+        return (list[idx] || list[0] || {}).id;
+      };
+      const a1 = pick('A', 0) || 'c_shadow_follow';
+      const a2 = pick('A', 1) || a1;
+      const s1 = pick('S', 0) || 'c_lone_wolf';
+      const s2 = pick('S', 1) || s1;
+      const sss1 = pick('SSS', 0) || 'c_grand_drummer';
+      const sss2 = pick('SSS', 1) || sss1;
+
+      // Full 5-tier ladder (C / B / A / S / SSS) side-by-side in hand + (A / S / SSS) on bridge
+      b.hand = ['st_blade', 'st_drummer', a1, s1, sss1].map((id) => D.makeHeroInstance(id));
+      b.slots = [a2, s2, sss2].map((id) => D.makeHeroInstance(id));
+
+      const rB = D.RELICS.find((r) => r.tier === 'B');
+      const rS = D.RELICS.find((r) => r.tier === 'S');
+      const rSSS = D.RELICS.find((r) => r.tier === 'SSS');
+      this.run.relics = [rB, rS, rSSS].filter(Boolean).map((r) => D.makeRelicInstance(r));
+      this.syncBattleUI();
+    }
+
+    bindInteractive3DTilt(el, maxY = 12, maxX = 10, resetOnLeave = true) {
+      if (!el) return;
+      el.onpointermove = (ev) => {
+        if (el.classList.contains('dragging-centered') || el.classList.contains('in-slot') || el.classList.contains('sold')) return;
+        const rect = el.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        el._hoveringTilt = true;
+        const nx = Math.max(-1, Math.min(1, ((ev.clientX - rect.left) / rect.width) * 2 - 1));
+        const ny = Math.max(-1, Math.min(1, ((ev.clientY - rect.top) / rect.height) * 2 - 1));
+        const ry = nx * maxY;
+        const rx = -ny * maxX;
+        el.style.setProperty('--rx', `${rx.toFixed(2)}deg`);
+        el.style.setProperty('--ry', `${ry.toFixed(2)}deg`);
+        el.style.setProperty('--mx', `${(50 + nx * 42).toFixed(1)}%`);
+        el.style.setProperty('--my', `${(50 + ny * 42).toFixed(1)}%`);
+        el.style.setProperty('--sh-x', `${(-ry * 0.75).toFixed(1)}px`);
+        el.style.setProperty('--sh-y', `${(8 + rx * 0.55).toFixed(1)}px`);
+      };
+      el.onpointerleave = () => {
+        el._hoveringTilt = false;
+        if (resetOnLeave) {
+          el.style.setProperty('--rx', '0deg');
+          el.style.setProperty('--ry', '0deg');
+          el.style.setProperty('--mx', '50%');
+          el.style.setProperty('--my', '35%');
+          el.style.setProperty('--sh-x', '0px');
+          el.style.setProperty('--sh-y', '4px');
+        }
+      };
+    }
+
+    _getCleanCardBaseCanvas(kind, W, H, cx, cy) {
+      if (!this._cleanCardBaseCache) this._cleanCardBaseCache = new Map();
+      const key = `aurora_clean:${kind}:${W}x${H}`;
+      const hit = this._cleanCardBaseCache.get(key);
+      if (hit) return hit;
+
+      const off = document.createElement('canvas');
+      off.width = W;
+      off.height = H;
+      const c = off.getContext('2d');
+      if (!c) return off;
+
+      if (kind === 'S') {
+        // S · 曜金神辉（去掉四角 + 号）
+        const bg = c.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, '#120902');
+        bg.addColorStop(0.48, '#2d1805');
+        bg.addColorStop(1, '#0a0501');
+        c.fillStyle = bg;
+        c.fillRect(0, 0, W, H);
+
+        const glow = c.createRadialGradient(cx, cy, 4, cx, cy, 42);
+        glow.addColorStop(0, 'rgba(255, 238, 156, 0.68)');
+        glow.addColorStop(0.44, 'rgba(242, 168, 38, 0.36)');
+        glow.addColorStop(0.80, 'rgba(136, 78, 10, 0.14)');
+        glow.addColorStop(1, 'rgba(18, 9, 2, 0)');
+        c.fillStyle = glow;
+        c.fillRect(0, 0, W, H);
+
+        this._cleanCardBaseCache.set(key, off);
+        return off;
+      }
+
+      // C / B / A · 阶梯极光带（Sea of Stars 16-bit 像素极光色带：S 形斜向深宝石色阶 + 4x4 Bayer 像素抖动，无 + 号）
+      const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+      const ramps = {
+        C: [[9, 11, 18], [13, 16, 27], [19, 24, 38], [26, 33, 52], [35, 44, 68], [46, 58, 88]],
+        B: [[4, 10, 22], [7, 19, 38], [11, 33, 64], [17, 50, 94], [25, 72, 130], [36, 98, 168]],
+        A: [[7, 2, 16], [15, 5, 33], [27, 10, 56], [44, 16, 88], [64, 24, 122], [88, 34, 158]]
+      };
+      const ramp = ramps[kind] || ramps.B;
+      const cap = kind === 'C' ? 3.4 : kind === 'B' ? 4.4 : 4.8;
+      const img = c.createImageData(W, H);
+      const data = img.data;
+
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const nx = (x - cx) / 42;
+          const ny = (y - cy) / 54;
+          const vig = Math.max(0, 1 - (nx * nx + ny * ny) * 0.72);
+          const wave1 = Math.sin(x * 0.085 + y * 0.052) * 0.5 + 0.5;
+          const wave2 = Math.cos(x * 0.045 - y * 0.078 + 0.8) * 0.5 + 0.5;
+          const vc = Math.max(0, Math.min(0.999, vig * (0.28 + wave1 * 0.42 + wave2 * 0.30)));
+          const sc = vc * cap;
+          const idx = Math.floor(sc);
+          const frac = sc - idx;
+          const bayer = (BAYER4[((y & 3) << 2) | (x & 3)] + 0.5) / 16;
+          const rgb = ramp[Math.min(ramp.length - 1, idx + (frac > bayer ? 1 : 0))];
+          const p = (y * W + x) * 4;
+          data[p] = rgb[0];
+          data[p + 1] = rgb[1];
+          data[p + 2] = rgb[2];
+          data[p + 3] = 255;
+        }
+      }
+
+      c.putImageData(img, 0, 0);
+      this._cleanCardBaseCache.set(key, off);
+      return off;
+    }
+
+    _paintCleanPixelCardStage(ctx, kind, W, H, cx, cy, t, dt, pts) {
+      // 1) Blit cached stepped-aurora pixel base (zero per-frame allocations!)
+      ctx.drawImage(this._getCleanCardBaseCanvas(kind, W, H, cx, cy), 0, 0);
+
+      const stepPts = (spd) => {
+        if (!pts) return;
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
+          p.y += p.vy * dt * spd;
+          p.x += p.vx * dt * spd;
+          if (p.y < -4) { p.y = H + 3; p.x = 4 + Math.random() * (W - 8); }
+          if (p.x < 2) p.x += W - 4;
+          if (p.x >= W - 2) p.x -= W - 4;
+        }
+      };
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+
+      if (kind === 'C') {
+        const ringA = 0.18 + 0.08 * Math.sin(t * 2.0);
+        ctx.fillStyle = `rgba(198, 216, 250, ${ringA.toFixed(3)})`;
+        for (let s = 0; s < 20; s++) {
+          const a = (s / 20) * Math.PI * 2 + t * 0.25;
+          ctx.fillRect(Math.round(cx + Math.cos(a) * 18), Math.round((cy + 9) + Math.sin(a) * 5.5), 1, 1);
+        }
+
+        stepPts(0.8);
+        if (pts) {
+          for (let i = 0; i < pts.length; i++) {
+            const p = pts[i];
+            const ix = Math.round(p.x), iy = Math.round(p.y);
+            const tw = 0.28 + 0.62 * (0.5 + 0.5 * Math.sin(t * 2.6 + p.ph));
+            ctx.fillStyle = `rgba(204, 220, 250, ${(tw * 0.80).toFixed(2)})`;
+            ctx.fillRect(ix, iy, 1, 1);
+          }
+        }
+      } else if (kind === 'B') {
+        const orbitY = cy + 7;
+        for (let rIdx = 0; rIdx < 2; rIdx++) {
+          const prog = (t * 0.48 + rIdx * 0.5) % 1;
+          const rx = 10 + prog * 16;
+          const ry = 3.2 + prog * 5.4;
+          const alpha = Math.sin(prog * Math.PI) * 0.52;
+          ctx.fillStyle = `rgba(156, 234, 255, ${alpha.toFixed(3)})`;
+          for (let s = 0; s < 28; s++) {
+            const a = (s / 28) * Math.PI * 2 + prog * 0.6;
+            ctx.fillRect(Math.round(cx + Math.cos(a) * rx), Math.round(orbitY + Math.sin(a) * ry), 1, 1);
+          }
+        }
+        for (let k = 0; k < 4; k++) {
+          const ang = t * 0.75 + (k / 4) * Math.PI * 2;
+          const depth = Math.sin(ang);
+          const ox = Math.round(cx + Math.cos(ang) * 23);
+          const oy = Math.round(orbitY + depth * 7.2);
+          const sz = depth > 0 ? 2 : 1;
+          ctx.fillStyle = `rgba(228, 250, 255, ${(depth > 0 ? 0.85 : 0.35).toFixed(2)})`;
+          ctx.fillRect(ox, oy, sz, sz);
+        }
+
+        stepPts(1.0);
+        if (pts) {
+          for (let i = 0; i < pts.length; i++) {
+            const p = pts[i];
+            const ix = Math.round(p.x + Math.sin(t * 1.8 + p.ph) * 2.0);
+            const iy = Math.round(p.y);
+            const tw = 0.42 + 0.58 * (0.5 + 0.5 * Math.sin(t * 3.4 + p.ph));
+            ctx.fillStyle = `rgba(72, 178, 248, ${(tw * 0.45).toFixed(2)})`;
+            ctx.fillRect(ix, iy + 2, 1, 2);
+            ctx.fillStyle = tw > 0.75 ? `rgba(228, 250, 255, ${tw.toFixed(2)})` : `rgba(148, 232, 255, ${(tw * 0.90).toFixed(2)})`;
+            ctx.fillRect(ix, iy, p.s, p.s);
+          }
+        }
+      } else if (kind === 'A') {
+        const cosT = 0.951, sinT = -0.309;
+        const orbitY = cy + 5;
+        ctx.fillStyle = 'rgba(222, 152, 255, 0.36)';
+        for (let s = 0; s < 32; s++) {
+          const a = (s / 32) * Math.PI * 2;
+          const ex = Math.cos(a) * 25.5;
+          const ey = Math.sin(a) * 8.2;
+          ctx.fillRect(Math.round(cx + ex * cosT - ey * sinT), Math.round(orbitY + ex * sinT + ey * cosT), 1, 1);
+        }
+        for (let k = 0; k < 6; k++) {
+          const ang = t * 0.95 + (k / 6) * Math.PI * 2;
+          const ex = Math.cos(ang) * 25.5;
+          const ey = Math.sin(ang) * 8.2;
+          const depth = Math.sin(ang);
+          const ox = Math.round(cx + ex * cosT - ey * sinT);
+          const oy = Math.round(orbitY + ex * sinT + ey * cosT);
+          const a = depth > 0 ? 0.92 : 0.36;
+          const sz = depth > 0 ? 2 : 1;
+          ctx.fillStyle = k % 2 === 0 ? `rgba(250, 224, 255, ${a.toFixed(2)})` : `rgba(206, 118, 255, ${a.toFixed(2)})`;
+          ctx.fillRect(ox - (sz >> 1), oy - (sz >> 1), sz, sz);
+        }
+
+        stepPts(1.08);
+        if (pts) {
+          for (let i = 0; i < pts.length; i++) {
+            const p = pts[i];
+            const ix = Math.round(p.x + Math.sin(t * 2.0 + p.ph) * 2.2);
+            const iy = Math.round(p.y);
+            const tw = 0.46 + 0.54 * (0.5 + 0.5 * Math.sin(t * 3.8 + p.ph));
+            ctx.fillStyle = `rgba(168, 64, 242, ${(tw * 0.48).toFixed(2)})`;
+            ctx.fillRect(ix, iy + 2, p.s, 2);
+            ctx.fillStyle = tw > 0.78 ? `rgba(252, 236, 255, ${tw.toFixed(2)})` : `rgba(218, 140, 255, ${(tw * 0.90).toFixed(2)})`;
+            ctx.fillRect(ix, iy, p.s, p.s);
+          }
+        }
+      } else {
+        // S · 曜金神辉（全部星点改纯方块像素，去掉 + 号）
+        for (let k = 0; k < 3; k++) {
+          const x0 = cx - 22 + k * 19 + Math.sin(t * 0.65 + k * 1.9) * 4;
+          const a = 0.09 + 0.05 * Math.sin(t * 1.4 + k);
+          ctx.fillStyle = `rgba(255, 224, 118, ${a.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.moveTo(x0, 0);
+          ctx.lineTo(x0 + 8, 0);
+          ctx.lineTo(x0 + 16, H);
+          ctx.lineTo(x0 + 5, H);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        const orbitY = cy + 6;
+        ctx.fillStyle = 'rgba(255, 226, 128, 0.34)';
+        for (let s = 0; s < 36; s++) {
+          const a = (s / 36) * Math.PI * 2;
+          ctx.fillRect(Math.round(cx + Math.cos(a) * 26), Math.round(orbitY + Math.sin(a) * 8.5), 1, 1);
+        }
+        for (let k = 0; k < 8; k++) {
+          const ang = -t * 1.05 + (k / 8) * Math.PI * 2;
+          const depth = Math.sin(ang);
+          const ox = Math.round(cx + Math.cos(ang) * 26);
+          const oy = Math.round(orbitY + depth * 8.5);
+          const a = depth > 0 ? 0.95 : 0.38;
+          const sz = depth > 0 ? 2 : 1;
+          ctx.fillStyle = k % 2 === 0 ? `rgba(255, 248, 210, ${a.toFixed(2)})` : `rgba(255, 192, 64, ${a.toFixed(2)})`;
+          ctx.fillRect(ox - (sz >> 1), oy - (sz >> 1), sz, sz);
+        }
+
+        stepPts(1.2);
+        if (pts) {
+          for (let i = 0; i < pts.length; i++) {
+            const p = pts[i];
+            const ix = Math.round(p.x + Math.sin(t * 2.2 + p.ph) * 2.5);
+            const iy = Math.round(p.y);
+            const tw = 0.50 + 0.50 * (0.5 + 0.5 * Math.sin(t * 4.2 + p.ph));
+            ctx.fillStyle = `rgba(242, 152, 28, ${(tw * 0.52).toFixed(2)})`;
+            ctx.fillRect(ix, iy + 2, p.s, 2);
+            ctx.fillStyle = tw > 0.78 ? `rgba(255, 252, 224, ${tw.toFixed(2)})` : `rgba(255, 214, 86, ${(tw * 0.92).toFixed(2)})`;
+            ctx.fillRect(ix, iy, p.s, p.s);
+          }
+        }
+      }
+
+      ctx.restore();
+    }
+
+    startCardFxLoop() {
+      if (this._cardFxRaf) return;
+      const initParticles = (canvas, kind) => {
+        if (canvas._fxInit) return;
+        canvas._fxInit = true;
+        const countMap = { C: 8, B: 12, A: 16, S: 20, SSS: 28 };
+        const n = countMap[kind] || 12;
+        canvas._pts = Array.from({ length: n }, () => ({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          vx: kind === 'SSS' ? 16 + Math.random() * 24
+            : kind === 'C' ? (Math.random() - 0.5) * 1.6
+            : (Math.random() - 0.5) * 5,
+          vy: kind === 'C' ? -(1.5 + Math.random() * 2.5)
+            : kind === 'B' ? -(4 + Math.random() * 6)
+            : kind === 'A' ? -(8 + Math.random() * 11)
+            : kind === 'S' ? -(10 + Math.random() * 14)
+            : -(14 + Math.random() * 26),
+          s: kind === 'C' ? 1 : (Math.random() < 0.35 ? 2 : 1),
+          ph: Math.random() * Math.PI * 2
+        }));
+      };
+      let lastTs = performance.now();
+      let lastDrawTs = 0;
+      const gateKey = {};
+      let canvases = [];
+      let tiltCards = [];
+      let listAt = 0;
+      const tick = (now) => {
+        if (document.hidden) {
+          lastTs = now;
+          this._cardFxRaf = requestAnimationFrame(tick);
+          return;
+        }
+        if (window.MT.SHOGUN_UI && (now - lastDrawTs < 40)) {
+          this._cardFxRaf = requestAnimationFrame(tick);
+          return;
+        }
+        if (window.MT.perf && !window.MT.perf.gate(gateKey, 'fx')) { this._cardFxRaf = requestAnimationFrame(tick); return; }
+        lastDrawTs = now;
+        const dt = Math.min(0.06, (now - lastTs) / 1000);
+        lastTs = now;
+        const t = now * 0.001;
+        // re-scan the DOM a few times per second instead of every frame
+        if (now - listAt > 500 || canvases.some((c) => !c.isConnected)) {
+          listAt = now;
+          canvases = [...document.querySelectorAll('.v15-card-fx-canvas')].filter((c) => !c.closest('.hidden'));
+          // idle wobble is decorative: in SHOGUN_UI only S/SSS float gently (cuts continuous drop-shadow repaints!)
+          const tiltSel = window.MT.SHOGUN_UI
+            ? '.v14-card-tier-S, .v14-card-tier-SSS'
+            : '.v14-card-tier-A, .v14-card-tier-S, .v14-card-tier-SSS, .v15-idle-tilt';
+          tiltCards = (window.MT.perf && window.MT.perf.low) ? [] : [...document.querySelectorAll(tiltSel)].filter((c) => !c.closest('.pr-root, .swap-fx-layer, .hidden'));
+        }
+        if (!canvases.length && !tiltCards.length && !document.querySelector('.v15-card-fx-canvas')) {
+          this._cardFxRaf = 0;
+          return;
+        }
+
+        // 1) 5-Tier Card VFX Painter (supports 'eclipse' + 3 alternate themes: 'glass' | 'tarot' | 'gem')
+        canvases.forEach((cv) => {
+          const kind = cv.dataset.fx;
+          const ctx = cv.getContext('2d');
+          if (!ctx) return;
+          initParticles(cv, kind);
+          const W = cv.width;
+          const H = cv.height;
+          ctx.clearRect(0, 0, W, H);
+          const cx = Math.round(W * 0.5);
+          const cy = Math.round(H * 0.40);
+
+          const hostTheme = cv.closest('[data-card-theme]');
+          const cardTheme = (hostTheme && hostTheme.dataset.cardTheme) || document.documentElement.dataset.cardTheme || 'eclipse_tarot';
+          if (window.MT.SHOGUN_UI && cardTheme === 'eclipse_tarot' && kind !== 'SSS') {
+            this._paintCleanPixelCardStage(ctx, kind, W, H, cx, cy, t, dt, cv._pts);
+            return;
+          }
+          if (cardTheme !== 'eclipse' && window.MT && window.MT.paintAltCardTheme) {
+            if (window.MT.paintAltCardTheme(cardTheme, ctx, kind, W, H, cx, cy, t, dt, cv._pts)) return;
+          }
+
+          if (kind === 'C') {
+            // Stage 1: Refined Slate Night — soft lunar mist backlight + quiet silver starlight
+            const bg = ctx.createLinearGradient(0, 0, 0, H);
+            bg.addColorStop(0, '#1a2033');
+            bg.addColorStop(0.54, '#111524');
+            bg.addColorStop(1, '#080a13');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, W, H);
+
+            // Soft cool-silver lunar mist behind sprite (gives depth without competing with B/A/S)
+            const mist = ctx.createRadialGradient(cx, cy, 2, cx, cy, 32);
+            const mA = 0.22 + Math.sin(t * 1.5) * 0.04;
+            mist.addColorStop(0, `rgba(186, 204, 236, ${mA.toFixed(3)})`);
+            mist.addColorStop(0.55, 'rgba(98, 118, 158, 0.08)');
+            mist.addColorStop(1, 'rgba(20, 26, 44, 0)');
+            ctx.fillStyle = mist;
+            ctx.fillRect(0, 0, W, H);
+
+            // Subtle faint horizon band
+            const hBand = ctx.createLinearGradient(0, H * 0.52, 0, H * 0.72);
+            hBand.addColorStop(0, 'rgba(130, 152, 194, 0)');
+            hBand.addColorStop(0.5, 'rgba(130, 152, 194, 0.07)');
+            hBand.addColorStop(1, 'rgba(130, 152, 194, 0)');
+            ctx.fillStyle = hBand;
+            ctx.fillRect(0, H * 0.52, W, H * 0.20);
+
+            // Quiet twinkling silver star points
+            cv._pts.forEach((p) => {
+              p.y += p.vy * dt;
+              p.x += p.vx * dt;
+              if (p.y < -2) { p.y = H + 2; p.x = Math.random() * W; }
+              if (p.x < 0) p.x += W;
+              if (p.x >= W) p.x -= W;
+              const tw = 0.28 + 0.56 * (0.5 + 0.5 * Math.sin(t * 2.2 + p.ph));
+              ctx.fillStyle = `rgba(210, 224, 246, ${tw.toFixed(2)})`;
+              ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
+            });
+          } else if (kind === 'B') {
+            // Stage 2: Sleek Sapphire Frost-Crystal — soft slanted prism beams + subtle frost-diamond aura + starlight
+            const bg = ctx.createLinearGradient(0, 0, 0, H);
+            bg.addColorStop(0, '#0c2748');
+            bg.addColorStop(0.54, '#081832');
+            bg.addColorStop(1, '#040b18');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, W, H);
+
+            // Subtle slanted sapphire prism light beams drifting across card
+            ctx.save();
+            const beamShift = Math.sin(t * 0.9) * 5;
+            const b1 = ctx.createLinearGradient(0, 0, W, H);
+            b1.addColorStop(0, 'rgba(98, 214, 255, 0)');
+            b1.addColorStop(0.45, 'rgba(116, 224, 255, 0.13)');
+            b1.addColorStop(0.58, 'rgba(210, 248, 255, 0.08)');
+            b1.addColorStop(1, 'rgba(98, 214, 255, 0)');
+            ctx.fillStyle = b1;
+            ctx.beginPath();
+            ctx.moveTo(W * 0.12 + beamShift, 0);
+            ctx.lineTo(W * 0.44 + beamShift, 0);
+            ctx.lineTo(W * 0.88 + beamShift, H);
+            ctx.lineTo(W * 0.54 + beamShift, H);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+
+            // Soft volumetric sapphire-ice backlight behind hero
+            const centerGlow = ctx.createRadialGradient(cx, cy, 4, cx, cy, 38);
+            const cPulse = 0.42 + Math.sin(t * 2.2) * 0.07;
+            centerGlow.addColorStop(0, `rgba(148, 232, 255, ${cPulse.toFixed(3)})`);
+            centerGlow.addColorStop(0.48, 'rgba(56, 158, 238, 0.22)');
+            centerGlow.addColorStop(1, 'rgba(8, 24, 52, 0)');
+            ctx.fillStyle = centerGlow;
+            ctx.fillRect(0, 0, W, H);
+
+            // Subtle breathing frost-crystal diamond outline behind hero (sleek geometric precursor to A's rune arcs)
+            const dr = 17.5 + Math.sin(t * 2.0) * 1.0;
+            ctx.save();
+            ctx.strokeStyle = 'rgba(168, 236, 255, 0.36)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - dr);
+            ctx.lineTo(cx + dr * 0.82, cy);
+            ctx.lineTo(cx, cy + dr);
+            ctx.lineTo(cx - dr * 0.82, cy);
+            ctx.closePath();
+            ctx.stroke();
+            ctx.restore();
+
+            // Gently drifting sapphire-white frost motes & crisp 3px cross glints
+            cv._pts.forEach((p, idx) => {
+              p.y += p.vy * dt;
+              p.x += (p.vx + Math.sin(t * 1.6 + p.ph) * 3.5) * dt;
+              if (p.y < -3) { p.y = H + 2; p.x = Math.random() * W; }
+              if (p.x < 0) p.x += W;
+              if (p.x >= W) p.x -= W;
+              const tw = 0.40 + 0.60 * (0.5 + 0.5 * Math.sin(t * 3.2 + p.ph));
+              const ix = Math.round(p.x), iy = Math.round(p.y);
+              ctx.fillStyle = tw > 0.80 ? `rgba(232, 252, 255, ${tw.toFixed(2)})` : `rgba(116, 212, 255, ${(tw * 0.9).toFixed(2)})`;
+              if (idx % 4 === 0 && tw > 0.68) {
+                ctx.fillRect(ix - 1, iy, 3, 1);
+                ctx.fillRect(ix, iy - 1, 1, 3);
+              } else {
+                ctx.fillRect(ix, iy, p.s, p.s);
+              }
+            });
+          } else if (kind === 'A') {
+            // Stage 3: Royal Amethyst Nebula + Segmented Rotating Arcane Rune Ring + Violet Starlight
+            const bg = ctx.createLinearGradient(0, 0, 0, H);
+            bg.addColorStop(0, '#230a3d');
+            bg.addColorStop(0.50, '#321157');
+            bg.addColorStop(1, '#110520');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, W, H);
+
+            // Soft diagonal amethyst nebula sweep
+            ctx.save();
+            const neb = ctx.createLinearGradient(0, 0, W, H);
+            neb.addColorStop(0, 'rgba(188, 98, 255, 0.04)');
+            neb.addColorStop(0.5, 'rgba(224, 134, 255, 0.16)');
+            neb.addColorStop(1, 'rgba(118, 44, 212, 0.04)');
+            ctx.fillStyle = neb;
+            ctx.fillRect(0, 0, W, H);
+            ctx.restore();
+
+            // Rich royal-violet backlight glow behind hero
+            const ag = ctx.createRadialGradient(cx, cy, 4, cx, cy, 42);
+            const aPulse = 0.62 + Math.sin(t * 2.5) * 0.10;
+            ag.addColorStop(0, `rgba(242, 188, 255, ${aPulse.toFixed(3)})`);
+            ag.addColorStop(0.42, 'rgba(176, 82, 248, 0.36)');
+            ag.addColorStop(0.76, 'rgba(98, 32, 178, 0.14)');
+            ag.addColorStop(1, 'rgba(22, 6, 42, 0)');
+            ctx.fillStyle = ag;
+            ctx.fillRect(0, 0, W, H);
+
+            // Segmented rotating arcane rune arcs (4 graceful broken arcs instead of plain solid circle!)
+            ctx.save();
+            ctx.strokeStyle = 'rgba(242, 200, 255, 0.72)';
+            ctx.lineWidth = 1.4;
+            for (let k = 0; k < 4; k++) {
+              const start = (k * Math.PI) / 2 + t * 0.42;
+              ctx.beginPath();
+              ctx.arc(cx, cy, 21.5, start, start + 0.92);
+              ctx.stroke();
+            }
+            // Counter-rotating inner dashed rune halo
+            ctx.strokeStyle = 'rgba(196, 126, 255, 0.46)';
+            ctx.lineWidth = 1;
+            for (let k = 0; k < 6; k++) {
+              const start = (k * Math.PI) / 3 - t * 0.35;
+              ctx.beginPath();
+              ctx.arc(cx, cy, 16.5, start, start + 0.55);
+              ctx.stroke();
+            }
+            ctx.restore();
+
+            // 6 orbiting bright amethyst crystal star-glints
+            for (let i = 0; i < 6; i++) {
+              const ang = (i / 6) * Math.PI * 2 + t * 0.55;
+              const rx = Math.round(cx + Math.cos(ang) * 23.5);
+              const ry = Math.round(cy + Math.sin(ang) * 23.5);
+              ctx.fillStyle = i % 2 === 0 ? '#fceeff' : '#d286ff';
+              ctx.fillRect(rx - 1, ry, 3, 1);
+              ctx.fillRect(rx, ry - 1, 1, 3);
+            }
+
+            // Rising amethyst starlight motes
+            cv._pts.forEach((p) => {
+              p.y += p.vy * dt;
+              p.x += (Math.sin(t * 2.2 + p.ph) * 6) * dt;
+              if (p.y < -3) { p.y = H + 2; p.x = Math.random() * W; }
+              if (p.x < 0) p.x += W;
+              if (p.x >= W) p.x -= W;
+              const tw = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 4.2 + p.ph));
+              ctx.fillStyle = tw > 0.78 ? `rgba(252, 238, 255, ${tw.toFixed(2)})` : `rgba(214, 140, 255, ${(tw * 0.92).toFixed(2)})`;
+              ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s);
+            });
+          } else if (kind === 'S') {
+            // Stage 4: Full-Art Imperial Golden Annular Eclipse + Rotating Volumetric Sunburst Rays!
+            const bg = ctx.createLinearGradient(0, 0, 0, H);
+            bg.addColorStop(0, '#3d2606');
+            bg.addColorStop(0.45, '#241404');
+            bg.addColorStop(1, '#0e0702');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, W, H);
+
+            // Rotating volumetric golden god-rays reaching full card edges!
+            ctx.save();
+            ctx.translate(cx, cy);
+            const rayCount = 10;
+            for (let i = 0; i < rayCount; i++) {
+              const ang = (i / rayCount) * Math.PI * 2 + t * 0.24;
+              const rayA = 0.10 + 0.06 * Math.sin(t * 2.4 + i * 1.3);
+              ctx.fillStyle = `rgba(255, 224, 118, ${rayA.toFixed(3)})`;
+              ctx.beginPath();
+              ctx.moveTo(0, 0);
+              ctx.lineTo(Math.cos(ang - 0.14) * 78, Math.sin(ang - 0.14) * 78);
+              ctx.lineTo(Math.cos(ang + 0.14) * 78, Math.sin(ang + 0.14) * 78);
+              ctx.closePath();
+              ctx.fill();
+            }
+            ctx.restore();
+
+            // Radiant golden eclipse aura
+            const sg = ctx.createRadialGradient(cx, cy, 10, cx, cy, 46);
+            const sPulse = 0.78 + Math.sin(t * 3.0) * 0.12;
+            sg.addColorStop(0, `rgba(255, 244, 182, ${sPulse.toFixed(3)})`);
+            sg.addColorStop(0.42, 'rgba(255, 192, 58, 0.48)');
+            sg.addColorStop(0.78, 'rgba(184, 110, 16, 0.18)');
+            sg.addColorStop(1, 'rgba(28, 14, 2, 0)');
+            ctx.fillStyle = sg;
+            ctx.fillRect(0, 0, W, H);
+
+            // Large Golden Annular Eclipse Halo (r = 22, clearly frames the entire hero!)
+            ctx.strokeStyle = '#fff5c8';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath(); ctx.arc(cx, cy, 21.5, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = 'rgba(255, 196, 64, 0.72)';
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.arc(cx, cy, 25.5, 0, Math.PI * 2); ctx.stroke();
+
+            // 12 rhythmic golden pixel corona sparks around the ring
+            for (let i = 0; i < 12; i++) {
+              const ang = (i / 12) * Math.PI * 2 - t * 0.42;
+              const dist = 23.5 + Math.sin(t * 3.8 + i * 1.7) * 2.4;
+              const px = Math.round(cx + Math.cos(ang) * dist);
+              const py = Math.round(cy + Math.sin(ang) * dist);
+              ctx.fillStyle = i % 2 === 0 ? '#fff8d4' : '#ffbe3d';
+              ctx.fillRect(px - 1, py - 1, 2, 2);
+            }
+
+            // Rising golden corona embers
+            cv._pts.forEach((p) => {
+              p.y += p.vy * dt * 1.25;
+              p.x += (p.vx + Math.sin(t * 2.2 + p.ph) * 7) * dt;
+              if (p.y < -3) { p.y = H + 2; p.x = Math.random() * W; }
+              if (p.x < 0) p.x += W;
+              if (p.x >= W) p.x -= W;
+              const tw = 0.50 + 0.50 * (0.5 + 0.5 * Math.sin(t * 4.6 + p.ph));
+              ctx.fillStyle = tw > 0.78 ? `rgba(255, 252, 226, ${tw.toFixed(2)})` : `rgba(255, 212, 84, ${(tw * 0.94).toFixed(2)})`;
+              ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s);
+            });
+          } else if (kind === 'SSS') {
+            // Stage 5: Pitch-black void sky with crimson eclipse horizon (original sleek Black Sun Storm!)
+            const bg = ctx.createLinearGradient(0, 0, 0, H);
+            bg.addColorStop(0, '#090208');
+            bg.addColorStop(0.52, '#1d0512');
+            bg.addColorStop(1, '#320718');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, W, H);
+
+            const aura = ctx.createRadialGradient(cx, cy, 10, cx, cy, 38);
+            aura.addColorStop(0, 'rgba(255, 232, 130, 0.94)');
+            aura.addColorStop(0.32, 'rgba(255, 72, 112, 0.74)');
+            aura.addColorStop(0.68, 'rgba(180, 18, 62, 0.30)');
+            aura.addColorStop(1, 'rgba(40, 4, 18, 0)');
+            ctx.fillStyle = aura;
+            ctx.fillRect(0, 0, W, H);
+
+            // Animated pixel solar flare tongues around the Black Sun
+            for (let i = 0; i < 16; i++) {
+              const ang = (i / 16) * Math.PI * 2 + t * 0.55;
+              const flare = 14 + Math.sin(t * 5.2 + i * 1.9) * 3.5 + (i % 2 ? 2.5 : 0);
+              const px = Math.round(cx + Math.cos(ang) * flare);
+              const py = Math.round(cy + Math.sin(ang) * flare);
+              ctx.fillStyle = i % 2 === 0 ? '#ffd966' : '#ff4d7a';
+              ctx.fillRect(px - 1, py - 1, 2, 2);
+              const px2 = Math.round(cx + Math.cos(ang) * (flare + 3));
+              const py2 = Math.round(cy + Math.sin(ang) * (flare + 3));
+              ctx.fillStyle = 'rgba(255, 76, 120, 0.65)';
+              ctx.fillRect(px2, py2, 1, 1);
+            }
+
+            // Blazing eclipse rim + pitch-black void core
+            ctx.fillStyle = '#fff0b0';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 13.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ff3d6e';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 12.6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#070208';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 11.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Diagonal whipping crimson-gold ember storm
+            cv._pts.forEach((p) => {
+              p.x += p.vx * dt;
+              p.y += p.vy * dt;
+              if (p.y < -4 || p.x > W + 4) {
+                if (Math.random() < 0.5) { p.x = Math.random() * W * 0.7; p.y = H + 2; }
+                else { p.x = -2; p.y = H * 0.35 + Math.random() * H * 0.65; }
+              }
+              const ix = Math.round(p.x);
+              const iy = Math.round(p.y);
+              ctx.fillStyle = 'rgba(255, 58, 102, 0.65)';
+              ctx.fillRect(ix - 2, iy + 2, 2, 1);
+              ctx.fillStyle = p.s > 1 ? '#fff4c2' : '#ff8aa8';
+              ctx.fillRect(ix, iy, p.s, p.s);
+            });
+          }
+        });
+
+        // 2) Organic Idle 3D Tilt + Glass Specular & Floating Hero Shadow (A gentle, S/SSS rich)
+        tiltCards.forEach((card, idx) => {
+          if (card._hoveringTilt || card.classList.contains('dragging-centered') || card.classList.contains('in-slot')) return;
+          const isGentle = card.classList.contains('v14-card-tier-A') || card.classList.contains('v14-relic-chip') || card.classList.contains('v15-gentle-tilt');
+          const ampY = isGentle ? 6.0 : 10.5;
+          const ampX = isGentle ? 4.0 : 6.5;
+          const phase = t * (isGentle ? 0.85 : 1.15) + idx * 1.65;
+          const ry = Math.sin(phase) * ampY;
+          const rx = Math.cos(phase * 0.85) * ampX;
+          card.style.setProperty('--rx', `${rx.toFixed(2)}deg`);
+          card.style.setProperty('--ry', `${ry.toFixed(2)}deg`);
+          if (!window.MT.SHOGUN_UI) {
+            const mx = 50 + Math.sin(phase) * 34;
+            const my = 50 + Math.cos(phase * 0.85) * 28;
+            card.style.setProperty('--mx', `${mx.toFixed(1)}%`);
+            card.style.setProperty('--my', `${my.toFixed(1)}%`);
+            card.style.setProperty('--sh-x', `${(-ry * 0.72).toFixed(1)}px`);
+            card.style.setProperty('--sh-y', `${(8 + rx * 0.55).toFixed(1)}px`);
+          }
+        });
+
+        this._cardFxRaf = requestAnimationFrame(tick);
+      };
+      this._cardFxRaf = requestAnimationFrame(tick);
+    }
+
+    fitViewport() {
+      const vp = $('viewport');
+      const vv = window.visualViewport;
+      const rawW = Math.max(240, vv ? vv.width : window.innerWidth);
+      const rawH = Math.max(160, vv ? vv.height : window.innerHeight);
+
+      if (!window.MT.SHOGUN_UI) {
+        const cs = vp ? window.getComputedStyle(vp) : null;
+        const padX = cs ? (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) : 0;
+        const padY = cs ? (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) : 0;
+        const vw = Math.max(240, rawW - padX);
+        const vh = Math.max(160, rawH - padY);
+        const scale = Math.min(vw / 1280, vh / 720);
+        this.stage.style.transform = `scale(${scale})`;
+        this.stage.style.setProperty('--stage-scale', scale.toFixed(4));
+        const isCompact = scale < 0.78 || vw < 1000 || vh < 520;
+        this.stage.classList.toggle('mobile-compact', isCompact);
+        document.documentElement.classList.toggle('mobile-compact', isCompact);
+        return;
+      }
+
+      const probe = $('safe-area-probe');
+      const pcs = probe ? window.getComputedStyle(probe) : null;
+      let envT = pcs ? (parseFloat(pcs.paddingTop) || 0) : 0;
+      let envR = pcs ? (parseFloat(pcs.paddingRight) || 0) : 0;
+      let envB = pcs ? (parseFloat(pcs.paddingBottom) || 0) : 0;
+      let envL = pcs ? (parseFloat(pcs.paddingLeft) || 0) : 0;
+
+      // Optional URL simulation for QA (?sim_island=59)
+      const qIsland = Number(new URLSearchParams(window.location.search).get('sim_island') || 0);
+      if (qIsland > 0) {
+        envL = Math.max(envL, qIsland);
+        envR = Math.max(envR, qIsland);
+      }
+
+      // Hardware cutout & Dynamic Island guard: even if an embedded WebView reports env() = 0,
+      // mobile landscape phones with punch-holes / Dynamic Island / curved corners need side clearance.
+      const isTouchMobile = ((navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window) && Math.min(rawW, rawH) <= 560 && rawW > rawH;
+      const minCutoutX = isTouchMobile ? 46 : 0;
+      const reqL = Math.max(envL, minCutoutX);
+      const reqR = Math.max(envR, minCutoutX);
+      const reqT = Math.max(0, envT);
+      const reqB = Math.min(envB, 14);
+
+      // Scale against usable vertical height & full width so ultra-wide phones (19.5:9 ~ 21.5:9)
+      // never lose vertical scale to horizontal Dynamic Island padding when natural pillarbox covers it!
+      const availH = Math.max(160, rawH - reqT - reqB);
+      const scale = Math.min(rawW / 1280, availH / 720);
+      const renderedW = 1280 * scale;
+      const renderedH = 720 * scale;
+      const naturalSidePx = Math.max(0, (rawW - renderedW) / 2);
+      const naturalVertPx = Math.max(0, (rawH - renderedH) / 2);
+
+      // Any cutout overhang not already absorbed by the pure-black outer pillarbox becomes an inner HUD safe indent
+      const safeStageL = Math.min(88, Math.ceil(Math.max(0, reqL - naturalSidePx) / scale));
+      const safeStageR = Math.min(88, Math.ceil(Math.max(0, reqR - naturalSidePx) / scale));
+      const safeStageT = Math.min(36, Math.ceil(Math.max(0, reqT - naturalVertPx) / scale));
+      const safeStageB = Math.min(28, Math.ceil(Math.max(0, reqB - naturalVertPx) / scale));
+      const shiftY = Math.round((reqT - reqB) * 0.5);
+
+      this.stage.style.transform = shiftY !== 0 ? `translateY(${shiftY}px) scale(${scale})` : `scale(${scale})`;
+      this.stage.style.setProperty('--stage-scale', scale.toFixed(4));
+      this.stage.style.setProperty('--stage-safe-l', `${safeStageL}px`);
+      this.stage.style.setProperty('--stage-safe-r', `${safeStageR}px`);
+      this.stage.style.setProperty('--stage-safe-t', `${safeStageT}px`);
+      this.stage.style.setProperty('--stage-safe-b', `${safeStageB}px`);
+
+      const isCompact = scale < 0.78 || rawW < 1000 || rawH < 520;
+      const isUltraWide = rawW / Math.max(1, rawH) >= 1.92;
+      this.stage.classList.toggle('mobile-compact', isCompact);
+      this.stage.classList.toggle('is-ultrawide', isUltraWide);
+      document.documentElement.classList.toggle('mobile-compact', isCompact);
+    }
+
+    toast(msg) {
+      const el = $('toast-banner');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(this._toastTimer);
+      this._toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+    }
+
+    // Unified Rewarded Ad Bridge (Real TapTap SDK on Host, 3s Local Preview Mock on Browser)
+    playRewardedAd(title, onReward, contextCheck = null) {
+      const showLocalMock = (adTitle, doneCb) => {
+        const modal = $('ad-sim-modal');
+        const bar = $('ad-sim-bar');
+        const cd = $('ad-sim-countdown');
+        $('ad-sim-title').textContent = adTitle;
+        bar.style.width = '0%';
+        cd.textContent = '剩余 3 秒发放奖励（本地试玩模拟）';
+        modal.classList.remove('hidden');
+
+        let elapsed = 0;
+        const totalMs = 3000;
+        const tick = setInterval(() => {
+          elapsed += 100;
+          const pct = Math.min(100, (elapsed / totalMs) * 100);
+          bar.style.width = `${pct}%`;
+          const rem = Math.max(0, Math.ceil((totalMs - elapsed) / 1000));
+          cd.textContent = rem > 0 ? `剩余 ${rem} 秒发放奖励（本地试玩模拟）` : '奖励已发放！';
+          if (elapsed >= totalMs) {
+            clearInterval(tick);
+            modal.classList.add('hidden');
+            doneCb(true);
+          }
+        }, 100);
+      };
+
+      if (this.tap) {
+        this.tap.requestRewardedAd({
+          title,
+          contextCheck,
+          onGranted: () => {
+            this.meta.recordAdWatch();
+            if (onReward) onReward();
+          },
+          onCancelled: (reason) => {
+            if (reason) this.toast(reason);
+          },
+          onMockShow: showLocalMock
+        });
+      } else {
+        showLocalMock(title, (ok) => {
+          if (ok) {
+            this.meta.recordAdWatch();
+            if (onReward) onReward();
+          }
+        });
+      }
+    }
+
+    tryUnlockAch(achId) {
+      if (this.run && this.run.isTutorial) return;
+      const res = this.meta.unlockAchievement(achId);
+      if (res && res.ach) {
+        this.toast(`[成就解锁] ${res.ach.name} +${res.ach.shards}碎片${res.mergedOrbs > 0 ? `（合成+${res.mergedOrbs}宝珠!）` : ''}`);
+      }
+    }
+
+    bindEvents() {
+      $('btn-title-enter').onclick = () => {
+        if (this.tutorial && !this.meta.data.tutorialDone) this.startTutorialRun();
+        else this.openPrepHall();
+      };
+      if ($('btn-title-tutorial')) $('btn-title-tutorial').onclick = () => this.startTutorialRun();
+      if ($('btn-title-preview')) $('btn-title-preview').onclick = () => this.previewStudio && this.previewStudio.open('sandbox');
+      if ($('btn-title-credits')) $('btn-title-credits').onclick = () => this.openCreditsModal('credits');
+      if ($('btn-title-age')) $('btn-title-age').onclick = () => this.openCreditsModal('age');
+      $('btn-title-hands').onclick = () => this.openCodexModal('codex');
+      $('btn-title-mute').onclick = () => this.toggleMute();
+
+      $('btn-contracts-back').onclick = () => {
+        if (this.prepTab === 'themes') {
+          this.prepTab = 'heroes';
+          this.renderPrepHall({ triggerEntryFlourish: false });
+        } else {
+          this.showTitleScreen();
+        }
+      };
+      if ($('btn-prep-themes-top')) {
+        $('btn-prep-themes-top').onclick = () => {
+          this.prepTab = this.prepTab === 'themes' ? 'heroes' : 'themes';
+          this.audio.playPickup();
+          this.renderPrepHall({ triggerEntryFlourish: false });
+        };
+      }
+      $('btn-contracts-hands').onclick = () => this.openCodexModal('codex');
+      $('btn-contracts-mute').onclick = () => this.toggleMute();
+      $('btn-meta-daily-ad').onclick = () => this.handleDailyAdButton();
+      $('btn-meta-board').onclick = () => this.openLeaderboardModal();
+      $('btn-meta-ach').onclick = () => this.openAchievementsModal();
+
+      // Keyboard Left/Right cycling on BOTH Hero Gallery and 8-Theme-Pack Sanctum
+      window.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        const modal = $('deck-select-modal');
+        if (!modal || modal.classList.contains('hidden')) return;
+        if (!$('roster-modal').classList.contains('hidden') || !$('ad-sim-modal').classList.contains('hidden')) return;
+        const step = e.key === 'ArrowRight' ? 1 : -1;
+        if (this.prepTab === 'heroes') {
+          const list = M.ALL_HEROES_META || M.HEROES_META || [];
+          if (!list.length) return;
+          const idx = Math.max(0, list.findIndex((h) => h.id === this.previewHeroId));
+          const nextIdx = (idx + step + list.length) % list.length;
+          e.preventDefault();
+          this.selectMusterHero(list[nextIdx].id, true);
+        } else if (this.prepTab === 'themes') {
+          const list = M.THEME_PACKS_META || [];
+          if (!list.length) return;
+          const idx = Math.max(0, list.findIndex((t) => t.id === this.previewThemeId));
+          const nextIdx = (idx + step + list.length) % list.length;
+          e.preventDefault();
+          this.focusThemeSanctum(list[nextIdx].id, true);
+        }
+      });
+
+      $('btn-bt-roster').onclick = () => this.openCodexModal('roster');
+      $('btn-bt-hands').onclick = () => this.openCodexModal('codex');
+      if ($('btn-bt-preview')) $('btn-bt-preview').onclick = () => this.previewStudio && this.previewStudio.open('sandbox');
+      $('bt-speed-btn').onclick = () => {
+        this.speed = this.speed === 1 ? 1.8 : 1;
+        this.battleStage.setSpeed(this.speed);
+        $('bt-speed-btn').textContent = this.speed === 1 ? '1×' : '2×';
+      };
+      if ($('btn-bt-home')) $('btn-bt-home').onclick = () => this.exitToTitleFromRun();
+
+      $('btn-bt-discard').onclick = () => this.handleDiscardButton();
+      $('btn-bt-strike').onclick = () => this.handleStrikeButton();
+      if ($('btn-hero-burst')) $('btn-hero-burst').onclick = () => this.toggleHeroBurst();
+      if ($('bt-boss-box')) {
+        $('bt-boss-box').onclick = (ev) => {
+          ev.stopPropagation();
+          this.toggleInspectBoss();
+        };
+      }
+
+      if ($('btn-shop-preview')) $('btn-shop-preview').onclick = () => this.previewStudio && this.previewStudio.open('sandbox');
+      $('btn-hands-open').onclick = () => this.openCodexModal('codex');
+      $('btn-mute').onclick = () => this.toggleMute();
+      $('btn-restart').onclick = () => this.openPrepHall();
+      if ($('btn-tavern-home')) $('btn-tavern-home').onclick = () => this.exitToTitleFromRun();
+      $('btn-shop-reroll').onclick = () => this.rerollShop(false);
+      $('btn-shop-ad-reroll').onclick = () => this.handleShopAdReroll();
+      $('btn-shop-next').onclick = () => this.startNextWaveBattle();
+      $('deck-overview-panel').onclick = () => this.openCodexModal('roster');
+      $('deck-overview-panel').onkeydown = (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          this.openCodexModal('roster');
+        }
+      };
+
+      // Outside-click & Escape dismissal for shop popover, equipped relic inspect bar, and battle relic tip
+      $('tavern-view').addEventListener('click', (e) => {
+        if (this.inspectedShopKey && !e.target.closest('#shop-detail-popover') && !e.target.closest('[data-shop-inspect]')) {
+          this.closeShopInspector();
+        }
+        if (this.selectedRelicUid && !e.target.closest('#relic-inspect-bar') && !e.target.closest('#top-relic-rack')) {
+          this.selectedRelicUid = null;
+          if (this.run && this.run.phase === 'shop') this.renderShop();
+        }
+        const heroPop = $('camp-hero-popover');
+        if (heroPop && !heroPop.classList.contains('hidden') && !e.target.closest('.camp-hero-wrap')) {
+          heroPop.classList.add('hidden');
+        }
+      });
+      $('battle-view').addEventListener('click', (e) => {
+        const tip = $('v14-card-tip');
+        if (tip && !tip.classList.contains('hidden')
+          && !e.target.closest('#v14-card-tip')
+          && !e.target.closest('#bt-relic-chain')
+          && !e.target.closest('#bt-boss-box')
+          && !e.target.closest('#battle-canvas')
+          && !e.target.closest('.v14-card')
+          && !e.target.closest('.v15-bridge-hitbox')) {
+          this.inspectedBoss = false;
+          if (this.battleStage) this.battleStage.inspectedBoss = false;
+          tip.classList.add('hidden');
+        }
+      });
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (this.inspectedShopKey) this.closeShopInspector();
+          if (this.selectedRelicUid) {
+            this.selectedRelicUid = null;
+            if (this.run && this.run.phase === 'shop') this.renderShop();
+          }
+        }
+      });
+
+      $('rm-tab-roster').onclick = () => this.renderCodexModal('roster');
+      $('rm-tab-hands').onclick = () => this.renderCodexModal('codex');
+      if ($('rm-tab-wiki')) $('rm-tab-wiki').onclick = () => this.renderCodexModal('wiki');
+      $('rm-close-btn').onclick = () => {
+        $('roster-modal').classList.add('hidden');
+        this._stopModalLivePortraits();
+      };
+
+      $('btn-pack-ad-reroll').onclick = () => this.handlePackAdReroll();
+      $('btn-pack-abandon').onclick = () => {
+        if (!this.activePackState) return;
+        this.run.gold += 2;
+        this.activePackState = null;
+        if (this.packCeremonyFX) this.packCeremonyFX.stop();
+        if (this.audio && this.audio.setAmbience) this.audio.setAmbience('tavern');
+        $('pack-ceremony-modal').classList.add('hidden');
+        this.toast('放弃本包，返还 +2G');
+        this.renderShop();
+      };
+      $('btn-pack-target-back').onclick = () => {
+        if (!this.activePackState) return;
+        if (typeof this._packTargetStepBack === 'function' && this._packTargetStepBack()) {
+          return;
+        }
+        this._packTargetStepBack = null;
+        const cBtn = $('btn-pack-target-confirm');
+        if (cBtn) cBtn.classList.add('hidden');
+        this.activePackState.chosenInscription = null;
+        this._saveShopState();
+        if (this.packReveal) {
+          $('pack-ceremony-modal').classList.add('hidden');
+          if (this.packReveal.opts) this.packReveal.show();
+          else this._openPackReveal(true);
+          return;
+        }
+        $('pack-target-stage').classList.add('hidden');
+        $('pack-reveal-stage').classList.remove('hidden');
+      };
+    }
+
+    toggleMute() {
+      const m = this.audio.toggleMute();
+      $('btn-title-mute').textContent = m ? '音效：关' : '音效：开';
+      $('btn-mute').textContent = m ? '静音' : '音效';
+      $('btn-contracts-mute').textContent = m ? '静音' : '音效';
+    }
+
+    exitToTitleFromRun() {
+      if (this.run && this.run.phase === 'shop') {
+        this.meta.saveActiveRun(this.run);
+      }
+      if (this.audio && this.audio.playDrop) this.audio.playDrop();
+      this.showTitleScreen();
+      this.toast('已返回首页 · 对局进度已保留');
+    }
+
+    showTitleScreen() {
+      if (this.tutorial && this.tutorial.active) {
+        // leaving the tutorial mid-way (e.g. the 首页 button): drop the tutorial run
+        this.tutorial.end();
+        if (this.run && this.run.isTutorial) { this.run = null; this.battle = null; }
+      }
+      this._battleToken = (this._battleToken || 0) + 1;
+      this._clearSwapFx();
+      this.busy = false;
+      this.battleStage.stop();
+      if (this.heroMusterStage) this.heroMusterStage.stop();
+      if (this.themeSanctumStage) this.themeSanctumStage.stop();
+      if (this.titleRain && this.titleRain.stop) this.titleRain.stop();
+      this._stopLiveDomPortraits();
+      this._stopModalLivePortraits();
+      if (this.tavernShopStage) this.tavernShopStage.stop();
+      if (this.packCeremonyFX) this.packCeremonyFX.stop();
+      if (this.altarBg && this.altarBg.stop) this.altarBg.stop();
+      if (this.titleRain && this.titleRain.start) this.titleRain.start();
+      if (this.audio && this.audio.setAmbience) this.audio.setAmbience('title');
+      this.closeShopInspector();
+      const bv = $('battle-view');
+      if (bv) bv.classList.remove('scoring-active');
+      $('title-screen-view').classList.remove('hidden');
+      $('deck-select-modal').classList.add('hidden');
+      $('battle-view').classList.add('hidden');
+      $('tavern-view').classList.add('hidden');
+      $('roster-modal').classList.add('hidden');
+      this._closePayoutModal();
+      $('pack-ceremony-modal').classList.add('hidden');
+      this.updateTitleSavedSlot();
+    }
+
+    // =========================================================================
+    // META PREP HALL: RAINY NIGHT PORCH MUSTER DAIS + UNTOUCHED 8 THEME PACKS
+    // =========================================================================
+    openPrepHall() {
+      this._battleToken = (this._battleToken || 0) + 1;
+      this._clearSwapFx();
+      this.busy = false;
+      this.battleStage.stop();
+      if (this.themeSanctumStage) this.themeSanctumStage.stop();
+      this._stopLiveDomPortraits();
+      this._stopModalLivePortraits();
+      if (this.titleRain && this.titleRain.stop) this.titleRain.stop();
+      if (this.tavernShopStage) this.tavernShopStage.stop();
+      if (this.packCeremonyFX) this.packCeremonyFX.stop();
+      if (this.altarBg && this.altarBg.stop) this.altarBg.stop();
+      if (this.audio && this.audio.setAmbience) this.audio.setAmbience('porch');
+      this.closeShopInspector();
+      const bv = $('battle-view');
+      if (bv) bv.classList.remove('scoring-active');
+      this.prepTab = 'heroes';
+      if (this.meta.isPreviewHero && this.meta.isPreviewHero(this.previewHeroId)) {
+        this.previewHeroId = this.meta.data.selectedHeroId || 'hero_01';
+      }
+      $('title-screen-view').classList.add('hidden');
+      $('battle-view').classList.add('hidden');
+      $('tavern-view').classList.remove('hidden');
+      $('top-hud').classList.add('hidden');
+      $('market-main-stage').classList.add('hidden');
+      $('roster-modal').classList.add('hidden');
+      this._closePayoutModal();
+      $('pack-ceremony-modal').classList.add('hidden');
+      $('deck-select-modal').classList.remove('hidden');
+      this.renderPrepHall({ triggerEntryFlourish: true });
+    }
+
+    handleDailyAdButton() {
+      this.meta.checkDailyReset();
+      const d = this.meta.data;
+      if (!d.dailyCheckedIn) {
+        const res = this.meta.claimDailyCheckin();
+        this.audio.playPickup();
+        this.toast(`每日签到成功：+${res.base} 宝珠碎片${res.mergedOrbs > 0 ? `（合成 +${res.mergedOrbs} 宝珠!）` : ''}`);
+        this.renderPrepHall();
+        return;
+      }
+      if (!d.dailyCheckinDoubled) {
+        const extra = d.dailyCheckinBase || 5;
+        this.playRewardedAd(`每日签到碎片 ×2 · 额外领取 +${extra} 碎片`, () => {
+          const res = this.meta.doubleDailyCheckin();
+          this.toast(`签到翻倍：额外 +${res.extra} 宝珠碎片${res.mergedOrbs > 0 ? `（合成 +${res.mergedOrbs} 宝珠!）` : ''}`);
+          this.renderPrepHall();
+        });
+        return;
+      }
+      this.toast('今日签到及翻倍已完成');
+    }
+
+    // 卡面短描述（战斗展示层）：
+    // 1. 基础/学徒卡按当前等级直接算出当下生效的具体数值，战斗内不显示“升级规则”
+    // 2. 带局内计数/运势的卡直接展示当前实际数值（多少飞刀、多少盾、多少毒、当前运势加攻）
+    getShortPerk(h) {
+      if (!h) return '无特殊效果';
+      const tpl = (D.ALL_HERO_MAP && D.ALL_HERO_MAP[h.tplId || h.id]) || h;
+      const id = h.tplId || h.id || '';
+      const lv = Math.max(1, Number(h.baseLv) || 1);
+      const fx = h.fx || {};
+      const f = Number(h.fortune) || 0;
+
+      switch (id) {
+        // 基础卡第二版：只显示卡面那一个数字（随等级涨）
+        case 'st_blade': return `跟斩 上一段${45 + 5 * lv}%`;
+        case 'st_guard': return `护盾=意图${45 + 5 * lv}%`;
+        case 'st_scout': return `易伤×${(1.35 + 0.05 * lv).toFixed(2)}`;
+        case 'st_drummer': return `左侧再动 +${10 * lv}%`;
+        case 'st_app_discard': return `被弃 本场全队+${5 + 2 * lv}%`;
+        case 'st_app_hand': return `在手 场上+${6 + 2 * lv}%`;
+        case 'st_app_summon': return `退场 本场+${6 + 2 * lv}%`;
+        case 'st_app_shield': return `每10盾 +${5 + lv}%`;
+        case 'st_app_blood': return `扣5%血 +${35 + 5 * lv}%`;
+        case 'st_app_poison': return `毒层+${20 + 5 * lv}% ≤${10 * lv}`;
+        case 'st_app_frost': return `满冰冻结 否则+${2 + lv}冰`;
+        case 'st_app_dice': {
+          const per = 8 + 2 * lv;
+          return f > 0 ? `运势${f} 本次+${f * per}%` : `出手 运势×${per}%`;
+        }
+        case 't_disc_knife': {
+          const k = 2 + (Number(fx['刀']) || 0);
+          return `被弃蓄${k}刀 永久+1`;
+        }
+        case 't_shd_bastion': {
+          const sh = 50 + (Number(fx['盾']) || 0);
+          return `+${sh}盾 1号受击成长`;
+        }
+        case 't_poi_brew': {
+          const p = 4 + (Number(fx['毒']) || 0);
+          return `剧毒×1.25 挂${p}毒`;
+        }
+        case 'u_dic_roulette':
+          return f > 0 ? `运势${f} 本次+${f * 12}攻` : (h.short || tpl.short || '运势×12攻');
+        case 'u_dic_stargazer':
+          return f > 0 ? `留手+1运 本次+${f * 15}攻` : (h.short || tpl.short || '留手运势+1 运势×15攻');
+        default:
+          return h.short || tpl.short || '无特殊效果';
+      }
+    }
+
+    // 从效果行派生的界面信息（护盾/挂毒/再动/增幅……），见 v14Effects.deriveUi
+    uiOf(h) {
+      if (!h) return {};
+      if (h.ui) return h.ui;
+      const tpl = D.ALL_HERO_MAP && D.ALL_HERO_MAP[h.tplId || h.id];
+      return (tpl && tpl.ui) || {};
+    }
+
+    getThemeFallbackGear(themeOrKind = 'core') {
+      const map = {
+        core: './assets/gear/eq_dragon_heart.png',
+        discard: './assets/gear/eq_shadow_cloak.png',
+        shield: './assets/gear/eq_aegis_seal.png',
+        poison: './assets/gear/eq_venom_fang.png',
+        frost: './assets/gear/eq_frost_bow.png',
+        hand: './assets/gear/eq_oak_charm.png',
+        exhaust: './assets/gear/eq_void_fan.png',
+        summon: './assets/gear/eq_void_fan.png',
+        blood: './assets/gear/eq_blood_edge.png',
+        gamble: './assets/gear/eq_greed_dice.png',
+        dice: './assets/gear/eq_greed_dice.png',
+        pack_hero: './assets/gear/eq_dawn_lance.png',
+        pack_inscription: './assets/gear/eq_storm_staff.png'
+      };
+      return map[themeOrKind] || './assets/gear/eq_dragon_heart.png';
+    }
+
+    getIconUrlSafe(iconId, fallbackKind = 'core') {
+      const fb = this.getThemeFallbackGear(fallbackKind);
+      if (typeof iconId === 'string' && /^(?:\.\/|\/)?assets\//.test(iconId)) {
+        return iconId;
+      }
+      if (this.vfx && this.vfx.getIconUrl && iconId) {
+        return this.vfx.getIconUrl(iconId, fb) || fb;
+      }
+      return fb;
+    }
+
+    renderSafeIconImg(iconId, fallbackKind, className = 'v14-shop-pixel-icon', extraStyle = '') {
+      const fb = this.getThemeFallbackGear(fallbackKind);
+      const url = this.getIconUrlSafe(iconId, fallbackKind);
+      const stylePart = extraStyle ? ` style="${extraStyle}"` : '';
+      return `<img class="${className}" src="${url}" onerror="this.onerror=null;this.src='${fb}';" alt=""${stylePart} />`;
+    }
+
+    _shortHeroLabel(name) {
+      const idx = name.indexOf('·');
+      return idx >= 0 ? name.slice(idx + 1).trim() : name;
+    }
+
+    selectMusterHero(heroId, playSound = true, isUnlockCelebrate = false) {
+      const hero = this.meta.getGalleryHero ? this.meta.getGalleryHero(heroId) : this.meta.getHero(heroId);
+      if (!hero) return;
+      const list = M.ALL_HEROES_META || M.HEROES_META;
+      const prevIdx = Math.max(0, list.findIndex((h) => h.id === this.previewHeroId));
+      const nextIdx = Math.max(0, list.findIndex((h) => h.id === hero.id));
+      const colDist = Math.abs(nextIdx - prevIdx);
+      const dir = Math.sign(nextIdx - prevIdx);
+      const changed = this.previewHeroId !== hero.id;
+      this.previewHeroId = hero.id;
+      if (!hero.previewOnly && this.meta.isHeroUnlocked(hero.id) && this.meta.setSelectedPlayableHero) {
+        this.meta.setSelectedPlayableHero(hero.id);
+      }
+
+      // Cancel any pending post-expand slash timer when rapidly switching
+      if (this._v17SlashTimer) {
+        clearTimeout(this._v17SlashTimer);
+        this._v17SlashTimer = null;
+      }
+      // Keep living stardust flowing smoothly while switching heroes (no jarring freeze/blackout!)
+      if (this.heroMusterStage && changed) {
+        if (this.heroMusterStage.setHeroAccent) this.heroMusterStage.setHeroAccent(hero);
+      }
+
+      this.syncMusterSpots(false);
+      this.updateMusterFolio();
+
+      // Distance-aware elastic scroll:
+      //   - Adjacent switch (colDist === 1): smooth grounded glide (zero jumpy overshoot)
+      //   - Multi-column jump (colDist >= 2): Q弹 overshoot past target, then spring cleanly back!
+      this._centerActiveHeroSlice(changed, { colDist, dir, nextIdx });
+
+      if (playSound) {
+        if (isUnlockCelebrate && this.audio.playCheer) this.audio.playCheer();
+        else if (this.audio.playPickup) this.audio.playPickup();
+      }
+
+      // Fire twin foreground diagonal light-beams AFTER the parallel lines finish opening & settling!
+      const slashDelayMs = !changed ? 90 : (colDist >= 2 ? 430 : 380);
+      this._v17SlashTimer = setTimeout(() => {
+        this._v17SlashTimer = null;
+        const activeSlice = document.querySelector('#v17-ribbon-track .v17-hero-slice.is-active');
+        const stageEl = $('muster-stage-root');
+        if (!activeSlice || !stageEl || activeSlice.dataset.pickHero !== this.previewHeroId) return;
+
+        // Trigger foil light-sheen sweep simultaneously with the twin seam blades
+        activeSlice.classList.remove('sheen-pop');
+        void activeSlice.offsetWidth;
+        activeSlice.classList.add('sheen-pop');
+
+        if (this.heroMusterStage) {
+          const sRect = stageEl.getBoundingClientRect();
+          const aRect = activeSlice.getBoundingClientRect();
+          const scaleX = sRect.width > 0 ? (1280 / sRect.width) : 1;
+          // Compensate for skewX(-11deg) bounding box overhang (~70px on each side of the 720px tall slice)
+          const leftX = (aRect.left - sRect.left) * scaleX + 70;
+          const rightX = (aRect.right - sRect.left) * scaleX - 70;
+          this.heroMusterStage.setSeamBounds(leftX, rightX);
+          this.heroMusterStage.triggerFlourish(hero, isUnlockCelebrate, leftX, rightX);
+        }
+        if (playSound && !isUnlockCelebrate && this.audio && this.audio.playSlash) {
+          this.audio.playSlash();
+        }
+      }, slashDelayMs);
+    }
+
+    _centerActiveHeroSlice(smooth = true, opts = {}) {
+      const vp = $('v17-ribbon-viewport');
+      if (!vp) return;
+      if (this._v17ScrollRaf) {
+        cancelAnimationFrame(this._v17ScrollRaf);
+        this._v17ScrollRaf = 0;
+      }
+      const list = M.ALL_HEROES_META || M.HEROES_META;
+      const nextIdx = opts.nextIdx !== undefined
+        ? opts.nextIdx
+        : Math.max(0, list.findIndex((h) => h.id === this.previewHeroId));
+      const colDist = opts.colDist || 0;
+      const dir = opts.dir || 0;
+
+      // Exact deterministic final layout geometry: 92px track pad + 88px per collapsed slice (82+6) + 536px active slice
+      const totalWidth = 92 * 2 + (list.length - 1) * 88 + 536;
+      const maxScroll = Math.max(0, totalWidth - vp.clientWidth);
+      const finalCenter = 92 + nextIdx * 88 + 536 * 0.5;
+      const targetScroll = Math.max(0, Math.min(maxScroll, finalCenter - vp.clientWidth * 0.5));
+
+      if (!smooth) {
+        vp.scrollLeft = targetScroll;
+        return;
+      }
+
+      const startScroll = vp.scrollLeft;
+      const delta = targetScroll - startScroll;
+      if (Math.abs(delta) < 2) {
+        vp.scrollLeft = targetScroll;
+        return;
+      }
+
+      // Adjacent (colDist <= 1): silky direct ease-out cubic (ZERO overshoot jumpiness)
+      // Multi-column jump (colDist >= 2): Q弹 overshoot past target & spring back into dead-center!
+      const useOvershoot = colDist >= 2 && dir !== 0;
+      const overshootMag = useOvershoot ? Math.min(84, 34 + colDist * 12) : 0;
+      const peakScroll = Math.max(0, Math.min(maxScroll, targetScroll + dir * overshootMag));
+      const durMs = useOvershoot ? 380 : 280;
+      const t0 = performance.now();
+
+      const step = (now) => {
+        const u = Math.min(1, (now - t0) / durMs);
+        if (!useOvershoot) {
+          const ease = 1 - Math.pow(1 - u, 3);
+          vp.scrollLeft = startScroll + delta * ease;
+        } else if (u < 0.58) {
+          // Fast glide past target to overshoot peak
+          const p = u / 0.58;
+          const ease = 1 - Math.pow(1 - p, 3);
+          vp.scrollLeft = startScroll + (peakScroll - startScroll) * ease;
+        } else {
+          // Elastic spring-back from overshoot peak to exact target
+          const p = (u - 0.58) / 0.42;
+          const ease = 1 - Math.pow(1 - p, 2.6);
+          vp.scrollLeft = peakScroll + (targetScroll - peakScroll) * ease;
+        }
+        if (u < 1) {
+          this._v17ScrollRaf = requestAnimationFrame(step);
+        } else {
+          vp.scrollLeft = targetScroll;
+          this._v17ScrollRaf = 0;
+        }
+      };
+      this._v17ScrollRaf = requestAnimationFrame(step);
+    }
+
+    syncMusterSpots(triggerSheen = false) {
+      const track = $('v17-ribbon-track');
+      if (!track) return;
+      const list = M.ALL_HEROES_META || M.HEROES_META;
+      const curHero = this.meta.getGalleryHero ? this.meta.getGalleryHero(this.previewHeroId) : this.meta.getHero(this.previewHeroId);
+      const curIdx = Math.max(0, list.findIndex((h) => h.id === (curHero && curHero.id)));
+      let activeSliceForSheen = null;
+      track.querySelectorAll('.v17-hero-slice').forEach((slice) => {
+        const hid = slice.dataset.pickHero;
+        const hero = this.meta.getGalleryHero ? this.meta.getGalleryHero(hid) : this.meta.getHero(hid);
+        const isPreview = Boolean(hero && hero.previewOnly);
+        const unlocked = !isPreview && this.meta.isHeroUnlocked(hid);
+        const active = hid === this.previewHeroId;
+        const wasActive = slice.classList.contains('is-active');
+        const wasUnlocked = slice.classList.contains('is-unlocked');
+        if (wasActive === active && wasUnlocked === unlocked) {
+          if (active && triggerSheen) activeSliceForSheen = slice;
+          return;
+        }
+        slice.classList.toggle('is-active', active);
+        slice.classList.toggle('is-unlocked', unlocked);
+        slice.classList.toggle('is-locked', !unlocked);
+        slice.classList.toggle('is-preview-only', isPreview);
+        slice.setAttribute('aria-pressed', active ? 'true' : 'false');
+        if (active && triggerSheen) activeSliceForSheen = slice;
+        const uInfo = (!isPreview && hero && this.meta.getHeroUnlockInfo) ? this.meta.getHeroUnlockInfo(hero) : { cost: hero ? hero.cost : 0 };
+        const badgeEl = slice.querySelector('.v17-sl-lock');
+        if (badgeEl && hero) {
+          if (isPreview) {
+            badgeEl.innerHTML = '✦ 即将登场 · 立绘预览';
+            badgeEl.classList.remove('owned');
+            badgeEl.classList.add('preview');
+          } else {
+            badgeEl.innerHTML = unlocked ? (active ? '出征就绪' : '已解锁') : (uInfo.isMilestone ? `🏆 ${esc(uInfo.milestone.label)}` : `${pxIcon('orb')}${uInfo.cost}`);
+            badgeEl.classList.toggle('owned', unlocked);
+            badgeEl.classList.remove('preview');
+          }
+        }
+        const miniLockEl = slice.querySelector('.v17-sl-mini-lock');
+        if (miniLockEl && hero) {
+          miniLockEl.innerHTML = isPreview ? '预告' : (unlocked ? '✦' : (uInfo.isMilestone ? esc(uInfo.milestone.shortLabel) : `${pxIcon('orb')}${uInfo.cost}`));
+          miniLockEl.classList.toggle('owned', unlocked);
+          miniLockEl.classList.toggle('preview', isPreview);
+          miniLockEl.classList.toggle('milestone', Boolean(!isPreview && !unlocked && uInfo.isMilestone));
+        }
+      });
+      if (activeSliceForSheen) {
+        activeSliceForSheen.classList.remove('sheen-pop');
+        requestAnimationFrame(() => {
+          if (activeSliceForSheen && activeSliceForSheen.isConnected) {
+            activeSliceForSheen.classList.add('sheen-pop');
+          }
+        });
+      }
+      const groupBar = $('v17-group-bar');
+      if (groupBar && curHero) {
+        groupBar.querySelectorAll('.v17-group-tab').forEach((tab) => {
+          tab.classList.toggle('is-active', tab.dataset.heroGroup === (curHero.group || '主力主将'));
+        });
+      }
+      const counterEl = $('v17-ribbon-counter');
+      if (counterEl && curHero) {
+        counterEl.textContent = `${String(curIdx + 1).padStart(2, '0')} / ${list.length}`;
+      }
+    }
+
+    updateTitleSavedSlot() {
+      const tutBtn = $('btn-title-tutorial');
+      if (tutBtn) tutBtn.classList.toggle('hidden', !this.meta.data.tutorialDone);
+      const slot = $('title-saved-slot');
+      if (!slot) return;
+      const savedRun = this.meta.data.activeRun;
+      if (!savedRun) {
+        slot.innerHTML = '';
+        return;
+      }
+      const savedStage = savedRun.stage === 'outpost' ? '前哨' : '首领';
+      slot.innerHTML = `
+        <div class="title-saved-row">
+          <button type="button" class="title-resume-btn" id="btn-title-resume">
+            <span class="tr-main">↺ 继续上次征程</span>
+            <span class="tr-meta">第 ${savedRun.wave}/8 章 · ${savedStage} · ${pxIcon('gold')}${savedRun.gold}</span>
+          </button>
+          <button type="button" class="title-discard-btn" id="btn-title-discard">放弃旧局</button>
+        </div>
+      `;
+      if ($('btn-title-resume')) {
+        $('btn-title-resume').onclick = () => this.resumeSavedRun();
+      }
+      if ($('btn-title-discard')) {
+        $('btn-title-discard').onclick = () => {
+          this.meta.clearActiveRun();
+          this.toast('已放弃旧对局');
+          this.updateTitleSavedSlot();
+        };
+      }
+    }
+
+    updateMusterSavedBar() {
+      // Saved-run continue action now lives cleanly on the Title Screen (keeps Hero Select 100% pure!)
+      this.updateTitleSavedSlot();
+    }
+
+    updateMusterFolio() {
+      // Refresh floating corner HUD & inline action dock inside the currently expanded hero slice
+      const d = this.meta.data;
+      const liveUnlocked = M.THEME_PACKS_META.filter((tp) => tp.live && this.meta.isThemeUnlocked(tp.id));
+      const curHero = this.meta.getGalleryHero ? this.meta.getGalleryHero(this.previewHeroId) : this.meta.getHero(this.previewHeroId);
+      const isPreview = Boolean(curHero && curHero.previewOnly);
+      const curUnlocked = !isPreview && this.meta.isHeroUnlocked(curHero.id);
+      const curCanTrial = !isPreview && this.meta.canTrialHero(curHero.id);
+      const curAsc = this.meta.getAscension(d.selectedAscension || 0);
+      const achCount = (d.unlockedAchievements || []).length;
+      const achTotal = T ? T.ACHIEVEMENTS.length : 12;
+
+      const orbPill = $('v17-corner-orbs');
+      if (orbPill) orbPill.innerHTML = `${pxIcon('orb')} <b>${d.orbs}</b>`;
+      const thBtn = $('v17-corner-themes');
+      if (thBtn) thBtn.textContent = `主题包 ${liveUnlocked.length}/8`;
+      const menuDot = $('v17-menu-dot');
+      if (menuDot) menuDot.classList.toggle('hidden', Boolean(d.dailyCheckedIn && d.dailyCheckinDoubled));
+
+      // Update menu popover items
+      const mDaily = $('v17-m-daily');
+      if (mDaily) {
+        if (!d.dailyCheckedIn) { mDaily.textContent = '每日签到 (领 5~10 碎片)'; mDaily.disabled = false; }
+        else if (!d.dailyCheckinDoubled) { mDaily.textContent = `签到翻倍 (+${d.dailyCheckinBase}碎片)`; mDaily.disabled = false; }
+        else { mDaily.textContent = '今日已签到'; mDaily.disabled = true; }
+      }
+      const mAch = $('v17-m-ach');
+      if (mAch) mAch.textContent = `荣耀成就 (${achCount}/${achTotal})`;
+      const mMute = $('v17-m-mute');
+      if (mMute) mMute.textContent = this.audio && this.audio.muted ? '音效：已静音' : '音效：开启';
+      const mTips = $('v17-m-tips');
+      if (mTips) mTips.textContent = this.meta.data.tipsOff ? '情境提示：关闭' : '情境提示：开启';
+
+      // Refresh inline command dock inside the expanded active slice
+      document.querySelectorAll('#v17-ribbon-track .v17-inline-dock').forEach((dEl) => {
+        if (dEl.closest('.v17-hero-slice')?.dataset.pickHero !== curHero.id) dEl.innerHTML = '';
+      });
+      const dock = document.querySelector(`#v17-ribbon-track .v17-hero-slice[data-pick-hero="${curHero.id}"] .v17-inline-dock`);
+      if (!dock) return;
+      if (isPreview) {
+        dock.innerHTML = `
+          <div class="v17-id-actions">
+            <button type="button" class="v17-hero-cta preview-locked" id="btn-prep-preview-locked" aria-disabled="true">✦ ${esc(curHero.group || '预告')} · 敬请期待</button>
+          </div>
+        `;
+        const lockedBtn = dock.querySelector('#btn-prep-preview-locked');
+        if (lockedBtn) {
+          lockedBtn.onclick = (e) => {
+            e.stopPropagation();
+            if (this.audio && this.audio.playDrop) this.audio.playDrop();
+            this.toast('敬请期待');
+          };
+        }
+        return;
+      }
+      const pv = this.meta.previewRunThemes(curHero);
+      const uInfo = this.meta.getHeroUnlockInfo(curHero);
+      const bundleShort = uInfo.bundleTp ? (uInfo.bundleTp.name || '').replace(/^主题包\s*·\s*/, '') : '';
+      const canRandHero = (d.unlockedHeroes || []).length >= 2;
+      const wishShort = pv.wishTheme && D.THEMES[pv.wishTheme] ? D.THEMES[pv.wishTheme].short : '';
+      const wishCandidates = pv.canPickWish
+        ? liveUnlocked.filter((tp) => tp.id !== pv.coreTheme)
+        : [];
+
+      const themePillsHtml = pv.themes.map((tid) => {
+        const th = D.THEMES[tid] || D.THEMES.core;
+        const isCore = tid === pv.coreTheme;
+        const isWish = !isCore && tid === pv.wishTheme;
+        const isNew = !isCore && !isWish && (pv.guaranteedThemes || []).includes(tid);
+        const tagCls = isCore ? 'is-core' : (isWish ? 'is-wish' : (isNew ? 'is-new' : ''));
+        const prefix = isCore ? '🔒' : (isWish ? '🎯' : (isNew ? '✦' : ''));
+        const tip = isCore
+          ? `主将专属核心流派「${th.short}」，本局必出`
+          : (isWish ? `本局自选锁定「${th.short}」` : (isNew ? `新解锁流派「${th.short}」首局必出` : `本局随机流派「${th.short}」`));
+        return `<span class="v17-th-chip ${tagCls}" style="--th-col:${th.color};" title="${esc(tip)}">${prefix}${esc(th.short)}</span>`;
+      }).join('');
+
+      const rerollBtnsHtml = !pv.canReroll
+        ? `<button type="button" class="v17-th-reroll is-more" id="btn-prep-goto-th">解锁流派 (${liveUnlocked.length}/8) →</button>`
+        : `${pv.freeRerollAvailable
+            ? `<button type="button" class="v17-th-reroll is-free" id="btn-prep-reroll-th" title="每日首次免费更换本局随机流派">🎲 换一批·首免</button>`
+            : `<button type="button" class="v17-th-reroll is-ad" id="btn-prep-reroll-th" title="看激励广告更换本局随机流派（不限次数，满2次可自选1包）">${pxIcon('play')} 换一批${pv.canPickWish ? '' : ` (${pv.adRerollCount}/2自选)`}</button>`}
+           ${pv.canPickWish
+             ? `<button type="button" class="v17-th-wish ${pv.wishTheme ? 'is-set' : ''}" id="btn-prep-wish-th" title="本局满2次换池特权：免广告指定1个已解锁流派">🎯 ${wishShort ? `自选:${esc(wishShort)}` : '自选1包'}</button>`
+             : ''}`;
+
+      const wishDrawerHtml = (pv.canPickWish && this._prepWishOpen && wishCandidates.length > 0)
+        ? `<div class="v17-wish-drawer">
+             <span class="v17-wd-lbl">指定本局1包：</span>
+             <div class="v17-wd-list">
+               ${wishCandidates.map((tp) => {
+                 const th = D.THEMES[tp.id] || D.THEMES.core;
+                 const active = pv.wishTheme === tp.id;
+                 return `<button type="button" class="v17-wd-chip ${active ? 'active' : ''}" data-wish-theme="${tp.id}" style="--th-col:${th.color};">${esc(th.short)}${active ? ' ✓' : ''}</button>`;
+               }).join('')}
+             </div>
+           </div>`
+        : '';
+
+      dock.innerHTML = `
+        <div class="v17-id-themes">
+          <div class="v17-idt-left">
+            <span class="v17-id-asc-lbl">本局酒馆</span>
+            <div class="v17-idt-pills">${themePillsHtml}</div>
+          </div>
+          <div class="v17-idt-right">${rerollBtnsHtml}</div>
+        </div>
+        ${wishDrawerHtml}
+        <div class="v17-id-asc" title="${esc(curAsc.desc || '')}">
+          <span class="v17-id-asc-lbl">难度</span>
+          <div class="v17-id-asc-pills">
+            ${M.ASCENSIONS.map((a) => {
+              const locked = a.lv > (d.maxAscensionUnlocked || 0);
+              const active = a.lv === (d.selectedAscension || 0);
+              return `<button type="button" class="v17-asc-chip ${active ? 'active' : ''}" data-asc="${a.lv}" title="${esc(a.desc || '')}" ${locked ? 'disabled' : ''}>${a.lv === 0 ? '标准' : `阶${a.lv}`}</button>`;
+            }).join('')}
+          </div>
+        </div>
+        <div class="v17-id-actions">
+          ${curUnlocked
+            ? `<button type="button" class="v17-hero-cta start" id="btn-prep-start">${pxIcon('atk')} 开始出征 →</button>
+               ${canRandHero
+                 ? `<button type="button" class="v17-hero-cta trial rand-hero" id="btn-prep-rand-hero" title="从已解锁主将中随机 1 位出征，结算碎片 +25%">🎲 随机主将 +25%</button>`
+                 : ''}`
+            : (uInfo.isMilestone
+              ? `<button type="button" class="v17-hero-cta buy milestone-locked" disabled>🏆 ${esc(uInfo.milestone.label)}</button>
+                 ${curCanTrial
+                   ? `<button type="button" class="v17-hero-cta trial" id="btn-prep-trial">${pxIcon('play')} 免费试用</button>`
+                   : `<button type="button" class="v17-hero-cta trial" disabled>已试用</button>`}`
+              : `<button type="button" class="v17-hero-cta buy" id="btn-prep-buy" ${d.orbs < uInfo.cost ? 'disabled' : ''}>${pxIcon('orb')} ${uInfo.isBundled ? `${uInfo.cost} 珠解锁「${esc(bundleShort)}+${esc(curHero.name)}」` : `${uInfo.cost} 宝珠解锁`}</button>
+                 ${curCanTrial
+                   ? `<button type="button" class="v17-hero-cta trial" id="btn-prep-trial">${pxIcon('play')} 免费试用</button>`
+                   : `<button type="button" class="v17-hero-cta trial" disabled>已试用</button>`}`)
+          }
+        </div>
+      `;
+
+      dock.querySelectorAll('[data-asc]').forEach((btn) => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          this.meta.setSelectedAscension(Number(btn.dataset.asc));
+          this.audio.playPickup();
+          this.updateMusterFolio();
+        };
+      });
+      if ($('btn-prep-goto-th')) {
+        $('btn-prep-goto-th').onclick = (e) => {
+          e.stopPropagation();
+          this.prepTab = 'themes';
+          this.audio.playPickup();
+          this.renderPrepHall();
+        };
+      }
+      if ($('btn-prep-reroll-th')) {
+        $('btn-prep-reroll-th').onclick = (e) => {
+          e.stopPropagation();
+          this.handlePrepThemeReroll(curHero.id, () => this.updateMusterFolio());
+        };
+      }
+      if ($('btn-prep-wish-th')) {
+        $('btn-prep-wish-th').onclick = (e) => {
+          e.stopPropagation();
+          this._prepWishOpen = !this._prepWishOpen;
+          this.audio.playPickup();
+          this.updateMusterFolio();
+        };
+      }
+      dock.querySelectorAll('[data-wish-theme]').forEach((btn) => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          const tid = btn.dataset.wishTheme;
+          this.meta.setPrepWishTheme(tid);
+          this._prepWishOpen = false;
+          this.audio.playPickup();
+          const nowWish = this.meta.data.prepWishTheme;
+          this.toast(nowWish ? `🎯 本局已指定「${(D.THEMES[nowWish] && D.THEMES[nowWish].short) || nowWish}」流派！` : '已取消指定流派');
+          this.updateMusterFolio();
+        };
+      });
+      if ($('btn-prep-start')) {
+        $('btn-prep-start').onclick = (e) => {
+          e.stopPropagation();
+          if (this.audio.playWaxSlam) this.audio.playWaxSlam();
+          this.startNewRun(curHero.id, false);
+        };
+      }
+      if ($('btn-prep-rand-hero')) {
+        $('btn-prep-rand-hero').onclick = (e) => {
+          e.stopPropagation();
+          const pool = (d.unlockedHeroes || []).slice();
+          if (!pool.length) return;
+          const rMod = window.MT && window.MT.V14_RNG;
+          const pickedId = (rMod && rMod.pickOne) ? rMod.pickOne(pool) : pool[Math.floor(Math.random() * pool.length)];
+          const pickedHero = this.meta.getHero(pickedId);
+          if (this.audio.playWaxSlam) this.audio.playWaxSlam();
+          this.toast(`🎲 随机点将：【${pickedHero.name}】出征（结算碎片 +25%）`);
+          this.startNewRun(pickedHero.id, false, { randomHeroBonus: true });
+        };
+      }
+      if ($('btn-prep-buy')) {
+        $('btn-prep-buy').onclick = (e) => {
+          e.stopPropagation();
+          if (this.meta.buyHero(curHero.id)) {
+            if (this.audio.playCheer) this.audio.playCheer();
+            this.toast(uInfo.isBundled ? `已同捆解锁「${bundleShort}」流派与主将【${curHero.name}】！` : `已解锁【${curHero.name}】！`);
+            this.syncPrepTopRail();
+            this.selectMusterHero(curHero.id, true, true);
+          }
+        };
+      }
+      if ($('btn-prep-trial')) {
+        $('btn-prep-trial').onclick = (e) => {
+          e.stopPropagation();
+          this.playRewardedAd(`免费试用【${curHero.name}】（每英雄限 1 次）`, () => {
+            this.meta.markHeroTrialed(curHero.id);
+            this.startNewRun(curHero.id, true);
+          });
+        };
+      }
+    }
+
+    handlePrepThemeReroll(heroId, onDone) {
+      const pv = this.meta.previewRunThemes(heroId);
+      if (!pv.canReroll) {
+        this.toast('解锁第 4 个流派包后开启酒馆换池');
+        return;
+      }
+      const fmt = (list) => list.map((k) => (D.THEMES[k] && D.THEMES[k].short) || k).join(' · ');
+      if (pv.freeRerollAvailable) {
+        const nextPv = this.meta.rerollPrepThemes(heroId, false);
+        this.audio.playPickup();
+        this.toast(`🎲 今日首次免费换池：${fmt(nextPv.themes)}`);
+        if (onDone) onDone(nextPv);
+        return;
+      }
+      const curAds = pv.adRerollCount || 0;
+      const adTitle = curAds === 0
+        ? '换一批本局酒馆流派（看满 2 次可自选 1 包 · 0/2）'
+        : (curAds === 1 ? '换一批本局酒馆流派（本次后解锁本局自选 1 包！）' : '换一批本局酒馆流派');
+      this.playRewardedAd(adTitle, () => {
+        const nextPv = this.meta.rerollPrepThemes(heroId, true);
+        if (curAds === 1) {
+          this._prepWishOpen = true;
+          this.toast(`🎯 已满 2 次换池，解锁本局「自选 1 包」特权！`);
+        } else {
+          this.toast(`🎲 已换新流派：${fmt(nextPv.themes)}`);
+        }
+        if (onDone) onDone(nextPv);
+      });
+    }
+
+    syncPrepTopRail() {
+      this.meta.checkDailyReset();
+      const d = this.meta.data;
+      $('meta-orbs-badge').innerHTML = `${pxIcon('orb')} 宝珠 <b>${d.orbs}</b> · 碎片 ${d.shards || 0}/10`;
+      const dailyBtn = $('btn-meta-daily-ad');
+      if (!d.dailyCheckedIn) {
+        dailyBtn.innerHTML = `${pxIcon('gold')} 每日签到 (领 5~10 碎片)`;
+        dailyBtn.disabled = false;
+      } else if (!d.dailyCheckinDoubled) {
+        dailyBtn.innerHTML = `${pxIcon('play')} 签到翻倍 (+${d.dailyCheckinBase}碎片)`;
+        dailyBtn.disabled = false;
+      } else {
+        dailyBtn.innerHTML = `${pxIcon('check')} 今日已签到`;
+        dailyBtn.disabled = true;
+      }
+
+      const syncEl = $('meta-sync-badge');
+      if (syncEl && this.tap) syncEl.innerHTML = `${pxIcon('cloud')} ${esc(this.tap.syncStatus)}`;
+      const achCount = (d.unlockedAchievements || []).length;
+      const achTotal = T ? T.ACHIEVEMENTS.length : 12;
+      if ($('btn-meta-ach')) $('btn-meta-ach').textContent = `成就 ${achCount}/${achTotal}`;
+
+      const liveUnlocked = M.THEME_PACKS_META.filter((tp) => tp.live && this.meta.isThemeUnlocked(tp.id));
+      const topThemesBtn = $('btn-prep-themes-top');
+      if (topThemesBtn) {
+        topThemesBtn.textContent = this.prepTab === 'themes'
+          ? '← 返回点将台'
+          : `8大主题包 (${liveUnlocked.length}/8)`;
+        topThemesBtn.classList.toggle('gold', this.prepTab === 'themes');
+      }
+      const titleEl = document.querySelector('#deck-select-modal .crt-main');
+      if (titleEl) {
+        titleEl.textContent = this.prepTab === 'themes' ? '出征准备 · 8 大主题包' : '霓虹星廊 · 英雄点将';
+      }
+    }
+
+    renderPrepHall(opts = {}) {
+      const nextUnlock = this.meta.nextUnlock ? this.meta.nextUnlock() : null;
+      if (nextUnlock && nextUnlock.ready && window.MT.tips && this.meta.data.tutorialDone) {
+        window.MT.tips.show('can_unlock', `宝珠够了！可以解锁<b>${esc(this._plainName(nextUnlock.name))}</b>（${nextUnlock.cost} 宝珠）。`);
+      }
+      this.syncPrepTopRail();
+      const modal = $('deck-select-modal');
+      const body = $('deck-select-grid');
+      const d = this.meta.data;
+      const liveUnlocked = M.THEME_PACKS_META.filter((tp) => tp.live && this.meta.isThemeUnlocked(tp.id));
+      const canRandom = liveUnlocked.length >= 4;
+
+      if (this.prepTab === 'heroes') {
+        if (this.themeSanctumStage) this.themeSanctumStage.stop();
+        this._stopLiveDomPortraits();
+        modal.classList.add('muster-mode');
+        modal.classList.remove('themes-mode');
+
+        const existingStage = $('muster-stage-root');
+        if (!existingStage) {
+          body.innerHTML = `
+            <div id="muster-stage-root" class="muster-stage-root v17-gallery-root">
+              <!-- Minimal floating top-corner overlay (ZERO bulky top bar!) -->
+              <div class="v17-corner-bar">
+                <button type="button" class="v17-ghost-pill" id="v17-corner-back">← 返回</button>
+                <div class="v17-corner-right">
+                  <span class="v17-ghost-pill orbs" id="v17-corner-orbs">${pxIcon('orb')} <b>${d.orbs}</b></span>
+                  <button type="button" class="v17-ghost-pill" id="v17-corner-themes">主题包 ${liveUnlocked.length}/8</button>
+                  <div class="v17-menu-wrap">
+                    <button type="button" class="v17-ghost-pill menu-btn" id="v17-corner-menu" aria-label="更多功能">
+                      ☰ 更多<i id="v17-menu-dot" class="v17-menu-dot hidden"></i>
+                    </button>
+                    <div id="v17-menu-popover" class="v17-menu-popover hidden">
+                      <button type="button" class="v17-mp-item gold" id="v17-m-daily">每日签到</button>
+                      <button type="button" class="v17-mp-item" id="v17-m-board">战绩榜</button>
+                      <button type="button" class="v17-mp-item" id="v17-m-ach">荣耀成就</button>
+                      <button type="button" class="v17-mp-item" id="v17-m-codex">全卡池图鉴</button>
+                      <button type="button" class="v17-mp-item" id="v17-m-mute">音效：开启</button>
+                      <button type="button" class="v17-mp-item" id="v17-m-tips">情境提示：开启</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Full-screen edge-to-edge slanted hero accordion ribbon -->
+              <div class="v17-gallery-stage full-bleed">
+                <button type="button" class="v17-nav-arrow prev" id="btn-v17-prev" aria-label="上一位英雄">◀</button>
+                <div id="v17-ribbon-viewport" class="v17-ribbon-viewport">
+                  <div id="v17-ribbon-track" class="v17-ribbon-track">
+                    ${(M.ALL_HEROES_META || M.HEROES_META).map((h, idx) => {
+                      const isPreview = Boolean(h.previewOnly);
+                      const unlocked = !isPreview && this.meta.isHeroUnlocked(h.id);
+                      const active = h.id === this.previewHeroId;
+                      const shortName = this._shortHeroLabel(h.name);
+                      const acc = h.uiAccent || '#b8323f';
+                      const code = h.code || String(idx + 1).padStart(2, '0');
+                      const codePrefix = isPreview ? `${esc(code)} · ${esc(h.codename || 'HERO')} · ${esc(h.group || '预览')}` : `NO.${code} · ${esc(h.codename || 'HERO')}`;
+                      const imgLazy = isPreview ? ' loading="lazy" decoding="async"' : ' decoding="async"';
+                      return `
+                        <article class="v17-hero-slice ${active ? 'is-active' : ''} ${unlocked ? 'is-unlocked' : 'is-locked'} ${isPreview ? 'is-preview-only' : ''} ${h.portrait ? 'has-portrait' : 'is-blank'}"
+                          data-pick-hero="${h.id}"
+                          data-hero-group="${esc(h.group || '主力主将')}"
+                          style="--h-ui:${acc};--slice-idx:${idx};--art-scale:${h.artScale || 0.98};--art-y:${h.artY || 0}px;"
+                          role="button"
+                          tabindex="0"
+                          aria-pressed="${active ? 'true' : 'false'}"
+                          aria-label="${esc(h.name)}">
+                          <div class="v17-sl-edge left" aria-hidden="true"></div>
+                          <div class="v17-sl-edge right" aria-hidden="true"></div>
+                          <div class="v17-sl-piano-wave" aria-hidden="true"></div>
+                          <div class="v17-sl-sheen" aria-hidden="true"></div>
+                          <div class="v17-sl-auto-sheen" aria-hidden="true"></div>
+
+                          <div class="v17-sl-unskew">
+                            ${(h.portraitBg && h.portraitChar)
+                              ? `<div class="v17-portrait-rig">
+                                   <img class="v17-sl-bg" src="${esc(h.portraitBg)}" alt="" aria-hidden="true" draggable="false"${imgLazy} />
+                                   <div class="v17-sl-backglow" aria-hidden="true"></div>
+                                   <img class="v17-sl-char" src="${esc(h.portraitChar)}" alt="${esc(h.name)}" draggable="false"${imgLazy} />
+                                   <div class="v17-sl-fg-glow" aria-hidden="true"></div>
+                                 </div>`
+                              : (h.portrait
+                                ? `<img class="v17-sl-art" src="${esc(h.portrait)}" alt="${esc(h.name)}" style="object-position:${esc(h.slicePos || '50% 20%')}" draggable="false"${imgLazy} />`
+                                : `<div class="v17-sl-blank-canvas">
+                                     <div class="v17-blank-grid" aria-hidden="true"></div>
+                                     <div class="v17-blank-watermark">${code}</div>
+                                     <div class="v17-blank-frame">
+                                       <span class="v17-bf-kicker">${esc(h.codename || 'HERO')}</span>
+                                       <b class="v17-bf-title">${esc(shortName)}</b>
+                                       <span class="v17-bf-note">专属像素立绘 · 待绘制</span>
+                                     </div>
+                                   </div>`)
+                            }
+                            <div class="v17-prism-scan" aria-hidden="true"></div>
+                            <div class="v17-sl-vignette" aria-hidden="true"></div>
+                          </div>
+
+                          <!-- Collapsed vertical index strip -->
+                          <div class="v17-sl-collapsed-hud">
+                            <span class="v17-sl-num">${code}</span>
+                            <span class="v17-sl-vname">${esc(shortName)}</span>
+                            ${(() => {
+                              const ui = (!isPreview && this.meta.getHeroUnlockInfo) ? this.meta.getHeroUnlockInfo(h) : { cost: h.cost || 0 };
+                              const mCls = (!isPreview && !unlocked && ui.isMilestone) ? 'milestone' : '';
+                              const mTxt = isPreview ? '预告' : (unlocked ? '✦' : (ui.isMilestone ? esc(ui.milestone.shortLabel) : `${pxIcon('orb')}${ui.cost}`));
+                              return `<span class="v17-sl-mini-lock ${unlocked ? 'owned' : ''} ${isPreview ? 'preview' : ''} ${mCls}">${mTxt}</span>`;
+                            })()}
+                          </div>
+
+                          <!-- Expanded full-portrait nameplate + inline start/difficulty dock (ZERO side modal!) -->
+                          <div class="v17-sl-expanded-hud">
+                            <div class="v17-ex-bottom">
+                              <div class="v17-ex-head">
+                                <div class="v17-ex-name">${esc(h.name)}</div>
+                                ${h.title ? `<div class="v17-ex-title">${esc(h.title)}</div>` : ''}
+                              </div>
+                              <div class="v17-ex-sub">${h.skillName ? `<span class="v17-skill-tag ${h.skillType === '主动' ? 'is-active-skill' : ''}">${esc(h.skillType || '被动')}</span><b class="v17-skill-name">【${esc(h.skillName)}】</b> ` : ''}${richText(h.desc)}</div>
+                              <div class="v17-inline-dock"></div>
+                            </div>
+                          </div>
+                        </article>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+                <button type="button" class="v17-nav-arrow next" id="btn-v17-next" aria-label="下一位英雄">▶</button>
+              </div>
+
+              <!-- Foreground transient diagonal slash FX (plays AFTER parallel blades finish opening!) -->
+              <canvas id="hero-muster-canvas" class="hero-muster-canvas v17-fx-canvas fg" width="1280" height="720" aria-hidden="true"></canvas>
+            </div>
+          `;
+
+          const canvas = $('hero-muster-canvas');
+          if (this.heroMusterStage && canvas) {
+            this.heroMusterStage.attach(canvas, M.ALL_HEROES_META || M.HEROES_META, this.previewHeroId);
+          }
+
+          // Wire minimal floating corner controls & popover menu
+          if ($('v17-corner-back')) $('v17-corner-back').onclick = () => this.showTitleScreen();
+          if ($('v17-corner-themes')) {
+            $('v17-corner-themes').onclick = () => {
+              this.prepTab = 'themes';
+              this.audio.playPickup();
+              this.renderPrepHall();
+            };
+          }
+          const menuBtn = $('v17-corner-menu');
+          const menuPop = $('v17-menu-popover');
+          if (menuBtn && menuPop) {
+            menuBtn.onclick = (e) => {
+              e.stopPropagation();
+              menuPop.classList.toggle('hidden');
+            };
+            document.addEventListener('click', (e) => {
+              if (!menuPop.classList.contains('hidden') && !menuPop.contains(e.target) && e.target !== menuBtn) {
+                menuPop.classList.add('hidden');
+              }
+            });
+          }
+          if ($('v17-m-daily')) $('v17-m-daily').onclick = () => { if (menuPop) menuPop.classList.add('hidden'); this.handleDailyAdButton(); };
+          if ($('v17-m-board')) $('v17-m-board').onclick = () => { if (menuPop) menuPop.classList.add('hidden'); this.openLeaderboardModal(); };
+          if ($('v17-m-ach')) $('v17-m-ach').onclick = () => { if (menuPop) menuPop.classList.add('hidden'); this.openAchievementsModal(); };
+          if ($('v17-m-codex')) $('v17-m-codex').onclick = () => { if (menuPop) menuPop.classList.add('hidden'); this.openCodexModal('codex'); };
+          if ($('v17-m-tips')) {
+            $('v17-m-tips').onclick = () => {
+              this.meta.data.tipsOff = !this.meta.data.tipsOff;
+              this.meta.save();
+              this.toast(this.meta.data.tipsOff ? '情境提示已关闭' : '情境提示已开启（每种只出现一次）');
+              this.updateMusterFolio();
+            };
+          }
+          if ($('v17-m-mute')) {
+            $('v17-m-mute').onclick = () => {
+              const muted = this.audio.toggleMute();
+              this.toast(muted ? '音效已静音' : '音效已开启');
+              this.updateMusterFolio();
+            };
+          }
+
+          // Smooth horizontal drag-to-scroll + mouse wheel + subtle portrait parallax!
+          const vp = $('v17-ribbon-viewport');
+          const track = $('v17-ribbon-track');
+          let isDown = false;
+          let startX = 0;
+          let startScroll = 0;
+          let draggedDist = 0;
+
+          if (vp) {
+            vp.addEventListener('pointerdown', (e) => {
+              if (e.target.closest('button')) return;
+              if (e.button !== 0 && e.pointerType === 'mouse') return;
+              isDown = true;
+              draggedDist = 0;
+              startX = e.clientX;
+              startScroll = vp.scrollLeft;
+              vp.classList.add('is-dragging');
+            });
+            window.addEventListener('pointermove', (e) => {
+              if (!isDown) return;
+              const dx = e.clientX - startX;
+              draggedDist = Math.max(draggedDist, Math.abs(dx));
+              vp.scrollLeft = startScroll - dx * 1.15;
+            });
+            const endDrag = () => {
+              if (!isDown) return;
+              isDown = false;
+              vp.classList.remove('is-dragging');
+            };
+            window.addEventListener('pointerup', endDrag);
+            window.addEventListener('pointercancel', endDrag);
+
+            vp.addEventListener('wheel', (e) => {
+              if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                e.preventDefault();
+                vp.scrollLeft += e.deltaY * 1.25;
+              }
+            }, { passive: false });
+
+            // True 2.5D multi-layer parallax: background scene & character cutout shift at distinct depths
+            let rigRaf = 0;
+            const updateRigParallax = () => {
+              rigRaf = 0;
+              const vpRect = vp.getBoundingClientRect();
+              if (vpRect.width <= 0) return;
+              const vpCenter = vpRect.left + vpRect.width * 0.5;
+              const halfSpan = Math.max(240, vpRect.width * 0.55);
+              vp.querySelectorAll('.v17-hero-slice').forEach((sl) => {
+                const r = sl.getBoundingClientRect();
+                const norm = Math.max(-1, Math.min(1, (r.left + r.width * 0.5 - vpCenter) / halfSpan));
+                sl.style.setProperty('--rig-px', norm.toFixed(3));
+              });
+            };
+            vp.addEventListener('scroll', () => {
+              if (!rigRaf) rigRaf = requestAnimationFrame(updateRigParallax);
+            }, { passive: true });
+            requestAnimationFrame(updateRigParallax);
+          }
+
+          if (track) {
+            track.querySelectorAll('.v17-hero-slice').forEach((slice) => {
+              const hid = slice.dataset.pickHero;
+              slice.addEventListener('click', (e) => {
+                if (e.target.closest('button')) return;
+                if (draggedDist > 7) { draggedDist = 0; return; }
+                const stageEl = $('muster-stage-root');
+                if (stageEl && this.heroMusterStage && this.heroMusterStage.triggerTapPulse) {
+                  const sRect = stageEl.getBoundingClientRect();
+                  if (sRect.width > 0 && sRect.height > 0) {
+                    const sx = (e.clientX - sRect.left) * (1280 / sRect.width);
+                    const sy = (e.clientY - sRect.top) * (720 / sRect.height);
+                    this.heroMusterStage.triggerTapPulse(sx, sy);
+                  }
+                }
+                this.selectMusterHero(hid, true, false);
+              });
+              slice.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  this.selectMusterHero(hid, true, false);
+                }
+              });
+            });
+          }
+
+          const stepHero = (delta) => {
+            const list = M.ALL_HEROES_META || M.HEROES_META;
+            const curIdx = Math.max(0, list.findIndex((h) => h.id === this.previewHeroId));
+            const next = list[(curIdx + delta + list.length) % list.length];
+            if (next) this.selectMusterHero(next.id, true, false);
+          };
+          if ($('btn-v17-prev')) $('btn-v17-prev').onclick = () => stepHero(-1);
+          if ($('btn-v17-next')) $('btn-v17-next').onclick = () => stepHero(1);
+
+          const groupBar = $('v17-group-bar');
+          if (groupBar) {
+            groupBar.querySelectorAll('.v17-group-tab').forEach((tab) => {
+              tab.onclick = () => {
+                const grp = tab.dataset.heroGroup;
+                const list = M.ALL_HEROES_META || M.HEROES_META;
+                const first = list.find((h) => (h.group || '基础主力') === grp);
+                if (first) this.selectMusterHero(first.id, true, false);
+              };
+            });
+          }
+
+          setTimeout(() => {
+            this._centerActiveHeroSlice(false);
+            if (opts.triggerEntryFlourish && this.heroMusterStage) {
+              this.selectMusterHero(this.previewHeroId, false, false);
+            }
+          }, 40);
+        } else if (this.heroMusterStage) {
+          if (opts.triggerEntryFlourish) {
+            this.selectMusterHero(this.previewHeroId, false, false);
+          }
+        }
+
+        this.syncMusterSpots(false);
+        this.updateMusterSavedBar();
+        this.updateMusterFolio();
+        return;
+      }
+
+      // ─── v18.0 SLANTED ASTROLABE SANCTUM: 8 THEME PACKS (Unified Ghost Chrome + Living 4-Unit Dais!) ───
+      if (this.heroMusterStage) this.heroMusterStage.stop();
+      modal.classList.remove('muster-mode');
+      modal.classList.add('themes-mode');
+      this.renderThemeSanctum(opts);
+    }
+
+    _themeMetaCode(tpId) {
+      const codes = {
+        discard: 'CYCLONE DISCARD',
+        shield:  'AEGIS COUNTER',
+        poison:  'VENOM ALCHEMY',
+        frost:   'GLACIER SHATTER',
+        hand:    'STEEL RESERVES',
+        summon:  'SOUL SACRIFICE',
+        blood:   'CRIMSON PACT',
+        dice:    'ARCANE FORTUNE'
+      };
+      return codes[tpId] || 'ARCANE STYLE';
+    }
+
+    focusThemeSanctum(themeId, playSound = true) {
+      if (!themeId) return;
+      const changed = this.previewThemeId !== themeId;
+      this.previewThemeId = themeId;
+      if (playSound && changed && this.audio && this.audio.playPickup) {
+        this.audio.playPickup();
+      }
+      if (this.themeSanctumStage) {
+        this.themeSanctumStage.setTheme(themeId, changed);
+      }
+      this._updateThemeSanctumShowcase(changed);
+    }
+
+    renderThemeSanctum() {
+      const body = $('deck-select-grid');
+      if (!body) return;
+      const d = this.meta.data;
+      const liveUnlocked = M.THEME_PACKS_META.filter((tp) => tp.live && this.meta.isThemeUnlocked(tp.id));
+      const curHero = this.meta.isPreviewHero && this.meta.isPreviewHero(this.previewHeroId)
+        ? this.meta.getHero(d.selectedHeroId || 'hero_01')
+        : this.meta.getHero(this.previewHeroId || d.selectedHeroId || 'hero_01');
+      const pv = this.meta.previewRunThemes(curHero);
+      if (!M.THEME_PACKS_META.some((tp) => tp.id === this.previewThemeId)) {
+        this.previewThemeId = pv.themes[0] || 'discard';
+      }
+
+      const slotsHtml = `
+        ${pv.themes.map((tid) => {
+          const th = D.THEMES[tid] || D.THEMES.core;
+          const isCore = tid === pv.coreTheme;
+          const isWish = !isCore && tid === pv.wishTheme;
+          const prefix = isCore ? '🔒' : (isWish ? '🎯' : '');
+          return `<span class="v18-slot-pill is-filled" data-jump-theme="${tid}" style="--th-col:${th.color};" title="点击查看「${esc(th.short)}」">
+            <i class="v18-sp-dot"></i>${prefix}${esc(th.short)}
+          </span>`;
+        }).join('')}
+        ${pv.canReroll
+          ? `<button type="button" class="v18-mode-toggle" id="v18-ts-reroll" title="更换本局随机流派（满2次看广告解锁自选1包）">${pv.freeRerollAvailable ? '🎲 换一批·首免' : `▶ 换一批${pv.canPickWish ? '' : `(${pv.adRerollCount}/2)`}`}</button>`
+          : `<span class="v18-slot-hint">已开 ${liveUnlocked.length}/8 包</span>`}`;
+
+      const achCount = (d.unlockedAchievements || []).length;
+      const achTotal = T ? T.ACHIEVEMENTS.length : 12;
+      const hasDailyDot = !d.dailyCheckedIn || !d.dailyCheckinDoubled;
+      const dailyTxt = !d.dailyCheckedIn
+        ? '每日签到（领碎片）'
+        : (!d.dailyCheckinDoubled ? `签到翻倍 (+${d.dailyCheckinBase}碎片)` : '今日已签到 ✓');
+
+      body.innerHTML = `
+        <section id="v18-sanctum-root" class="v18-sanctum-root">
+          <!-- Living 60fps Pixel Astrolabe & Elemental Nebula Canvas -->
+          <canvas id="theme-sanctum-canvas" class="v18-sanctum-bg-canvas" width="1280" height="720" aria-hidden="true"></canvas>
+
+          <!-- Unified Floating Corner Chrome (100% consistent with Hero Gallery!) -->
+          <div class="v17-corner-bar v18-ts-corner-bar">
+            <button type="button" class="v17-ghost-pill" id="v18-ts-back">← 返回点将</button>
+
+            <div class="v18-ts-loadout-bar" aria-label="本局酒馆流派">
+              <span class="v18-lb-kicker">【${esc(curHero.name)}】本局酒馆</span>
+              <div class="v18-lb-slots">${slotsHtml}</div>
+            </div>
+
+            <div class="v17-corner-right">
+              <span class="v17-ghost-pill orbs" id="v18-ts-orbs">${pxIcon('orb')} <b>${d.orbs}</b></span>
+              <div class="v17-menu-wrap">
+                <button type="button" class="v17-ghost-pill menu-btn" id="v18-ts-menu" aria-label="更多殿堂">
+                  ☰ 殿堂<i class="v17-menu-dot ${hasDailyDot ? '' : 'hidden'}"></i>
+                </button>
+                <div id="v18-ts-popover" class="v17-menu-popover hidden">
+                  <button type="button" class="v17-mp-item gold" id="v18-m-daily" ${hasDailyDot ? '' : 'disabled'}>${esc(dailyTxt)}</button>
+                  <button type="button" class="v17-mp-item" id="v18-m-board">战绩榜</button>
+                  <button type="button" class="v17-mp-item" id="v18-m-ach">荣耀成就 (${achCount}/${achTotal})</button>
+                  <button type="button" class="v17-mp-item" id="v18-m-codex">全卡池图鉴</button>
+                  <button type="button" class="v17-mp-item" id="v18-m-mute">${this.audio.muted ? '音效：静音' : '音效：开启'}</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Center Theatrical Showcase Stage (dynamically updated on dock click) -->
+          <div id="v18-ts-showcase" class="v18-ts-showcase"></div>
+
+          <!-- Bottom Slanted Parallelogram 8-Style Selector Dock (zero Web <Tag> boxes!) -->
+          <div class="v18-ts-dock-wrap">
+            <div class="v18-ts-dock" id="v18-ts-dock">
+              ${M.THEME_PACKS_META.map((tp, idx) => {
+                const unlocked = this.meta.isThemeUnlocked(tp.id);
+                const isBanned = unlocked && pv.bannedThemeId === tp.id;
+                const isPicked = unlocked && pv.themes.includes(tp.id);
+                const isGuaranteed = unlocked && (pv.guaranteedThemes || []).includes(tp.id);
+                const isFocused = tp.id === this.previewThemeId;
+                const th = D.THEMES[tp.id] || D.THEMES.core;
+                const tpHeroes = (D.SHOP_HEROES || []).filter((h) => h.theme === tp.id);
+                const leadHero = tpHeroes[0];
+                const shortTitle = (tp.name || '').replace(/^主题包\s*·\s*/, '');
+                const code = String(idx + 1).padStart(2, '0');
+                const cornerEmblem = !unlocked
+                  ? `<span class="v18-sl-emblem is-cost">${pxIcon('orb')}${tp.cost}</span>`
+                  : (isBanned
+                      ? `<span class="v18-sl-emblem is-rand">屏蔽</span>`
+                      : (isGuaranteed
+                          ? `<span class="v18-sl-emblem is-picked"><i class="v18-gem-pip"></i>必出</span>`
+                          : (isPicked
+                              ? `<span class="v18-sl-emblem is-picked"><i class="v18-gem-pip"></i>本局</span>`
+                              : `<span class="v18-sl-emblem is-ready" aria-label="轮换中"></span>`)));
+                return `
+                  <article class="v18-ts-slice ${isFocused ? 'is-focused' : ''} ${isPicked ? 'is-picked' : ''} ${unlocked ? 'is-unlocked' : 'is-locked'}"
+                    data-focus-theme="${tp.id}"
+                    style="--th-col:${th.color};--th-bg:${th.bg};"
+                    role="button" tabindex="0" aria-pressed="${isFocused ? 'true' : 'false'}">
+                    <div class="v18-sl-rail" aria-hidden="true"></div>
+                    <div class="v18-sl-sheen" aria-hidden="true"></div>
+                    <div class="v18-sl-inner">
+                      <div class="v18-sl-top">
+                        <span class="v18-sl-code">${code}</span>
+                        ${cornerEmblem}
+                      </div>
+                      <div class="v18-sl-art">
+                        ${leadHero ? `<canvas class="v16-portrait-canvas" width="64" height="64" data-portrait-unit="${esc(leadHero.unitId)}" data-portrait-flip="0"></canvas>` : ''}
+                      </div>
+                      <div class="v18-sl-name">${esc(shortTitle)}</div>
+                    </div>
+                  </article>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </section>
+      `;
+
+      // Paint static thumbnails on bottom dock slices
+      this._paintDomPortraits($('v18-ts-dock'));
+
+      // Attach living 60fps Pixel Astrolabe stage
+      const bgCanvas = $('theme-sanctum-canvas');
+      if (this.themeSanctumStage && bgCanvas) {
+        this.themeSanctumStage.attach(bgCanvas, this.previewThemeId);
+      }
+
+      // Wire unified corner controls
+      if ($('v18-ts-back')) {
+        $('v18-ts-back').onclick = () => {
+          this.prepTab = 'heroes';
+          this.audio.playPickup();
+          this.renderPrepHall({ triggerEntryFlourish: true });
+        };
+      }
+      if ($('v18-ts-reroll')) {
+        $('v18-ts-reroll').onclick = () => {
+          this.handlePrepThemeReroll(curHero.id, () => this.renderThemeSanctum());
+        };
+      }
+      body.querySelectorAll('[data-jump-theme]').forEach((btn) => {
+        btn.onclick = () => this.focusThemeSanctum(btn.dataset.jumpTheme, true);
+      });
+
+      // Unified Hall Popover Menu
+      const tsMenu = $('v18-ts-menu');
+      const tsPop = $('v18-ts-popover');
+      if (tsMenu && tsPop) {
+        tsMenu.onclick = (e) => {
+          e.stopPropagation();
+          tsPop.classList.toggle('hidden');
+        };
+        const closePop = (e) => {
+          if (!tsPop.isConnected) { document.removeEventListener('click', closePop); return; }
+          if (!tsPop.classList.contains('hidden') && !tsPop.contains(e.target) && e.target !== tsMenu) {
+            tsPop.classList.add('hidden');
+          }
+        };
+        document.addEventListener('click', closePop);
+      }
+      if ($('v18-m-daily')) $('v18-m-daily').onclick = () => { if (tsPop) tsPop.classList.add('hidden'); this.handleDailyAdButton(); };
+      if ($('v18-m-board')) $('v18-m-board').onclick = () => { if (tsPop) tsPop.classList.add('hidden'); this.openLeaderboardModal(); };
+      if ($('v18-m-ach')) $('v18-m-ach').onclick = () => { if (tsPop) tsPop.classList.add('hidden'); this.openAchievementsModal(); };
+      if ($('v18-m-codex')) $('v18-m-codex').onclick = () => { if (tsPop) tsPop.classList.add('hidden'); this.openCodexModal('codex'); };
+      if ($('v18-m-mute')) {
+        $('v18-m-mute').onclick = () => {
+          const muted = this.audio.toggleMute();
+          this.toast(muted ? '音效已静音' : '音效已开启');
+          this.renderThemeSanctum();
+        };
+      }
+
+      // Wire bottom slanted 8-style dock cards
+      const dock = $('v18-ts-dock');
+      if (dock) {
+        dock.querySelectorAll('.v18-ts-slice').forEach((card) => {
+          const tid = card.dataset.focusTheme;
+          card.onclick = () => {
+            if (this.previewThemeId !== tid) {
+              this.focusThemeSanctum(tid, true);
+            }
+          };
+          card.onkeydown = (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              card.click();
+            }
+          };
+        });
+      }
+
+      this._updateThemeSanctumShowcase(false);
+    }
+
+    _updateThemeSanctumShowcase(animateEnter = false) {
+      const stage = $('v18-ts-showcase');
+      if (!stage) return;
+      this._stopLiveDomPortraits();
+
+      const d = this.meta.data;
+      const curHero = this.meta.isPreviewHero && this.meta.isPreviewHero(this.previewHeroId)
+        ? this.meta.getHero(d.selectedHeroId || 'hero_01')
+        : this.meta.getHero(this.previewHeroId || d.selectedHeroId || 'hero_01');
+      const pv = this.meta.previewRunThemes(curHero);
+
+      const idx = Math.max(0, M.THEME_PACKS_META.findIndex((t) => t.id === this.previewThemeId));
+      const tp = M.THEME_PACKS_META[idx] || M.THEME_PACKS_META[0];
+      const th = D.THEMES[tp.id] || D.THEMES.core;
+      const unlocked = this.meta.isThemeUnlocked(tp.id);
+      const isPicked = unlocked && pv.themes.includes(tp.id);
+      const isBanned = unlocked && pv.bannedThemeId === tp.id;
+      const canBan = this.meta.canBanTheme();
+      const canBuy = d.orbs >= tp.cost;
+      const grantHero = tp.grantHeroId ? this.meta.getHero(tp.grantHeroId) : null;
+      const shortTitle = (tp.name || '').replace(/^主题包\s*·\s*/, '');
+      const cleanDesc = (tp.desc || '').replace(/^(免费开放|已实装|可解锁|同捆解锁)\s*·\s*/, '');
+      const code = String(idx + 1).padStart(2, '0');
+      const tpHeroes = (D.SHOP_HEROES || []).filter((h) => h.theme === tp.id);
+      const tpRelics = (D.RELICS || []).filter((r) => r.theme === tp.id);
+
+      // Update focused state on bottom dock slices
+      const dock = $('v18-ts-dock');
+      if (dock) {
+        dock.querySelectorAll('.v18-ts-slice').forEach((el) => {
+          const active = el.dataset.focusTheme === tp.id;
+          el.classList.toggle('is-focused', active);
+          el.setAttribute('aria-pressed', active ? 'true' : 'false');
+          if (active && animateEnter) {
+            el.classList.remove('sheen-pop');
+            void el.offsetWidth;
+            el.classList.add('sheen-pop');
+          }
+        });
+      }
+
+      const defaultHero = tpHeroes[0];
+      const renderLoreHero = (h) => `
+        <div class="v18-lore-id">
+          <span class="v18-rank-gem tier-${h.tier}">${h.tier}</span>
+          <div class="v18-lore-titles">
+            <span class="v18-lore-kind">流派队员</span>
+            <b class="v18-lore-name">${esc(h.shortName)}</b>
+          </div>
+          <span class="v18-lore-stat">${pxIcon('atk')}<b>${h.atk}</b></span>
+        </div>
+        <div class="v18-lore-sep" aria-hidden="true"></div>
+        <p class="v18-lore-desc">${richText(h.desc)}</p>
+      `;
+      const renderLoreRelic = (r) => `
+        <div class="v18-lore-id">
+          <span class="v18-rank-gem tier-${r.tier}">${r.tier}</span>
+          <div class="v18-lore-titles">
+            <span class="v18-lore-kind">星界秘宝</span>
+            <b class="v18-lore-name">${esc(r.name.replace(/^[^·]+·\s*/, ''))}</b>
+          </div>
+        </div>
+        <div class="v18-lore-sep" aria-hidden="true"></div>
+        <p class="v18-lore-desc">${richText(r.desc)}</p>
+      `;
+
+      let ctaHtml;
+      if (!unlocked) {
+        const buyLbl = grantHero
+          ? `${tp.cost} 宝珠解锁「${esc(shortTitle)}+${esc(grantHero.name)}」`
+          : `${tp.cost} 宝珠解锁流派（下局必出）`;
+        ctaHtml = `<button type="button" class="v18-ts-cta unlock ${canBuy ? 'ready' : ''}" id="v18-ts-action" ${canBuy ? '' : 'disabled'}>
+          ${pxIcon('orb')} ${canBuy ? buyLbl : `需 ${tp.cost} 宝珠（差 ${tp.cost - d.orbs}）`}
+        </button>`;
+      } else if (pv.canPickWish && tp.id !== pv.coreTheme) {
+        const isWish = pv.wishTheme === tp.id;
+        ctaHtml = `<button type="button" class="v18-ts-cta ${isWish ? 'picked' : 'equip'}" id="v18-ts-action">
+          🎯 ${isWish ? `已指定为本局流派 · 点击取消` : `指定「${esc(shortTitle)}」进入本局`}
+        </button>`;
+      } else if (canBan) {
+        ctaHtml = isBanned
+          ? `<button type="button" class="v18-ts-cta rand" id="v18-ts-action">🚫 已设为暂不营业 · 点击恢复</button>`
+          : `<button type="button" class="v18-ts-cta equip" id="v18-ts-action">✓ 轮换营业中 · 设为暂不营业(限1包)</button>`;
+      } else {
+        ctaHtml = `<button type="button" class="v18-ts-cta picked" id="v18-ts-action" disabled>${pxIcon('check')} 已加入酒馆轮换（满5包开屏蔽位）</button>`;
+      }
+
+      const cursorSvg = `<svg class="v18-cursor-gem" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="5" y="1" width="2" height="2" fill="#fff6d0"/>
+        <rect x="3" y="3" width="6" height="2" fill="currentColor"/>
+        <rect x="2" y="5" width="8" height="2" fill="#ffffff"/>
+        <rect x="3" y="7" width="6" height="2" fill="currentColor"/>
+        <rect x="5" y="9" width="2" height="2" fill="currentColor"/>
+      </svg>`;
+
+      stage.style.setProperty('--th-col', th.color);
+      stage.style.setProperty('--th-bg', th.bg);
+      stage.innerHTML = `
+        <div class="v18-ts-layout ${animateEnter ? 'is-entering' : ''}">
+          <!-- ROW 1: Frameless Editorial Header (Title + Direct Style Action Seal) -->
+          <div class="v18-ts-hero-header">
+            <div class="v18-ts-head-left">
+              <div class="v18-ts-kicker-line">
+                <i class="v18-kicker-diamond" aria-hidden="true"></i>
+                <span class="v18-ts-code">STYLE ${code} / 08 · ${this._themeMetaCode(tp.id)}</span>
+                <span class="v18-ts-state-txt ${isPicked ? 'picked' : (unlocked ? 'owned' : 'locked')}">
+                  ${isBanned ? '· 暂不营业（随机池已屏蔽）' : (isPicked ? '· 本局参战中' : (unlocked ? '· 已加入酒馆轮换' : '· 未解锁'))}
+                </span>
+              </div>
+              <div class="v18-ts-title-row">
+                <h2 class="v18-ts-title">${esc(shortTitle)}</h2>
+                <p class="v18-ts-desc">${esc(cleanDesc)}</p>
+              </div>
+            </div>
+            <div class="v18-ts-head-cta">
+              ${ctaHtml}
+            </div>
+          </div>
+
+          <!-- ROW 2: Symmetric Open Dual-Wing Arena (ZERO boxed-in relic container!) -->
+          <div class="v18-ts-arena">
+            <!-- Left Wing: 4 Live Animated Heroes on Celestial Spotlight Dais -->
+            <div class="v18-arena-units">
+              <div class="v18-wing-label">
+                <span class="v18-wl-main">流派队员</span>
+                <span class="v18-wl-line" aria-hidden="true"></span>
+                <span class="v18-wl-sub">${tpHeroes.length} UNITS · 点击演武</span>
+              </div>
+              <div class="v18-ts-dais-wrap">
+                <div class="v18-ts-dais-ring" aria-hidden="true"></div>
+                <div class="v18-ts-squad-row">
+                  ${tpHeroes.map((h, i) => `
+                    <button type="button" class="v18-live-hero ${i === 0 ? 'is-inspected' : ''}" data-ts-hero-idx="${i}">
+                      <span class="v18-lh-spotlight" aria-hidden="true"></span>
+                      <span class="v18-lh-cursor">${cursorSvg}</span>
+                      <span class="v18-rank-gem sm tier-${h.tier}">${h.tier}</span>
+                      <canvas class="v18-live-canvas" width="96" height="96"
+                        data-live-unit="${esc(h.unitId)}"
+                        data-live-flip="${i >= 2 ? '1' : '0'}"
+                        data-live-phase="${(i * 0.42).toFixed(2)}"></canvas>
+                      <span class="v18-lh-halo" aria-hidden="true"></span>
+                      <span class="v18-lh-name">${esc(h.shortName)}</span>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Wing: 5 Open Floating Arcane Relics (NO boxy container around relics!) -->
+            <div class="v18-arena-relics">
+              <div class="v18-wing-label">
+                <span class="v18-wl-main">专属星界秘宝</span>
+                <span class="v18-wl-line" aria-hidden="true"></span>
+                <span class="v18-wl-sub">${tpRelics.length} RELICS</span>
+              </div>
+              <div class="v18-ts-relics-row">
+                ${tpRelics.map((r, i) => `
+                  <button type="button" class="v18-ts-relic tier-${r.tier}" data-ts-relic-idx="${i}" title="${esc(r.name)}">
+                    <span class="v18-tr-cursor">${cursorSvg}</span>
+                    <div class="v18-tr-socket-wrap">
+                      <div class="v18-tr-socket">
+                        <div class="v18-tr-glow" aria-hidden="true"></div>
+                        ${this.renderSafeIconImg(r.icon, tp.id, 'v18-tr-img')}
+                      </div>
+                      <span class="v18-rank-gem xs tier-${r.tier}">${r.tier}</span>
+                    </div>
+                    <span class="v18-tr-name">${esc(r.name.replace(/^[^·]+·\s*/, ''))}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          <!-- ROW 3: Full-Width FIXED-HEIGHT Obsidian Lore Plaque (serves BOTH heroes & relics, ZERO jump!) -->
+          <div class="v18-ts-lore-plaque" id="v18-ts-inspector">
+            ${defaultHero ? renderLoreHero(defaultHero) : `<p class="v18-lore-desc">${esc(cleanDesc)}</p>`}
+          </div>
+        </div>
+      `;
+
+      // Start live Duelyst idle/attack animation for all 4 heroes on the dais
+      this._startLiveDomPortraits(stage);
+
+      const syncSpotlightToEl = (el) => {
+        if (!el || !this.themeSanctumStage) return;
+        const rootEl = $('v18-sanctum-root');
+        if (!rootEl) return;
+        const rRect = rootEl.getBoundingClientRect();
+        const eRect = el.getBoundingClientRect();
+        const sx = rRect.width > 0 ? ((eRect.left + eRect.width * 0.5 - rRect.left) * (1280 / rRect.width)) : 320;
+        this.themeSanctumStage.setSpotlightScreenX(sx, true);
+      };
+      setTimeout(() => {
+        const firstHeroBtn = stage.querySelector('.v18-live-hero.is-inspected');
+        if (firstHeroBtn) syncSpotlightToEl(firstHeroBtn);
+      }, 30);
+
+      const inspector = $('v18-ts-inspector');
+      const setInspectorHero = (h, btnEl) => {
+        stage.querySelectorAll('.v18-live-hero, .v18-ts-relic').forEach((el) => el.classList.remove('is-inspected'));
+        if (btnEl) {
+          btnEl.classList.add('is-inspected');
+          syncSpotlightToEl(btnEl);
+        }
+        if (inspector && h) inspector.innerHTML = renderLoreHero(h);
+      };
+      const setInspectorRelic = (r, btnEl) => {
+        stage.querySelectorAll('.v18-live-hero, .v18-ts-relic').forEach((el) => el.classList.remove('is-inspected'));
+        if (btnEl) {
+          btnEl.classList.add('is-inspected');
+          syncSpotlightToEl(btnEl);
+        }
+        if (inspector && r) inspector.innerHTML = renderLoreRelic(r);
+      };
+
+      stage.querySelectorAll('[data-ts-hero-idx]').forEach((btn) => {
+        const h = tpHeroes[Number(btn.dataset.tsHeroIdx)];
+        if (!h) return;
+        const cv = btn.querySelector('canvas[data-live-unit]');
+        btn.onmouseenter = () => {
+          setInspectorHero(h, btn);
+          this._triggerLivePortraitAttack(cv);
+        };
+        btn.onclick = () => {
+          setInspectorHero(h, btn);
+          this._triggerLivePortraitAttack(cv);
+          if (this.audio && this.audio.playSlash) this.audio.playSlash();
+        };
+      });
+
+      stage.querySelectorAll('[data-ts-relic-idx]').forEach((btn) => {
+        const r = tpRelics[Number(btn.dataset.tsRelicIdx)];
+        if (!r) return;
+        btn.onmouseenter = () => setInspectorRelic(r, btn);
+        btn.onclick = () => {
+          setInspectorRelic(r, btn);
+          if (this.audio && this.audio.playPickup) this.audio.playPickup();
+        };
+      });
+
+      const actionBtn = $('v18-ts-action');
+      if (actionBtn) {
+        actionBtn.onclick = () => {
+          if (!unlocked) {
+            if (this.meta.buyThemePack(tp.id)) {
+              if (this.audio.playCheer) this.audio.playCheer();
+              else this.audio.playPickup();
+              this.toast(grantHero
+                ? `已同捆解锁「${shortTitle}」流派与主将【${grantHero.name}】（下局必出）！`
+                : `已解锁「${shortTitle}」流派（下一局必进酒馆）！`);
+              if (this.themeSanctumStage) this.themeSanctumStage.triggerBurst(tp.id, true);
+              this.syncPrepTopRail();
+              this.renderThemeSanctum();
+            }
+            return;
+          }
+          if (pv.canPickWish && tp.id !== pv.coreTheme) {
+            this.meta.setPrepWishTheme(tp.id);
+            this.audio.playPickup();
+            const nowWish = this.meta.data.prepWishTheme;
+            this.toast(nowWish ? `🎯 本局已指定「${shortTitle}」流派！` : '已取消指定流派');
+            this.renderThemeSanctum();
+            return;
+          }
+          if (canBan) {
+            this.meta.toggleBanTheme(tp.id);
+            const nowBanned = this.meta.data.bannedThemeId === tp.id;
+            if (nowBanned) this.audio.playDrop();
+            else this.audio.playPickup();
+            this.toast(nowBanned ? `🚫 已将「${shortTitle}」设为暂不营业（随机槽屏蔽）` : `✓ 已恢复「${shortTitle}」正常轮换`);
+            this.renderThemeSanctum();
+          }
+        };
+      }
+    }
+
+    startNewRun(heroId = 'hero_01', isTrial = false, opts = {}) {
+      if (this.meta.isPreviewHero && this.meta.isPreviewHero(heroId)) {
+        this.toast('该主将即将登场，当前可先预览立绘');
+        return;
+      }
+      this.audio.ensure();
+      this._prepWishOpen = false;
+      const baseHero = this.meta.getHero(heroId);
+      if (!isTrial && this.meta.setSelectedPlayableHero) {
+        this.meta.setSelectedPlayableHero(baseHero.id);
+      }
+      const hero = M.buildEffectiveHero ? M.buildEffectiveHero(baseHero, []) : { ...baseHero, evoFx: {}, evoList: [], evoTier: 1 };
+      const themeSetup = this.meta.resolveRunThemes(baseHero, { randomHeroBonus: Boolean(opts && opts.randomHeroBonus) });
+      const activeRelicPool = D.getActiveRelics(themeSetup.themes);
+      const startRelics = [];
+
+      const asc = this.meta.getAscension(this.meta.data.selectedAscension || 0);
+      this.run = {
+        runId: 'run_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        hero,
+        heroEvolutions: [],
+        pendingHeroEvoStage: null,
+        ascension: asc.lv,
+        isTrial,
+        randomHeroSortie: Boolean(opts && opts.randomHeroBonus),
+        poolConsumed: false,
+        activeThemes: themeSetup.themes,
+        shardBonusMult: themeSetup.bonusMult,
+        wave: 1,
+        chapter: 1,
+        stage: 'outpost',
+        lastClearedStage: null,
+        maxWaves: 8,
+        chaptersCleared: 0,
+        phase: 'battle',
+        gold: hero.startGold || 6,
+        roster: D.createStarterRoster(themeSetup.themes),
+        relics: startRelics,
+        maxRelicSlots: 5 + (hero.extraRelicSlots || 0),
+        slotLevels: { slot1: 1, slot2: 1, slot3: 1, hand: 1 },
+        slotMods: { slot1: [], slot2: [], slot3: [], hand: [] },
+        slotUpgradesSeen: 0,
+        contracts: [],
+        activeContractId: null,
+        pendingSkipTags: [],
+        nextSkipTagId: null,
+        totalKills: 0,
+        peakHit: 0,
+        adReviveLeft: 1,
+        adShopRerollLeft: 1,
+        adShopRerollTier: 1,
+        adPackRerollLeft: 1,
+        adFilterLeft: 1,
+        adBossRerollLeft: 1,
+        encounterSeq: D.rollEncounterSeq ? D.rollEncounterSeq(8, Math.random, { themes: themeSetup.themes }) : null
+      };
+      if (this._pendingTutorial) {
+        // Tutorial level: standard difficulty, never saved, ends at the first 出战.
+        this._pendingTutorial = false;
+        this.run.isTutorial = true;
+        this.run.encounterSeq = null; // 教程关固定打第 1 章旧 Boss
+        this.run.stage = 'boss';
+        this.run.ascension = 0;
+        this.run.relics = [];
+      }
+      if (L) L.initRun(this.run);
+      this.selectedRelicUid = null;
+      this.meta.saveActiveRun(this.run);
+      if (this.heroMusterStage) this.heroMusterStage.stop();
+      if (this.themeSanctumStage) this.themeSanctumStage.stop();
+      if (this.titleRain && this.titleRain.stop) this.titleRain.stop();
+      this._stopLiveDomPortraits();
+      $('title-screen-view').classList.add('hidden');
+      $('deck-select-modal').classList.add('hidden');
+      this._closePayoutModal();
+      this.playHeroSortieTransition(hero);
+      // 卡米拉：开局先签一份契约（docs/设计-英雄重写.md 4.10）
+      if (hero.evoFx && hero.evoFx.contracts && !this.run.isTutorial) {
+        const st0 = this.run.stage;
+        this.openHeroEvolutionModal(2, () => this.startWaveBattle(1, st0));
+        return;
+      }
+      this.startWaveBattle(1, this.run.stage);
+    }
+
+    _hexToRgbCsv(hex, fallback = '255, 217, 102') {
+      if (!hex || typeof hex !== 'string') return fallback;
+      const c = hex.trim().replace('#', '');
+      if (c.length === 3) {
+        const r = parseInt(c[0] + c[0], 16);
+        const g = parseInt(c[1] + c[1], 16);
+        const b = parseInt(c[2] + c[2], 16);
+        return Number.isNaN(r) ? fallback : `${r}, ${g}, ${b}`;
+      }
+      if (c.length === 6) {
+        const r = parseInt(c.slice(0, 2), 16);
+        const g = parseInt(c.slice(2, 4), 16);
+        const b = parseInt(c.slice(4, 6), 16);
+        return Number.isNaN(r) ? fallback : `${r}, ${g}, ${b}`;
+      }
+      return fallback;
+    }
+
+    playHeroSortieTransition(hero) {
+      const veil = $('hero-sortie-veil');
+      if (!veil || !hero) return;
+      if (this._sortieTimer) {
+        clearTimeout(this._sortieTimer);
+        this._sortieTimer = null;
+      }
+      const acc = hero.accent || '#ffd966';
+      const acc2 = hero.accent2 || '#ff6e96';
+      veil.style.setProperty('--hsv-acc', acc);
+      veil.style.setProperty('--hsv-acc2', acc2);
+      veil.style.setProperty('--hsv-acc-rgb', this._hexToRgbCsv(acc, '255, 217, 102'));
+      veil.style.setProperty('--hsv-acc2-rgb', this._hexToRgbCsv(acc2, '255, 110, 150'));
+
+      const img = $('hsv-char-img');
+      if (img) {
+        img.src = hero.portraitChar || hero.portrait || '';
+        img.alt = hero.name || '';
+        img.style.objectPosition = hero.slicePos || '50% 20%';
+      }
+      const codeEl = $('hsv-code');
+      if (codeEl) codeEl.textContent = `NO.${hero.code || '01'} · ${hero.codename || 'VANGUARD'}`;
+      const nameEl = $('hsv-name');
+      if (nameEl) nameEl.textContent = hero.name || '';
+
+      veil.classList.remove('hidden', 'playing');
+      void veil.offsetWidth;
+      veil.classList.add('playing');
+      this._sortieTimer = setTimeout(() => {
+        veil.classList.remove('playing');
+        veil.classList.add('hidden');
+        this._sortieTimer = null;
+      }, 1320);
+    }
+
+    applyBattleHeroVisuals(hero) {
+      const battleView = $('battle-view');
+      if (!battleView || !hero) return;
+      const acc = hero.accent || '#ffd966';
+      const acc2 = hero.accent2 || '#ff6e96';
+      battleView.style.setProperty('--bt-acc', acc);
+      battleView.style.setProperty('--bt-acc2', acc2);
+      battleView.style.setProperty('--bt-acc-rgb', this._hexToRgbCsv(acc, '255, 217, 102'));
+      battleView.style.setProperty('--bt-acc2-rgb', this._hexToRgbCsv(acc2, '255, 110, 150'));
+
+      const avatar = $('bt-hero-avatar');
+      if (avatar) {
+        avatar.src = hero.portraitChar || hero.portrait || '';
+        avatar.alt = hero.name || '';
+        avatar.style.objectPosition = hero.avatarPos || '50% 22%';
+      }
+      const evoTier = hero.evoTier || 1;
+      const roman = evoTier >= 3 ? 'Ⅲ' : evoTier === 2 ? 'Ⅱ' : 'Ⅰ';
+      const tierBadge = $('bt-hero-tier-badge');
+      if (tierBadge) {
+        tierBadge.textContent = roman;
+        tierBadge.classList.toggle('is-evolved', evoTier >= 2);
+        tierBadge.classList.toggle('is-max', evoTier >= 3);
+      }
+      const evos = (this.run && Array.isArray(this.run.heroEvolutions)) ? this.run.heroEvolutions : [];
+      const evoRowsHtml = evos.length > 0
+        ? `<div class="bht-evo-block">
+            <div class="bht-passive-title">已觉醒进化词条 (${roman}阶)</div>
+            ${evos.map((ev, idx) => `
+              <div class="bht-evo-item">
+                <span class="bht-evo-tag">${ev.kind === 'exclusive' ? '专属' : '通用'}·${idx === 0 ? 'Ⅱ' : 'Ⅲ'}</span>
+                <div class="bht-evo-copy">
+                  <strong>${esc(ev.name)}</strong>
+                  <span>${richText(ev.desc)}</span>
+                </div>
+              </div>
+            `).join('')}
+          </div>`
+        : '';
+      const tip = $('bt-hero-tip');
+      if (tip) {
+        tip.classList.add('hidden');
+        tip.innerHTML = `
+          <div class="bht-head">
+            <strong class="bht-name">${esc(hero.name || '')}</strong>
+            <span class="bht-code">NO.${esc(hero.code || '01')} · ${roman}阶</span>
+          </div>
+          <div class="bht-passive-title">主将初始被动</div>
+          <div class="bht-passive-desc">${richText(hero.desc || '')}</div>
+          ${evoRowsHtml}
+        `;
+      }
+      const medallion = $('bt-hero-medallion');
+      if (medallion && !this._heroMedallionBound) {
+        this._heroMedallionBound = true;
+        medallion.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const t = $('bt-hero-tip');
+          if (!t) return;
+          const willShow = t.classList.contains('hidden');
+          t.classList.toggle('hidden', !willShow);
+          if (willShow && this.audio && this.audio.playPickup) this.audio.playPickup();
+        });
+      }
+      const cutin = $('bt-hero-cutin');
+      if (cutin) {
+        if (this._heroCutInTimer) {
+          clearTimeout(this._heroCutInTimer);
+          this._heroCutInTimer = null;
+        }
+        cutin.classList.remove('playing');
+        cutin.classList.add('hidden');
+      }
+      if (hero.startShield || hero.startBossPoison) {
+        setTimeout(() => this.pulseHeroMedallion(), 420);
+      }
+    }
+
+    pulseHeroMedallion() {
+      const m = $('bt-hero-medallion');
+      if (!m) return;
+      m.classList.remove('pulse-passive');
+      void m.offsetWidth;
+      m.classList.add('pulse-passive');
+    }
+
+    refreshEffectiveHero() {
+      if (!this.run || !this.run.hero) return null;
+      const baseHero = this.meta.getHero(this.run.hero.id) || this.run.hero;
+      const evos = Array.isArray(this.run.heroEvolutions) ? this.run.heroEvolutions : [];
+      const eff = M.buildEffectiveHero ? M.buildEffectiveHero(baseHero, evos) : { ...baseHero, evoFx: {}, evoList: evos, evoTier: 1 + evos.length };
+      this.run.hero = eff;
+      this.run.maxRelicSlots = 5 + (eff.extraRelicSlots || 0) + (this.hasContract('c_relic_cabinet') ? 1 : 0);
+      this.run.squadMaxHp = Math.max(40, D.SQUAD_MAX_HP + (eff.maxHpBonus || 0));
+      return eff;
+    }
+
+    // Lightweight battle trigger feedback: pulses top-left medallion + 0.85s floating trait pill
+    flashHeroEvoProc(tags) {
+      const list = Array.isArray(tags) ? tags.filter(Boolean) : (tags ? [String(tags)] : []);
+      if (!list.length) return;
+      this.pulseHeroMedallion();
+      const el = $('bt-hero-proc-toast');
+      if (!el) return;
+      if (this._heroProcToastTimer) {
+        clearTimeout(this._heroProcToastTimer);
+        this._heroProcToastTimer = null;
+      }
+      el.textContent = `✦ ${list.slice(0, 2).join(' · ')}`;
+      el.classList.remove('hidden', 'playing');
+      void el.offsetWidth;
+      el.classList.add('playing');
+      this._heroProcToastTimer = setTimeout(() => {
+        el.classList.remove('playing');
+        el.classList.add('hidden');
+        this._heroProcToastTimer = null;
+      }, 950);
+    }
+
+    // Heavyweight DNF-style pure-character awakening Cut-in (flash + shockwave + phantom afterimage + sparks)
+    playDnfAwakeningCutIn(title, sub = '', opts = {}) {
+      return new Promise((resolve) => {
+        const el = $('dnf-cutin-overlay');
+        const hero = opts.hero || ((this.run && this.run.hero)
+          ? (this.meta.getHero(this.run.hero.id) || this.run.hero)
+          : null);
+        if (!el || !hero) { resolve(); return; }
+        if (this._dnfCutInTimer) {
+          clearTimeout(this._dnfCutInTimer);
+          this._dnfCutInTimer = null;
+        }
+        if (this._dnfFxRaf) {
+          cancelAnimationFrame(this._dnfFxRaf);
+          this._dnfFxRaf = 0;
+        }
+        const acc = opts.color || hero.accent || '#ffd966';
+        const acc2 = opts.color2 || hero.accent2 || '#ff5c8a';
+        const accRgb = this._hexToRgbCsv(acc, '255, 217, 102');
+        const acc2Rgb = this._hexToRgbCsv(acc2, '255, 92, 138');
+        el.style.setProperty('--dnf-acc', acc);
+        el.style.setProperty('--dnf-acc2', acc2);
+        el.style.setProperty('--dnf-acc-rgb', accRgb);
+        el.style.setProperty('--dnf-acc2-rgb', acc2Rgb);
+
+        const src = hero.cutout || hero.portraitChar || hero.portrait || '';
+        const charImg = $('v20-dnf-char');
+        if (charImg) { charImg.src = src; charImg.alt = hero.name || ''; }
+        const ghostImg = $('v20-dnf-ghost');
+        if (ghostImg) { ghostImg.src = src; }
+
+        const tierNum = (this.run && this.run.hero && this.run.hero.evoTier) || 1;
+        const roman = tierNum >= 3 ? 'Ⅲ' : tierNum === 2 ? 'Ⅱ' : 'Ⅰ';
+        const kickerEl = $('v20-dnf-kicker');
+        if (kickerEl) kickerEl.textContent = opts.kicker || `NO.${hero.code || '01'} · ${hero.codename || 'AWAKENING'} · ${roman}`;
+        const titleEl = $('v20-dnf-title');
+        if (titleEl) titleEl.textContent = title || '主将觉醒';
+
+        const durationMs = opts.duration || 1080;
+        const bgCv = $('v20-dnf-fx-canvas');
+        const fgCv = $('v20-dnf-fg-canvas');
+        const bgCtx = bgCv ? bgCv.getContext('2d') : null;
+        const fgCtx = fgCv ? fgCv.getContext('2d') : null;
+        if (fgCtx && fgCv) fgCtx.clearRect(0, 0, fgCv.width, fgCv.height);
+
+        const streaks = Array.from({ length: 28 }, () => ({
+          x: 240 + Math.random() * 800,
+          y: 420 + Math.random() * 340,
+          len: 90 + Math.random() * 190,
+          vy: -(900 + Math.random() * 1100),
+          w: 1.5 + Math.random() * 2.8,
+          a: 0.32 + Math.random() * 0.50,
+          hot: Math.random() < 0.4
+        }));
+
+        const t0 = performance.now();
+        const renderFx = (now) => {
+          const elapsed = (now - t0) / 1000;
+          const p = Math.min(1, elapsed / (durationMs / 1000));
+          const fadeOut = p > 0.78 ? Math.max(0, 1 - (p - 0.78) / 0.22) : 1;
+
+          if (bgCtx && bgCv) {
+            bgCtx.clearRect(0, 0, bgCv.width, bgCv.height);
+            bgCtx.save();
+            bgCtx.globalCompositeOperation = 'lighter';
+
+            // Signature DNF Awakening FX: dual expanding shockwave rings + rising kinetic speed-lines
+            if (elapsed < 0.72) {
+              const rp = elapsed / 0.72;
+              const easeR = 1 - Math.pow(1 - rp, 3);
+              const rad1 = 76 + easeR * 560;
+              const alpha1 = (1 - rp) * 0.74;
+              bgCtx.strokeStyle = `rgba(${accRgb}, ${alpha1.toFixed(3)})`;
+              bgCtx.lineWidth = Math.max(1.5, 13 * (1 - rp));
+              bgCtx.beginPath();
+              bgCtx.ellipse(640, 410, rad1, rad1 * 0.68, 0, 0, Math.PI * 2);
+              bgCtx.stroke();
+
+              const rad2 = 44 + easeR * 395;
+              bgCtx.strokeStyle = `rgba(255, 248, 224, ${(alpha1 * 0.86).toFixed(3)})`;
+              bgCtx.lineWidth = Math.max(1, 4.5 * (1 - rp));
+              bgCtx.beginPath();
+              bgCtx.ellipse(640, 410, rad2, rad2 * 0.68, 0, 0, Math.PI * 2);
+              bgCtx.stroke();
+            }
+            for (const s of streaks) {
+              const sy = s.y + s.vy * elapsed;
+              const wrappedY = ((sy % 920) + 920) % 920 - 120;
+              const grad = bgCtx.createLinearGradient(s.x, wrappedY, s.x, wrappedY + s.len);
+              const col = s.hot ? '255, 246, 214' : accRgb;
+              grad.addColorStop(0, `rgba(${col}, 0)`);
+              grad.addColorStop(0.45, `rgba(${col}, ${(s.a * fadeOut).toFixed(3)})`);
+              grad.addColorStop(1, `rgba(${acc2Rgb}, 0)`);
+              bgCtx.strokeStyle = grad;
+              bgCtx.lineWidth = s.w;
+              bgCtx.beginPath();
+              bgCtx.moveTo(s.x, wrappedY);
+              bgCtx.lineTo(s.x, wrappedY + s.len);
+              bgCtx.stroke();
+            }
+            bgCtx.restore();
+          }
+
+          if (p < 1) {
+            this._dnfFxRaf = requestAnimationFrame(renderFx);
+          } else {
+            this._dnfFxRaf = 0;
+          }
+        };
+
+        let finished = false;
+        const finish = () => {
+          if (finished) return;
+          finished = true;
+          if (this._dnfCutInTimer) {
+            clearTimeout(this._dnfCutInTimer);
+            this._dnfCutInTimer = null;
+          }
+          if (this._dnfFxRaf) {
+            cancelAnimationFrame(this._dnfFxRaf);
+            this._dnfFxRaf = 0;
+          }
+          if (bgCtx && bgCv) bgCtx.clearRect(0, 0, bgCv.width, bgCv.height);
+          if (fgCtx && fgCv) fgCtx.clearRect(0, 0, fgCv.width, fgCv.height);
+          el.onclick = null;
+          el.classList.remove('playing');
+          el.classList.add('hidden');
+          resolve();
+        };
+        el.onclick = finish;
+        el.classList.remove('hidden', 'playing');
+        void el.offsetWidth;
+        el.classList.add('playing');
+        this._dnfFxRaf = requestAnimationFrame(renderFx);
+        this.pulseHeroMedallion();
+        if (this.audio && this.audio.playRankStamp) this.audio.playRankStamp('S');
+        this._dnfCutInTimer = setTimeout(finish, durationMs);
+      });
+    }
+
+    // Full-screen hero evolution ceremony (after W2 -> II, after W5 -> III; see M.HERO_EVO_AFTER_WAVE)
+    openHeroEvolutionModal(stage, onComplete) {
+      const modal = $('hero-evo-modal');
+      if (!modal || !this.run || !M.pickHeroEvolutionOptions) {
+        if (onComplete) onComplete();
+        return;
+      }
+      const effHero = this.refreshEffectiveHero() || this.run.hero;
+      const baseHero = this.meta.getHero(effHero.id) || effHero;
+      const pickedIds = (this.run.heroEvolutions || []).map((e) => e.id);
+      let pack = (this.run.pendingHeroEvoPack && this.run.pendingHeroEvoPack.stage === stage)
+        ? this.run.pendingHeroEvoPack
+        : null;
+      if (!pack) {
+        pack = { ...M.pickHeroEvolutionOptions(baseHero.id, stage, pickedIds, this.run), stage };
+        this.run.pendingHeroEvoPack = pack;
+      }
+      this.run.pendingHeroEvoStage = stage;
+      this.meta.saveActiveRun(this.run);
+
+      const acc = baseHero.accent || '#ffd966';
+      const acc2 = baseHero.accent2 || '#ff5c8a';
+      modal.style.setProperty('--evo-acc', acc);
+      modal.style.setProperty('--evo-acc2', acc2);
+      modal.style.setProperty('--evo-acc-rgb', this._hexToRgbCsv(acc, '255, 217, 102'));
+
+      const img = $('v20-evo-portrait');
+      if (img) {
+        img.src = baseHero.portrait || '';
+        img.alt = baseHero.name || '';
+        img.style.objectPosition = baseHero.slicePos || '50% 20%';
+      }
+      if ($('v20-evo-code')) $('v20-evo-code').textContent = `NO.${baseHero.code || '01'} · ${baseHero.codename || ''}`;
+      if ($('v20-evo-hero-name')) $('v20-evo-hero-name').textContent = baseHero.name || '';
+      if ($('v20-evo-quote')) $('v20-evo-quote').textContent = pack.quote || '';
+      if ($('v20-evo-stage-badge')) {
+        const evoAt = M.HERO_EVO_AFTER_WAVE || { 2: 3, 3: 6 };
+        $('v20-evo-stage-badge').textContent = pack.badge || `第 ${evoAt[stage]} 章突破 · ${stage === 2 ? 'Ⅰ → Ⅱ' : 'Ⅱ → Ⅲ'} 阶`;
+      }
+
+      const curWrap = $('v20-evo-current-traits');
+      if (curWrap) {
+        const prevEvos = this.run.heroEvolutions || [];
+        curWrap.innerHTML = `
+          <div class="v20-ect-row"><span>初始被动</span><p>${richText(baseHero.desc || '')}</p></div>
+          ${prevEvos.map((ev) => `<div class="v20-ect-row is-evo"><span>${ev.kind === 'contract' ? '已签' : `${ev.tier === 3 ? 'Ⅲ' : 'Ⅱ'}阶已选`} · ${esc(ev.name)}</span><p>${richText(ev.desc)}</p></div>`).join('')}
+        `;
+      }
+
+      const cardsWrap = $('v20-evo-cards');
+      if (cardsWrap) {
+        cardsWrap.innerHTML = pack.options.map((opt, idx) => {
+          const isEx = opt.kind === 'exclusive' || opt.kind === 'contract';
+          const badgeText = opt.kind === 'contract' ? (opt.id === 'contract_decline' ? '不签约' : '深渊契约') : isEx ? (opt.route ? `主将专属 · 路线 ${opt.route}` : '主将专属进化') : '通用规则进化';
+          return `
+            <button type="button" class="v20-evo-card ${isEx ? 'is-exclusive' : 'is-general'}" data-evo-idx="${idx}">
+              <div class="v20-ec-top">
+                <span class="v20-ec-badge ${isEx ? 'ex' : 'gen'}">${badgeText}</span>
+                <span class="v20-ec-stage">${stage === 2 ? 'Ⅱ 阶' : 'Ⅲ 阶'}</span>
+              </div>
+              <strong class="v20-ec-name">${esc(opt.name)}</strong>
+              <p class="v20-ec-desc">${richText(opt.desc)}</p>
+              <span class="v20-ec-cta">选择此项进化 →</span>
+            </button>
+          `;
+        }).join('');
+
+        cardsWrap.querySelectorAll('[data-evo-idx]').forEach((btn) => {
+          btn.onclick = async () => {
+            const chosen = pack.options[Number(btn.dataset.evoIdx)];
+            if (!chosen) return;
+            modal.classList.add('hidden');
+            if (chosen.id !== 'contract_decline') this.run.heroEvolutions = [...(this.run.heroEvolutions || []), chosen];
+            this.run.pendingHeroEvoStage = null;
+            this.run.pendingHeroEvoPack = null;
+            if (L) L.onHeroEvolution(this.run, stage, pack.options, chosen);
+
+            // 一次性效果（和模拟器共用 M.applyEvolutionGrants）
+            const f = chosen.fx || {};
+            if (f.immediateAllSlotsUp) {
+              const sl = this.run.slotLevels || { slot1: 1, slot2: 1, slot3: 1, hand: 1 };
+              sl.slot1 += f.immediateAllSlotsUp; sl.slot2 += f.immediateAllSlotsUp; sl.slot3 += f.immediateAllSlotsUp; sl.hand += f.immediateAllSlotsUp;
+              this.run.slotLevels = sl;
+            }
+            this.refreshEffectiveHero();
+            const grantMsgs = M.applyEvolutionGrants ? M.applyEvolutionGrants(this.run, chosen, D) : [];
+            grantMsgs.forEach((m) => this.toast(m));
+            this.meta.saveActiveRun(this.run);
+
+            await this.playDnfAwakeningCutIn(
+              `${stage === 2 ? 'Ⅱ阶觉醒' : 'Ⅲ阶觉醒'} · ${chosen.name}`,
+              chosen.desc,
+              { style: stage === 3 ? 'eclipse' : 'rise', kicker: `NO.${baseHero.code || '01'} · ${baseHero.codename || ''} · ${stage === 2 ? 'Ⅱ' : 'Ⅲ'}`, duration: stage === 3 ? 1120 : 1060 }
+            );
+            if (onComplete) onComplete();
+          };
+        });
+      }
+
+      modal.classList.remove('hidden');
+      if (this.audio && this.audio.playPickup) this.audio.playPickup();
+    }
+
+    // Pure Preview-mode Hero Evolution Ceremony (for Effect Preview Studio inspection, zero run mutation)
+    previewHeroEvolutionModal(heroId, stage = 2) {
+      const modal = $('hero-evo-modal');
+      if (!modal || !M.pickHeroEvolutionOptions) return;
+      const baseHero = this.meta.getHero(heroId) || M.HEROES_META[0];
+      const pack = M.pickHeroEvolutionOptions(baseHero.id, stage, []);
+      const acc = baseHero.accent || '#ffd966';
+      const acc2 = baseHero.accent2 || '#ff5c8a';
+      modal.style.setProperty('--evo-acc', acc);
+      modal.style.setProperty('--evo-acc2', acc2);
+      modal.style.setProperty('--evo-acc-rgb', this._hexToRgbCsv(acc, '255, 217, 102'));
+
+      const img = $('v20-evo-portrait');
+      if (img) {
+        img.src = baseHero.portrait || '';
+        img.alt = baseHero.name || '';
+        img.style.objectPosition = baseHero.slicePos || '50% 20%';
+      }
+      if ($('v20-evo-code')) $('v20-evo-code').textContent = `NO.${baseHero.code || '01'} · ${baseHero.codename || ''} · 预览模式`;
+      if ($('v20-evo-hero-name')) $('v20-evo-hero-name').textContent = baseHero.name || '';
+      if ($('v20-evo-quote')) $('v20-evo-quote').textContent = pack.quote || '';
+      if ($('v20-evo-stage-badge')) {
+        const evoAt = M.HERO_EVO_AFTER_WAVE || { 2: 3, 3: 6 };
+        $('v20-evo-stage-badge').textContent = `预览 · 第 ${evoAt[stage]} 章突破 (${stage === 2 ? 'Ⅰ → Ⅱ' : 'Ⅱ → Ⅲ'} 阶)`;
+      }
+      const curWrap = $('v20-evo-current-traits');
+      if (curWrap) {
+        curWrap.innerHTML = `<div class="v20-ect-row"><span>初始被动</span><p>${richText(baseHero.desc || '')}</p></div>`;
+      }
+      const cardsWrap = $('v20-evo-cards');
+      if (cardsWrap) {
+        cardsWrap.innerHTML = pack.options.map((opt, idx) => {
+          const isEx = opt.kind === 'exclusive';
+          return `
+            <button type="button" class="v20-evo-card ${isEx ? 'is-exclusive' : 'is-general'}" data-evo-idx="${idx}">
+              <div class="v20-ec-top">
+                <span class="v20-ec-badge ${isEx ? 'ex' : 'gen'}">${isEx ? '主将专属进化' : '通用规则进化'}</span>
+                <span class="v20-ec-stage">${stage === 2 ? 'Ⅱ 阶' : 'Ⅲ 阶'}</span>
+              </div>
+              <strong class="v20-ec-name">${esc(opt.name)}</strong>
+              <p class="v20-ec-desc">${richText(opt.desc)}</p>
+              <span class="v20-ec-cta">点此预览觉醒演出 →</span>
+            </button>
+          `;
+        }).join('');
+        cardsWrap.querySelectorAll('[data-evo-idx]').forEach((btn) => {
+          btn.onclick = async () => {
+            const chosen = pack.options[Number(btn.dataset.evoIdx)];
+            modal.classList.add('hidden');
+            if (chosen) {
+              await this.playDnfAwakeningCutIn(
+                `${stage === 2 ? 'Ⅱ阶觉醒' : 'Ⅲ阶觉醒'} · ${chosen.name}`,
+                chosen.desc,
+                { hero: baseHero, kicker: `NO.${baseHero.code || '01'} · ${baseHero.codename || ''} · ${stage === 2 ? 'Ⅱ' : 'Ⅲ'}`, duration: 1050 }
+              );
+            }
+          };
+        });
+      }
+      modal.onclick = (ev) => {
+        if (ev.target === modal) {
+          modal.classList.add('hidden');
+          modal.onclick = null;
+        }
+      };
+      modal.classList.remove('hidden');
+      if (this.audio && this.audio.playPickup) this.audio.playPickup();
+    }
+
+    triggerHeroCutIn(title, sub = '', opts = {}) {
+      const hero = (this.run && this.run.hero)
+        ? (this.meta.getHero(this.run.hero.id) || this.run.hero)
+        : null;
+      const el = $('bt-hero-cutin');
+      if (!el || !hero) {
+        if (this.battleStage && this.battleStage.triggerCutIn) {
+          this.battleStage.triggerCutIn(title, sub, opts.color || '#ffd966');
+        }
+        return;
+      }
+      if (this._heroCutInTimer) {
+        clearTimeout(this._heroCutInTimer);
+        this._heroCutInTimer = null;
+      }
+      const acc = opts.color || hero.accent || '#ffd966';
+      const acc2 = opts.color2 || hero.accent2 || '#ff6e96';
+      el.style.setProperty('--bhc-acc', acc);
+      el.style.setProperty('--bhc-acc2', acc2);
+      el.style.setProperty('--bhc-acc-rgb', this._hexToRgbCsv(acc, '255, 217, 102'));
+
+      const charImg = $('bt-cutin-char');
+      if (charImg) {
+        charImg.src = hero.portraitChar || hero.portrait || '';
+        charImg.alt = hero.name || '';
+        charImg.style.objectPosition = hero.avatarPos || '50% 22%';
+      }
+      const kickerEl = $('bt-cutin-kicker');
+      if (kickerEl) kickerEl.textContent = `NO.${hero.code || '01'} · ${hero.codename || hero.name || ''}`;
+      const titleEl = $('bt-cutin-title');
+      if (titleEl) titleEl.textContent = title || '';
+      const subEl = $('bt-cutin-sub');
+      if (subEl) subEl.textContent = sub || '';
+
+      el.classList.remove('hidden', 'playing');
+      void el.offsetWidth;
+      el.classList.add('playing');
+      this.pulseHeroMedallion();
+      if (this.battleStage && this.battleStage.triggerFlash) {
+        this.battleStage.triggerFlash(acc, 0.20, 0.16);
+      }
+      this._heroCutInTimer = setTimeout(() => {
+        el.classList.remove('playing');
+        el.classList.add('hidden');
+        this._heroCutInTimer = null;
+      }, 980);
+    }
+
+    resumeSavedRun() {
+      const saved = this.meta.data.activeRun;
+      if (!saved) return;
+      this.audio.ensure();
+      this.run = JSON.parse(JSON.stringify(saved));
+      // Refresh static text fields from current templates so resumed runs always show latest copy
+      if (Array.isArray(this.run.roster)) {
+        this.run.roster.forEach((h) => {
+          D.refreshHeroFromTpl(h);
+        });
+      }
+      if (Array.isArray(this.run.relics)) {
+        const relicMap = {};
+        (D.RELICS || []).forEach((r) => { relicMap[r.id] = r; });
+        this.run.relics.forEach((r) => {
+          const tpl = relicMap[r.id];
+          if (tpl) {
+            r.desc = tpl.desc;
+            r.short = tpl.short;
+            r.name = tpl.name;
+          }
+        });
+      }
+      if (this.run.hero && this.run.hero.id && this.meta.getHero) {
+        this.run.heroEvolutions = Array.isArray(this.run.heroEvolutions) ? this.run.heroEvolutions : [];
+        this.refreshEffectiveHero();
+      }
+      // Normalize saves created before the 8-chapter outpost/boss + contracts update
+      if (!this.run.chapter) this.run.chapter = this.run.wave || 1;
+      if (!this.run.stage) this.run.stage = 'boss';
+      if (typeof this.run.chaptersCleared !== 'number') {
+        this.run.chaptersCleared = Math.min(this.run.maxWaves || 8, Math.max(0, (this.run.chapter || 1) - 1));
+      }
+      if (!Array.isArray(this.run.contracts)) this.run.contracts = [];
+      if (!Array.isArray(this.run.pendingSkipTags)) this.run.pendingSkipTags = [];
+      if (typeof this.run.adShopRerollTier !== 'number') this.run.adShopRerollTier = this.run.chapter >= 5 ? 2 : 1;
+      // 敌人池更新前的存档：已打过和当前这一章保持旧顺序，之后的章节随机
+      if (!this.run.encounterSeq && !this.run.isTutorial && D.rollEncounterSeq) {
+        const seq = D.rollEncounterSeq(this.run.maxWaves || 8, Math.random, { themes: this.run.activeThemes || null });
+        const legacyB = ['b_antiswarm', 'b_decepticle', 'b_solfist', 'b_vampire', 'b_boreal', 'b_cindera', 'b_chaosknight', 'b_skyfall'];
+        const legacyO = ['o_spellblade', 'o_sparrow', 'o_allomancer', 'o_reaper', 'o_rancour', 'o_seraphim', 'o_solus', 'o_crusader'];
+        const cur = Math.max(1, this.run.chapter || 1);
+        for (let i = 0; i < Math.min(cur, legacyB.length); i++) {
+          seq.boss[i] = legacyB[i]; seq.outpost[i] = legacyO[i];
+          seq.bossAffix[i] = []; seq.outpostAffix[i] = [];
+        }
+        this.run.encounterSeq = seq;
+      }
+      if (typeof this.run.adBossRerollLeft !== 'number') this.run.adBossRerollLeft = 1;
+
+      this.selectedRelicUid = null;
+      if (this.heroMusterStage) this.heroMusterStage.stop();
+      if (this.themeSanctumStage) this.themeSanctumStage.stop();
+      if (this.titleRain && this.titleRain.stop) this.titleRain.stop();
+      this._stopLiveDomPortraits();
+      $('title-screen-view').classList.add('hidden');
+      $('deck-select-modal').classList.add('hidden');
+      this._closePayoutModal();
+      if (this.run.pendingHeroEvoStage) {
+        this.openHeroEvolutionModal(this.run.pendingHeroEvoStage, () => this.openShop());
+      } else if (this.run.phase === 'shop') {
+        this.openShop();
+      } else if (typeof this.run.pendingDefeatBossHp === 'number') {
+        const lostHp = this.run.pendingDefeatBossHp;
+        delete this.run.pendingDefeatBossHp;
+        this.startWaveBattle(this.run.wave, this.run.stage);
+        if (this.battle) {
+          this.battle.squadHp = 0;
+          this.battle.bossHp = lostHp;
+          this.finishBattle(false);
+        }
+      } else {
+        this.startWaveBattle(this.run.wave, this.run.stage);
+      }
+    }
+
+    hasContract(id) {
+      return Boolean(this.run && Array.isArray(this.run.contracts) && this.run.contracts.includes(id));
+    }
+
+    // =========================================================================
+    // BEAT 1: MIRROR-LAKE 7-PHASE BATTLE
+    // =========================================================================
+    startWaveBattle(wave, stage = null) {
+      this._battleToken = (this._battleToken || 0) + 1;
+      this._clearSwapFx();
+      if (this.tavernShopStage) this.tavernShopStage.stop();
+      if (this.packCeremonyFX) this.packCeremonyFX.stop();
+      if (this.altarBg && this.altarBg.stop) this.altarBg.stop();
+      this.closeShopInspector();
+      $('tavern-view').classList.add('hidden');
+      $('pack-ceremony-modal').classList.add('hidden');
+      $('battle-view').classList.remove('hidden');
+      this._closePayoutModal();
+
+      const chapter = wave || this.run.chapter || this.run.wave || 1;
+      const stg = stage || this.run.stage || 'boss';
+      this.run.wave = chapter;
+      this.run.chapter = chapter;
+      this.run.stage = stg;
+      this.run.phase = 'battle';
+      this.run.savedShop = null;
+      this.run.savedPack = null;
+      this.meta.saveActiveRun(this.run);
+
+      const rawBoss = D.getStageEncounter ? D.getStageEncounter(chapter, stg, this.run.encounterSeq) : D.getWaveBoss(chapter);
+      const asc = this.meta.getAscension(this.run.ascension || 0);
+      const bossCfg = {
+        ...rawBoss,
+        armor: Math.round((rawBoss.armor || 0) * asc.hpMult),
+        maxHp: Math.round(rawBoss.maxHp * asc.hpMult),
+        breakThreshold: Math.round(rawBoss.breakThreshold * asc.hpMult),
+        shieldGain: Math.round(rawBoss.shieldGain * asc.hpMult),
+        heavyDmg: Math.round(rawBoss.heavyDmg * asc.dmgMult),
+        ultDmg: Math.round(rawBoss.ultDmg * asc.dmgMult)
+      };
+      const hero = this.refreshEffectiveHero() || (this.run.hero && this.meta.getHero(this.run.hero.id)) || this.run.hero;
+      const evoFx = hero.evoFx || {};
+      this.applyBattleHeroVisuals(hero);
+      const extraDiscards = Math.round(E.relicMod(this.run.relics, '换牌次数')) + (hero.extraDiscards || 0) + (asc.discardDelta || 0);
+      for (const h of this.run.roster) if (h) { h.heldRounds = 0; h.fightAtkPenalty = 0; h.battleChoice = 0; h.sacTargetUid = null; } // 本场在手回合数、威压减攻清零
+      const drawPile = (this.run.isTutorial && chapter === 1) ? this._tutorialDrawPile(this.run.roster) : shuffle(this.run.roster);
+      const maxHp = Math.max(40, D.SQUAD_MAX_HP + (hero.maxHpBonus || 0));
+      // 血条跨波继承：首波满血，之后沿用上一场结束时的血量
+      if (typeof this.run.squadHp !== 'number' || this.run.squadHp <= 0) this.run.squadHp = maxHp;
+      this.run.squadHp = Math.min(maxHp, this.run.squadHp);
+      this.run.squadMaxHp = maxHp;
+      const baseHandLimit = Math.max(4, D.HAND_SIZE + (asc.handDelta || 0) + (evoFx.handLimitBonus || 0));
+
+      this.battle = {
+        wave: chapter,
+        chapter,
+        stage: stg,
+        isOutpost: stg === 'outpost',
+        round: 1,
+        maxRounds: bossCfg.maxRounds || D.MAX_ROUNDS,
+        baseMaxRounds: bossCfg.maxRounds || D.MAX_ROUNDS, // 冰封时间会让 maxRounds +1，速胜奖励按原始上限算
+        handLimit: baseHandLimit,
+        bossCfg,
+        heroPassive: hero,
+        gold: this.run.gold,
+        squadHp: this.run.squadHp,
+        squadMaxHp: maxHp,
+        squadShield: hero.startShield || 0,
+        bossHp: bossCfg.maxHp,
+        bossMaxHp: bossCfg.maxHp,
+        bossShield: 0,
+        bossPoison: hero.startBossPoison || 0,
+        bossFrost: 0,
+        bossFrozen: false,
+        waveFrostNovaUsed: false,
+        waveExhaustCount: 0,
+        waveSummonTriggered: false,
+        waveSubstituteUsed: false,
+        waveImmortalUsed: false,
+        waveImmortalBuff: false,
+        waveGambleWins: 0,
+        waveJackpotActive: false,
+        waveFreeDiscardUsed: false,
+        waveFirstDiscardHealUsed: false,
+        waveSoloDoubleUsed: false,
+        wavePoisonDetonateUsed: false,
+        dnfCutInUsedThisWave: false,
+        bossVuln: Boolean(evoFx.startBossVuln),
+        bossStunned: false,
+        bossCharging: false,
+        bossThorns: false,
+        bossBreakProgress: 0,
+        bossBreakThreshold: bossCfg.breakThreshold,
+        pendingUltNextTurn: false,
+        slot3Locked: false,
+        intent: null,
+        slotLevels: this.run.slotLevels,
+        slotMods: this.run.slotMods || { slot1: [], slot2: [], slot3: [], hand: [] },
+        relics: this.run.relics,
+        discardsLeft: Math.max(1, D.BASE_DISCARDS + extraDiscards),
+        maxDiscards: Math.max(1, D.BASE_DISCARDS + extraDiscards),
+        waveDiscardsCount: 0,
+        roundDiscardsCount: 0,
+        roundUsedDiscard: false,
+        roundTeamAtkBonus: 0,
+        roundSlot1MultBonus: 0,
+        nextRoundSlot3Bonus: 0,
+        currentSlot3Bonus: 0,
+        ghostQueuedHero: null,
+        pendingKnives: [],
+        pendingScavengers: [],
+        drawPile,
+        discardPile: [],
+        exhaustPile: [],
+        hand: [],
+        slots: [null, null, null]
+      };
+      if (E.applyHeroBattleSetup) E.applyHeroBattleSetup(this.battle, this.run);
+      if (L) L.onWaveStart(this.run, this.battle);
+
+      const scene = this._getWaveScene(wave, bossCfg.tier || (wave >= 8 ? 4 : wave >= 6 ? 3 : wave >= 3 ? 2 : 1));
+      const biome = scene ? scene.biome : (wave % 3 === 0 ? 'ice' : wave % 2 === 0 ? 'dark' : 'default');
+      this.battleStage.onSlotClick = (idx) => {
+        if (this.busy || !this.battle) return;
+        if (this.battle.slots[idx]) {
+          this.inspectedSlotIdx = (this.inspectedSlotIdx === idx) ? -1 : idx;
+          this.inspectedCardUid = null;
+          this.audio.playPickup();
+          this.syncBattleUI();
+        }
+      };
+      this.battleStage.onEmptyClick = () => {
+        if (this.inspectedSlotIdx >= 0 || this.inspectedCardUid) {
+          this.inspectedSlotIdx = -1;
+          this.inspectedCardUid = null;
+          this.syncBattleUI();
+        }
+      };
+      if (!this._battleDismissBound) {
+        this._battleDismissBound = true;
+        $('battle-view').addEventListener('pointerdown', (ev) => {
+          const heroTip = $('bt-hero-tip');
+          if (heroTip && !heroTip.classList.contains('hidden') && !ev.target.closest('#bt-hero-medallion') && !ev.target.closest('#bt-hero-tip')) {
+            heroTip.classList.add('hidden');
+          }
+          if (this.inspectedSlotIdx < 0) return;
+          if (ev.target.closest('.v15-bridge-hitbox') || ev.target.closest('#v14-card-tip')) return;
+          this.inspectedSlotIdx = -1;
+          if (this.battleStage.setInspectedSlot) this.battleStage.setInspectedSlot(-1, []);
+          this.syncBattleUI();
+        });
+      }
+      this.battleStage.start(bossCfg, biome, hero, scene);
+      this.beginRound();
+    }
+
+    _getWaveScene(wave, bossTier = 1) {
+      if (!this.run) return null;
+      const cur = this.run.waveScene;
+      if (cur && cur.wave === wave && cur.mapId && cur.weather) return cur;
+      if (window.MT && window.MT.pickWaveScene) {
+        this.run.waveScene = window.MT.pickWaveScene(wave, bossTier, cur || null);
+        return this.run.waveScene;
+      }
+      return null;
+    }
+
+    prepareBossIntent() {
+      const b = this.battle;
+      b.bossStunned = false;
+      b.bossBreakProgress = 0;
+      b.bossCharging = false;
+      b.bossThorns = false;
+      b.slot3Locked = false;
+      b.discardSealed = false;
+      const cfg = b.bossCfg;
+      const TN = D.TRAIT_NUM || {};
+      const IN = D.INTENT_NUM || {};
+      // 激怒：血量低于一半后伤害 ×1.4
+      const enraged = Boolean(cfg.traits && cfg.traits.includes('enrage') && b.bossHp < b.bossMaxHp * (TN.enrageBelow || 0.5));
+      b.bossEnraged = enraged;
+      const em = enraged ? (TN.enrageMult || 1.4) : 1;
+      const H = Math.round(cfg.heavyDmg * em);
+      const tagE = enraged ? '😡' : '';
+
+      if (b.pendingUltNextTurn) {
+        b.pendingUltNextTurn = false;
+        const u = Math.round(cfg.ultDmg * em);
+        b.intent = { kind: 'ult', dmg: u, skillName: '灭世大招', compact: `${tagE}💀 ${u}`, label: `💀 灭世大招 · ${u} 巨伤`, color: '#ff477e' };
+        return;
+      }
+
+      b.bossBerserk = b.round > b.maxRounds;
+      if (b.bossBerserk) {
+        const d = Math.round(H * D.BERSERK_MULT);
+        b.intent = { kind: 'heavy', berserk: true, dmg: d, skillName: '日蚀狂暴', compact: `🔥狂暴 ⚔ ${d}`, label: `🔥 日蚀狂暴 · 重击 ×${D.BERSERK_MULT} · ${d} 伤`, color: '#ff3b5c' };
+        return;
+      }
+
+      const pat = cfg.pattern || ['heavy', 'charge', 'heavy', 'heavy'];
+      let kind = pat[(b.round - 1) % pat.length];
+      if (kind === 'charge' && b.round >= 3) kind = 'heavy';
+      const dm = (k, def) => Math.round(H * (IN[k] || def));
+
+      if (kind === 'charge') {
+        b.bossCharging = true;
+        b.intent = { kind: 'charge', dmg: 0, breakNeed: cfg.breakThreshold, skillName: '灭世蓄力', label: `破招 ${cfg.breakThreshold}`, color: '#ff9a2e' };
+      } else if (kind === 'shield') {
+        const d = dm('shield', 0.65);
+        b.intent = { kind: 'shield', dmg: d, shieldGain: cfg.shieldGain, skillName: '魔盾壁垒', compact: `🛡+${cfg.shieldGain}  ⚔ ${d}`, label: `🛡 魔盾 +${cfg.shieldGain} · 击 ${d} 伤`, color: '#6be5ff' };
+      } else if (kind === 'lock3') {
+        const d = dm('lock3', 0.72);
+        b.slot3Locked = true;
+        b.intent = { kind: 'lock3', dmg: d, skillName: '极寒封阵', compact: `❄封3  ⚔ ${d}`, label: `❄ 封锁3号位 · 击 ${d} 伤`, color: '#8ef0ff' };
+      } else if (kind === 'thorns') {
+        const d = dm('thorns', 0.7);
+        b.bossThorns = true;
+        b.intent = { kind: 'thorns', dmg: d, skillName: '荆棘反甲', compact: `🌵反4  ⚔ ${d}`, label: `🌵 反伤荆棘(每段4伤) · 击 ${d} 伤`, color: '#a8ff78' };
+      } else if (kind === 'pierce') {
+        const d = dm('pierce', 0.85);
+        b.intent = { kind: 'pierce', pierce: true, dmg: d, skillName: '破甲击', compact: `🗡破甲 ⚔ ${d}`, label: `🗡 破甲击 · 无视护盾 · ${d} 伤`, color: '#ff8a6b' };
+      } else if (kind === 'cleanse') {
+        const d = dm('cleanse', 0.5);
+        b.intent = { kind: 'cleanse', dmg: d, skillName: '净化', compact: `✨净化 ⚔ ${d}`, label: `✨ 净化 · 毒和冰各清一半 · ${d} 伤`, color: '#e8fff0' };
+      } else if (kind === 'drain') {
+        const d = dm('drain', 0.9);
+        const heal = Math.round(b.bossMaxHp * (IN.drainHealPct || 0.1));
+        b.intent = { kind: 'drain', dmg: d, healMax: heal, skillName: '吸血', compact: `🩸吸血 ⚔ ${d}`, label: `🩸 吸血 · ${d} 伤 · 没被挡住时最多回 ${heal}`, color: '#ff4d6d' };
+      } else if (kind === 'burn') {
+        const d = dm('burn', 0.6);
+        b.intent = { kind: 'burn', dmg: d, skillName: '焚手', compact: `🔥焚手 ⚔ ${d}`, label: `🔥 焚手 · 烧掉 ${IN.burnCards || 2} 张手牌 · ${d} 伤`, color: '#ff9a2e' };
+      } else if (kind === 'seal') {
+        const d = dm('seal', 0.8);
+        b.discardSealed = true;
+        b.intent = { kind: 'seal', dmg: d, skillName: '禁换', compact: `🚫禁换 ⚔ ${d}`, label: `🚫 禁换 · 本回合不能换牌 · ${d} 伤`, color: '#c9a0ff' };
+      } else if (kind === 'disarm') {
+        const d = dm('disarm', 0.75);
+        b.intent = { kind: 'disarm', dmg: d, skillName: '缴械', compact: `⛓缴械 ⚔ ${d}`, label: `⛓ 缴械 · 最高攻手牌不能上场 · ${d} 伤`, color: '#c9d3e6' };
+      } else if (kind === 'curse') {
+        const d = dm('curse', 0.6);
+        b.intent = { kind: 'curse', dmg: d, skillName: '诅咒', compact: `☠诅咒 ⚔ ${d}`, label: `☠ 诅咒 · 塞 ${IN.curseCards || 2} 张废牌进抽牌堆 · ${d} 伤`, color: '#b07cff' };
+      } else {
+        b.intent = { kind: 'heavy', dmg: H, skillName: '裂空重击', compact: `${tagE}⚔ ${H}`, label: `⚔ 裂空重击 · ${H} 伤`, color: '#ff667d' };
+      }
+      if (enraged && b.intent) b.intent.label = `😡 激怒 · ${b.intent.label}`;
+    }
+
+    // 补牌（体系重做 · 离场区，docs/设计-流派重写-换牌.md 1.2 节）：
+    // - 抽牌堆空时，把弃牌堆和离场区一起洗回（离场区的牌「到下一次洗牌回来」）；临时卡离场后直接消失。
+    // - opts.noReshuffle：换牌时补牌不能触发洗牌，抽牌堆空了就补不上，这一手手牌少于上限。
+    // 返回本次新抽到的牌（给「被抽到时」时机用）。
+    // 卡上有「掷运势」才显示运势角标
+    _hasFortune(h) {
+      try { return (window.MT.V14_FX.effectsOf(h) || []).some((e) => e.action === '掷运势'); } catch (e) { return false; }
+    }
+
+    drawToHandSize(opts = {}) {
+      const b = this.battle;
+      const lim = b.handLimit || D.HAND_SIZE;
+      const drawn = [];
+      while (b.hand.length < lim) {
+        if (b.drawPile.length === 0) {
+          if (opts.noReshuffle) break;
+          const back = (b.exhaustPile || []).filter((h) => h && !h.isTemporary && !h.isCurse);
+          if (b.discardPile.length === 0 && back.length === 0) break;
+          b.drawPile = shuffle(b.discardPile.concat(back));
+          b.discardPile = [];
+          b.exhaustPile = [];
+          b.reshuffleCount = (b.reshuffleCount || 0) + 1;
+        }
+        const c = b.drawPile.pop();
+        b.hand.push(c);
+        drawn.push(c);
+      }
+      if (drawn.length && E.onCardsDrawn) E.onCardsDrawn(b, drawn, this.run && this.run.roster);
+      return drawn;
+    }
+
+    beginRound() {
+      const b = this.battle;
+      this._clearSwapFx();
+      this.busy = false;
+      this.discardMode = false;
+      this.pureFilterMode = false;
+      this.discardPicks.clear();
+      this.swapSlotIdx = -1;
+      this.inspectedCardUid = null;
+      this.inspectedSlotIdx = -1;
+      if (this.battleStage.setInspectedSlot) this.battleStage.setInspectedSlot(-1, []);
+      b.slots = [null, null, null];
+
+      this.prepareBossIntent();
+      this.drawToHandSize();
+      const extraDraw = (b.round >= 2 && b.heroPassive && b.heroPassive.evoFx && b.heroPassive.evoFx.extraDrawPerPlay) || 0;
+      if (extraDraw > 0) {
+        const origLimit = b.handLimit;
+        b.handLimit = origLimit + extraDraw;
+        this.drawToHandSize();
+        b.handLimit = origLimit;
+        this.flashHeroEvoProc(`顺手 +${extraDraw}抽`);
+      }
+
+      const startEvents = E.onRoundStart(b, this.run.roster);
+      const stageEvents = [];
+      for (const ev of startEvents) {
+        if (ev.type === 'toast') this.toast(ev.text);
+        if (ev.type === 'shield_gain') this.battleStage.spawnPopup(320, 300, `+${ev.amount} ${ev.label}`, '#78b7ff', 22);
+        // 献祭（亡者之门）与主将开场被动特效交给战斗舞台播
+        if (['sacrifice', 'pity', 'house', 'soulward', 'spirit_summon', 'hero_fx', 'hero_skill'].includes(ev.type)) stageEvents.push(ev);
+      }
+      if (stageEvents.length && this.battleStage && this.battleStage.playEvents) {
+        this.battleStage.playEvents(stageEvents, this.makePlayEventHooks(this.snapshotBattleHud())).catch(() => {});
+      }
+      if (L) L.onRoundStart(this.run, b);
+      this.syncBattleUI();
+      this._battleTips();
+    }
+
+    // One-time contextual tips for situations the tutorial level never shows.
+    _battleTips() {
+      const b = this.battle;
+      const T = window.MT.tips;
+      if (!b || !T || !this.run || this.run.isTutorial) return;
+      const k = b.intent && b.intent.kind;
+      if (k === 'shield') T.show('boss_shield', 'Boss 要开<b>魔盾</b>：护盾会先吸收伤害，这回合多打点伤害把盾打穿。');
+      if (k === 'thorns') T.show('boss_thorns', 'Boss 开了<b>荆棘反甲</b>：每段攻击都会反伤小队，少用多段攻击的队员。');
+      if (k === 'lock3') T.show('boss_lock3', 'Boss <b>封锁了 3 号位</b>：这回合最多派 2 人上场。');
+      if (k === 'pierce') T.show('boss_pierce', 'Boss 要用<b>破甲击</b>：这一击无视护盾，堆盾挡不住，留好血量。');
+      if (k === 'cleanse') T.show('boss_cleanse', 'Boss 要<b>净化</b>：回合末前会清空它身上的毒和冰，这回合别急着叠层数。');
+      if (k === 'drain') T.show('boss_drain', 'Boss 要<b>吸血</b>：没被护盾挡住的伤害会让它回血，这回合多叠点盾。');
+      if (k === 'burn') T.show('boss_burn', 'Boss 用了<b>焚手</b>：烧掉了 2 张手牌，这回合可选的牌变少了。');
+      if (k === 'seal') T.show('boss_seal', 'Boss 用了<b>禁换</b>：这回合不能换牌，用手上的牌打。');
+      if (k === 'disarm') T.show('boss_disarm', 'Boss 用了<b>缴械</b>：手牌里攻击最高的那张这回合不能上场。');
+      if (k === 'curse') T.show('boss_curse', 'Boss 要下<b>诅咒</b>：会往抽牌堆塞 2 张 0 攻的废牌，本场有效。');
+      const tr = (b.bossCfg && b.bossCfg.traits) || [];
+      if (tr.includes('armor')) T.show('trait_armor', `敌人有<b>铁皮</b>：每段攻击伤害 −${b.bossCfg.armor}，多段小伤害吃亏，单发大伤害更划算。`);
+      if (tr.includes('dodge')) T.show('trait_dodge', '敌人<b>灵巧</b>：每回合第一段攻击会落空，先用便宜的攻击骗掉闪避。');
+      if (tr.includes('bulwark')) T.show('trait_bulwark', '敌人有<b>壁垒</b>：每回合受到的伤害有上限，一次爆发打不死，要稳定输出。');
+      if (tr.includes('regen')) T.show('trait_regen', '敌人会<b>再生</b>：每回合结束回血，拖得越久越难打。');
+      if (b.round === b.maxRounds) T.show('last_round', `这是第 ${b.maxRounds} 回合：从下回合起 Boss <b>狂暴</b>，伤害 ×${D.BERSERK_MULT}，尽量在这回合内解决。`);
+      if (b.squadHp > 0 && b.squadHp / b.squadMaxHp < 0.3) T.show('low_hp', '小队<b>血量很低</b>了：优先上盾卫这类能给护盾的队员。');
+    }
+
+    getRemainingHand() {
+      const slottedUids = new Set(this.battle.slots.filter(Boolean).map((h) => h.uid));
+      return this.battle.hand.filter((h) => !slottedUids.has(h.uid));
+    }
+
+    deployCardToSlot(heroUid, preferredIdx = -1) {
+      if (this.busy || !this.battle) return;
+      const b = this.battle;
+      const hero = b.hand.find((h) => h.uid === heroUid);
+      if (!hero) return;
+      if (b.disarmedUid && hero.uid === b.disarmedUid) {
+        this.toast(`【${hero.shortName || hero.name}】被缴械，本回合不能上场`);
+        return;
+      }
+      const curIdx = b.slots.findIndex((s) => s && s.uid === heroUid);
+      const maxSlot = b.slot3Locked ? 2 : 3;
+      if (this.tutorial && this.tutorial.blocksDrag()) return;
+      const tutSlot = this.tutorial && this.tutorial.active ? this.tutorial.allowedDropSlot() : -1;
+      if (tutSlot >= 0) {
+        if (preferredIdx >= 0 && preferredIdx !== tutSlot) {
+          this.toast(`请先拖到高亮的 ${tutSlot + 1} 号位`);
+          return;
+        }
+        preferredIdx = tutSlot;
+      }
+
+      if (preferredIdx >= 0 && preferredIdx < maxSlot) {
+        if (curIdx === preferredIdx) return;
+        if (curIdx >= 0) {
+          [b.slots[curIdx], b.slots[preferredIdx]] = [b.slots[preferredIdx], b.slots[curIdx]];
+        } else {
+          // Honor exact player intent: dropping onto an occupied slot directly replaces it (returning previous unit to hand)
+          b.slots[preferredIdx] = hero;
+        }
+        this.discardPicks.delete(heroUid);
+        this.inspectedCardUid = null;
+        this.audio.playPickup();
+        this.syncBattleUI();
+        return;
+      }
+
+      if (curIdx >= 0) return;
+      for (let i = 0; i < maxSlot; i++) {
+        if (!b.slots[i]) {
+          b.slots[i] = hero;
+          this.discardPicks.delete(heroUid);
+          this.inspectedCardUid = null;
+          this.audio.playPickup();
+          this.syncBattleUI();
+          return;
+        }
+      }
+      this.toast(b.slot3Locked ? '3 号位已封锁，当前最多上阵 2 人' : '1~3 号位已满，可点击桥上单位撤回');
+    }
+
+    toggleCardInHand(heroUid) {
+      if (this.busy) return;
+      const b = this.battle;
+      const hero = b.hand.find((h) => h.uid === heroUid);
+      if (!hero) return;
+
+      const isSlotted = b.slots.some((s) => s && s.uid === heroUid);
+      if (isSlotted) {
+        this.inspectedCardUid = (this.inspectedCardUid === heroUid) ? null : heroUid;
+        this.audio.playPickup();
+        this.syncBattleUI();
+        return;
+      }
+
+      // If no discards remain (and not in pure filter mode), clicking only inspects 1 card cleanly
+      if (b.discardsLeft <= 0 && !this.pureFilterMode) {
+        this.discardPicks.clear();
+        this.inspectedCardUid = (this.inspectedCardUid === heroUid) ? null : heroUid;
+        this.audio.playPickup();
+        this.syncBattleUI();
+        return;
+      }
+
+      // Balatro-style direct selection: tap 1~limit hand cards to lift & inspect, then tap 换牌 once to discard!
+      const limit = this.pureFilterMode ? 3 : 4;
+      if (this.discardPicks.has(heroUid)) {
+        this.discardPicks.delete(heroUid);
+        const remaining = Array.from(this.discardPicks);
+        this.inspectedCardUid = remaining.length > 0 ? remaining[remaining.length - 1] : null;
+        this.audio.playDrop();
+      } else {
+        if (this.discardPicks.size >= limit) {
+          // NEVER lift a 5th card as selected-card! Trigger crisp shake + quota bar pulse instead.
+          this.audio.playDrop();
+          this.toast(`单次换牌已达上限（${limit}/${limit} 张），再点已选牌可取消`);
+          const cardEl = document.querySelector(`#bt-cards-row .v14-card[data-uid="${heroUid}"]`);
+          if (cardEl) {
+            cardEl.classList.remove('pick-limit-shake');
+            void cardEl.offsetWidth;
+            cardEl.classList.add('pick-limit-shake');
+          }
+          const counterEl = $('bt-discard-counter');
+          if (counterEl) {
+            counterEl.classList.remove('limit-bump');
+            void counterEl.offsetWidth;
+            counterEl.classList.add('limit-bump');
+          }
+          return;
+        } else {
+          this.discardPicks.add(heroUid);
+          this.inspectedCardUid = heroUid;
+          this.audio.playPickup();
+        }
+      }
+      this.syncBattleUI();
+    }
+
+    swapSlots(idxA, idxB) {
+      if (this.busy) return;
+      if (this.tutorial && this.tutorial.locksBridgeUnits()) return;
+      const b = this.battle;
+      if (idxA < 0 || idxB < 0 || idxA >= 3 || idxB >= 3) return;
+      if (b.slot3Locked && (idxA === 2 || idxB === 2)) return;
+      [b.slots[idxA], b.slots[idxB]] = [b.slots[idxB], b.slots[idxA]];
+      this.swapSlotIdx = -1;
+      this.audio.playPickup();
+      this.syncBattleUI();
+    }
+
+    async handleDiscardButton() {
+      if (this.busy) return;
+      const b = this.battle;
+      if (b.discardSealed) {
+        this.toast('🚫 Boss 施放了禁换：本回合不能换牌');
+        return;
+      }
+      // 离场区：换牌不能触发洗牌。抽牌堆空了，这一轮就换不了（下次补牌洗牌后恢复）
+      if ((b.drawPile || []).length === 0) {
+        this.toast('抽牌堆已空：弃掉的牌在离场区，下次洗牌前不能换牌');
+        return;
+      }
+
+      // Ad #7: Emergency Pure Filter (when discardsLeft === 0 and adFilterLeft > 0)
+      if (b.discardsLeft <= 0 && !this.pureFilterMode) {
+        if (this.run.adFilterLeft > 0) {
+          this.playRewardedAd('绝境纯调度 · 换最多 3 张牌（不触发弃牌技）', () => {
+            this.run.adFilterLeft -= 1;
+            if (L) L.onAdReward(this.run, 'ad_filter', { phase: 'battle', wave: b.wave, round: b.round });
+            this.pureFilterMode = true;
+            this.discardPicks.clear();
+            this.toast('请点选最多 3 张手牌，再点【确认纯调度】');
+            this.syncBattleUI();
+          });
+          return;
+        }
+        this.toast('本波换牌次数已用尽');
+        return;
+      }
+
+      if (this.pureFilterMode) {
+        if (this.discardPicks.size === 0) {
+          this.toast('请先点选 1~3 张手牌进行纯调度');
+          return;
+        }
+        this.busy = true;
+        const token = this._battleToken || 0;
+        const pickedUids = new Set(this.discardPicks);
+        const origHandLen = b.hand.length;
+        let movedCount = 0;
+
+        await this._playSwapHandTransition({
+          pickedUids,
+          token,
+          onMutateState: () => {
+            const moved = b.hand.filter((h) => pickedUids.has(h.uid));
+            movedCount = moved.length;
+            b.hand = b.hand.filter((h) => !pickedUids.has(h.uid));
+            const keptUids = new Set(b.hand.map((h) => h.uid));
+            b.slots = b.slots.map((s) => (s && pickedUids.has(s.uid) ? null : s));
+            b.exhaustPile.push(...moved.filter((h) => h && !h.isCurse));
+            this.drawToHandSize({ noReshuffle: true });
+            if ((b.drawPile || []).length === 0) b.roundClimax = 1; // 洗牌高潮：换牌把抽牌堆换空
+            if (L) L.onDiscard(this.run, b, moved, { pure: true, isAdFilter: true });
+            this.pureFilterMode = false;
+            this.discardPicks.clear();
+            this.inspectedCardUid = null;
+            const drawnHeroes = b.hand.filter((h) => !keptUids.has(h.uid));
+            this._swapHiddenUids = new Set(drawnHeroes.map((h) => h.uid));
+            this.syncBattleUI();
+            return { drawnHeroes, events: [], preSnap: null };
+          }
+        });
+        if (this._battleToken !== token) return;
+        this._clearSwapFx();
+        this.busy = false;
+        this.toast(`已完成纯调度（换出 ${movedCount} 张，手牌保持 ${b.hand.length} 张）`);
+        this.syncBattleUI();
+        return;
+      }
+
+      // Balatro-style 1-step discard: directly discard currently selected cards (no modal mode!)
+      if (this.discardPicks.size === 0) {
+        this.toast('请先点选 1~4 张手牌，再点【换牌】弃牌抽新');
+        return;
+      }
+
+      this.busy = true;
+      const token = this._battleToken || 0;
+      const pickedUids = new Set(this.discardPicks);
+
+      await this._playSwapHandTransition({
+        pickedUids,
+        token,
+        onMutateState: () => {
+          const discarded = b.hand.filter((h) => pickedUids.has(h.uid));
+          const prevHandUids = new Set(b.hand.map((h) => h.uid));
+          b.hand = b.hand.filter((h) => !pickedUids.has(h.uid));
+          const keptUids = new Set(b.hand.map((h) => h.uid));
+          b.slots = b.slots.map((s) => (s && pickedUids.has(s.uid) ? null : s));
+          const slottedUidSet = new Set(b.slots.filter(Boolean).map((s) => s.uid));
+          const remainingHand = b.hand.filter((h) => !slottedUidSet.has(h.uid));
+
+          const evoFx = (b.heroPassive && b.heroPassive.evoFx) || {};
+          b.discardsLeft -= 1;
+          this.discardMode = false;
+          this.discardPicks.clear();
+          this.inspectedCardUid = null;
+
+          const preDiscSnap = this.snapshotBattleHud();
+          const res = E.onDiscard(b, discarded, remainingHand, this.run.roster);
+          if (L) L.onDiscard(this.run, b, discarded, { pure: false });
+          // 离场区：换牌弃掉的非诅咒牌进离场区（诅咒牌直接净化移除，不进离场区也不洗回）
+          const purifiedCurses = discarded.filter((h) => h && h.isCurse).length;
+          b.exhaustPile.push(...discarded.filter((h) => h && !h.isCurse));
+          if (purifiedCurses > 0) this.toast(`✨ 换牌净化了 ${purifiedCurses} 张【诅咒】！`);
+          this.drawToHandSize({ noReshuffle: true });
+          if ((b.drawPile || []).length === 0) b.roundClimax = 1; // 洗牌高潮：换牌把抽牌堆换空
+          if (b.extraDrawPending > 0) {
+            const lim0 = b.handLimit;
+            b.handLimit = Math.max(lim0, b.hand.length) + b.extraDrawPending;
+            b.extraDrawPending = 0;
+            this.drawToHandSize({ noReshuffle: true });
+            b.handLimit = lim0;
+          }
+          // 莱拉：洗牌高潮 / 挑牌 / 满堂彩（引擎共用）
+          let extraSwapStageEvs = [];
+          if (E.afterSwap) {
+            const swEv = E.afterSwap(b, discarded, prevHandUids, this.run.roster, { manualPick: true });
+            if (swEv.pickCandidates) this._pendingPickDraw = swEv.pickCandidates;
+            swEv.filter((e) => e.type === 'toast').forEach((e) => this.toast(e.text));
+            extraSwapStageEvs = swEv.filter((e) => e && e.type !== 'toast');
+            if (swEv.some((e) => e.type === 'hero_skill' && e.kind === 'climax')) this.flashHeroEvoProc('洗牌高潮');
+          }
+          this.run.gold = b.gold;
+
+          const drawnHeroes = b.hand.filter((h) => !keptUids.has(h.uid));
+          this._swapHiddenUids = new Set(drawnHeroes.map((h) => h.uid));
+          this.syncBattleUI();
+          this.syncBattleHudOnly(preDiscSnap);
+          return { drawnHeroes, events: [...(res.events || []), ...extraSwapStageEvs], preSnap: preDiscSnap };
+        }
+      });
+      if (this._battleToken !== token) return;
+      this._clearSwapFx();
+      this.syncBattleHudOnly();
+      if (this._pendingPickDraw) {
+        const cands = this._pendingPickDraw; this._pendingPickDraw = null;
+        await this._openPickDrawOverlay(cands);
+      }
+
+      if (b.bossHp <= 0) {
+        this.finishBattle(true);
+        return;
+      }
+
+      this.busy = false;
+      this.syncBattleUI();
+    }
+
+    _getSwapFxLayer() {
+      let el = $('bt-swap-fx-layer');
+      if (!el && $('battle-view')) {
+        el = document.createElement('div');
+        el.id = 'bt-swap-fx-layer';
+        el.className = 'swap-fx-layer';
+        el.setAttribute('aria-hidden', 'true');
+        $('battle-view').appendChild(el);
+      }
+      return el;
+    }
+
+    _clearSwapFx() {
+      if (this._swapFxTimers && this._swapFxTimers.length) {
+        for (const tid of this._swapFxTimers) clearTimeout(tid);
+        this._swapFxTimers = [];
+      }
+      if (this._swapHiddenUids) this._swapHiddenUids.clear();
+      const layer = $('bt-swap-fx-layer');
+      if (layer) layer.innerHTML = '';
+      document.querySelectorAll('#bt-cards-row .v14-card.swap-fx-hidden, #bt-cards-row .v14-card.swap-reflow').forEach((c) => {
+        c.classList.remove('swap-fx-hidden', 'swap-reflow');
+      });
+    }
+
+    _stageCenterOf(el) {
+      if (!el || !this.stage) return { cx: 640, cy: 590 };
+      const sr = this.stage.getBoundingClientRect();
+      const scaleX = 1280 / Math.max(1, sr.width);
+      const scaleY = 720 / Math.max(1, sr.height);
+      const r = el.getBoundingClientRect();
+      return {
+        cx: ((r.left + r.right) * 0.5 - sr.left) * scaleX,
+        cy: ((r.top + r.bottom) * 0.5 - sr.top) * scaleY
+      };
+    }
+
+    _primeCardVisualCanvases(cardEl) {
+      if (!cardEl) return;
+      const fxCv = cardEl.querySelector('.v15-card-fx-canvas');
+      if (fxCv && this._getCleanCardBaseCanvas) {
+        const ctx = fxCv.getContext('2d');
+        if (ctx) {
+          const W = fxCv.width || 78;
+          const H = fxCv.height || 104;
+          ctx.clearRect(0, 0, W, H);
+          ctx.drawImage(this._getCleanCardBaseCanvas(fxCv.dataset.fx || 'C', W, H, Math.round(W * 0.5), Math.round(H * 0.40)), 0, 0);
+        }
+      }
+    }
+
+    _cloneCardForSwapFx(srcCardEl) {
+      this._primeCardVisualCanvases(srcCardEl);
+      const clone = srcCardEl.cloneNode(true);
+      clone.classList.remove(
+        'discard-pick', 'selected-card', 'pick-capped',
+        'swap-fx-hidden', 'swap-reflow', 'in-slot',
+        'dragging-centered', 'pick-limit-shake'
+      );
+      const srcCanvases = srcCardEl.querySelectorAll('canvas');
+      const dstCanvases = clone.querySelectorAll('canvas');
+      for (let i = 0; i < srcCanvases.length && i < dstCanvases.length; i++) {
+        const sc = srcCanvases[i];
+        const dc = dstCanvases[i];
+        if (sc.width > 0 && sc.height > 0) {
+          dc.width = sc.width;
+          dc.height = sc.height;
+          const dctx = dc.getContext('2d');
+          if (dctx) dctx.drawImage(sc, 0, 0);
+        }
+        dc.classList.remove('v15-card-fx-canvas');
+      }
+      return clone;
+    }
+
+    _renderSwapCardBackHtml(tier = 'C') {
+      return `
+        <div class="swap-fx-back tier-${esc(tier)}">
+          <div class="swap-fx-back-frame">
+            <svg class="swap-fx-back-svg" viewBox="0 0 18 18" shape-rendering="crispEdges" aria-hidden="true">
+              <rect x="7" y="1" width="4" height="2" fill="#f6ce6b"/>
+              <rect x="4" y="2" width="3" height="2" fill="#f6ce6b"/>
+              <rect x="11" y="2" width="3" height="2" fill="#c9862c"/>
+              <rect x="2" y="4" width="2" height="3" fill="#f6ce6b"/>
+              <rect x="14" y="4" width="2" height="3" fill="#c9862c"/>
+              <rect x="1" y="7" width="2" height="4" fill="#fff6d0"/>
+              <rect x="15" y="7" width="2" height="4" fill="#a86820"/>
+              <rect x="2" y="11" width="2" height="3" fill="#f6ce6b"/>
+              <rect x="14" y="11" width="2" height="3" fill="#a86820"/>
+              <rect x="4" y="14" width="3" height="2" fill="#d99a3a"/>
+              <rect x="11" y="14" width="3" height="2" fill="#8f5418"/>
+              <rect x="7" y="15" width="4" height="2" fill="#c9862c"/>
+              <rect x="8" y="8" width="2" height="2" fill="#fff9df"/>
+            </svg>
+            <span class="swap-fx-back-tag">ACE</span>
+          </div>
+        </div>
+      `;
+    }
+
+    async _playSwapHandTransition({ pickedUids, token, onMutateState }) {
+      const layer = this._getSwapFxLayer();
+      if (!layer) {
+        const mut = onMutateState();
+        if (mut && mut.events && mut.events.length > 0) {
+          await this.battleStage.playEvents(mut.events, this.makePlayEventHooks(mut.preSnap));
+        }
+        return;
+      }
+
+      this._swapFxTimers = this._swapFxTimers || [];
+      const spdFactor = 1 / Math.pow(this.speed || 1, 0.35);
+      const waitScaled = (ms) => new Promise((resolve) => {
+        const tid = setTimeout(resolve, Math.max(0, Math.round(ms * spdFactor)));
+        this._swapFxTimers.push(tid);
+      });
+      const schedScaled = (fn, ms) => {
+        const tid = setTimeout(() => {
+          if (this._battleToken === token) fn();
+        }, Math.max(0, Math.round(ms * spdFactor)));
+        this._swapFxTimers.push(tid);
+      };
+      const animDone = (anim, fallbackMs) => {
+        if (anim && anim.finished && typeof anim.finished.then === 'function') {
+          return anim.finished.catch(() => {});
+        }
+        return new Promise((r) => setTimeout(r, fallbackMs));
+      };
+
+      const tipEl = $('v14-card-tip');
+      if (tipEl) tipEl.classList.add('hidden');
+      const counterEl = $('bt-discard-counter');
+      if (counterEl) counterEl.classList.add('hidden');
+
+      const discPileEl = $('btn-discard-pile');
+      let leftTargetCx = 86;
+      let leftTargetCy = 442;
+      if (discPileEl) {
+        const dp = this._stageCenterOf(discPileEl);
+        if (dp.cx > 10 && dp.cx < 320) {
+          leftTargetCx = dp.cx;
+          leftTargetCy = dp.cy;
+        }
+      }
+
+      // 1) Beat 1: Selected cards peel off in a parabolic arc to the LEFT while gradually shrinking!
+      const keptOldCenters = new Map();
+      const tossPromises = [];
+      const curCards = Array.from(document.querySelectorAll('#bt-cards-row .v14-card'));
+      let tossOrder = 0;
+
+      for (const cardEl of curCards) {
+        const uid = cardEl.dataset.uid;
+        const pos = this._stageCenterOf(cardEl);
+        if (!pickedUids.has(uid)) {
+          keptOldCenters.set(uid, pos);
+          continue;
+        }
+
+        const idx = tossOrder++;
+        const actor = document.createElement('div');
+        actor.className = 'swap-fx-actor is-toss';
+        actor.style.left = `${Math.round(pos.cx - 78)}px`;
+        actor.style.top = `${Math.round(pos.cy - 104)}px`;
+        actor.style.zIndex = String(20 + idx);
+        actor.appendChild(this._cloneCardForSwapFx(cardEl));
+        layer.appendChild(actor);
+
+        cardEl.classList.add('swap-fx-hidden');
+
+        const dx = leftTargetCx - pos.cx;
+        const dy = leftTargetCy - pos.cy;
+        const tossDur = Math.round(430 * spdFactor);
+        const tossDelay = Math.round(idx * 56 * spdFactor);
+
+        schedScaled(() => {
+          if (this.audio && this.audio.playCardToss) this.audio.playCardToss(idx);
+          else if (this.audio && this.audio.playDrop) this.audio.playDrop();
+        }, idx * 56);
+
+        if (discPileEl) {
+          schedScaled(() => {
+            discPileEl.classList.remove('v15-pile-pop');
+            void discPileEl.offsetWidth;
+            discPileEl.classList.add('v15-pile-pop');
+          }, idx * 56 + 380);
+        }
+
+        if (typeof actor.animate === 'function') {
+          const anim = actor.animate([
+            { offset: 0.00, transform: 'translate3d(0px, 0px, 0) scale(1.05) rotate(0deg)', opacity: 1 },
+            { offset: 0.14, transform: `translate3d(${(dx * 0.10).toFixed(1)}px, ${(dy * 0.10 - 22).toFixed(1)}px, 0) scale(0.96) rotate(-7deg)`, opacity: 1 },
+            { offset: 0.38, transform: `translate3d(${(dx * 0.38).toFixed(1)}px, ${(dy * 0.34 - 30).toFixed(1)}px, 0) scale(0.75) rotate(-16deg)`, opacity: 1 },
+            { offset: 0.66, transform: `translate3d(${(dx * 0.70).toFixed(1)}px, ${(dy * 0.66 - 16).toFixed(1)}px, 0) scale(0.47) rotate(-25deg)`, opacity: 0.98 },
+            { offset: 0.88, transform: `translate3d(${(dx * 0.93).toFixed(1)}px, ${(dy * 0.92 - 4).toFixed(1)}px, 0) scale(0.25) rotate(-32deg)`, opacity: 0.80 },
+            { offset: 1.00, transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(0.13) rotate(-36deg)`, opacity: 0 }
+          ], {
+            duration: tossDur,
+            delay: tossDelay,
+            easing: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
+            fill: 'both'
+          });
+          tossPromises.push(animDone(anim, tossDur + tossDelay + 30).then(() => {
+            actor.remove();
+          }));
+        } else {
+          actor.remove();
+        }
+      }
+
+      // 2) Short beat after toss lifts off -> mutate hand & smoothly slide remaining kept cards leftward
+      await waitScaled(105);
+      if (this._battleToken !== token) return;
+
+      const mut = onMutateState() || { drawnHeroes: [], events: [], preSnap: null };
+      const drawnHeroes = mut.drawnHeroes || [];
+
+      const afterCards = Array.from(document.querySelectorAll('#bt-cards-row .v14-card'));
+      for (const kc of afterCards) {
+        const uid = kc.dataset.uid;
+        if (!keptOldCenters.has(uid) || (this._swapHiddenUids && this._swapHiddenUids.has(uid))) continue;
+        const oldPos = keptOldCenters.get(uid);
+        const newPos = this._stageCenterOf(kc);
+        const rdx = oldPos.cx - newPos.cx;
+        const rdy = oldPos.cy - newPos.cy;
+        if (Math.abs(rdx) > 1.5 || Math.abs(rdy) > 1.5) {
+          const fanY = parseFloat(kc.style.getPropertyValue('--fan-y')) || 0;
+          kc.classList.add('swap-reflow');
+          if (typeof kc.animate === 'function') {
+            const ra = kc.animate([
+              { transform: `translate3d(${rdx.toFixed(1)}px, ${(fanY + rdy).toFixed(1)}px, 0)` },
+              { transform: `translate3d(0px, ${fanY.toFixed(1)}px, 0)` }
+            ], {
+              duration: Math.round(260 * spdFactor),
+              easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+            });
+            animDone(ra, Math.round(280 * spdFactor)).then(() => {
+              kc.classList.remove('swap-reflow');
+            });
+          } else {
+            kc.classList.remove('swap-reflow');
+          }
+        }
+      }
+
+      // Fire discard-triggered combat events (e.g. throwing knives / shields) as tossed cards reach the pile
+      let eventsPromise = Promise.resolve();
+      if (mut.events && mut.events.length > 0) {
+        eventsPromise = waitScaled(95).then(() => {
+          if (this._battleToken !== token) return;
+          return this.battleStage.playEvents(mut.events, this.makePlayEventHooks(mut.preSnap));
+        });
+      }
+
+      // 3) Beat 2: Drawn cards enter from the RIGHT side as Card Backs and 3D-flip face-up into their slots!
+      const preDrawBeatMs = 155 + Math.min(90, Math.max(0, tossOrder - 1) * 28);
+      await waitScaled(preDrawBeatMs);
+      if (this._battleToken !== token) return;
+
+      const rightOriginCx = 1236;
+      const rightOriginCy = 494;
+      const drawPromises = [];
+
+      drawnHeroes.forEach((h, j) => {
+        const dstEl = document.querySelector(`#bt-cards-row .v14-card[data-uid="${h.uid}"]`);
+        if (!dstEl) {
+          if (this._swapHiddenUids) this._swapHiddenUids.delete(h.uid);
+          return;
+        }
+
+        const endPos = this._stageCenterOf(dstEl);
+        const actor = document.createElement('div');
+        actor.className = 'swap-fx-actor is-draw';
+        actor.style.left = `${Math.round(endPos.cx - 78)}px`;
+        actor.style.top = `${Math.round(endPos.cy - 104)}px`;
+        actor.style.zIndex = String(40 + j);
+
+        const flipper = document.createElement('div');
+        flipper.className = 'swap-fx-flipper';
+
+        const front = document.createElement('div');
+        front.className = 'swap-fx-front';
+        front.appendChild(this._cloneCardForSwapFx(dstEl));
+        const glint = document.createElement('div');
+        glint.className = 'swap-fx-glint';
+        front.appendChild(glint);
+
+        flipper.appendChild(front);
+        flipper.insertAdjacentHTML('beforeend', this._renderSwapCardBackHtml(h.tier || 'C'));
+        actor.appendChild(flipper);
+        layer.appendChild(actor);
+
+        const fromDx = rightOriginCx - endPos.cx;
+        const fromDy = rightOriginCy - endPos.cy;
+        const drawDur = Math.round(480 * spdFactor);
+        const drawDelay = Math.round(j * 72 * spdFactor);
+
+        schedScaled(() => {
+          if (this.audio && this.audio.playCardFlipDeal) this.audio.playCardFlipDeal(h.tier, j);
+          else if (this.audio && this.audio.playPickup) this.audio.playPickup();
+        }, j * 72 + 210);
+
+        if (typeof actor.animate === 'function') {
+          const flightAnim = actor.animate([
+            { offset: 0.00, transform: `translate3d(${fromDx.toFixed(1)}px, ${fromDy.toFixed(1)}px, 0) scale(0.38) rotate(15deg)`, opacity: 0 },
+            { offset: 0.10, transform: `translate3d(${(fromDx * 0.88).toFixed(1)}px, ${(fromDy * 0.85 - 10).toFixed(1)}px, 0) scale(0.48) rotate(13deg)`, opacity: 1 },
+            { offset: 0.36, transform: `translate3d(${(fromDx * 0.52).toFixed(1)}px, ${(fromDy * 0.45 - 28).toFixed(1)}px, 0) scale(0.74) rotate(7deg)`, opacity: 1 },
+            { offset: 0.54, transform: `translate3d(${(fromDx * 0.24).toFixed(1)}px, ${(fromDy * 0.16 - 22).toFixed(1)}px, 0) scale(0.94) rotate(1.5deg)`, opacity: 1 },
+            { offset: 0.82, transform: 'translate3d(-4px, -7px, 0) scale(1.04) rotate(-1.2deg)', opacity: 1 },
+            { offset: 1.00, transform: 'translate3d(0px, 0px, 0) scale(1) rotate(0deg)', opacity: 1 }
+          ], {
+            duration: drawDur,
+            delay: drawDelay,
+            easing: 'cubic-bezier(0.22, 0.88, 0.32, 1)',
+            fill: 'both'
+          });
+
+          flipper.animate([
+            { offset: 0.00, transform: 'rotateY(180deg)' },
+            { offset: 0.30, transform: 'rotateY(152deg)' },
+            { offset: 0.48, transform: 'rotateY(90deg)' },
+            { offset: 0.68, transform: 'rotateY(16deg)' },
+            { offset: 0.84, transform: 'rotateY(-6deg)' },
+            { offset: 1.00, transform: 'rotateY(0deg)' }
+          ], {
+            duration: drawDur,
+            delay: drawDelay,
+            easing: 'linear',
+            fill: 'both'
+          });
+
+          glint.animate([
+            { offset: 0.00, opacity: 0 },
+            { offset: 0.46, opacity: 0 },
+            { offset: 0.56, opacity: 0.62 },
+            { offset: 0.78, opacity: 0 },
+            { offset: 1.00, opacity: 0 }
+          ], {
+            duration: drawDur,
+            delay: drawDelay,
+            easing: 'ease-out',
+            fill: 'both'
+          });
+
+          drawPromises.push(animDone(flightAnim, drawDur + drawDelay + 30).then(() => {
+            if (this._swapHiddenUids) this._swapHiddenUids.delete(h.uid);
+            const liveDst = document.querySelector(`#bt-cards-row .v14-card[data-uid="${h.uid}"]`);
+            if (liveDst) liveDst.classList.remove('swap-fx-hidden');
+            actor.remove();
+          }));
+        } else {
+          if (this._swapHiddenUids) this._swapHiddenUids.delete(h.uid);
+          dstEl.classList.remove('swap-fx-hidden');
+          actor.remove();
+        }
+      });
+
+      await Promise.all([...tossPromises, ...drawPromises, eventsPromise]);
+    }
+
+    // 主将技能按钮（盾击、金币雨、催化、轮值、星骰、回声位）
+    toggleHeroBurst() {
+      const b = this.battle;
+      // 体系重做第二版：英雄主动技能（盾击、金币雨、催化、轮值、星骰、回声位）都走这个按钮
+      const info = b && E.heroSkillInfo ? E.heroSkillInfo(b) : null;
+      if (info) {
+        if (this.busy || !info.enabled) return;
+        const evs = E.heroSkillClick(b) || [];
+        evs.filter((e) => e.type === 'toast').forEach((e) => this.toast(e.text));
+        const stageEvs = evs.filter((e) => e && (e.type === 'hero_fx' || e.type === 'hero_skill'));
+        if (stageEvs.length && this.battleStage && this.battleStage.playEvents) {
+          this.battleStage.playEvents(stageEvs, this.makePlayEventHooks(this.snapshotBattleHud())).catch(() => {});
+        }
+        const after = E.heroSkillInfo(b);
+        if (after && after.armed) { this.pulseHeroMedallion(); if (this.audio && this.audio.playPickup) this.audio.playPickup(); }
+        this._syncHeroGauge(b, true);
+        this.syncBattleUI();
+        return;
+      }
+      // 没有主动技能的主将：按钮本来就隐藏
+    }
+
+    renderHeroBurstButton(b) {
+      const btn = $('btn-hero-burst');
+      if (!btn) return;
+      const info = b && E.heroSkillInfo ? E.heroSkillInfo(b) : null;
+      if (info) {
+        const hidden = Boolean(this.run && this.run.isTutorial && b.wave === 1);
+        btn.classList.toggle('hidden', hidden);
+        if (hidden) return;
+        btn.disabled = !info.enabled;
+        btn.classList.toggle('is-armed', Boolean(info.armed) && info.kind !== 'rotation' && info.kind !== 'echoPick');
+        btn.classList.toggle('is-spent', !info.enabled);
+        btn.setAttribute('aria-pressed', info.armed ? 'true' : 'false');
+        btn.title = `${info.title}：${info.sub}`;
+        btn.innerHTML = `<b>${esc(info.title)}</b><small>${esc(info.sub)}</small>`;
+        if (window.MT.tips && b.heroPassive) window.MT.tips.show('hero_skill_' + info.kind, `主将技能<b>【${esc(b.heroPassive.skillName || info.title)}】</b>：${richText(b.heroPassive.desc || '')}`);
+        return;
+      }
+      btn.classList.add('hidden'); // 没有主动技能的主将不显示按钮
+    }
+
+    async handleStrikeButton() {
+      if (this.busy) return;
+      const b = this.battle;
+      if (this.discardMode) { this.discardMode = false; this.discardPicks.clear(); }
+      if (b.slots.filter(Boolean).length === 0) {
+        this.toast('请至少派出 1 名队员上阵！');
+        return;
+      }
+
+      this.busy = true;
+      const token = this._battleToken || 0;
+      this.inspectedSlotIdx = -1;
+      if (this.battleStage.setInspectedSlot) this.battleStage.setInspectedSlot(-1, []);
+      const slotted = b.slots.slice();
+      const remainingHand = this.getRemainingHand();
+
+      const preStrikeSnap = this.snapshotBattleHud();
+      const preCharging = b.bossCharging;
+      const preBreakProgress = b.bossBreakProgress;
+      const preBreakThreshold = b.bossBreakThreshold;
+
+      const prevPeakHit = this.run.peakHit || 0;
+      const strikeRes = E.executeStrike(b, slotted, remainingHand, this.run.roster);
+      if (L) L.onStrike(this.run, b, slotted, remainingHand, strikeRes);
+      const procTags = (strikeRes.evoProcs || []).slice();
+      if (procTags.length > 0) this.flashHeroEvoProc(procTags);
+      this.renderHeroBurstButton(b);
+      const isLethalKill = strikeRes.directDmg >= preStrikeSnap.bossHp + preStrikeSnap.bossShield;
+      const isNewPeakBurst = strikeRes.directDmg >= 650 && strikeRes.directDmg > prevPeakHit;
+      if (!isLethalKill) {
+        if (!b.dnfCutInUsedThisWave && isNewPeakBurst) {
+          b.dnfCutInUsedThisWave = true;
+          await this.playDnfAwakeningCutIn(
+            '巅峰爆发！',
+            `单手直伤 ${strikeRes.directDmg.toLocaleString()}`,
+            { style: 'eclipse', duration: 1120 }
+          );
+          if (this._battleToken !== token) return;
+        } else if (preCharging && preBreakProgress + strikeRes.directDmg >= preBreakThreshold) {
+          this.triggerHeroCutIn('破招强袭！', `打断蓄力 · 眩晕 ×1.5`, { color: '#7be8ff' });
+        } else if (strikeRes.directDmg >= 220) {
+          this.triggerHeroCutIn('绝技连携！', `爆发直伤 ${strikeRes.directDmg}`);
+        }
+      }
+      this.run.gold = b.gold;
+      if (strikeRes.directDmg > this.run.peakHit) this.run.peakHit = strikeRes.directDmg;
+      if (strikeRes.directDmg >= 1000) this.tryUnlockAch('ach_hit_1k');
+      if (strikeRes.directDmg >= 5000) this.tryUnlockAch('ach_hit_5k');
+      if (strikeRes.directDmg >= 20000) this.tryUnlockAch('ach_hit_20k');
+      if (b.squadShield >= 100) this.tryUnlockAch('ach_shield_100');
+      for (const ev of strikeRes.events) {
+        if (ev.type === 'ach_trigger' && ev.id) this.tryUnlockAch(ev.id);
+      }
+
+      // Keep Boss HP bar & badges at pre-strike values until each hit lands on screen!
+      const strikeHooks = this.makePlayEventHooks(preStrikeSnap);
+      this.syncBattleHudOnly(preStrikeSnap);
+      const battleViewEl = $('battle-view');
+      if (battleViewEl) battleViewEl.classList.add('scoring-active');
+      if (this.battleStage && this.battleStage.beginScoringTally) {
+        this.battleStage.beginScoringTally(preStrikeSnap.bossHp + preStrikeSnap.bossShield, strikeHooks);
+      }
+      try {
+        await this.battleStage.playEvents(strikeRes.events, strikeHooks);
+      } finally {
+        if (this.battleStage && this.battleStage.endScoringTally) {
+          this.battleStage.endScoringTally();
+        }
+        if (battleViewEl) battleViewEl.classList.remove('scoring-active');
+      }
+      if (this._battleToken !== token) return;
+      this.syncBattleHudOnly();
+
+      if (b.bossHp <= 0) {
+        if (this.battleStage && this.battleStage.playBossDeath) {
+          await this.battleStage.playBossDeath();
+        }
+        if (this._battleToken !== token) return;
+        this.finishBattle(true);
+        return;
+      }
+
+      if (b.bossCharging && !b.bossStunned) {
+        b.pendingUltNextTurn = true;
+        this.toast('⚠ 未能破招！Boss 下回合将释放灭世大招！');
+      }
+
+      const preBossSnap = this.snapshotBattleHud();
+      const bossEvents = E.onBossActAndRoundEnd(b, slotted, remainingHand, b.intent, this.run.roster);
+      if (L) L.onBossRoundEnd(this.run, b, bossEvents);
+      this.run.gold = b.gold;
+
+      this.syncBattleHudOnly(preBossSnap);
+      await this.battleStage.playEvents(bossEvents, this.makePlayEventHooks(preBossSnap));
+      if (this._battleToken !== token) return;
+      this.syncBattleHudOnly();
+
+      if (b.bossHp <= 0) {
+        if (bossEvents.some((e) => e.type === 'poison_tick')) this.tryUnlockAch('ach_poison_kill');
+        if (this.battleStage && this.battleStage.playBossDeath) {
+          await this.battleStage.playBossDeath();
+        }
+        if (this._battleToken !== token) return;
+        this.finishBattle(true);
+        return;
+      }
+      // 只在血条归零时判负；第 4 回合后进入日蚀狂暴，HARD_ROUND_CAP 仅为防卡死的安全上限
+      if (b.squadHp <= 0 || b.round >= D.HARD_ROUND_CAP) {
+        if (this.battleStage && this.battleStage.playDefeatPause) {
+          await this.battleStage.playDefeatPause();
+        }
+        if (this._battleToken !== token) return;
+        this.finishBattle(false);
+        return;
+      }
+
+      const devouredSet = new Set(strikeRes.devouredUids || []);
+      const slottedUids = new Set(slotted.filter(Boolean).map((h) => h.uid));
+      for (const h of slotted) {
+        if (!h) continue;
+        if (devouredSet.has(h.uid)) b.exhaustPile.push(h);
+        else b.discardPile.push(h);
+      }
+      b.hand = b.hand.filter((h) => !slottedUids.has(h.uid));
+      b.round += 1;
+      if (b.round === b.maxRounds + 1) this.toast('🔥 日蚀狂暴！Boss 重击 ×' + D.BERSERK_MULT + '，护盾仍可抵挡');
+      this.beginRound();
+    }
+
+    _stopPayoutFx() {
+      if (this._poFxRaf) {
+        cancelAnimationFrame(this._poFxRaf);
+        this._poFxRaf = 0;
+      }
+      if (this._poTimers && this._poTimers.length) {
+        for (const tid of this._poTimers) clearTimeout(tid);
+        this._poTimers = [];
+      }
+      const cv = $('po-fx-canvas');
+      if (cv) {
+        const ctx = cv.getContext('2d');
+        if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
+      }
+    }
+
+    _closePayoutModal() {
+      this._stopPayoutFx();
+      const modal = $('payout-modal');
+      if (modal) {
+        modal.classList.remove('po-open');
+        modal.classList.add('hidden');
+      }
+    }
+
+    _startPayoutFx(mode = 'win') {
+      this._stopPayoutFx();
+      const cv = $('po-fx-canvas');
+      if (!cv) return;
+      const ctx = cv.getContext('2d');
+      if (!ctx) return;
+      const VW = 320;
+      const VH = 180;
+      const buf = document.createElement('canvas');
+      buf.width = VW;
+      buf.height = VH;
+      const bctx = buf.getContext('2d');
+      const isFinal = mode === 'final';
+      const isLose = mode === 'lose';
+
+      const palette = isLose
+        ? ['#a8465c', '#6e3248', '#d97a8e', '#8294b4']
+        : isFinal
+        ? ['#fff4b8', '#ffd966', '#7be8ff', '#ff7aa8', '#ffe082']
+        : ['#fff4b8', '#ffd966', '#f0b840', '#7be8ff'];
+
+      // Rising ambient sparks
+      const sparks = Array.from({ length: isFinal ? 56 : isLose ? 24 : 38 }, () => ({
+        x: Math.random() * VW,
+        y: Math.random() * VH,
+        vx: (Math.random() - 0.5) * (isLose ? 6 : 12),
+        vy: isLose ? (6 + Math.random() * 10) : -(12 + Math.random() * 24),
+        s: Math.random() < 0.35 ? 2 : 1,
+        col: palette[Math.floor(Math.random() * palette.length)],
+        ph: Math.random() * Math.PI * 2
+      }));
+
+      // Initial celebration pixel firework bursts on left & right wings of the Victory Vault
+      const bursts = [];
+      if (!isLose) {
+        const origins = isFinal
+          ? [[54, 48], [266, 48], [46, 128], [274, 128], [160, 22]]
+          : [[56, 54], [264, 54]];
+        origins.forEach(([ox, oy], oi) => {
+          const count = isFinal ? 24 : 18;
+          for (let i = 0; i < count; i++) {
+            const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.25;
+            const spd = 28 + Math.random() * 56;
+            bursts.push({
+              x: ox, y: oy,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd - 12,
+              delay: oi * 0.14 + Math.random() * 0.06,
+              life: 0.75 + Math.random() * 0.45,
+              maxLife: 1.2,
+              s: Math.random() < 0.45 ? 2 : 1,
+              col: palette[Math.floor(Math.random() * palette.length)]
+            });
+          }
+        });
+      }
+
+      let last = performance.now();
+      let elapsed = 0;
+      const tick = (now) => {
+        const modal = $('payout-modal');
+        if (!modal || modal.classList.contains('hidden')) {
+          this._poFxRaf = 0;
+          return;
+        }
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        elapsed += dt;
+
+        bctx.clearRect(0, 0, VW, VH);
+        // Subtle golden aurora glow behind vault
+        const g = bctx.createRadialGradient(VW / 2, VH / 2, 10, VW / 2, VH / 2, 132);
+        if (isLose) {
+          g.addColorStop(0, 'rgba(130, 26, 48, 0.22)');
+          g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        } else {
+          g.addColorStop(0, isFinal ? 'rgba(255, 214, 102, 0.28)' : 'rgba(240, 184, 64, 0.20)');
+          g.addColorStop(0.55, 'rgba(107, 229, 255, 0.06)');
+          g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        }
+        bctx.fillStyle = g;
+        bctx.fillRect(0, 0, VW, VH);
+
+        // Ambient sparks
+        for (const p of sparks) {
+          p.x += (p.vx + Math.sin(elapsed * 2.1 + p.ph) * 4) * dt;
+          p.y += p.vy * dt;
+          if (!isLose && p.y < -4) { p.y = VH + 4; p.x = Math.random() * VW; }
+          if (isLose && p.y > VH + 4) { p.y = -4; p.x = Math.random() * VW; }
+          if (p.x < -4) p.x = VW + 4;
+          if (p.x > VW + 4) p.x = -4;
+          const tw = 0.45 + 0.55 * Math.sin(elapsed * 5.2 + p.ph);
+          bctx.globalAlpha = tw * (isLose ? 0.55 : 0.88);
+          bctx.fillStyle = p.col;
+          bctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s);
+        }
+
+        // Pixel firework sparks
+        for (const b of bursts) {
+          if (elapsed < b.delay || b.life <= 0) continue;
+          b.life -= dt;
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          b.vx *= Math.pow(0.95, dt * 60);
+          b.vy = b.vy * Math.pow(0.96, dt * 60) + 46 * dt;
+          bctx.globalAlpha = Math.max(0, Math.min(1, b.life / 0.45));
+          bctx.fillStyle = b.col;
+          bctx.fillRect(Math.round(b.x), Math.round(b.y), b.s, b.s);
+        }
+        bctx.globalAlpha = 1;
+
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(buf, 0, 0, cv.width, cv.height);
+        this._poFxRaf = requestAnimationFrame(tick);
+      };
+      this._poFxRaf = requestAnimationFrame(tick);
+    }
+
+    finishBattle(won) {
+      if (!won && this.run && this.run.isTutorial) {
+        if (this.tutorial) this.tutorial.end();
+        this.run = null;
+        this.battle = null;
+        this.showTitleScreen();
+        this.toast('教程没能打赢，再点【开始游戏】重新来一次');
+        return;
+      }
+      const b = this.battle;
+      this.busy = true;
+      this._stopPayoutFx();
+      this._poTimers = [];
+      const prevGold = b.gold;
+      this.run.gold = b.gold;
+
+      const modal = $('payout-modal');
+      const card = $('po-card');
+      const emblemBox = $('po-emblem');
+      const kickerEl = $('po-kicker');
+      const titleEl = $('po-title');
+      const rankEl = $('po-rank-seal');
+      const bossBanner = $('po-boss-banner');
+      const rowsEl = $('po-rows');
+      const totalBar = $('po-total-bar');
+      const extraBox = $('po-extra-actions');
+      const nextBtn = $('po-next-btn');
+
+      extraBox.innerHTML = '';
+      totalBar.innerHTML = '';
+      totalBar.className = 'v16-po-total-bar';
+      rankEl.innerHTML = '';
+      rankEl.className = 'v16-po-rank-seal';
+
+      const schedulePo = (ms, fn) => {
+        const tid = setTimeout(fn, ms);
+        this._poTimers.push(tid);
+      };
+
+      if (won) {
+        const isOutpost = Boolean(b.isOutpost);
+        this.run.totalKills += 1;
+        if (!isOutpost) {
+          this.run.chaptersCleared = (this.run.chaptersCleared || 0) + 1;
+          // 基础卡：每打赢一个首领全部升 1 级
+          const lvUp = D.levelUpBaseCards ? D.levelUpBaseCards(this.run.roster) : [];
+          if (lvUp.length) this.run.pendingBaseLevelUp = { lv: lvUp[0].baseLv, uids: lvUp.map((h) => h.uid) };
+          if (b.wave === 1) this.tryUnlockAch('ach_first_w1');
+          if (b.wave >= 4) this.tryUnlockAch('ach_clear_w4');
+          if (b.wave >= 8) this.tryUnlockAch('ach_clear_w8');
+        }
+        const fxWaveGold = E.onWaveClear(this.run.relics, b, this.run.roster);
+
+        const baseReward = Math.max(1, b.bossCfg.reward + (this.run.hero.rewardDelta || 0));
+        const maxInt = (this.run.hero.maxInterest || 5) + (this.hasContract('c_compound_ledger') ? 2 : 0);
+        const interest = Math.min(maxInt, Math.floor(this.run.gold / 5));
+        const roundBonus = Math.max(0, (b.baseMaxRounds || b.maxRounds) - b.round);
+        const totalEarn = baseReward + interest + roundBonus + fxWaveGold;
+        this.run.gold += totalEarn;
+        if (L) L.onWaveEnd(this.run, b, 'win', { base: baseReward, interest, roundBonus, fxWaveGold, total: totalEarn, stage: b.stage || 'boss' });
+
+        // 血条跨波继承：前哨战不回血；Boss 战过关回复 30%（+进化加成）
+        const hpBeforeRest = b.squadHp;
+        let restGained = 0;
+        if (isOutpost) {
+          this.run.squadHp = Math.min(b.squadMaxHp, Math.max(1, b.squadHp));
+        } else {
+          const restPct = D.WAVE_CLEAR_HEAL_PCT + ((this.run.hero.evoFx && this.run.hero.evoFx.extraRestHealPct) || 0);
+          const restHeal = Math.round(b.squadMaxHp * restPct);
+          this.run.squadHp = Math.min(b.squadMaxHp, Math.max(1, b.squadHp) + restHeal);
+          restGained = this.run.squadHp - Math.max(1, hpBeforeRest);
+        }
+        this.run.squadMaxHp = b.squadMaxHp;
+
+        const isFinalClear = !isOutpost && b.wave === this.run.maxWaves;
+        let shardsEarned = 0;
+        let ascBonusOrbs = 0;
+        let milestoneHeroes = [];
+        let mergedInfo = '';
+        if (isFinalClear) {
+          shardsEarned = this.meta.calcRunShards(this.run.chaptersCleared || 0, true, this.run.shardBonusMult || 1.0, this.run.ascension || 0);
+          const r = this.meta.addShards(shardsEarned);
+          if (r.mergedOrbs > 0) mergedInfo = `（合成 +${r.mergedOrbs} 宝珠）`;
+          const ascRes = this.meta.recordAscensionClear(this.run.ascension || 0);
+          ascBonusOrbs = ascRes.bonusOrbs || 0;
+          milestoneHeroes = ascRes.unlockedHeroes || [];
+          if (milestoneHeroes.length > 0) {
+            this.previewHeroId = milestoneHeroes[milestoneHeroes.length - 1].id;
+          }
+          if (!this.run.isTutorial && !this.run.poolConsumed) {
+            this.run.poolConsumed = true;
+            this.meta.refreshPrepPoolAfterRun(this.run.hero.id);
+          }
+          this.meta.clearActiveRun({ completedBattle: true });
+          if (L) L.finalizeRun(this.run, 'victory', { battle: b });
+          if (this.tap) {
+            this.tap.submitRunScore({
+              runId: this.run.runId,
+              heroName: this.run.hero.name,
+              kills: this.run.chaptersCleared || 0,
+              peakHit: this.run.peakHit,
+              themes: this.run.activeThemes
+            });
+          }
+        }
+
+        // Dynamic Victory Rank (S / A / B) based on speed & remaining squad HP
+        const hpPct = b.squadMaxHp > 0 ? b.squadHp / b.squadMaxHp : 1;
+        const rank = (roundBonus >= 2 || (roundBonus >= 1 && hpPct >= 0.85) || isFinalClear)
+          ? { code: 'S', cls: 'rank-s' }
+          : (roundBonus >= 1 || hpPct >= 0.65)
+          ? { code: 'A', cls: 'rank-a' }
+          : { code: 'B', cls: 'rank-b' };
+
+        card.className = `v16-po-vault ${isFinalClear ? 'is-final' : 'is-win'}`;
+        emblemBox.innerHTML = `<canvas class="v16-portrait-canvas" width="52" height="52" data-portrait-unit="${esc(b.bossCfg.unitId)}" data-portrait-flip="1"></canvas>`;
+        this._paintDomPortraits(emblemBox);
+
+        kickerEl.textContent = isFinalClear
+          ? '全 8 章通关'
+          : `第 ${b.wave} / ${this.run.maxWaves} 章 · ${isOutpost ? '前哨' : '首领'}`;
+        titleEl.textContent = isFinalClear
+          ? `击败 ${b.bossCfg.name} · 全章通关`
+          : `击败 ${b.bossCfg.name}`;
+
+        const roundTxt = b.round > b.maxRounds ? `${b.round} 回合（狂暴）` : `${b.round}/${b.maxRounds} 回合`;
+        const hpTxt = (!isFinalClear && !isOutpost && restGained > 0)
+          ? `生命 <b>${Math.max(1, hpBeforeRest)} → ${this.run.squadHp}/${this.run.squadMaxHp}</b> <em class="po-stat-heal">(+${restGained})</em>`
+          : `生命 <b>${this.run.squadHp}/${this.run.squadMaxHp}</b>`;
+        bossBanner.innerHTML = `
+          <div class="v16-pb-stats is-strip">
+            <span>用时 <b>${roundTxt}</b></span>
+            <span class="v16-pb-sep">·</span>
+            <span>${hpTxt}</span>
+            ${this.run.peakHit > 0 ? `<span class="v16-pb-sep">·</span><span>最高单次 <b>${this.run.peakHit.toLocaleString()}</b></span>` : ''}
+          </div>
+        `;
+
+        const lootItems = [
+          { label: '过关赏金', sub: '', val: `+${baseReward}G`, cls: 'gold' },
+          { label: '存款利息', sub: `每存 5G +1G，上限 ${maxInt}G`, val: `+${interest}G`, cls: interest > 0 ? 'gold' : 'dim' },
+          { label: '速胜奖励', sub: roundBonus > 0 ? `提前 ${roundBonus} 回合结束` : '最后一回合过关', val: `+${roundBonus}G`, cls: roundBonus > 0 ? 'cyan' : 'dim' }
+        ];
+        if (fxWaveGold > 0) {
+          lootItems.push({ label: '额外收益', sub: '秘宝与队员效果', val: `+${fxWaveGold}G`, cls: 'gold' });
+        }
+        if (isFinalClear) {
+          lootItems.push({ label: '通关奖励', sub: `通关 ${this.run.chaptersCleared || 0} 章${(this.run.ascension || 0) > 0 ? ` · 进阶 ${this.run.ascension}` : ''}${mergedInfo}`, val: `+${shardsEarned} 碎片`, cls: 'cyan' });
+        }
+        for (const mh of milestoneHeroes) {
+          lootItems.push({ label: '新主将解锁', sub: `${(mh.unlockMilestone && mh.unlockMilestone.label) || '通关奖励'} · 免费永久入队`, val: `【${mh.name}】`, cls: 'gold' });
+        }
+        if (ascBonusOrbs > 0) {
+          lootItems.push({ label: '进阶首通', sub: `首次通过进阶 ${this.run.ascension || 0}`, val: `+${ascBonusOrbs} 宝珠`, cls: 'gold' });
+        }
+        if (isFinalClear) lootItems.push(...this._metaSettleRows());
+
+        rowsEl.innerHTML = lootItems.map((it, idx) => `
+          <div class="v16-po-row" data-po-row="${idx}">
+            <div class="v16-pr-left">
+              <span class="v16-pr-label">${esc(it.label)}</span>
+              ${it.sub ? `<span class="v16-pr-sub">${esc(it.sub)}</span>` : ''}
+            </div>
+            <b class="v16-pr-val ${it.cls}">${esc(it.val)}</b>
+          </div>
+        `).join('');
+
+        totalBar.innerHTML = `
+          <div class="v16-pt-left">
+            <span class="v16-pt-icon">${pxIcon('gold')}</span>
+            <span class="v16-pt-lbl">现有金币</span>
+            <span class="v16-pt-gain">本场 +${totalEarn}G</span>
+          </div>
+          <b class="v16-pt-val" id="po-gold-counter">${prevGold}G</b>
+        `;
+
+        if (isFinalClear && shardsEarned > 0) {
+          extraBox.innerHTML = `<button class="v14-ad-btn" id="btn-po-double-orbs">▶ 看广告 · 碎片 ×2 (+${shardsEarned}碎片)</button>`;
+          $('btn-po-double-orbs').onclick = () => {
+            this.playRewardedAd(`结算碎片翻倍 (+${shardsEarned} 宝珠碎片)`, () => {
+              const r = this.meta.addShards(shardsEarned);
+              if (L) L.onAdReward(this.run, 'ad_double_shards', { phase: 'payout', wave: b.wave, round: null, detail: { shardsAdded: shardsEarned, outcome: 'victory' } });
+              $('btn-po-double-orbs').disabled = true;
+              $('btn-po-double-orbs').textContent = `已翻倍 (+${shardsEarned}碎片)`;
+              this.toast(`额外获得 +${shardsEarned} 碎片${r.mergedOrbs > 0 ? `（合成 +${r.mergedOrbs} 宝珠!）` : ''}`);
+            });
+          };
+        }
+
+        const evoAt = M.HERO_EVO_AFTER_WAVE || { 2: 3, 3: 6 };
+        const evoStageAfterWave = (isOutpost || isFinalClear) ? 0 : M.heroEvoStageAfter ? M.heroEvoStageAfter(this.run.hero.id, b.wave) : b.wave === evoAt[2] ? 2 : b.wave === evoAt[3] ? 3 : 0;
+
+        if (E.onHeroBattleWon) E.onHeroBattleWon(b, this.run);
+        // Commit post-battle transition & save immediately so refreshing on the victory modal never loses rewards or replays the fight!
+        if (!isFinalClear) {
+          if (!this.run.isTutorial && !this.run.poolConsumed) {
+            this.run.poolConsumed = true;
+            this.meta.refreshPrepPoolAfterRun(this.run.hero.id);
+          }
+          this.run.savedShop = null;
+          this.run.savedPack = null;
+          this.run.phase = 'shop';
+          if (isOutpost) {
+            this.run.lastClearedStage = 'outpost';
+            this.run.stage = 'boss';
+            this.run.nextSkipTagId = null;
+          } else {
+            this.run.lastClearedStage = 'boss';
+            this.run.wave += 1;
+            this.run.chapter = this.run.wave;
+            this.run.stage = 'outpost';
+            if (this.run.chapter >= 5 && (this.run.adShopRerollTier || 1) < 2) {
+              this.run.adShopRerollTier = 2;
+              this.run.adShopRerollLeft = (this.run.adShopRerollLeft || 0) + 1;
+            }
+            this.run.nextSkipTagId = D.rollSkipTag ? D.rollSkipTag().id : null;
+          }
+          if (evoStageAfterWave) this.run.pendingHeroEvoStage = evoStageAfterWave;
+          this.meta.saveActiveRun(this.run);
+        }
+
+        nextBtn.className = `v16-po-cta ${isFinalClear || evoStageAfterWave ? 'gold' : 'win'}`;
+        nextBtn.textContent = isFinalClear
+          ? '返回选将台'
+          : evoStageAfterWave
+          ? (this.run.hero.evoFx && this.run.hero.evoFx.contracts ? (evoStageAfterWave === 3 ? '深渊抉择' : '签订契约') : `选择主将进化（${evoStageAfterWave === 2 ? 'Ⅱ' : 'Ⅲ'}阶）`)
+          : '前往商店';
+        nextBtn.onclick = () => {
+          this._closePayoutModal();
+          if (isFinalClear) {
+            this.openPrepHall();
+          } else if (evoStageAfterWave) {
+            this.openHeroEvolutionModal(evoStageAfterWave, () => this.openShop());
+          } else {
+            this.openShop();
+          }
+        };
+
+        // Play Victory Fanfare + Staggered Loot Reveals + Animated Gold Rollup + Rank Seal Stamp!
+        if (this.audio && this.audio.playVictoryFanfare) {
+          this.audio.playVictoryFanfare(isFinalClear);
+        }
+        this._startPayoutFx(isFinalClear ? 'final' : 'win');
+
+        const rowEls = rowsEl.querySelectorAll('.v16-po-row');
+        rowEls.forEach((el, idx) => {
+          schedulePo(190 + idx * 145, () => {
+            el.classList.add('is-shown');
+            if (this.audio && this.audio.playLootRowTick) this.audio.playLootRowTick(idx, false);
+          });
+        });
+
+        const totalAtMs = 240 + rowEls.length * 145;
+        schedulePo(totalAtMs, () => {
+          totalBar.classList.add('is-shown');
+          if (this.audio && this.audio.playLootRowTick) this.audio.playLootRowTick(rowEls.length, true);
+          const counterEl = $('po-gold-counter');
+          const targetGold = this.run.gold;
+          const steps = Math.min(18, Math.max(6, totalEarn));
+          let curStep = 0;
+          const stepTick = () => {
+            curStep += 1;
+            const v = Math.round(prevGold + (targetGold - prevGold) * (curStep / steps));
+            if (counterEl) counterEl.textContent = `${v}G`;
+            if (curStep < steps) schedulePo(24, stepTick);
+          };
+          stepTick();
+        });
+
+        schedulePo(totalAtMs + 180, () => {
+          rankEl.className = `v16-po-rank-seal ${rank.cls} is-stamped`;
+          rankEl.innerHTML = `<span>评级</span><b>${rank.code}</b>`;
+          if (this.audio && this.audio.playRankStamp) this.audio.playRankStamp(rank.code);
+        });
+      } else {
+        const chaptersDone = this.run.chaptersCleared || 0;
+        const shardsEarned = this.meta.calcRunShards(chaptersDone, false, this.run.shardBonusMult || 1.0, this.run.ascension || 0);
+        const stageLabel = b.isOutpost ? '前哨' : '首领';
+        const renderLossContent = (isFinalSettle) => {
+          card.className = 'v16-po-vault is-lose';
+          emblemBox.innerHTML = `<canvas class="v16-portrait-canvas" width="52" height="52" data-portrait-unit="${esc(b.bossCfg.unitId)}" data-portrait-flip="1"></canvas>`;
+          this._paintDomPortraits(emblemBox);
+
+          kickerEl.textContent = `第 ${b.wave} / ${this.run.maxWaves} 章 · ${stageLabel}`;
+          titleEl.textContent = isFinalSettle ? '本局结算' : `不敌 ${b.bossCfg.name}`;
+
+          bossBanner.innerHTML = `
+            <div class="v16-pb-stats is-strip">
+              <span>敌方剩余 <b>${b.bossHp} 血</b></span>
+              <span class="v16-pb-sep">·</span>
+              <span>已通 <b>${chaptersDone}/${this.run.maxWaves} 章</b></span>
+              ${this.run.peakHit > 0 ? `<span class="v16-pb-sep">·</span><span>最高单次 <b>${this.run.peakHit.toLocaleString()}</b></span>` : ''}
+            </div>
+          `;
+
+          let mergedInfo = '';
+          if (isFinalSettle) {
+            if (!this.run.isTutorial && !this.run.poolConsumed) {
+              this.run.poolConsumed = true;
+              this.meta.refreshPrepPoolAfterRun(this.run.hero.id);
+            }
+            this.meta.clearActiveRun({ completedBattle: true });
+            if (L) L.finalizeRun(this.run, 'defeat', { battle: b });
+            if (this.tap && chaptersDone > 0) {
+              this.tap.submitRunScore({
+                runId: this.run.runId,
+                heroName: this.run.hero.name,
+                kills: chaptersDone,
+                peakHit: this.run.peakHit,
+                themes: this.run.activeThemes
+              });
+            }
+            const r = shardsEarned > 0 ? this.meta.addShards(shardsEarned) : { mergedOrbs: 0 };
+            mergedInfo = r.mergedOrbs > 0 ? `（合成 +${r.mergedOrbs} 宝珠）` : '';
+          }
+          const metaRows = isFinalSettle ? this._metaSettleRows() : [];
+
+          rowsEl.innerHTML = metaRows.map((it) => `
+            <div class="v16-po-row is-shown">
+              <div class="v16-pr-left"><span class="v16-pr-label">${esc(it.label)}</span>${it.sub ? `<span class="v16-pr-sub">${esc(it.sub)}</span>` : ''}</div>
+              <b class="v16-pr-val ${it.cls}">${esc(it.val)}</b>
+            </div>
+          `).join('');
+
+          totalBar.className = 'v16-po-total-bar is-shown';
+          totalBar.innerHTML = `
+            <div class="v16-pt-left">
+              <span class="v16-pt-icon">${pxIcon('orb')}</span>
+              <span class="v16-pt-lbl">${isFinalSettle ? '本局获得' : '直接结算可得'}</span>
+            </div>
+            <b class="v16-pt-val cyan">+${shardsEarned} 碎片${mergedInfo}</b>
+          `;
+
+          if (isFinalSettle) {
+            extraBox.innerHTML = shardsEarned > 0
+              ? `<button class="v14-ad-btn" id="btn-po-double-orbs">▶ 看广告 · 碎片 ×2 (+${shardsEarned}碎片)</button>`
+              : '';
+            if ($('btn-po-double-orbs')) {
+              $('btn-po-double-orbs').onclick = () => {
+                this.playRewardedAd(`结算碎片翻倍 (+${shardsEarned} 宝珠碎片)`, () => {
+                  const r2 = this.meta.addShards(shardsEarned);
+                  if (L) L.onAdReward(this.run, 'ad_double_shards', { phase: 'payout', wave: b.wave, round: null, detail: { shardsAdded: shardsEarned, outcome: 'defeat' } });
+                  $('btn-po-double-orbs').disabled = true;
+                  $('btn-po-double-orbs').textContent = `已翻倍 (+${shardsEarned}碎片)`;
+                  this.toast(`额外获得 +${shardsEarned} 碎片${r2.mergedOrbs > 0 ? `（合成 +${r2.mergedOrbs} 宝珠!）` : ''}`);
+                });
+              };
+            }
+            nextBtn.className = 'v16-po-cta lose';
+            nextBtn.textContent = '返回选将台';
+            nextBtn.onclick = () => {
+              this._closePayoutModal();
+              this.openPrepHall();
+            };
+          } else {
+            const reviveHp = Math.max(1, Math.round(b.squadMaxHp * D.REVIVE_HP_PCT));
+            if (window.MT.tips) window.MT.tips.show('revive', '输了也没关系：可以<b>看广告复活</b>，保留全部构筑重打本场；或者直接结算拿碎片。');
+            extraBox.innerHTML = `<button class="v14-ad-btn" id="btn-po-revive">▶ 看广告复活（回 ${reviveHp} 血重打本场）</button>`;
+            $('btn-po-revive').onclick = () => {
+              this.playRewardedAd(`${reviveHp} 血重打第 ${b.wave} 章${stageLabel}（保留全部构筑）`, () => {
+                if (L) L.onAdReward(this.run, 'ad_revive', { phase: 'payout', wave: b.wave, round: b.round, detail: { reviveHp, bossHpLeft: b.bossHp } });
+                if (L) L.onWaveEnd(this.run, b, 'revived', null);
+                this.run.adReviveLeft -= 1;
+                this.run.squadHp = reviveHp;
+                this._closePayoutModal();
+                this.startWaveBattle(this.run.wave, b.stage || this.run.stage);
+              });
+            };
+            nextBtn.className = 'v16-po-cta lose';
+            nextBtn.textContent = '直接结算';
+            nextBtn.onclick = () => renderLossContent(true);
+          }
+        };
+
+        this._startPayoutFx('lose');
+        if (this.run.adReviveLeft > 0) {
+          this.meta.saveActiveRunDefeatPending(b.bossHp);
+          renderLossContent(false);
+        } else {
+          renderLossContent(true);
+        }
+      }
+
+      modal.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        if (!modal.classList.contains('hidden')) modal.classList.add('po-open');
+      });
+    }
+
+    snapshotBattleHud() {
+      const b = this.battle;
+      if (!b) return null;
+      return {
+        wave: b.wave,
+        round: b.round,
+        maxRounds: b.maxRounds,
+        gold: b.gold,
+        waveExhaustCount: b.waveExhaustCount || 0,
+        waveBadLuck: b.waveBadLuck || 0,
+        squadHp: b.squadHp,
+        squadMaxHp: b.squadMaxHp,
+        squadShield: b.squadShield,
+        bossCfg: b.bossCfg,
+        bossHp: b.bossHp,
+        bossMaxHp: b.bossMaxHp,
+        bossShield: b.bossShield,
+        bossPoison: b.bossPoison || 0,
+        bossVuln: Boolean(b.bossVuln),
+        bossStunned: Boolean(b.bossStunned),
+        intent: b.intent
+      };
+    }
+
+    makePlayEventHooks(snap, opts = {}) {
+      const pulseBar = (el) => {
+        if (!el) return;
+        el.classList.remove('hp-bar-hit');
+        void el.offsetWidth;
+        el.classList.add('hp-bar-hit');
+      };
+      let lethalCutInPlayed = false;
+      return {
+        onBeforeBossDamage: async (ev, dmg, ignoreShield = false) => {
+          if (ev && ev.bladeAfter !== undefined && ev.type === 'strike') {
+            // 剑势充能：从敌人受击处飞出绯红樱花光粒到太刀剑势槽，落地后点亮刀身与剑势数字
+            const bfx = this.battle && this.battle.heroPassive && this.battle.heroPassive.evoFx;
+            const every = (bfx && bfx.bladeEvery) || 3;
+            const cnt = ev.bladeCountAfter || 0;
+            const pwr = ev.bladeAfter;
+            if (cnt > 0 && this.battleStage && this.battleStage.spawnBladeCharge) {
+              this.battleStage.spawnBladeCharge(cnt >= every - 1, () => {
+                this._setBladeGauge(pwr, cnt, cnt >= every);
+              });
+            } else {
+              this._setBladeGauge(pwr, cnt);
+            }
+          }
+          if (!snap || lethalCutInPlayed || snap.bossHp <= 0) return;
+          const effHp = ignoreShield ? snap.bossHp : (snap.bossHp + (snap.bossShield || 0));
+          if ((Number(dmg) || 0) < effHp) return;
+          lethalCutInPlayed = true;
+          const b = this.battle;
+          const tok = this._battleToken || 0;
+          const subText = opts.lethalSub || `致死一击 ${Math.round(dmg).toLocaleString()}`;
+          if (b && !b.lethalCutInPlayedThisWave) {
+            b.lethalCutInPlayedThisWave = true;
+            await this.playDnfAwakeningCutIn('终结斩杀！', subText, { style: 'rise', color: '#ffd966', duration: 1080 });
+            if (this._battleToken !== tok) return;
+          } else {
+            this.triggerHeroCutIn('终结斩杀！', subText, { color: '#ffd966' });
+          }
+        },
+        onBossDamage: (dmg, ignoreShield = false) => {
+          if (!snap) { this.syncBattleHudOnly(); return; }
+          let rem = Math.max(0, Number(dmg) || 0);
+          if (!ignoreShield && snap.bossShield > 0) {
+            const blk = Math.min(snap.bossShield, rem);
+            snap.bossShield -= blk;
+            rem -= blk;
+          }
+          snap.bossHp = Math.max(0, snap.bossHp - rem);
+          this.syncBattleHudOnly(snap);
+          pulseBar($('bt-boss-hp-bar'));
+        },
+        onSquadDamage: (ev) => {
+          if (!snap) { this.syncBattleHudOnly(); return; }
+          if (ev && ev.isThorns) {
+            let rem = Math.max(0, Number(ev.rawDmg) || 0);
+            const blk = Math.min(snap.squadShield, rem);
+            snap.squadShield -= blk;
+            rem -= blk;
+            snap.squadHp = Math.max(1, snap.squadHp - rem);
+          } else if (ev) {
+            snap.squadShield = Math.max(0, snap.squadShield - (Number(ev.blocked) || 0));
+            snap.squadHp = Math.max(0, snap.squadHp - (Number(ev.hpLost) || 0));
+            if (ev.higanLock && snap.squadHp <= 0) {
+              snap.squadHp = 1;
+              snap.fightBloodLockUsed = true;
+            }
+          }
+          this.syncBattleHudOnly(snap);
+          pulseBar(document.querySelector('#battle-top-bar .bt-sq-bar-wrap'));
+        },
+        onBossStatus: (st) => {
+          if (!snap || !st) { this.syncBattleHudOnly(); return; }
+          if (st.addPoison) snap.bossPoison = (snap.bossPoison || 0) + st.addPoison;
+          if (st.vuln) snap.bossVuln = true;
+          if (st.stunned) snap.bossStunned = true;
+          if (st.addShield) snap.bossShield = (snap.bossShield || 0) + st.addShield;
+          this.syncBattleHudOnly(snap);
+        },
+        onShieldGain: (delta) => {
+          if (!snap) { this.syncBattleHudOnly(); return; }
+          snap.squadShield = Math.max(0, (snap.squadShield || 0) + (Number(delta) || 0));
+          this.syncBattleHudOnly(snap);
+        },
+        onGoldGain: (delta) => {
+          if (!snap) { this.syncBattleHudOnly(); return; }
+          snap.gold = Math.max(0, (snap.gold || 0) + (Number(delta) || 0));
+          this.syncBattleHudOnly(snap);
+        },
+        onSyncHud: () => this.syncBattleHudOnly(snap),
+        onHeroGaugeFlash: () => {
+          this._syncHeroGauge(snap || this.battle, true);
+        },
+        // 露西娅·剑舞连段触发频率高：不弹小立绘切入，仅刷新剑势槽（终结斩杀立绘在 onBeforeBossDamage 中保留）
+        onHeroSlash: async (ev) => {
+          this._setBladeGauge(0, ev.bladeCountAfter || 0, true);
+        },
+        // 主将技能：每场第一次用某个技能时配立绘切入（之后只亮头像，避免打断节奏）
+        onHeroSkill: async (ev) => {
+          const b = this.battle; const hp = b && b.heroPassive;
+          this.pulseHeroMedallion();
+          if (!b || !hp) return;
+          b.skillCutInShown = b.skillCutInShown || {};
+          if (b.skillCutInShown[ev.kind]) return;
+          b.skillCutInShown[ev.kind] = true;
+          const sub = ev.kind === 'goldRain' ? `花 ${ev.gold}G` : ev.kind === 'shieldBash' ? `${ev.dmg} 伤害` : ev.kind === 'climax' ? (ev.encore ? '满堂彩重放' : '离场增伤') : '伤害化毒';
+          this.triggerHeroCutIn(hp.skillName || '主将技', sub, { color: hp.accent || '#ffd966', color2: hp.uiAccent || hp.accent2 || '#b8323f' });
+        },
+        onRelicPulse: (uid, lbl, meta) => this.pulseRelicChip(uid, lbl, meta),
+        onHeatChange: (lv) => this.setBattleHeatLevel(lv),
+        onToast: (t) => this.toast(t)
+      };
+    }
+
+    _mountHeroGaugeEffect(effectId, initOpts) {
+      const el = $('bt-blade-gauge');
+      if (!el || !window.MT.vfx || !window.MT.vfx.mountUi) return null;
+      if (this._bladeGaugeUi && this._bladeGaugeEffectId !== effectId) {
+        this._bladeGaugeUi.stop();
+        this._bladeGaugeUi = null;
+      }
+      if (!this._bladeGaugeUi) {
+        this._bladeGaugeEffectId = effectId;
+        this._bladeGaugeUi = window.MT.vfx.mountUi(el.querySelector('.bbg-canvas'), effectId, initOpts);
+      }
+      return this._bladeGaugeUi;
+    }
+
+    // 全部 12 位可玩主将的左上角 112×34 专属 PixelFX 动态槽条统一驱动
+    _syncHeroGauge(st, flashed = false) {
+      const el = $('bt-blade-gauge');
+      const hp = (st && st.heroPassive) || (this.battle && this.battle.heroPassive);
+      const fx = (hp && hp.evoFx) || {};
+      if (!el || !hp) {
+        if (el) el.classList.add('hidden');
+        if (this._bladeGaugeUi) this._bladeGaugeUi.stop();
+        return false;
+      }
+      const s = st || this.battle || {};
+      const liveB = this.battle || s;
+      if (hp.id === 'hero_01') {
+        if (!fx.bladeDance) { el.classList.add('hidden'); return false; }
+        el.classList.remove('hidden');
+        const every = fx.bladeEvery || 3;
+        const cnt = s.bladeCount || 0;
+        const pwr = s.bladePower || 0;
+        const ready = cnt >= every - 1 && cnt > 0 ? 1 : 0;
+        const ui = this._mountHeroGaugeEffect('ace/sakura-gauge', { fill: 0, count: 0, every, ready: 0, flash: 0 });
+        if (ui) {
+          Object.assign(ui.opts, { fill: Math.min(1, cnt / every), count: cnt, every, ready });
+          if (flashed) ui.opts.flash = 1;
+          ui.start();
+        }
+        const num = el.querySelector('.bbg-num');
+        if (num) num.textContent = Math.round(pwr).toLocaleString();
+        el.classList.toggle('ready', Boolean(ready));
+        if (flashed) { el.classList.remove('slash'); void el.offsetWidth; el.classList.add('slash'); }
+        return true;
+      }
+      let effectId = null, opts = {}, label = '', isReady = false;
+      switch (hp.id) {
+        case 'hero_02': {
+          const maxCh = fx.bashCharges || 1;
+          const left = Math.max(0, maxCh - (liveB.fightBashUsed || 0));
+          const sh = Math.max(0, s.squadShield || 0);
+          const armed = liveB.skillArmed && left > 0 ? 1 : 0;
+          const keepAll = (fx.mods && fx.mods['护盾保留'] >= 1) || fx.bashKeep ? 1 : 0;
+          const doubleBreak = fx.bashChargeDouble && liveB.bossCharging ? 1 : 0;
+          effectId = 'ace/aegis-gauge';
+          opts = { shieldFill: Math.min(1, sh / 120), armed, keepAll, charges: left, maxCharges: Math.min(2, maxCh), doubleBreak };
+          label = armed ? '盾击就绪' : (sh > 0 ? `🛡${sh}·${left}次` : `余${left}次`);
+          isReady = Boolean(armed || doubleBreak);
+          break;
+        }
+        case 'hero_04': {
+          const g = s.gold != null ? s.gold : (liveB.gold || 0);
+          const spendable = Math.max(0, Math.min(fx.rainMax || 6, g + (fx.rainDebt || 0)));
+          const armed = liveB.skillArmed && !liveB.roundRainUsed ? 1 : 0;
+          const inDebt = g < 0 ? 1 : 0;
+          effectId = 'ace/gilded-gauge';
+          opts = { coins: Math.max(0, Math.min(6, g < 0 ? spendable : g)), maxCoins: 6, armed, canBreak: fx.rainBreak ? 1 : 0, inDebt, compound: fx.noInterestCap ? 1 : 0 };
+          label = armed ? `砸${spendable}G` : (inDebt ? `欠${Math.abs(g)}G` : `${g}G`);
+          isReady = Boolean(armed);
+          break;
+        }
+        case 'hero_05': {
+          const slots = liveB.slots || [];
+          const activeN = slots.filter(Boolean).length;
+          const emptyN = activeN > 0 ? (3 - activeN) : 0;
+          const branch = (fx.lynnPack || fx.lynnPackRetrig) ? 2 : (fx.lynnLonePct || fx.lynnSoloTriple) ? 1 : 0;
+          const soloTriple = fx.lynnSoloTriple && emptyN === 2 ? 1 : 0;
+          effectId = 'ace/eclipse-gauge';
+          opts = { emptySlots: Math.min(2, emptyN), branch, soloTriple };
+          label = soloTriple ? '独行×3' : (emptyN > 0 ? `补位×${emptyN}` : '待空位');
+          isReady = emptyN > 0;
+          break;
+        }
+        case 'hero_06': {
+          const echoSlot = fx.echoPick ? (liveB.echoSlotIdx === 0 ? 0 : 1) : 1;
+          effectId = 'ace/echo-gauge';
+          opts = { echoSlot, echoAll: fx.echoAll ? 1 : 0, trio: fx.echoTrio ? 1 : 0 };
+          label = fx.echoTrio ? '三重奏' : `回声${echoSlot + 1}号`;
+          isReady = Boolean(fx.echoTrio || fx.echoAll);
+          break;
+        }
+        case 'hero_07': {
+          const psn = Math.max(0, s.bossPoison != null ? s.bossPoison : (liveB.bossPoison || 0));
+          const armed = (liveB.skillArmed || liveB.roundCatalyzed) ? 1 : 0;
+          effectId = 'ace/venom-gauge';
+          opts = { poisonFill: Math.min(1, psn / 30), armed, rootFloor: fx.poisonFloor ? 1 : 0, temper: fx.poisonTemper ? 1 : 0 };
+          label = armed ? '催化中' : `☣${psn}层`;
+          isReady = Boolean(armed || psn >= 20);
+          break;
+        }
+        case 'hero_03': {
+          const exAtk = liveB.roundExileAtk || 0;
+          const climax = liveB.roundClimax ? 1 : 0;
+          effectId = 'ace/deal-gauge';
+          opts = { exileFill: Math.min(1, exAtk / 160), climax, infinite: (hp.extraDiscards || 0) >= 50 ? 1 : 0, encore: fx.climaxReplay ? 1 : 0 };
+          label = climax ? `+${Math.round(exAtk * (fx.climaxPct || 0.25))}攻!` : `离${(liveB.exhaustPile || []).length}张`;
+          isReady = Boolean(climax);
+          break;
+        }
+        case 'hero_08': {
+          const sr = liveB.slotRunes || (this.run && this.run.slotRunes) || [];
+          let eng = 0;
+          for (let i = 0; i < 3; i++) { if (sr[i] && sr[i].w) eng++; if (sr[i] && sr[i].s) eng++; }
+          const formation = fx.fullEngravePct && [0, 1, 2].every((k) => sr[k] && (sr[k].w || sr[k].s)) ? 1 : 0;
+          const amp = fx.mods && fx.mods['铭文增幅'] > 0 ? 1 : 0;
+          effectId = 'ace/rune-gauge';
+          opts = { engraved: Math.min(5, eng), amp, formation };
+          label = formation ? '阵纹+40%' : `刻位${eng}`;
+          isReady = Boolean(formation || amp);
+          break;
+        }
+        case 'hero_09': {
+          const rels = liveB.relics || (this.run && this.run.relics) || [];
+          const maxR = (this.run && this.run.maxRelicSlots) || 6;
+          const rIdx = liveB.rotationIdx == null ? 0 : liveB.rotationIdx;
+          effectId = 'ace/vault-gauge';
+          opts = { relicFill: Math.min(1, rels.length / Math.max(1, maxR)), appraise: (fx.rotationK || 2) >= 3 ? 1 : 0, collector: fx.allowDupRelics ? 1 : 0, pair: fx.rotationPair ? 1 : 0 };
+          label = rels[rIdx] ? `轮#${rIdx + 1}×${fx.rotationK || 2}` : `${rels.length}/${maxR}宝`;
+          isReady = rels.length > 0;
+          break;
+        }
+        case 'hero_10': {
+          const evos = (hp && hp.evoList) || (this.run && this.run.heroEvolutions) || [];
+          const atone = fx.atonement ? 1 : 0;
+          const pacts = atone ? 0 : evos.filter((e) => e && e.kind === 'contract' && e.fx && e.fx.contractCost).length;
+          const abyssAmp = fx.abyssPct > 0 ? 1 : 0;
+          effectId = 'ace/abyss-gauge';
+          opts = { pacts: Math.min(4, pacts), abyssAmp, atone };
+          label = atone ? '已赎罪' : (abyssAmp ? `+${Math.round((fx.teamDmgPctAdd || 0) * 100)}%` : `罪契${pacts}`);
+          isReady = Boolean(abyssAmp || atone || pacts > 0);
+          break;
+        }
+        case 'hero_11': {
+          const hpPct = Math.max(0, Math.min(1, (s.squadHp || 0) / Math.max(1, s.squadMaxHp || 100)));
+          const tier = (this.run && this.run.hero && this.run.hero.evoTier) || 1;
+          const lowReady = fx.bloodLowExtraAct && hpPct <= fx.bloodLowExtraAct ? 1 : 0;
+          const parasolState = fx.bloodLock ? (s.fightBloodLockUsed ? 2 : 1) : 0;
+          const dance1Hp = fx.oneHpMult > 1 && (s.squadHp || 0) === 1 ? 1 : 0;
+          const shieldMode = fx.bloodShield ? 1 : 0;
+          effectId = 'ace/higan-gauge';
+          opts = { hpPct, tier, lowReady, parasolState, dance1Hp, shieldMode };
+          label = dance1Hp ? '×2狂舞' : lowReady ? '再动' : shieldMode ? '血盾' : parasolState === 1 ? '红伞' : '×1.5';
+          isReady = Boolean(dance1Hp || lowReady);
+          break;
+        }
+        case 'hero_12': {
+          const luckMax = (E.badLuckThresholdOf && this.battle) ? E.badLuckThresholdOf(this.battle) : ((fx.mods && fx.mods['厄运阈值'] < 0) ? 2 : 3);
+          const luckN = s.waveBadLuck != null ? s.waveBadLuck : (liveB.waveBadLuck || 0);
+          const pityFill = Math.min(1, luckN / Math.max(1, luckMax));
+          const armed = liveB.roundRerollArmed ? 1 : 0;
+          effectId = 'ace/dice-gauge';
+          opts = { pityFill, armed, highRoller: luckMax <= 2 ? 1 : 0, chosen: fx.fortuneTopExtra ? 1 : 0 };
+          label = pityFill >= 1 ? '必中!' : (armed ? '重掷待发' : `厄${luckN}/${luckMax}`);
+          isReady = Boolean(pityFill >= 1 || armed);
+          break;
+        }
+        default:
+          el.classList.add('hidden');
+          if (this._bladeGaugeUi) this._bladeGaugeUi.stop();
+          return false;
+      }
+      el.classList.remove('hidden');
+      const ui = this._mountHeroGaugeEffect(effectId, { ...opts, flash: 0 });
+      if (ui) {
+        Object.assign(ui.opts, opts);
+        if (flashed) ui.opts.flash = 1;
+        ui.start();
+      }
+      const num = el.querySelector('.bbg-num');
+      if (num) num.textContent = label;
+      el.classList.toggle('ready', isReady);
+      if (flashed) { el.classList.remove('slash'); void el.offsetWidth; el.classList.add('slash'); }
+      return true;
+    }
+
+    _syncHiganGauge(st, flashed = false) {
+      return this._syncHeroGauge(st, flashed);
+    }
+
+    // 剑势槽（露西娅·剑舞连段）及其他 11 位主将专属挂件入口
+    _setBladeGauge(power, count, slashed = false) {
+      const hp = this.battle && this.battle.heroPassive;
+      if (hp && hp.id === 'hero_01') {
+        return this._syncHeroGauge({ ...(this.battle || {}), bladePower: power, bladeCount: count, heroPassive: hp }, slashed);
+      }
+      return this._syncHeroGauge(this.battle, slashed);
+    }
+
+    syncBattleHudOnly(overrideState = null) {
+      const b = overrideState || this.battle;
+      if (!b) return;
+      if (b.heroPassive && b.heroPassive.id !== 'hero_01') this._syncHeroGauge(b, false);
+      else if (!overrideState) this._setBladeGauge(b.bladePower || 0, b.bladeCount || 0); // 播放中用快照同步时，剑势槽由出手事件逐段刷新
+      const heroLabel = (this.run && this.run.hero && this.run.hero.name)
+        ? this._shortHeroLabel(this.run.hero.name)
+        : '小队';
+      // 献祭流：显示本场退场人数（魂火），收益卡都按它算
+      const soulN = b.waveExhaustCount || 0;
+      const showSoul = soulN > 0 || (this.run && (this.run.activeThemes || []).includes('summon'));
+      const soulTag = showSoul ? `<span class="v15-hud-tag soul" style="color:#e288ff;border-color:#e288ff88" title="本场已献祭（退场）的队员数，下一场全部回到牌组">🕯 献祭 ${soulN}</span>` : '';
+      // 奇运流：厄运（抛输 +1，满阈值下一次必中）
+      const luckN = b.waveBadLuck || 0;
+      const showLuck = luckN > 0 || (this.run && (this.run.activeThemes || []).includes('dice'));
+      const luckMax = (E.badLuckThresholdOf && this.battle) ? E.badLuckThresholdOf(this.battle) : 3;
+      const luckFull = luckN >= luckMax;
+      const luckTag = showLuck ? `<span class="v15-hud-tag luck" style="color:${luckFull ? '#fff3a0' : '#ffe066'};border-color:#ffe06688${luckFull ? ';box-shadow:0 0 6px #ffe066' : ''}" title="每次抛币/掷骰输了 +1；满 ${luckMax} 层时下一次判定必定正面">🎲 厄运 ${Math.min(luckN, luckMax)}/${luckMax}${luckFull ? ' · 必中' : ''}</span>` : '';
+      // 残血破绽：血量 ≤25% 时护盾只能挡一半
+      const breach = b.squadHp > 0 && b.squadHp <= (b.squadMaxHp || 100) * (((D.TRAIT_NUM || {}).breachHpPct) || 0.25);
+      $('bt-title').innerHTML = `<span class="v15-hud-tag squad-hero-lbl">${esc(heroLabel)}</span><span class="v15-hud-tag gold">${pxIcon('gold')}${b.gold}G</span>${soulTag}${luckTag}`;
+      const waveEl = $('bt-wave-text');
+      const roundEl = $('bt-round-text');
+      const pipsEl = $('bt-wave-pips');
+      const maxWaves = (this.run && this.run.maxWaves) || 8;
+      if (waveEl) waveEl.textContent = `第 ${b.wave} / ${maxWaves} 章 · ${b.isOutpost ? '前哨' : '首领'}`;
+      if (roundEl) {
+        roundEl.textContent = b.round > b.maxRounds
+          ? `第 ${b.round} 回合 · 狂暴 ×${D.BERSERK_MULT}`
+          : `第 ${b.round} / ${b.maxRounds} 回合`;
+        roundEl.classList.toggle('final-round', b.round >= b.maxRounds);
+      }
+      if (pipsEl) {
+        if (window.MT.SHOGUN_UI) {
+          const nodeSvg = (w, isCur, isDone, isLast) => {
+            if (isLast) {
+              const col = isCur ? '#ff6478' : isDone ? '#a88a52' : '#9c3644';
+              return `<svg class="shg-wave-ico" viewBox="0 0 12 12" shape-rendering="crispEdges"><rect x="2" y="1" width="2" height="2" fill="${col}"/><rect x="8" y="1" width="2" height="2" fill="${col}"/><rect x="2" y="3" width="8" height="6" fill="${col}"/><rect x="3" y="9" width="6" height="2" fill="${col}"/><rect x="3" y="5" width="2" height="2" fill="#08070a"/><rect x="7" y="5" width="2" height="2" fill="#08070a"/></svg>`;
+            }
+            const col = isCur ? '#f4f2ec' : isDone ? '#8c7a5b' : '#4a4754';
+            return `<svg class="shg-wave-ico" viewBox="0 0 10 10" shape-rendering="crispEdges"><rect x="2" y="1" width="6" height="5" fill="${col}"/><rect x="1" y="2" width="8" height="3" fill="${col}"/><rect x="3" y="6" width="4" height="3" fill="${col}"/><rect x="2" y="3" width="2" height="2" fill="#08070a"/><rect x="6" y="3" width="2" height="2" fill="#08070a"/></svg>`;
+          };
+          pipsEl.innerHTML = Array.from({ length: maxWaves }, (_, i) => {
+            const w = i + 1;
+            const isDone = w < b.wave;
+            const isCur = w === b.wave;
+            const isLast = w === maxWaves;
+            const cls = isDone ? 'done' : (isCur ? 'cur' : '');
+            const dots = w < maxWaves ? `<i class="shg-wave-dots" aria-hidden="true">··</i>` : '';
+            return `<span class="shg-wave-node ${cls} ${isLast ? 'is-boss' : ''}">${nodeSvg(w, isCur, isDone, isLast)}</span>${dots}`;
+          }).join('');
+        } else {
+          pipsEl.innerHTML = Array.from({ length: maxWaves }, (_, i) => {
+            const w = i + 1;
+            const cls = w < b.wave ? 'done' : (w === b.wave ? 'cur' : '');
+            return `<span class="bwb-pip ${cls}"></span>`;
+          }).join('');
+        }
+      }
+      const hpTextEl = $('bt-squad-hp-text');
+      hpTextEl.textContent = `${b.squadHp}/${b.squadMaxHp}${b.squadShield > 0 ? ` (+${b.squadShield}盾)` : ''}`;
+      // 样式表里血量颜色带 !important，这里也要用 important 才能覆盖
+      if (breach) { hpTextEl.style.setProperty('color', '#ff5c72', 'important'); hpTextEl.style.setProperty('text-shadow', '0 0 4px #ff2244', 'important'); }
+      else { hpTextEl.style.removeProperty('color'); hpTextEl.style.removeProperty('text-shadow'); }
+      hpTextEl.title = breach ? '残血破绽：小队血量 ≤25%，Boss 攻击时护盾只能挡下一半' : '';
+      const sqPct = Math.max(0, Math.min(100, (b.squadHp / b.squadMaxHp) * 100));
+      $('bt-squad-hp-fill').style.width = `${sqPct}%`;
+      const sqLag = $('bt-squad-hp-lag');
+      if (sqLag) sqLag.style.width = `${sqPct}%`;
+      $('bt-squad-shield-fill').style.width = `${Math.max(0, Math.min(100, (b.squadShield / b.squadMaxHp) * 100))}%`;
+
+      const bossTraitTags = (b.bossCfg.traits || []).map((t) => {
+        const tt = (D.ENEMY_TRAITS || {})[t];
+        if (!tt) return '';
+        const on = t === 'enrage' ? (b.bossEnraged ? ' is-on' : '') : '';
+        return `<em class="bt-boss-trait${on}" style="--tc:${tt.color}" title="${esc(D.traitText(t, b.bossCfg))}">${esc(tt.name)}</em>`;
+      }).join('');
+      $('bt-boss-name').innerHTML = `${esc(b.bossCfg.name)}${bossTraitTags}`;
+      $('bt-boss-hp-text').textContent = `${b.bossHp} / ${b.bossMaxHp}${b.bossShield > 0 ? ` (+${b.bossShield}盾)` : ''}`;
+      const pct = Math.max(0, Math.min(100, (b.bossHp / b.bossMaxHp) * 100));
+      const barEl = $('bt-boss-hp-bar');
+      if (barEl) {
+        let lagEl = barEl.querySelector('.boss-hp-lag');
+        let fillEl = barEl.querySelector('.boss-hp-fill');
+        if (!lagEl || !fillEl) {
+          barEl.innerHTML = `<div class="boss-hp-track"><div class="boss-hp-lag" style="width:${pct}%"></div><div class="boss-hp-fill" style="width:${pct}%"></div></div>`;
+          lagEl = barEl.querySelector('.boss-hp-lag');
+          fillEl = barEl.querySelector('.boss-hp-fill');
+        }
+        fillEl.style.width = `${pct}%`;
+        lagEl.style.width = `${pct}%`;
+      }
+
+      this.battleStage.syncBossState(b, b.intent);
+    }
+
+    syncBattleUI() {
+      const b = this.battle;
+      this.syncBattleHudOnly();
+      this.battleStage.syncSlots(b.slots, { slot3Locked: b.slot3Locked });
+
+      const drawIco = `<svg class="v15-pile-ico" viewBox="0 0 10 12" shape-rendering="crispEdges"><rect x="2" y="0" width="7" height="9" fill="#5e78a8"/><rect x="1" y="1" width="7" height="9" fill="#223054"/><rect x="2" y="2" width="5" height="7" fill="#8fd4ff"/><rect x="3" y="4" width="3" height="3" fill="#ffe89e"/></svg>`;
+      const discIco = `<svg class="v15-pile-ico" viewBox="0 0 10 12" shape-rendering="crispEdges"><rect x="2" y="1" width="7" height="9" fill="#524668"/><rect x="1" y="2" width="7" height="9" fill="#1e182e"/><rect x="2" y="3" width="5" height="7" fill="#8b7fa6"/><rect x="3" y="5" width="3" height="1" fill="#ffd966"/></svg>`;
+      $('btn-draw-pile').innerHTML = `${drawIco}<span>抽</span><b>${b.drawPile.length}</b>`;
+      $('btn-discard-pile').innerHTML = `${discIco}<span>弃</span><b>${b.discardPile.length}</b>${(b.exhaustPile || []).length ? `<span class="v15-pile-exile">离</span><b>${b.exhaustPile.length}</b>` : ''}`;
+
+      const rBar = $('bt-relic-chain');
+      rBar.className = 'steel-panel v14-relic-bar';
+      const emptyCount = Math.max(0, this.run.maxRelicSlots - this.run.relics.length);
+      const ownedHtml = this.run.relics.map((r) => {
+        const iconUrl = this.getIconUrlSafe(r.icon);
+        const rTier = r.tier || 'S';
+        return `
+          <div class="v14-relic-chip v15-relic-tier-${rTier}" data-ruid="${r.uid}" title="${esc(r.desc)}">
+            ${iconUrl ? `<img class="v14-relic-mini-icon" src="${iconUrl}" alt="" />` : ''}
+            <div class="v14-relic-chip-text">
+              <div class="v14-relic-chip-title">${esc(r.name)}</div>
+              <div class="v14-relic-chip-sub">${esc(this.formatRelicLiveStat(r))}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      const emptyHtml = Array.from({ length: emptyCount }, () => `<div class="v15-relic-empty-slot"></div>`).join('');
+      rBar.innerHTML = ownedHtml + emptyHtml;
+      rBar.querySelectorAll('.v14-relic-chip').forEach((chip) => {
+        this.bindInteractive3DTilt(chip, 14, 12, !chip.classList.contains('v15-idle-tilt'));
+        chip.onclick = (ev) => {
+          ev.stopPropagation();
+          const r = this.run.relics.find((x) => x.uid === chip.dataset.ruid);
+          const tip = $('v14-card-tip');
+          if (r && tip) {
+            this.inspectedBoss = false;
+            if (this.battleStage) this.battleStage.inspectedBoss = false;
+            this.inspectedSlotIdx = -1;
+            this.inspectedCardUid = null;
+            if (this.battleStage.setInspectedSlot) this.battleStage.setInspectedSlot(-1, []);
+            if (window.MT.SHOGUN_UI) {
+              const th = D.THEMES[r.theme || 'core'] || D.THEMES.core;
+              tip.innerHTML = `
+                <div class="shg-bubble-head">
+                  <div class="shg-bubble-title-row">
+                    <i class="shg-bubble-rule" aria-hidden="true"></i>
+                    <span class="shg-bubble-title">${esc(this._plainName(r.name))}</span>
+                    <i class="shg-bubble-rule is-r" aria-hidden="true"></i>
+                  </div>
+                  <div class="shg-bubble-sub"><span style="color:${th.color}">${esc(th.short)}秘宝</span> · ${esc(r.tier || 'A')}阶</div>
+                </div>
+                <div class="shg-bubble-desc">${richText(r.desc)}${renderKeywordNotes(r.desc)}</div>
+                ${this._shogunBubbleTailSvg()}
+              `;
+              tip.classList.remove('hidden');
+              this._placeShogunBubble(tip, chip, 'below');
+            } else {
+              tip.innerHTML = `<b style="color:#ffe266">${esc(this._plainName(r.name))}</b><br/>${richText(r.desc)}${renderKeywordNotes(r.desc)}`;
+              tip.classList.remove('hidden');
+            }
+            this.audio.playPickup();
+          }
+        };
+      });
+
+      const slotCenters = [225, 405, 585];
+      const slotsEl = $('v14-slots-bar');
+      // Zero overhead buttons — drag bridge units directly to swap slots or pull down to hand to recall!
+      slotsEl.innerHTML = b.slots.map((h, idx) => {
+        if (!h || (idx === 2 && b.slot3Locked)) return '';
+        return `<div class="v15-bridge-hitbox" style="left:${slotCenters[idx]}px" data-hit-slot="${idx}"></div>`;
+      }).join('') + (b.slotRunes ? b.slotRunes.map((r, idx) => {
+        // 塞拉·刻位：出战位上刻着的铭文
+        const ids = [r && r.w, r && r.s].filter(Boolean);
+        if (!ids.length) return '';
+        const chips = ids.map((id) => { const ins = D.getInscription(id); return ins ? `<span style="--rune-c:${ins.color || '#c97dff'}">${esc(ins.short)}</span>` : ''; }).join('');
+        return `<div class="bt-slot-rune" style="left:${slotCenters[idx]}px">${chips}</div>`;
+      }).join('') : '');
+
+      slotsEl.querySelectorAll('[data-hit-slot]').forEach((box) => {
+        const fromIdx = Number(box.dataset.hitSlot);
+        box.onpointerdown = (ev) => {
+          if (this.busy || (ev.button !== undefined && ev.button !== 0)) return;
+          const startX = ev.clientX;
+          const startY = ev.clientY;
+          let dragging = false;
+
+          const getStageCoord = (cx, cy) => {
+            const cRect = $('battle-canvas').getBoundingClientRect();
+            if (!cRect.width || !cRect.height) return { sx: slotCenters[fromIdx], sy: 416 };
+            return {
+              sx: ((cx - cRect.left) / cRect.width) * 1280,
+              sy: ((cy - cRect.top) / cRect.height) * 720
+            };
+          };
+
+          const cleanup = () => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            window.removeEventListener('pointercancel', onCancel);
+            if (this.battleStage.setUnitDragPos) this.battleStage.setUnitDragPos(fromIdx, null, null, -1);
+          };
+
+          const onMove = (mev) => {
+            if (!dragging && Math.hypot(mev.clientX - startX, mev.clientY - startY) > 8) {
+              dragging = true;
+              const tip = $('v14-card-tip');
+              if (tip) tip.classList.add('hidden');
+              // Ensure this unit's relation arrows & spotlight appear & follow it live during drag!
+              if (this.inspectedSlotIdx !== fromIdx) {
+                this.inspectedSlotIdx = fromIdx;
+                this.inspectedCardUid = null;
+                this.applyInspectSpotlight(fromIdx);
+              }
+            }
+            if (dragging && this.battleStage.setUnitDragPos) {
+              const { sx, sy } = getStageCoord(mev.clientX, mev.clientY);
+              const isRecallZone = sy > 465;
+              let targetSlot = -1;
+              if (!isRecallZone) {
+                const maxS = b.slot3Locked ? 2 : 3;
+                let bestD = 9999;
+                for (let i = 0; i < maxS; i++) {
+                  const d = Math.abs(sx - slotCenters[i]);
+                  if (d < bestD && d < 140) { bestD = d; targetSlot = i; }
+                }
+              }
+              this.battleStage.setUnitDragPos(fromIdx, sx, Math.max(180, Math.min(680, sy + 32)), targetSlot, isRecallZone);
+            }
+          };
+
+          const onUp = (uev) => {
+            const { sx, sy } = getStageCoord(uev.clientX, uev.clientY);
+            const wasDragging = dragging;
+            cleanup();
+            if (!wasDragging) {
+              // Tap on bridge unit -> inspect unit (yellow outline + aura + synergy arrows + info card; drag down to recall!)
+              if (b.slots[fromIdx]) {
+                this.inspectedBoss = false;
+                // 已选中的队员再点一下：有选择的卡切换选择（小恶魔换祭品、殉爆死士选不退场）
+                if (this.inspectedSlotIdx === fromIdx && this._cycleSlotChoice(b.slots[fromIdx])) { this.syncBattleUI(); return; }
+                if (this.inspectedSlotIdx !== fromIdx) this._hintSlotChoice(b.slots[fromIdx]);
+                this.inspectedSlotIdx = (this.inspectedSlotIdx === fromIdx) ? -1 : fromIdx;
+                this.inspectedCardUid = null;
+                this.audio.playPickup();
+                this.syncBattleUI();
+              }
+              return;
+            }
+            if (sy > 465) {
+              if (this.tutorial && this.tutorial.locksBridgeUnits()) return;
+              // Pulled down into mirror lake / hand area -> recall naturally back to hand!
+              if (this.inspectedSlotIdx === fromIdx) this.inspectedSlotIdx = -1;
+              b.slots[fromIdx] = null;
+              this.audio.playDrop();
+              this.syncBattleUI();
+            } else {
+              // Dropped near another bridge slot -> swap/move!
+              const maxS = b.slot3Locked ? 2 : 3;
+              let targetSlot = fromIdx;
+              let bestD = 9999;
+              for (let i = 0; i < maxS; i++) {
+                const d = Math.abs(sx - slotCenters[i]);
+                if (d < bestD && d < 150) { bestD = d; targetSlot = i; }
+              }
+              if (targetSlot !== fromIdx) {
+                if (this.inspectedSlotIdx === fromIdx) this.inspectedSlotIdx = targetSlot;
+                this.swapSlots(fromIdx, targetSlot);
+              }
+            }
+          };
+
+          const onCancel = () => cleanup();
+
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+          window.addEventListener('pointercancel', onCancel);
+        };
+      });
+
+      const remainingHand = this.getRemainingHand();
+      const fc = E.forecast(b, b.slots, remainingHand);
+      this.renderHeroBurstButton(b);
+      if (this.battleStage.syncSynergyLinks) this.battleStage.syncSynergyLinks(fc.links);
+      const fcCore = $('fc-core-content');
+      const hasAnyActive = b.slots.some(Boolean);
+      const prevDmg = this._lastForecastDmg || 0;
+      const prevHits = this._lastForecastHits || 0;
+      if (this._fcRollRaf) { cancelAnimationFrame(this._fcRollRaf); this._fcRollRaf = 0; }
+      if (hasAnyActive) {
+        const isLethalFc = Boolean(fc.willDirectKill || fc.willPoisonKill || fc.willBreak);
+        const poisonWarnBeforeTick = !fc.willDirectKill && !fc.willPoisonKill && fc.poisonEndDmg >= b.bossHp;
+        const dmgDelta = fc.directDmg - prevDmg;
+        const hitsDelta = fc.hits - prevHits;
+        const bumpCls = dmgDelta > 0 ? 'fc-bump-up' : (dmgDelta < 0 ? 'fc-bump-down' : '');
+        const hitBumpCls = hitsDelta > 0 ? 'fc-hit-bump' : '';
+        fcCore.innerHTML = `
+          <div class="v14-fc-metrics ${isLethalFc ? 'is-lethal' : ''}">
+            <span class="v14-fc-pill direct ${fc.willDirectKill || fc.willBreak ? 'is-lethal' : ''} ${bumpCls}">
+              <span class="fc-blade-ico">${pxIcon('atk', 'lg')}</span>
+              <span class="fc-dmg-num">${prevDmg > 0 && dmgDelta !== 0 ? prevDmg : fc.directDmg}</span>${fc.willDirectKill ? '<span class="fc-kill-tag"> 斩杀!</span>' : ''}
+            </span>
+            ${fc.poisonEndDmg > 0 ? `<span class="v14-fc-pill poison ${fc.willPoisonKill ? 'is-lethal' : ''}">${pxIcon('poison')} ${fc.poisonEndDmg}${fc.willPoisonKill ? '<span class="fc-kill-tag"> 毒杀!</span>' : (poisonWarnBeforeTick ? '<span class="fc-warn-tag" style="color:#ff8a8a;font-size:11px;margin-left:3px;">(先受击!)</span>' : '')}</span>` : ''}
+            ${fc.shieldTotal > 0 ? `<span class="v14-fc-pill shield">${pxIcon('shield')} ${fc.shieldTotal}</span>` : ''}
+            <span class="v14-fc-pill hits ${hitBumpCls}"><span class="fc-bolt-ico">${pxIcon('hit')}</span> ${fc.hits}段</span>
+            ${fc.willBreak ? `<span class="v14-fc-pill break">可破招</span>` : ''}
+          </div>
+        `;
+        // Smooth elastic number roll when forecast damage changes
+        const numEl = fcCore.querySelector('.fc-dmg-num');
+        if (numEl && prevDmg > 0 && dmgDelta !== 0) {
+          const fromVal = prevDmg;
+          const toVal = fc.directDmg;
+          const startTs = performance.now();
+          const dur = 190;
+          const stepRoll = (now) => {
+            const p = Math.min(1, (now - startTs) / dur);
+            const eased = 1 - Math.pow(1 - p, 3);
+            numEl.textContent = String(Math.round(fromVal + (toVal - fromVal) * eased));
+            if (p < 1) this._fcRollRaf = requestAnimationFrame(stepRoll);
+            else this._fcRollRaf = 0;
+          };
+          this._fcRollRaf = requestAnimationFrame(stepRoll);
+        }
+        this._lastForecastDmg = fc.directDmg;
+        this._lastForecastHits = fc.hits;
+      } else {
+        fcCore.innerHTML = '';
+        this._lastForecastDmg = 0;
+        this._lastForecastHits = 0;
+      }
+
+      const hasScav = b.hand.some((h) => this.uiOf(h).marksLeftmost && (this.inspectedCardUid === h.uid || this.discardPicks.has(h.uid)));
+      const slottedUids = new Set(b.slots.filter(Boolean).map((h) => h.uid));
+      const row = $('bt-cards-row');
+      row.className = 'v14-hand-row';
+      let firstUnslottedMarked = false;
+      const totalCards = b.hand.length;
+      const midIdx = (totalCards - 1) / 2;
+      // Dynamically tighten card overlap when hand has >=7 cards (or when cutout safe-insets narrow the dock) so wing buttons never overlap cards!
+      const shadowVisible = $('btn-shadow-box') && !$('btn-shadow-box').classList.contains('hidden');
+      const safeDockL = window.MT.SHOGUN_UI ? (parseFloat(this.stage.style.getPropertyValue('--stage-safe-l')) || 0) : 0;
+      const safeDockR = window.MT.SHOGUN_UI ? (parseFloat(this.stage.style.getPropertyValue('--stage-safe-r')) || 0) : 0;
+      const handAvailW = window.MT.SHOGUN_UI
+        ? Math.max(540, (shadowVisible ? 800 : 920) - safeDockL - safeDockR)
+        : (shadowVisible ? 820 : 940);
+      let handMx = -4;
+      if (totalCards > 1) {
+        const maxStep = (handAvailW - 156) / (totalCards - 1);
+        handMx = Math.min(-4, Math.max(-54, Math.floor((maxStep - 158) / 2)));
+      }
+      row.style.setProperty('--hand-mx', `${handMx}px`);
+      const discardLimit = this.pureFilterMode ? 3 : 4;
+      const isPickCapped = (b.discardsLeft > 0 || this.pureFilterMode) && this.discardPicks.size >= discardLimit;
+      row.innerHTML = b.hand.map((h, idx) => {
+        const inSlot = slottedUids.has(h.uid);
+        const isPick = this.discardPicks.has(h.uid);
+        const isCappedOut = isPickCapped && !isPick && !inSlot;
+        const theme = D.themeOf(h.theme);
+        let leftmostBadge = '';
+        if (hasScav && !inSlot && !isPick && !firstUnslottedMarked) {
+          firstUnslottedMarked = true;
+          leftmostBadge = `<span class="v14-leftmost-tag">最左(追打目标)</span>`;
+        }
+        const offset = idx - midIdx;
+        // Zero diagonal rotation on pixel cards so CJK bitmap text & sprites stay 100% razor-sharp!
+        const fanRot = '0';
+        const fanY = Math.round(Math.abs(offset) * 2.2);
+        const hasHolo = h.tier === 'A' || h.tier === 'S' || h.tier === 'SSS';
+        const isSelected = this.inspectedCardUid === h.uid && (!isPickCapped || isPick || inSlot);
+        const isSwapHidden = Boolean(this._swapHiddenUids && this._swapHiddenUids.has(h.uid));
+        const isShadowCard = Boolean(h.isShadow || h.isPhantom);
+        return `
+          <div class="v14-card v14-card-tier-${h.tier} ${inSlot ? 'in-slot' : ''} ${isPick ? 'discard-pick' : ''} ${isCappedOut ? 'pick-capped' : ''} ${isSelected ? 'selected-card' : ''} ${isSwapHidden ? 'swap-fx-hidden' : ''} ${b.disarmedUid === h.uid ? 'is-disarmed' : ''} ${h.isCurse ? 'is-curse' : ''} ${isShadowCard ? 'is-shadow-card' : ''}" data-uid="${h.uid}" style="--fan-rot:${fanRot}deg;--fan-y:${fanY}px;--card-glow:${theme.bg};z-index:${10 + idx}">
+            ${this._unitCardInner(h, leftmostBadge)}
+            ${isShadowCard ? `<span class="v14-shadow-veil" aria-hidden="true"></span><span class="v14-shadow-tag">${h.isPhantom ? '残影' : '影'}</span>` : ''}
+            ${b.disarmedUid === h.uid ? '<span class="v14-disarm-tag">缴械</span>' : ''}
+            ${h.fortune && this._hasFortune(h) ? `<span class="v14-fortune-tag f${h.fortune}">运势 ${h.fortune}</span>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      row.querySelectorAll('.v14-card-sprite').forEach((sp) => {
+        if (this.sprites && this.sprites.createDomSprite) {
+          sp.appendChild(this.sprites.createDomSprite(sp.dataset.unit, 'idle', 68));
+        }
+      });
+      const tiltCards = row.querySelectorAll('.v14-card-tier-B, .v14-card-tier-A, .v14-card-tier-S, .v14-card-tier-SSS');
+      tiltCards.forEach((card) => {
+        const isB = card.classList.contains('v14-card-tier-B');
+        const maxY = isB ? 8 : 15;
+        const maxX = isB ? 6 : 12;
+        card.onpointermove = (ev) => {
+          if (ev.pointerType === 'touch' || card.classList.contains('dragging-card') || card.classList.contains('in-slot')) return;
+          const rect = card.getBoundingClientRect();
+          if (!rect.width || !rect.height) return;
+          card._hoveringTilt = true;
+          const nx = Math.max(-1, Math.min(1, ((ev.clientX - rect.left) / rect.width) * 2 - 1));
+          const ny = Math.max(-1, Math.min(1, ((ev.clientY - rect.top) / rect.height) * 2 - 1));
+          const ry = nx * maxY;
+          const rx = -ny * maxX;
+          card.style.setProperty('--rx', `${rx.toFixed(2)}deg`);
+          card.style.setProperty('--ry', `${ry.toFixed(2)}deg`);
+          card.style.setProperty('--mx', `${(50 + nx * 42).toFixed(1)}%`);
+          card.style.setProperty('--my', `${(50 + ny * 42).toFixed(1)}%`);
+          card.style.setProperty('--sh-x', `${(-ry * 0.8).toFixed(1)}px`);
+          card.style.setProperty('--sh-y', `${(9 + rx * 0.6).toFixed(1)}px`);
+        };
+        card.onpointerleave = () => {
+          card._hoveringTilt = false;
+          if (isB) {
+            card.style.setProperty('--rx', '0deg');
+            card.style.setProperty('--ry', '0deg');
+            card.style.setProperty('--mx', '50%');
+            card.style.setProperty('--my', '35%');
+            card.style.setProperty('--sh-x', '0px');
+            card.style.setProperty('--sh-y', '4px');
+          }
+        };
+      });
+      if (tiltCards.length || row.querySelector('.v15-card-fx-canvas')) {
+        if (window.MT.livingUI) window.MT.livingUI.rescan();
+      this.startCardFxLoop();
+      }
+      const tipEl = $('v14-card-tip');
+      if (this.busy) this.inspectedBoss = false;
+      if (this.battleStage) {
+        this.battleStage.onBossClick = () => this.toggleInspectBoss();
+        this.battleStage.onEmptyClick = () => {
+          if (this.inspectedSlotIdx >= 0 || this.inspectedCardUid || this.inspectedBoss) {
+            this.inspectedSlotIdx = -1;
+            this.inspectedCardUid = null;
+            this.inspectedBoss = false;
+            this.syncBattleUI();
+          }
+        };
+        this.battleStage.inspectedBoss = Boolean(this.inspectedBoss);
+      }
+      const inspectedUnit = (this.inspectedSlotIdx >= 0 && b.slots[this.inspectedSlotIdx]) ? b.slots[this.inspectedSlotIdx] : null;
+      const inspectedHero = (!inspectedUnit && this.inspectedCardUid) ? b.hand.find((x) => x.uid === this.inspectedCardUid) : null;
+      if (tipEl) {
+        if (this.inspectedBoss && b && b.bossCfg) {
+          tipEl.innerHTML = this._buildBossInspectHtml(b);
+          tipEl.classList.remove('hidden');
+          if (window.MT.SHOGUN_UI) {
+            this._placeShogunBubble(tipEl, { x: 938, top: 210, bottom: 420 }, 'left', { lockDir: true, gap: 16 });
+          }
+        } else if (window.MT.SHOGUN_UI) {
+          const target = inspectedUnit || inspectedHero;
+          if (target) {
+            const insList = D.getHeroInscriptions ? D.getHeroInscriptions(target) : [];
+            const badges = insList.map((ins) => ins.short);
+            const th = D.THEMES[target.theme || 'core'] || D.THEMES.core;
+            const bStr = badges.length ? ` · <span style="color:#ffd59e">${esc(badges.join(' / '))}</span>` : '';
+            const insNotesHtml = insList.length
+              ? `<div class="shg-ins-notes">${insList.map((ins) => `
+                  <div class="shg-ins-note-row" style="--ins-col:${ins.color}">
+                    ${D.renderInscriptionSvg ? D.renderInscriptionSvg(ins, 'shg-ins-note-ico') : ''}
+                    <b style="color:${ins.color}">${esc(ins.short)}</b>
+                    <span>${richText(String(ins.desc || '').replace(/^刻入(兵纹|魂印)槽：/, ''))}</span>
+                  </div>
+                `).join('')}</div>`
+              : '';
+            const combinedText = [target.desc || '', ...insList.map((x) => x.desc || ''), target.isShadow ? '影子牌' : ''].join(' ');
+            const tempTag = target.isShadow ? ' · <span style="color:#8ef4ff">影子牌</span>' : (target.isTemporary ? ' · 临时' : '');
+            tipEl.innerHTML = `
+              <div class="shg-bubble-head">
+                <div class="shg-bubble-title-row">
+                  <i class="shg-bubble-rule" aria-hidden="true"></i>
+                  <span class="shg-bubble-title">${esc(target.shortName || this._plainName(target.name))}</span>
+                  <i class="shg-bubble-rule is-r" aria-hidden="true"></i>
+                </div>
+                <div class="shg-bubble-sub"><span style="color:${th.color}">${esc(th.short)}</span> · ${esc(target.tier)}阶 · 攻 ${target.atk}${tempTag}${bStr}</div>
+              </div>
+              <div class="shg-bubble-desc">${richText(target.desc || '无特殊效果。')}${insNotesHtml}${renderKeywordNotes(combinedText)}</div>
+              ${this._shogunBubbleTailSvg()}
+            `;
+            tipEl.classList.remove('hidden');
+            if (inspectedUnit) {
+              // 桥面出战单位悬浮框向下展开（紧贴 1/2/3 号位铭牌下方），彻底避开上方连携箭头与单位头顶数值
+              this._placeShogunBubble(tipEl, { x: slotCenters[this.inspectedSlotIdx] || 405, top: 300, bottom: 446 }, 'below', { lockDir: true, gap: 12 });
+            } else {
+              const cardEl = row.querySelector(`.v14-card[data-uid="${target.uid}"]`);
+              this._placeShogunBubble(tipEl, cardEl || { x: 640, top: 472, bottom: 700 }, 'above');
+            }
+          } else {
+            tipEl.classList.add('hidden');
+          }
+        } else if (inspectedUnit || inspectedHero) {
+          const u = inspectedUnit || inspectedHero;
+          const insList = D.getHeroInscriptions ? D.getHeroInscriptions(u) : [];
+          const bStr = insList.length ? ` <span style="color:#ffd59e">[${esc(insList.map((x) => x.short).join(' · '))}]</span>` : '';
+          const insExtra = insList.map((ins) => `<div style="margin-top:3px;color:${ins.color}">◆ <b>${esc(ins.short)}</b>：${richText(String(ins.desc || '').replace(/^刻入(兵纹|魂印)槽：/, ''))}</div>`).join('');
+          tipEl.innerHTML = `<b style="color:#ffe266">${esc(u.shortName || this._plainName(u.name))} · ${pxIcon('atk')}${u.atk}</b>${bStr}<br/>${richText(u.desc)}${insExtra}${renderKeywordNotes(u.desc)}`;
+          tipEl.classList.remove('hidden');
+        } else {
+          tipEl.classList.add('hidden');
+        }
+      }
+
+      // Compute & sync Spotlight Dimming + High-Overhead Synergy Arrows
+      this.applyInspectSpotlight(inspectedUnit ? this.inspectedSlotIdx : -1);
+
+      // Mobile-native Slay-the-Spire Pointer Interaction:
+      // Tap = Inspect & Glow; Drag = Card centers at bottom & aims curved pixel arrow at bridge!
+      row.querySelectorAll('.v14-card').forEach((card) => {
+        const uid = card.dataset.uid;
+        card.onpointerdown = (ev) => {
+          if (this.busy || (ev.button !== undefined && ev.button !== 0)) return;
+          if (this.inspectedSlotIdx >= 0 || this.inspectedBoss) {
+            this.inspectedSlotIdx = -1;
+            this.inspectedBoss = false;
+            if (this.battleStage) this.battleStage.inspectedBoss = false;
+            if (this.battleStage.setInspectedSlot) this.battleStage.setInspectedSlot(-1, []);
+            if (tipEl) tipEl.classList.add('hidden');
+          }
+          const startX = ev.clientX;
+          const startY = ev.clientY;
+          const canDrag = !this.pureFilterMode && !slottedUids.has(uid) && !card.classList.contains('tut-nodrag') && !(this.tutorial && this.tutorial.blocksDrag());
+          let dragging = false;
+
+          const getStagePos = (clientX, clientY) => {
+            const cRect = $('battle-canvas').getBoundingClientRect();
+            if (!cRect.width || !cRect.height) return { sx: 640, sy: 360, slotIdx: -1 };
+            const sx = ((clientX - cRect.left) / cRect.width) * 1280;
+            const sy = ((clientY - cRect.top) / cRect.height) * 720;
+            let slotIdx = -1;
+            if (sy < 485) {
+              const centers = [225, 405, 585];
+              let bestD = 9999;
+              const maxS = b.slot3Locked ? 2 : 3;
+              for (let i = 0; i < maxS; i++) {
+                const d = Math.abs(sx - centers[i]);
+                if (d < bestD && d < 165) { bestD = d; slotIdx = i; }
+              }
+              // Even if pointing anywhere on the upper battlefield, default to first empty slot!
+              if (slotIdx === -1) {
+                for (let i = 0; i < maxS; i++) { if (!b.slots[i]) { slotIdx = i; break; } }
+              }
+            }
+            return { sx, sy, slotIdx };
+          };
+
+          const cleanup = () => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            window.removeEventListener('pointercancel', onCancel);
+            row.classList.remove('is-dragging-hand');
+            card.classList.remove('dragging-centered');
+            card.style.removeProperty('--drag-cx');
+            card.style.removeProperty('--drag-cy');
+            card.style.removeProperty('--drag-rx');
+            card.style.removeProperty('--drag-ry');
+            if (this.battleStage.setDragArrow) this.battleStage.setDragArrow(null);
+          };
+
+          const onMove = (mev) => {
+            const dx = mev.clientX - startX;
+            const dy = mev.clientY - startY;
+            if (!dragging && canDrag && Math.hypot(dx, dy) > 10) {
+              dragging = true;
+              // Exact untransformed card layout center via card.offsetParent (100% immune to fan/hover/offsetParent mismatch!)
+              const cRect = $('battle-canvas').getBoundingClientRect();
+              const op = card.offsetParent || row;
+              const opRect = op.getBoundingClientRect();
+              if (cRect.width > 0 && cRect.height > 0) {
+                const scaleX = 1280 / cRect.width;
+                const scaleY = 720 / cRect.height;
+                const opStageLeft = (opRect.left - cRect.left) * scaleX;
+                const opStageTop = (opRect.top - cRect.top) * scaleY;
+                const baseStageX = opStageLeft + card.offsetLeft + card.offsetWidth / 2;
+                const baseStageY = opStageTop + card.offsetTop + card.offsetHeight / 2;
+                const shiftX = Math.round(640 - baseStageX);
+                const shiftY = Math.round(560 - baseStageY);
+                card.style.setProperty('--drag-cx', `${shiftX}px`);
+                card.style.setProperty('--drag-cy', `${shiftY}px`);
+              }
+              row.classList.add('is-dragging-hand');
+              card.classList.add('dragging-centered');
+              if (tipEl) tipEl.classList.add('hidden');
+            }
+            if (dragging && this.battleStage.setDragArrow) {
+              const { sx, sy, slotIdx } = getStagePos(mev.clientX, mev.clientY);
+              // Arrow emerges cleanly from the exact top-center edge of the centered card (640, 452)
+              this.battleStage.setDragArrow({ fromX: 640, fromY: 452, toX: sx, toY: sy, slotIdx, active: true });
+              // Refined, upright 3D aim tilt (center-origin, max ±8°/±6°, zero crooked roll!)
+              const nx = Math.max(-1, Math.min(1, (sx - 640) / 480));
+              const ny = Math.max(-0.25, Math.min(1, (560 - sy) / 420));
+              const dragRy = nx * 8.0;
+              const dragRx = ny * 6.0;
+              card.style.setProperty('--drag-rx', `${dragRx.toFixed(2)}deg`);
+              card.style.setProperty('--drag-ry', `${dragRy.toFixed(2)}deg`);
+              card.style.setProperty('--mx', `${(50 + nx * 42).toFixed(1)}%`);
+              card.style.setProperty('--my', `${(50 - ny * 38).toFixed(1)}%`);
+              card.style.setProperty('--sh-x', `${(-dragRy * 0.9).toFixed(1)}px`);
+              card.style.setProperty('--sh-y', `${(8 + dragRx * 0.6).toFixed(1)}px`);
+            }
+          };
+
+          const onUp = (uev) => {
+            const { sy, slotIdx } = getStagePos(uev.clientX, uev.clientY);
+            const wasDragging = dragging;
+            cleanup();
+            if (wasDragging) {
+              if (sy < 485) {
+                this.deployCardToSlot(uid, slotIdx);
+              }
+            } else {
+              this.toggleCardInHand(uid);
+            }
+          };
+
+          const onCancel = () => cleanup();
+
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+          window.addEventListener('pointercancel', onCancel);
+        };
+      });
+
+      const discBtn = $('btn-bt-discard');
+      const pickCount = this.discardPicks.size;
+      const hasPicks = pickCount > 0;
+      const isFullPick = pickCount >= discardLimit;
+      const canActDisc = (hasPicks && (b.discardsLeft > 0 || this.pureFilterMode)) || (b.discardsLeft <= 0 && this.run.adFilterLeft > 0);
+      discBtn.classList.remove('active-mode');
+      discBtn.classList.toggle('no-discards', b.discardsLeft <= 0 && !this.pureFilterMode && this.run.adFilterLeft <= 0);
+      discBtn.classList.toggle('ready-discard', canActDisc);
+      let discTitle = '换牌';
+      let discSub = '';
+      let discSubCls = 'v15-disc-quota';
+      let discBadge = `${b.discardsLeft}次`;
+      if (b.discardSealed) {
+        discBtn.classList.add('no-discards');
+        discBtn.classList.remove('ready-discard');
+        discTitle = '禁换';
+        discSub = '本回合不能换牌';
+        discSubCls = 'v15-disc-quota empty';
+        discBadge = '🚫';
+      } else if (this.pureFilterMode) {
+        discTitle = hasPicks ? '确认调度' : '纯调度';
+        discSub = isFullPick ? `已满 ${pickCount}/${discardLimit} 张` : (hasPicks ? `已选 ${pickCount}/${discardLimit} 张` : `可选 0/${discardLimit} 张`);
+        discSubCls = isFullPick ? 'v15-disc-quota full' : (hasPicks ? 'v15-disc-quota active' : 'v15-disc-quota');
+        discBadge = `${pickCount}/${discardLimit}张`;
+      } else if (b.discardsLeft <= 0 && this.run.adFilterLeft > 0) {
+        discTitle = '▶ 绝境调度';
+        discSub = '可选 3 张';
+        discBadge = 'AD';
+      } else if (b.discardsLeft <= 0) {
+        discTitle = '换牌';
+        discSub = '次数已尽';
+        discSubCls = 'v15-disc-quota empty';
+        discBadge = '0次';
+      } else if (hasPicks) {
+        discTitle = '确认换牌';
+        discSub = isFullPick ? `已满 ${pickCount}/${discardLimit} 张` : `已选 ${pickCount}/${discardLimit} 张`;
+        discSubCls = isFullPick ? 'v15-disc-quota full' : 'v15-disc-quota active';
+      } else {
+        discTitle = '换牌';
+        discSub = `可选 0/${discardLimit} 张`;
+      }
+
+      // Live Hand-Top Discard Quota Bar (shows exact picks / limit with diamond pips!)
+      const counterEl = $('bt-discard-counter');
+      if (counterEl) {
+        if ((hasPicks && (b.discardsLeft > 0 || this.pureFilterMode)) || this.pureFilterMode) {
+          const pipsHtml = Array.from({ length: discardLimit }, (_, i) =>
+            `<span class="bdc-pip ${i < pickCount ? 'filled' : ''}" aria-hidden="true"></span>`
+          ).join('');
+          const modeLabel = this.pureFilterMode ? '绝境纯调度' : '换牌选牌';
+          const hintText = isFullPick
+            ? `已达上限 · 点左侧【${discTitle}】或再点取消`
+            : `再点已选牌取消`;
+          counterEl.classList.remove('hidden');
+          counterEl.classList.toggle('is-full', isFullPick);
+          counterEl.classList.toggle('below-forecast', b.slots.some(Boolean));
+          counterEl.innerHTML = `
+            <span class="bdc-mode">${modeLabel}</span>
+            <span class="bdc-pips">${pipsHtml}</span>
+            <strong class="bdc-count">${pickCount} / ${discardLimit} 张</strong>
+            <span class="bdc-sep" aria-hidden="true">·</span>
+            <span class="bdc-hint">${hintText}</span>
+          `;
+        } else {
+          counterEl.classList.add('hidden');
+          counterEl.classList.remove('is-full', 'below-forecast', 'limit-bump');
+        }
+      }
+
+      const discRim = canActDisc ? '#7ef2ff' : '#ffd966';
+      const discInnerRim = canActDisc ? '#0d3f54' : '#122244';
+      const discCore = canActDisc ? '#145a78' : '#1a325e';
+      discBtn.innerHTML = `
+        <div class="v15-crest-wrap">
+          <svg class="v15-crest-svg" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
+            <!-- Matching Twin Diamond Crest (Sapphire & Gold Mirror of Strike Crest) -->
+            <polygon points="16,0 32,16 16,32 0,16" fill="#0d0714"/>
+            <polygon points="16,1.5 30.5,16 16,30.5 1.5,16" fill="${discRim}"/>
+            <polygon points="16,3.5 28.5,16 16,28.5 3.5,16" fill="${discInnerRim}"/>
+            <polygon points="16,5 27,16 16,27 5,16" fill="${discCore}"/>
+            <!-- Four Gold Corner Filigree Sparks -->
+            <rect x="15" y="2" width="2" height="3" fill="#fff6cc"/>
+            <rect x="15" y="27" width="2" height="3" fill="#fff6cc"/>
+            <rect x="2" y="15" width="3" height="2" fill="#fff6cc"/>
+            <rect x="27" y="15" width="3" height="2" fill="#fff6cc"/>
+            <!-- Crisp Pixel Arcane Hourglass / Fate Rewind Emblem -->
+            <rect x="11" y="9" width="10" height="2" fill="#ffe89e"/>
+            <rect x="11" y="21" width="10" height="2" fill="#ffe89e"/>
+            <rect x="12" y="11" width="8" height="2" fill="#7be8ff"/>
+            <rect x="13" y="13" width="6" height="2" fill="#c4f7ff"/>
+            <rect x="15" y="15" width="2" height="2" fill="#ffffff"/>
+            <rect x="13" y="17" width="6" height="2" fill="#7be8ff"/>
+            <rect x="12" y="19" width="8" height="2" fill="#4cc4f0"/>
+            <!-- Gold Side Pillars -->
+            <rect x="11" y="11" width="1" height="10" fill="#d4a038"/>
+            <rect x="20" y="11" width="1" height="10" fill="#d4a038"/>
+          </svg>
+          <span class="v15-crest-count">${discBadge}</span>
+        </div>
+        <div class="v15-crest-ribbon">
+          <b>${discTitle}</b>
+          ${discSub ? `<small class="${discSubCls}">${discSub}</small>` : ''}
+        </div>
+      `;
+
+      const activeN = b.slots.filter(Boolean).length;
+      const strikeBtn = $('btn-bt-strike');
+      const isLethal = Boolean(fc.willDirectKill || fc.willPoisonKill || fc.willBreak);
+      strikeBtn.classList.toggle('ready-glow', activeN > 0 && !isLethal);
+      strikeBtn.classList.toggle('lethal-glow', isLethal);
+      const strikeRim = isLethal ? '#fff2a8' : '#ffd966';
+      const strikeBg = activeN === 0 ? '#3a1a28' : (isLethal ? '#b81d38' : '#8c142a');
+      strikeBtn.innerHTML = `
+        <div class="v15-crest-wrap">
+          <svg class="v15-crest-svg" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
+            <polygon points="16,0 32,16 16,32 0,16" fill="#0d0714"/>
+            <polygon points="16,1.5 30.5,16 16,30.5 1.5,16" fill="${strikeRim}"/>
+            <polygon points="16,3.5 28.5,16 16,28.5 3.5,16" fill="#4a0918"/>
+            <polygon points="16,5 27,16 16,27 5,16" fill="${strikeBg}"/>
+            <!-- Four Gold Corner Filigree Sparks -->
+            <rect x="15" y="2" width="2" height="3" fill="#fff6cc"/>
+            <rect x="15" y="27" width="2" height="3" fill="#fff6cc"/>
+            <rect x="2" y="15" width="3" height="2" fill="#fff6cc"/>
+            <rect x="27" y="15" width="3" height="2" fill="#fff6cc"/>
+            <!-- Crisp Pixel Diagonal Glowing Blade -->
+            <rect x="21" y="8" width="3" height="3" fill="#fff9e0"/>
+            <rect x="19" y="10" width="3" height="3" fill="#fff9e0"/>
+            <rect x="17" y="12" width="3" height="3" fill="#ffe699"/>
+            <rect x="15" y="14" width="3" height="3" fill="#ffe699"/>
+            <rect x="13" y="16" width="3" height="3" fill="#ffd966"/>
+            <!-- Crossguard & Pommel -->
+            <rect x="10" y="15" width="2" height="2" fill="#ffd966"/>
+            <rect x="15" y="20" width="2" height="2" fill="#ffd966"/>
+            <rect x="11" y="17" width="4" height="4" fill="#d48c1d"/>
+            <rect x="9" y="21" width="3" height="3" fill="#5c2818"/>
+            <rect x="8" y="22" width="2" height="2" fill="#ffd966"/>
+          </svg>
+          <span class="v15-crest-count crimson">${activeN}/3</span>
+        </div>
+        <div class="v15-crest-ribbon">
+          <b>${fc.willDirectKill ? '斩杀' : '出击'}</b>
+        </div>
+      `;
+    }
+
+    toggleInspectBoss() {
+      if (this.busy || !this.battle || !this.battle.bossCfg) return;
+      this.inspectedBoss = !this.inspectedBoss;
+      if (this.inspectedBoss) {
+        this.inspectedSlotIdx = -1;
+        this.inspectedCardUid = null;
+      }
+      if (this.audio && this.audio.playPickup) this.audio.playPickup();
+      this.syncBattleUI();
+    }
+
+    _buildBossInspectHtml(b) {
+      const cfg = b.bossCfg || {};
+      const intent = b.intent || {};
+      const IN = D.INTENT_NUM || {};
+      let intentTitle = '普通重击';
+      let intentDesc = `本回合结束后造成 ${intent.dmg || 0} 点伤害（可被护盾抵挡）。`;
+      if (b.bossStunned) {
+        intentTitle = '眩晕';
+        intentDesc = '已被打断并陷入眩晕，本回合跳过行动，不会攻击。';
+      } else if (intent.berserk) {
+        intentTitle = `狂暴重击 · ${intent.dmg} 伤`;
+        intentDesc = `超出速胜回合进入狂暴（伤害 ×${D.BERSERK_MULT || 1.5}），本回合造成 ${intent.dmg} 点伤害。`;
+      } else {
+        const k = intent.kind;
+        if (k === 'ult') {
+          intentTitle = `蓄力大招 · ${intent.dmg} 伤`;
+          intentDesc = `上一回合未被破招，本回合将造成 ${intent.dmg} 点高额伤害。`;
+        } else if (k === 'charge') {
+          intentTitle = `蓄力 · 需 ${intent.breakNeed} 伤破招`;
+          intentDesc = `本回合不攻击；若本回合对其造成至少 ${intent.breakNeed} 点直伤即可打断并使其眩晕（当前已打 ${b.bossBreakProgress || 0}/${intent.breakNeed}），否则下回合释放高伤大招。`;
+        } else if (k === 'pierce') {
+          intentTitle = `破甲 · ${intent.dmg} 伤`;
+          intentDesc = `造成 ${intent.dmg} 点伤害，无视我方护盾直接扣除小队生命。`;
+        } else if (k === 'shield') {
+          intentTitle = `加盾 +${intent.shieldGain} · ${intent.dmg} 伤`;
+          intentDesc = `先给自己增加 ${intent.shieldGain} 点护盾，再对我方造成 ${intent.dmg} 点伤害。`;
+        } else if (k === 'lock3') {
+          intentTitle = `封3号位 · ${intent.dmg} 伤`;
+          intentDesc = `本回合封锁我方 3 号位（无法上人），回合结束造成 ${intent.dmg} 点伤害。`;
+        } else if (k === 'thorns') {
+          intentTitle = `反伤 · ${intent.dmg} 伤`;
+          intentDesc = `本回合我方队员每命中 1 段受到 4 点反伤，回合结束再造成 ${intent.dmg} 点伤害。`;
+        } else if (k === 'cleanse') {
+          intentTitle = `净化 · ${intent.dmg} 伤`;
+          intentDesc = `回合结束结算毒伤前清空自身全部中毒与冰霜层数，并造成 ${intent.dmg} 点伤害。`;
+        } else if (k === 'drain') {
+          intentTitle = `吸血 · ${intent.dmg} 伤`;
+          intentDesc = `造成 ${intent.dmg} 点伤害；若有伤害未被护盾挡住，按比例最多回复 ${intent.healMax || 0} 点生命。`;
+        } else if (k === 'burn') {
+          intentTitle = `焚手 · ${intent.dmg} 伤`;
+          intentDesc = `回合开始烧掉我方 ${IN.burnCards || 2} 张手牌（本场移出），回合结束造成 ${intent.dmg} 点伤害。`;
+        } else if (k === 'seal') {
+          intentTitle = `禁换 · ${intent.dmg} 伤`;
+          intentDesc = `本回合禁止我方使用换牌，回合结束造成 ${intent.dmg} 点伤害。`;
+        } else if (k === 'disarm') {
+          intentTitle = `缴械 · ${intent.dmg} 伤`;
+          intentDesc = `本回合封锁我方手牌中攻击最高的 1 张牌（无法上阵），并造成 ${intent.dmg} 点伤害。`;
+        } else if (k === 'curse') {
+          intentTitle = `诅咒 · ${intent.dmg} 伤`;
+          intentDesc = `向我方抽牌堆塞入 ${IN.curseCards || 2} 张 0 攻废牌（本场有效），并造成 ${intent.dmg} 点伤害。`;
+        } else if (intent.dmg !== undefined) {
+          intentTitle = `重击 · ${intent.dmg} 伤`;
+          intentDesc = `本回合结束后造成 ${intent.dmg} 点伤害（可被护盾抵挡）。`;
+        }
+      }
+
+      const traitNotes = (cfg.traits || []).map((t) => {
+        const tt = D.ENEMY_TRAITS && D.ENEMY_TRAITS[t];
+        if (!tt) return '';
+        const desc = t === 'fragile' ? '低血高攻（面板已折算）' : t === 'thick' ? '高血低攻（面板已折算）' : D.traitText(t, cfg);
+        return `<div class="shg-kw-row"><span class="shg-kw-tag" style="color:${tt.color};border-color:${tt.color}88">${esc(tt.name)}</span><span>${esc(desc)}</span></div>`;
+      }).filter(Boolean);
+
+      const statusNotes = [];
+      if (b.bossEnraged) statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#ff667d;border-color:#ff667d88">激怒</span><span>生命低于一半，攻击伤害 ×1.4</span></div>`);
+      if (b.bossVuln) statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#ff9ce6;border-color:#ff9ce688">易伤</span><span>本回合受到的直伤 ×1.4</span></div>`);
+      if ((b.bossPoison || 0) > 0) statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#7ef28a;border-color:#7ef28a88">中毒 ${b.bossPoison}</span><span>回合结束受到层数对应毒伤（无视护盾），结算后保留 60% 层数</span></div>`);
+      if ((b.bossFrost || 0) > 0 || b.bossFrozen) {
+        const need = E.freezeAt ? E.freezeAt(b) : ((cfg.traits || []).includes('icy') ? 13 : 10);
+        statusNotes.push(`<div class="shg-kw-row"><span class="shg-kw-tag" style="color:#9ef2ff;border-color:#9ef2ff88">${b.bossFrozen ? '冻结' : `冰霜 ${b.bossFrost}/${need}`}</span><span>${b.bossFrozen ? '冰封中：本回合跳过行动、不计入狂暴倒计时，冰封持续到下一手结束' : `冰霜达到 ${need} 层后，冻结卡可以消耗冰霜冻结 Boss（冰封时间）`}</span></div>`);
+      }
+
+      const extraHtml = (traitNotes.length || statusNotes.length)
+        ? `<div class="shg-kw-notes">${traitNotes.join('')}${statusNotes.join('')}</div>`
+        : '';
+      const shdPart = (b.bossShield || 0) > 0 ? ` · 护盾 ${b.bossShield}` : '';
+      return `
+        <div class="shg-bubble-head">
+          <div class="shg-bubble-title-row">
+            <i class="shg-bubble-rule" aria-hidden="true"></i>
+            <span class="shg-bubble-title">${esc(cfg.name)}</span>
+            <i class="shg-bubble-rule is-r" aria-hidden="true"></i>
+          </div>
+          <div class="shg-bubble-sub">第 ${b.wave} 章 · ${b.isOutpost ? '前哨' : '首领'} · 生命 ${b.bossHp}/${b.bossMaxHp}${shdPart}</div>
+        </div>
+        <div class="shg-bubble-desc"><b style="color:#ffe28a">本回合行动：${esc(intentTitle)}</b><br/>${esc(intentDesc)}${extraHtml}</div>
+        ${this._shogunBubbleTailSvg()}
+      `;
+    }
+
+    applyInspectSpotlight(slotIdx) {
+      const cards = document.querySelectorAll('#bt-cards-row .v14-card');
+      const relics = document.querySelectorAll('#bt-relic-chain .v14-relic-chip');
+      cards.forEach((c) => c.classList.remove('v15-dimmed', 'v15-related-glow'));
+      relics.forEach((r) => r.classList.remove('v15-dimmed', 'v15-related-glow'));
+
+      if (slotIdx < 0 || !this.battle || !this.battle.slots[slotIdx]) {
+        if (this.battleStage.setInspectedSlot) this.battleStage.setInspectedSlot(-1, [], null);
+        return;
+      }
+
+      const { arrows, meta } = this.buildUnitRelationArrows(slotIdx);
+      if (this.battleStage.setInspectedSlot) this.battleStage.setInspectedSlot(slotIdx, arrows, meta);
+
+      // Highlight related hand cards without dimming unrelated hand cards (prevents flicker on card switch!)
+      cards.forEach((c) => {
+        if (meta.handUids.has(c.dataset.uid)) c.classList.add('v15-related-glow');
+      });
+      relics.forEach((r) => {
+        if (meta.relicUids.has(r.dataset.ruid)) r.classList.add('v15-related-glow');
+        else r.classList.add('v15-dimmed');
+      });
+    }
+
+    buildUnitRelationArrows(slotIdx) {
+      const b = this.battle;
+      const u = b && b.slots[slotIdx];
+      const meta = { slots: new Set(), slotColors: {}, handUids: new Set(), relicUids: new Set(), boss: false, bossColor: null };
+      if (!u) return { arrows: [], meta };
+      const centers = [225, 405, 585];
+      const ux = centers[slotIdx];
+      // High overhead anchor cleanly ABOVE unit speech-bubble plaques (y = 220 / 202 when slot upgraded — zero overlap with unit stats!)
+      const slotTopOy = (k) => (((b.slotLevels && b.slotLevels['slot' + (k + 1)]) || 1) > 1 ? -214 : -196);
+      const slotTopY = (k) => 416 + slotTopOy(k);
+      const headY = slotTopY(slotIdx);
+      const arrows = [];
+      const cRect = $('battle-canvas').getBoundingClientRect();
+      const toStage = (el) => {
+        if (!el || !cRect.width || !cRect.height) return null;
+        const r = el.getBoundingClientRect();
+        return {
+          x: ((r.left + r.width / 2) - cRect.left) * (1280 / cRect.width),
+          y: ((r.top + r.height / 2) - cRect.top) * (720 / cRect.height)
+        };
+      };
+
+      // 1. Direct Overhead Bridge Ally Synergies ONLY（全部由效果行派生）
+      const uU = this.uiOf(u);
+      const uiAt = (k) => this.uiOf(b.slots[k]);
+      if ((uU.retrigLeft || uU.devour) && slotIdx > 0 && b.slots[slotIdx - 1]) {
+        const lbl = uU.devour ? '吞噬继承' : '复读再动';
+        const j = slotIdx - 1;
+        meta.slots.add(j); meta.slotColors[j] = '#ffe266';
+        arrows.push({ fromSlot: slotIdx, toSlot: j, fromOy: slotTopOy(slotIdx), toOy: slotTopOy(j), fromX: ux, fromY: headY, toX: centers[j], toY: slotTopY(j), color: '#ffe266', glowRgb: '255, 220, 96', label: lbl, arcLift: 42, nodes: 9 });
+      }
+      if (uU.ampRight && slotIdx < 2 && b.slots[slotIdx + 1]) {
+        const j = slotIdx + 1;
+        meta.slots.add(j); meta.slotColors[j] = '#ff9666';
+        arrows.push({ fromSlot: slotIdx, toSlot: j, fromOy: slotTopOy(slotIdx), toOy: slotTopOy(j), fromX: ux, fromY: headY, toX: centers[j], toY: slotTopY(j), color: '#ff9666', glowRgb: '255, 145, 92', label: `增伤 ×${uU.ampRight}`, arcLift: 42, nodes: 9 });
+      }
+      if (slotIdx < 2 && b.slots[slotIdx + 1] && uiAt(slotIdx + 1).retrigLeft) {
+        const j = slotIdx + 1;
+        meta.slots.add(j); meta.slotColors[j] = '#ffe266';
+        arrows.push({ fromSlot: j, toSlot: slotIdx, fromOy: slotTopOy(j), toOy: slotTopOy(slotIdx), fromX: centers[j], fromY: slotTopY(j), toX: ux, toY: headY, color: '#ffe266', glowRgb: '255, 220, 96', label: '触发再动', arcLift: 42, nodes: 9 });
+      }
+      if (slotIdx > 0 && b.slots[slotIdx - 1] && uiAt(slotIdx - 1).ampRight) {
+        const j = slotIdx - 1;
+        meta.slots.add(j); meta.slotColors[j] = '#ff9666';
+        arrows.push({ fromSlot: j, toSlot: slotIdx, fromOy: slotTopOy(j), toOy: slotTopOy(slotIdx), fromX: centers[j], fromY: slotTopY(j), toX: ux, toY: headY, color: '#ff9666', glowRgb: '255, 145, 92', label: `受增伤 ×${uiAt(j).ampRight}`, arcLift: 42, nodes: 9 });
+      }
+      if (uU.follow && slotIdx > 0 && b.slots[slotIdx - 1]) {
+        const j = slotIdx - 1;
+        meta.slots.add(j); meta.slotColors[j] = '#7be8ff';
+        arrows.push({ fromSlot: j, toSlot: slotIdx, fromOy: slotTopOy(j), toOy: slotTopOy(slotIdx), fromX: centers[j], fromY: slotTopY(j), toX: ux, toY: headY, color: '#7be8ff', glowRgb: '110, 230, 255', label: '顺手补刀', arcLift: 50, nodes: 9 });
+      }
+
+      // 2. Direct Unslotted Hand Card Interactions
+      const slottedUids = new Set(b.slots.filter(Boolean).map((h) => h.uid));
+      const remHand = b.hand.filter((h) => !slottedUids.has(h.uid));
+      if (uU.handScale) {
+        const targets = remHand.slice(0, 3);
+        for (const hc of targets) {
+          meta.handUids.add(hc.uid);
+          const el = document.querySelector(`#bt-cards-row .v14-card[data-uid="${hc.uid}"]`);
+          const pt = toStage(el);
+          if (pt) {
+            arrows.push({ fromSlot: slotIdx, fromOy: 6, fromX: ux, fromY: 422, toX: pt.x, toY: pt.y - 84, color: '#7ef28a', glowRgb: '126, 242, 138', label: '留手增伤', arcLift: 16, nodes: 7 });
+          }
+        }
+      }
+      for (const hc of remHand) {
+        if (this.uiOf(hc).handAura) {
+          meta.handUids.add(hc.uid);
+          const el = document.querySelector(`#bt-cards-row .v14-card[data-uid="${hc.uid}"]`);
+          const pt = toStage(el);
+          if (pt) {
+            arrows.push({ fromSlot: slotIdx, fromOy: 6, fromX: ux, fromY: 422, toX: pt.x, toY: pt.y - 84, color: '#7be8ff', glowRgb: '110, 230, 255', label: '场下联动', arcLift: 14, nodes: 7 });
+          }
+        }
+      }
+
+      // 3. Direct Equipped Relics in Center-Top #bt-relic-chain (high overhead arch!)
+      for (const r of this.run.relics) {
+        let relLabel = '';
+        const rEffs = (window.MT.V14_FX && window.MT.V14_FX.effectsOf(r)) || [];
+        const slotRe = new RegExp('striker\\s*==\\s*' + (slotIdx + 1) + '(?!\\d)');
+        const actRe = new RegExp('act_slot\\s*==\\s*' + (slotIdx + 1) + '(?!\\d)');
+        if (rEffs.some((e) => slotRe.test(e.cond || '') || actRe.test(e.cond || ''))) relLabel = `${slotIdx + 1}号加成`;
+        else if (r.theme === u.theme && u.theme !== 'core') relLabel = '主题联动';
+        else if (r.requiresSource && uU.sources && uU.sources[r.requiresSource]) relLabel = '流派联动';
+        if (relLabel) {
+          meta.relicUids.add(r.uid);
+          const el = document.querySelector(`#bt-relic-chain .v14-relic-chip[data-ruid="${r.uid}"]`);
+          const pt = toStage(el);
+          if (pt) {
+            arrows.push({ fromSlot: slotIdx, fromOy: slotTopOy(slotIdx), fromX: ux, fromY: headY, toX: pt.x, toY: pt.y + 42, color: '#d896ff', glowRgb: '216, 150, 255', label: relLabel, arcLift: 28, nodes: 8 });
+          }
+        }
+      }
+
+      // 4. Boss Target Arrow ONLY for Special Debuffs (Pure crisp text, ZERO emojis!)
+      if (this.battleStage.boss && this.battleStage.boss.alive && (uU.poison > 0 || uU.frost > 0 || uU.vuln)) {
+        let bossLbl = '挂易伤 ×1.4';
+        let bossCol = '#ff9666';
+        let bossGlow = '255, 150, 102';
+        if (uU.poison > 0) { bossLbl = `挂毒 +${uU.poison}`; bossCol = '#7ef28a'; bossGlow = '126, 242, 138'; }
+        else if (uU.frost > 0) { bossLbl = `叠冰 +${uU.frost}`; bossCol = '#7be8ff'; bossGlow = '123, 232, 255'; }
+        meta.boss = true;
+        meta.bossColor = bossCol;
+        const bossOy = slotTopOy(slotIdx) - 6;
+        arrows.push({ fromSlot: slotIdx, fromOx: 14, fromOy: bossOy, fromX: ux + 14, fromY: 416 + bossOy, toX: 935, toY: 212, color: bossCol, glowRgb: bossGlow, label: bossLbl, arcLift: 58 });
+      }
+
+      return { arrows, meta };
+    }
+
+    setBattleHeatLevel(level = 0) {
+      const bv = $('battle-view');
+      if (!bv) return;
+      const lv = Math.max(0, Math.min(4, Math.floor(Number(level) || 0)));
+      if (lv <= 0) bv.removeAttribute('data-heat');
+      else bv.setAttribute('data-heat', String(lv));
+    }
+
+    pulseRelicChip(uid, label, meta = {}) {
+      const el = document.querySelector(`.v14-relic-chip[data-ruid="${uid}"]`);
+      if (!el) return;
+      const heatLv = Number(meta.heatLevel) || 0;
+      const isMult = Boolean(meta.isMult) || (typeof label === 'string' && label.includes('×'));
+      const chainIdx = Number(meta.chainIdx) || 0;
+
+      // Alternate tilt angle left/right & intensify scale/rotation with Scoring Heat (Balatro Joker jiggle!)
+      const dir = (chainIdx % 2 === 0) ? -1 : 1;
+      const deg = dir * (5 + Math.min(6, heatLv * 1.6) + (isMult ? 2.2 : 0));
+      const scl = (1.16 + Math.min(0.16, heatLv * 0.035) + (isMult ? 0.05 : 0)).toFixed(2);
+      el.style.setProperty('--jiggle-rot', `${deg.toFixed(1)}deg`);
+      el.style.setProperty('--jiggle-scale', scl);
+
+      el.classList.remove('pulse', 'pulse-mult', 'pulse-heat-3', 'pulse-heat-4');
+      void el.offsetWidth;
+      el.classList.add('pulse');
+      if (isMult) el.classList.add('pulse-mult');
+      if (heatLv >= 3) el.classList.add(`pulse-heat-${Math.min(4, heatLv)}`);
+
+      const sub = el.querySelector('.v14-relic-chip-sub');
+      if (sub && label) sub.textContent = label;
+
+      // Spawn crisp floating Balatro-style trigger badge below the relic card
+      if (label) {
+        const badge = document.createElement('span');
+        badge.className = `v156-relic-pop-badge${isMult ? ' is-mult' : ''}${heatLv >= 3 ? ' is-blue' : ''}`;
+        badge.textContent = label;
+        el.appendChild(badge);
+        setTimeout(() => badge.remove(), 580);
+      }
+
+      clearTimeout(el._pulseTid);
+      el._pulseTid = setTimeout(() => {
+        el.classList.remove('pulse', 'pulse-mult', 'pulse-heat-3', 'pulse-heat-4');
+      }, 340);
+    }
+
+    formatRelicLiveStat(r) {
+      const t = window.MT.V14_FX ? window.MT.V14_FX.statusText(r, this.battle) : '';
+      return t || r.short;
+    }
+
+    // =========================================================================
+    // BEAT 2: MIDNIGHT TAVERN INTERIOR BLACK-MARKET SHOP (v15.2)
+    // =========================================================================
+    _rollPackContents(packId, extraChoices = 0) {
+      const pack = (D.PACKS || []).find((p) => p.id === packId);
+      if (!pack) return null;
+      const pickCount = (pack.count || 2) + extraChoices;
+      if (pack.kind === 'hero' || packId === 'pack_hero' || packId === 'pack_hero_deluxe') {
+        const heroPool = D.getActiveShopHeroes(this.run.activeThemes);
+        const picks = D.weightedPick(heroPool, pickCount);
+        const inscripRate = this.run.hero.bonusHeroInscripRate || 0.24;
+        const instances = picks.map((tpl) => {
+          const inst = D.makeHeroInstance(tpl);
+          if (Math.random() < inscripRate && D.rollRandomEquipInscription) {
+            const eq = D.rollRandomEquipInscription(false);
+            if (eq) D.equipInscriptionOnHero(inst, eq);
+          }
+          return inst;
+        });
+        return { type: 'hero', instances };
+      }
+      if (pack.kind === 'upgrade' || packId === 'pack_upgrade') {
+        const upPool = D.UNIT_UPGRADES || [];
+        const picks = shuffle(upPool).slice(0, Math.min(upPool.length, pickCount));
+        return { type: 'upgrade', pickIds: picks.map((u) => u.id) };
+      }
+      const isBig = pack.size === 'big' || packId === 'pack_inscription_big';
+      const insBonus = (this.run.hero && this.run.hero.evoFx && this.run.hero.evoFx.bonusInscripOption) || 0; // 塞拉 Ⅱ：铭文匣多 1 个选项
+      const pickIds = D.rollInscriptionPackIds
+        ? D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, pickCount + insBonus, isBig)
+        : shuffle(D.INSCRIPTIONS).slice(0, Math.min(D.INSCRIPTIONS.length, pickCount)).map((x) => x.id);
+      return { type: 'inscription', pickIds };
+    }
+
+    _serializeShopState() {
+      if (!this.shop || !this.run) return null;
+      return {
+        chapter: this.run.wave,
+        stage: this.run.stage || 'boss',
+        isBossShop: Boolean(this.shop.isBossShop),
+        rerollCost: this.shop.rerollCost,
+        baseRerollCost: this.shop.baseRerollCost,
+        freeRerollLeft: this.shop.freeRerollLeft || 0,
+        firstRelicBought: Boolean(this.shop.firstRelicBought),
+        goodsOffers: (this.shop.goodsOffers || []).map((o) => ({
+          kind: o.kind || 'relic',
+          id: o.kind === 'slot' ? o.slotId : (o.tpl && o.tpl.id),
+          modId: o.kind === 'slot' ? (o.modId || null) : null,
+          sold: Boolean(o.sold),
+          halfPrice: Boolean(o.halfPrice)
+        })),
+        packOffers: (this.shop.packOffers || []).map((p, idx) => ({
+          idx,
+          packId: p.packId,
+          sold: Boolean(p.sold),
+          free: Boolean(p.free),
+          contents: p.contents || null
+        })),
+        contractOffer: this.shop.contractOffer && this.shop.contractOffer.tpl
+          ? { id: this.shop.contractOffer.tpl.id, sold: Boolean(this.shop.contractOffer.sold) }
+          : null
+      };
+    }
+
+    _restoreShopFromSaved(saved) {
+      if (!saved || !Array.isArray(saved.goodsOffers) || !Array.isArray(saved.packOffers)) return null;
+      const relicMap = {};
+      (D.RELICS || []).forEach((r) => { relicMap[r.id] = r; });
+      const slotMap = {};
+      (D.SLOT_UPGRADES || []).forEach((u) => { slotMap[u.id] = u; });
+      const goodsOffers = [];
+      for (const item of saved.goodsOffers) {
+        if (item.kind === 'slot') {
+          const tpl = slotMap[item.id];
+          if (tpl) {
+            const mod = (item.modId && D.getSlotModById && D.getSlotModById(item.modId)) || (D.rollSlotMod ? D.rollSlotMod(tpl.id) : null);
+            goodsOffers.push({ kind: 'slot', slotId: tpl.id, modId: mod ? mod.id : null, tpl, sold: Boolean(item.sold) });
+          }
+        } else {
+          const tpl = relicMap[item.id];
+          if (tpl) goodsOffers.push({ kind: 'relic', tpl, sold: Boolean(item.sold), halfPrice: Boolean(item.halfPrice) });
+        }
+      }
+      if (goodsOffers.length === 0) return null;
+      const packOffers = saved.packOffers.map((p, idx) => ({
+        idx,
+        packId: p.packId,
+        sold: Boolean(p.sold),
+        free: Boolean(p.free),
+        contents: p.contents || null
+      }));
+      // Upgrade older 2-pack saved shops seamlessly to 3 packs
+      if (packOffers.length < 3 && D.rollShopPackIds) {
+        const extraIds = D.rollShopPackIds(saved.chapter || 1, false);
+        const extraChoices = this.hasContract('c_thick_pack') ? 1 : 0;
+        while (packOffers.length < 3) {
+          const pid = extraIds[packOffers.length % extraIds.length] || 'pack_inscription';
+          packOffers.push({
+            idx: packOffers.length,
+            packId: pid,
+            sold: false,
+            free: false,
+            contents: this._rollPackContents(pid, extraChoices)
+          });
+        }
+      }
+      let contractOffer = null;
+      if (saved.contractOffer && saved.contractOffer.id) {
+        const cTpl = (D.CONTRACTS || []).find((c) => c.id === saved.contractOffer.id);
+        if (cTpl) contractOffer = { tpl: cTpl, sold: Boolean(saved.contractOffer.sold) };
+      }
+      return {
+        rerollCost: saved.rerollCost || 3,
+        baseRerollCost: saved.baseRerollCost || 3,
+        freeRerollLeft: saved.freeRerollLeft || 0,
+        firstRelicBought: Boolean(saved.firstRelicBought),
+        goodsOffers,
+        relicOffers: goodsOffers,
+        packOffers,
+        packSold: {},
+        contractOffer,
+        isBossShop: Boolean(saved.isBossShop),
+        triggeredTagNames: []
+      };
+    }
+
+    _serializePackState() {
+      const st = this.activePackState;
+      if (!st) return null;
+      return {
+        type: st.type,
+        packId: st.packId,
+        cost: st.cost || 0,
+        isAdReroll: Boolean(st.isAdReroll),
+        instances: st.type === 'hero' ? st.instances : null,
+        pickIds: st.type !== 'hero' ? (st.picks || []).map((x) => x.id) : null,
+        chosenInscriptionId: st.chosenInscription ? st.chosenInscription.id : null
+      };
+    }
+
+    _restorePackFromSaved(saved) {
+      if (!saved || !saved.packId) return null;
+      const pack = (D.PACKS || []).find((p) => p.id === saved.packId);
+      if (!pack) return null;
+      if (saved.type === 'hero') {
+        if (!Array.isArray(saved.instances) || saved.instances.length === 0) return null;
+        const instances = saved.instances.map((h) => {
+          const copy = JSON.parse(JSON.stringify(h));
+          if (D.refreshHeroFromTpl) D.refreshHeroFromTpl(copy);
+          return copy;
+        });
+        return { type: 'hero', packId: pack.id, pack, instances, torn: true, cost: saved.cost || 0, isAdReroll: Boolean(saved.isAdReroll) };
+      }
+      if (saved.type === 'upgrade') {
+        const picks = (saved.pickIds || []).map((id) => (D.getUnitUpgradeById && D.getUnitUpgradeById(id)) || (D.UNIT_UPGRADES || []).find((u) => u.id === id)).filter(Boolean);
+        if (picks.length === 0) return null;
+        return { type: 'upgrade', packId: pack.id, pack, picks, torn: true, cost: saved.cost || 0, isAdReroll: Boolean(saved.isAdReroll) };
+      }
+      const picks = (saved.pickIds || []).map((id) => (D.getInscription ? D.getInscription(id) : (D.INSCRIPTIONS || []).find((ins) => ins.id === id))).filter(Boolean);
+      if (picks.length === 0) return null;
+      const chosenInscription = saved.chosenInscriptionId
+        ? (D.getInscription ? D.getInscription(saved.chosenInscriptionId) : (D.INSCRIPTIONS || []).find((ins) => ins.id === saved.chosenInscriptionId)) || null
+        : null;
+      return { type: 'inscription', packId: pack.id, pack, picks, chosenInscription, torn: true, cost: saved.cost || 0, isAdReroll: Boolean(saved.isAdReroll) };
+    }
+
+    _saveShopState() {
+      if (!this.run) return;
+      if (this.run.phase === 'shop' && this.shop) {
+        this.run.savedShop = this._serializeShopState();
+        this.run.savedPack = this._serializePackState();
+      }
+      this.meta.saveActiveRun(this.run);
+    }
+
+    openShop() {
+      // 基础卡升级提示（每打赢一个首领全部升 1 级；5 级有里程碑）
+      if (this.run && this.run.pendingBaseLevelUp) {
+        const lu = this.run.pendingBaseLevelUp;
+        this.run.pendingBaseLevelUp = null;
+        const milestone = lu.lv === 5;
+        setTimeout(() => {
+          this.toast(milestone ? `✦ 基础卡全部升到 5 级：解锁里程碑效果！` : `基础卡全部升到 ${lu.lv} 级`);
+          if (milestone && this.audio && this.audio.playPickup) this.audio.playPickup();
+        }, 400);
+      }
+      this.battleStage.stop();
+      if (this.heroMusterStage) this.heroMusterStage.stop();
+      if (this.titleRain && this.titleRain.stop) this.titleRain.stop();
+      if (this.altarBg && this.altarBg.stop) this.altarBg.stop();
+      if (this.audio && this.audio.setAmbience) this.audio.setAmbience('tavern');
+      if (this.tavernShopStage) {
+        this.tavernShopStage.setState({ wave: this.run.wave, roster: this.run.roster });
+        this.tavernShopStage.start();
+      } else if (this.altarBg && this.altarBg.start) {
+        this.altarBg.start();
+      }
+      this.run.phase = 'shop';
+      $('battle-view').classList.add('hidden');
+      $('deck-select-modal').classList.add('hidden');
+      $('tavern-view').classList.remove('hidden');
+      $('top-hud').classList.remove('hidden');
+      $('market-main-stage').classList.remove('hidden');
+      this.selectedRelicUid = null;
+      this.closeShopInspector();
+
+      // Resume exact shop (and any unfinished opened pack!) if returning to the same shop after exit/refresh
+      const savedShop = this.run.savedShop;
+      if (savedShop && savedShop.chapter === this.run.wave && savedShop.stage === (this.run.stage || 'boss')) {
+        const restored = this._restoreShopFromSaved(savedShop);
+        if (restored) {
+          this.shop = restored;
+          this.renderShop();
+          if (this.run.savedPack) {
+            const restoredPack = this._restorePackFromSaved(this.run.savedPack);
+            if (restoredPack) {
+              this.activePackState = restoredPack;
+              if (restoredPack.type === 'inscription' && restoredPack.chosenInscription) {
+                const modal = $('pack-ceremony-modal');
+                modal.classList.remove('hidden', 'ceremony-shake');
+                $('pack-sealed-stage').classList.add('hidden');
+                $('pack-reveal-stage').classList.add('hidden');
+                const footer = modal.querySelector('.pack-footer');
+                if (footer) footer.classList.add('hidden');
+                $('pack-ceremony-title').textContent = restoredPack.pack.name;
+                $('pack-ceremony-sub').textContent = '';
+                this.selectInscriptionTarget(restoredPack.chosenInscription);
+              } else if (this.packReveal) {
+                this._openPackReveal(true);
+              }
+            } else {
+              this.run.savedPack = null;
+              this._saveShopState();
+            }
+          }
+          return;
+        }
+      }
+
+      const asc = this.meta.getAscension(this.run.ascension || 0);
+      const effHero = this.refreshEffectiveHero() || this.run.hero;
+      const freeFirst = Boolean(effHero && effHero.evoFx && effHero.evoFx.freeFirstReroll);
+      const baseReroll = Math.max(1, (asc.rerollCost || 3) - (this.hasContract('c_regular_discount') ? 1 : 0));
+
+      // Consume pending Skip Tags acquired from skipping a previous outpost
+      const tags = Array.isArray(this.run.pendingSkipTags) ? [...this.run.pendingSkipTags] : [];
+      this.run.pendingSkipTags = [];
+      let tagFreeRerolls = 0;
+      let tagHalfRelic = false;
+      let tagBigPack = false;
+      const triggeredTagNames = [];
+      for (const tid of tags) {
+        if (tid === 'tag_reroll') { tagFreeRerolls += 2; triggeredTagNames.push('刷新券：免费刷新 +2'); }
+        else if (tid === 'tag_half_relic') { tagHalfRelic = true; triggeredTagNames.push('半价券：1 件秘宝半价'); }
+        else if (tid === 'tag_big_pack') { tagBigPack = true; triggeredTagNames.push('大包券：赠送免费大卡包'); }
+      }
+
+      // 2 random pack slots (chapter-weighted; Ch1 post-outpost guarantees a recruit pack)
+      // Pre-roll each pack's contents right when the shop appears so contents are fixed on sight!
+      const isCh1PostOutpost = (this.run.wave === 1 && this.run.lastClearedStage === 'outpost');
+      const rolledPackIds = D.rollShopPackIds
+        ? D.rollShopPackIds(this.run.wave, isCh1PostOutpost)
+        : ['pack_hero', 'pack_inscription'];
+      const extraPackChoices = this.hasContract('c_thick_pack') ? 1 : 0;
+      const packOffers = rolledPackIds.map((packId, idx) => ({
+        idx,
+        packId,
+        sold: false,
+        free: false,
+        contents: this._rollPackContents(packId, extraPackChoices)
+      }));
+      if (tagBigPack && packOffers.length > 0) {
+        const bigId = Math.random() < 0.5 ? 'pack_hero_deluxe' : 'pack_inscription_big';
+        packOffers[0] = {
+          idx: 0,
+          packId: bigId,
+          sold: false,
+          free: true,
+          contents: this._rollPackContents(bigId, extraPackChoices)
+        };
+      }
+
+      // Contract slot: appears ONLY in post-Boss shops; persists until bought
+      let contractOffer = null;
+      const isBossShop = (this.run.lastClearedStage === 'boss');
+      if (isBossShop && Array.isArray(D.CONTRACTS)) {
+        const owned = new Set(this.run.contracts || []);
+        let cid = this.run.activeContractId;
+        if (!cid || owned.has(cid) || !D.CONTRACTS.some((c) => c.id === cid)) {
+          const avail = D.CONTRACTS.filter((c) => !owned.has(c.id));
+          cid = avail.length > 0 ? avail[Math.floor(Math.random() * avail.length)].id : null;
+          this.run.activeContractId = cid;
+        }
+        if (cid) {
+          const tpl = D.CONTRACTS.find((c) => c.id === cid);
+          if (tpl) contractOffer = { tpl, sold: false };
+        }
+      }
+
+      // Ensure a preview skip tag is ready whenever the next battle is an outpost
+      if (this.run.stage === 'outpost' && !this.run.isTutorial && !this.run.nextSkipTagId && D.rollSkipTag) {
+        this.run.nextSkipTagId = D.rollSkipTag().id;
+      }
+
+      this.shop = {
+        rerollCost: baseReroll,
+        baseRerollCost: baseReroll,
+        freeRerollLeft: (freeFirst ? 1 : 0) + tagFreeRerolls,
+        goodsOffers: [],
+        relicOffers: [],
+        packOffers,
+        packSold: {},
+        contractOffer,
+        isBossShop,
+        triggeredTagNames
+      };
+      this.rollShopOffers(false, tagHalfRelic);
+      if (this.run.isTutorial) {
+        const vuln = D.RELICS.find((r) => r.id === 'r_vuln_mult');
+        if (vuln) {
+          this.shop.goodsOffers[0] = { kind: 'relic', tpl: vuln, sold: false, halfPrice: false };
+          this.shop.relicOffers = this.shop.goodsOffers;
+        }
+        this.shop.packOffers[0] = {
+          idx: 0,
+          packId: 'pack_hero',
+          sold: false,
+          free: false,
+          contents: this._rollPackContents('pack_hero', extraPackChoices)
+        };
+        this.run.gold = Math.max(this.run.gold, 10);
+      }
+      if (triggeredTagNames.length > 0) {
+        this.toast(`✦ 标签生效：${triggeredTagNames.join(' · ')}`);
+      }
+      this._saveShopState();
+      this.renderShop();
+    }
+
+    _rollSingleGoodsOffer(usedRelicIds, usedSlotIds, forceRelic = false, guaranteeHigh = false) {
+      const pool = D.getActiveRelics(this.run.activeThemes, this.run);
+      const availSlots = (D.SLOT_UPGRADES || []).filter((u) => !usedSlotIds.has(u.id));
+      const seenSlots = (this.run && this.run.slotUpgradesSeen) || 0;
+      const slotChance = seenSlots >= 5 ? 0.04 : 0.10;
+      // At most 1 slot upgrade per shop roll, low rate (~5 per full 8-chapter run)
+      const wantSlot = !forceRelic && !guaranteeHigh && usedSlotIds.size === 0 && availSlots.length > 0 && Math.random() < slotChance;
+      if (wantSlot) {
+        const u = availSlots[Math.floor(Math.random() * availSlots.length)];
+        const mod = D.rollSlotMod ? D.rollSlotMod(u.id) : null;
+        usedSlotIds.add(u.id);
+        if (this.run) this.run.slotUpgradesSeen = seenSlots + 1;
+        return { kind: 'slot', slotId: u.id, modId: mod ? mod.id : null, tpl: u, sold: false };
+      }
+      if (guaranteeHigh) {
+        const highAvail = pool.filter((r) => !usedRelicIds.has(r.id) && (r.tier === 'S' || r.tier === 'SSS'));
+        if (highAvail.length > 0) {
+          const picked = highAvail[Math.floor(Math.random() * highAvail.length)];
+          usedRelicIds.add(picked.id);
+          return { kind: 'relic', tpl: picked, sold: false, halfPrice: false };
+        }
+      }
+      const pickedArr = D.weightedPick(pool, 1, usedRelicIds);
+      if (pickedArr.length > 0) {
+        usedRelicIds.add(pickedArr[0].id);
+        return { kind: 'relic', tpl: pickedArr[0], sold: false, halfPrice: false };
+      }
+      if (availSlots.length > 0) {
+        const u = availSlots[Math.floor(Math.random() * availSlots.length)];
+        const mod = D.rollSlotMod ? D.rollSlotMod(u.id) : null;
+        usedSlotIds.add(u.id);
+        return { kind: 'slot', slotId: u.id, modId: mod ? mod.id : null, tpl: u, sold: false };
+      }
+      return null;
+    }
+
+    rollShopOffers(guaranteeHigh = false, applyHalfRelic = false) {
+      const slotCount = 3 + (this.hasContract('c_extra_shelf') ? 1 : 0);
+      const dupOk = Boolean(this.run.hero && this.run.hero.evoFx && this.run.hero.evoFx.allowDupRelics); // 艾达 Ⅲ·典藏
+      const usedRelicIds = new Set(dupOk ? [] : this.run.relics.map((r) => r.id));
+      const usedSlotIds = new Set();
+      const offers = [];
+      for (let i = 0; i < slotCount; i++) {
+        const item = this._rollSingleGoodsOffer(usedRelicIds, usedSlotIds, false, guaranteeHigh && i === 0);
+        if (item) offers.push(item);
+      }
+      // Guarantee at least 1 relic on the shelf
+      if (offers.length > 0 && !offers.some((o) => o.kind === 'relic')) {
+        const forced = this._rollSingleGoodsOffer(usedRelicIds, usedSlotIds, true, guaranteeHigh);
+        if (forced) offers[0] = forced;
+      }
+      if (applyHalfRelic) {
+        const relicIdxs = offers.map((o, i) => (o.kind === 'relic' ? i : -1)).filter((i) => i >= 0);
+        if (relicIdxs.length > 0) {
+          const pickIdx = relicIdxs[Math.floor(Math.random() * relicIdxs.length)];
+          offers[pickIdx].halfPrice = true;
+        }
+      }
+      this.shop.goodsOffers = offers;
+      this.shop.relicOffers = offers; // keep alias for any legacy inspection
+    }
+
+    getGoodsOfferCost(offer) {
+      if (!offer) return 0;
+      if (offer.kind === 'slot') {
+        const lv = (this.run.slotLevels && this.run.slotLevels[offer.slotId]) || 1;
+        return D.getSlotUpgradeCost ? D.getSlotUpgradeCost(offer.slotId, lv) : (offer.tpl.cost || 4);
+      }
+      const base = this.relicCost ? this.relicCost(offer.tpl) : (offer.tpl.cost || 4);
+      return offer.halfPrice ? Math.max(1, Math.floor(base / 2)) : base;
+    }
+
+    rerollShop() {
+      const isFree = this.shop && this.shop.freeRerollLeft > 0;
+      const curCost = this.shop.rerollCost;
+      if (!isFree && this.run.gold < curCost) {
+        this.toast(`金币不足（需 ${curCost}G）`);
+        return;
+      }
+      this.closeShopInspector();
+      if (isFree) {
+        this.shop.freeRerollLeft -= 1;
+        this.toast(`免费刷新生效！（剩余 ${this.shop.freeRerollLeft} 次免费）`);
+      } else {
+        this.spendGold(curCost);
+        this.shop.rerollCost = curCost + 1;
+      }
+      this.rollShopOffers(false, false);
+      if (L) L.onShopAction(this.run, {
+        type: 'reroll',
+        cost: isFree ? 0 : curCost,
+        isFree,
+        isAd: false,
+        offers: (this.shop.goodsOffers || []).map((o) => o.kind === 'slot' ? `slot:${o.slotId}` : o.tpl.id)
+      });
+      this.audio.playPickup();
+      if (this.tavernShopStage) this.tavernShopStage.triggerCelebrate('#ffd966');
+      this._saveShopState();
+      this.renderShop();
+    }
+
+    handleShopAdReroll() {
+      if (this.run.adShopRerollLeft <= 0) {
+        this.toast('本阶段免费必出 S/SSS 刷新次数已用完（第 5 章会补充 1 次）');
+        return;
+      }
+      this.closeShopInspector();
+      this.playRewardedAd('免费刷新货架 · 必出 1 件 S/SSS 秘宝', () => {
+        this.run.adShopRerollLeft -= 1;
+        this.rollShopOffers(true, false);
+        if (L) L.onAdReward(this.run, 'ad_shop_reroll', { phase: 'shop', wave: this.run.wave, round: null, detail: { offers: (this.shop.goodsOffers || []).map((o) => o.kind === 'slot' ? `slot:${o.slotId}` : o.tpl.id) } });
+        if (L) L.onShopAction(this.run, {
+          type: 'reroll',
+          cost: 0,
+          isFree: true,
+          isAd: true,
+          offers: (this.shop.goodsOffers || []).map((o) => o.kind === 'slot' ? `slot:${o.slotId}` : o.tpl.id)
+        });
+        if (this.tavernShopStage) this.tavernShopStage.triggerCelebrate('#ff9ee8');
+        this.toast('已刷新货架（含保底 S/SSS 秘宝）！');
+        this._saveShopState();
+        this.renderShop();
+      });
+    }
+
+    spendGold(amount) {
+      this.run.gold -= amount;
+      if (L) L.onGoldSpent(this.run, amount);
+      const notes = E.onShopSpend(this.run.relics, this.run.roster, amount);
+      if (notes.length > 0) this.toast(`✦ ${notes.join(' · ')}`);
+    }
+
+    // 主将09：首件秘宝折扣（最低 1G；firstRelicBossShopOnly 时仅首领战后商店生效）
+    relicCost(tpl) {
+      const hero = this.run && this.run.hero;
+      const disc = (hero && hero.firstRelicDiscount) || 0;
+      const bossOnly = Boolean(hero && hero.firstRelicBossShopOnly);
+      if (!disc || (this.shop && this.shop.firstRelicBought) || (bossOnly && !(this.shop && this.shop.isBossShop))) return tpl.cost || 0;
+      return Math.max(1, (tpl.cost || 0) - disc);
+    }
+
+    buyGoodsOffer(idx) {
+      const offer = (this.shop.goodsOffers || [])[idx];
+      if (!offer || offer.sold) return;
+      const cost = this.getGoodsOfferCost(offer);
+      if (offer.kind === 'slot') {
+        if (this.run.gold < cost) {
+          this.toast(`金币不足（需 ${cost}G）`);
+          return;
+        }
+        this.closeShopInspector();
+        this.spendGold(cost);
+        this.run.slotLevels[offer.slotId] = (this.run.slotLevels[offer.slotId] || 1) + 1;
+        this.run.slotMods = this.run.slotMods || { slot1: [], slot2: [], slot3: [], hand: [] };
+        this.run.slotMods[offer.slotId] = Array.isArray(this.run.slotMods[offer.slotId]) ? this.run.slotMods[offer.slotId] : [];
+        const mod = (offer.modId && D.getSlotModById && D.getSlotModById(offer.modId)) || (D.rollSlotMod ? D.rollSlotMod(offer.slotId) : null);
+        if (mod) this.run.slotMods[offer.slotId].push(mod.id);
+        offer.sold = true;
+        if (L) L.onShopAction(this.run, {
+          type: 'upgrade_slot',
+          slotId: offer.slotId,
+          modId: mod ? mod.id : null,
+          newLevel: this.run.slotLevels[offer.slotId],
+          cost
+        });
+        this.audio.playPickup();
+        if (this.tavernShopStage) this.tavernShopStage.triggerCelebrate((mod && mod.color) || offer.tpl.color || '#ffd966');
+        this.toast(mod
+          ? `${offer.tpl.name} · ${mod.name}（${mod.short}）永久生效！`
+          : `${offer.tpl.name} 升至 Lv.${this.run.slotLevels[offer.slotId]}！`);
+        this._saveShopState();
+        this.renderShop();
+        return;
+      }
+      if (this.run.relics.length >= this.run.maxRelicSlots) {
+        this.toast(`秘宝栏已满 (${this.run.maxRelicSlots}件)，可先点击顶部秘宝出售`);
+        return;
+      }
+      if (this.run.gold < cost) {
+        this.toast(`金币不足（需 ${cost}G）`);
+        return;
+      }
+      this.closeShopInspector();
+      this.spendGold(cost);
+      this.run.relics.push(D.makeRelicInstance(offer.tpl));
+      offer.sold = true;
+      this.shop.firstRelicBought = true;
+      if (L) L.onShopAction(this.run, {
+        type: 'buy_relic',
+        relicId: offer.tpl.id,
+        tier: offer.tpl.tier,
+        theme: offer.tpl.theme,
+        cost
+      });
+      this.audio.playPickup();
+      if (this.tavernShopStage) this.tavernShopStage.triggerCelebrate('#ffd966');
+      this._saveShopState();
+      this.renderShop();
+    }
+
+    buyRelicOffer(idx) {
+      return this.buyGoodsOffer(idx);
+    }
+
+    buyContract() {
+      const offer = this.shop && this.shop.contractOffer;
+      if (!offer || offer.sold) return;
+      const c = offer.tpl;
+      if (this.run.gold < c.cost) {
+        this.toast(`金币不足（需 ${c.cost}G）`);
+        return;
+      }
+      this.closeShopInspector();
+      this.spendGold(c.cost);
+      if (!Array.isArray(this.run.contracts)) this.run.contracts = [];
+      this.run.contracts.push(c.id);
+      this.run.activeContractId = null;
+      offer.sold = true;
+
+      if (c.id === 'c_relic_cabinet') {
+        this.refreshEffectiveHero();
+      } else if (c.id === 'c_regular_discount') {
+        this.shop.baseRerollCost = Math.max(1, (this.shop.baseRerollCost || 3) - 1);
+        this.shop.rerollCost = Math.max(1, (this.shop.rerollCost || 3) - 1);
+      } else if (c.id === 'c_thick_pack') {
+        // Append +1 extra pre-rolled option to any unsold packs already on this shop's shelf
+        for (const po of (this.shop.packOffers || [])) {
+          if (po.sold || !po.contents) continue;
+          const pk = (D.PACKS || []).find((p) => p.id === po.packId);
+          if (!pk) continue;
+          if (po.contents.type === 'hero' && Array.isArray(po.contents.instances)) {
+            const usedIds = new Set(po.contents.instances.map((h) => h.tplId || h.id));
+            const extra = D.weightedPick(D.getActiveShopHeroes(this.run.activeThemes), 1, usedIds);
+            if (extra[0]) po.contents.instances.push(D.makeHeroInstance(extra[0]));
+          } else if (po.contents.type === 'upgrade' && Array.isArray(po.contents.pickIds)) {
+            const avail = (D.UNIT_UPGRADES || []).filter((u) => !po.contents.pickIds.includes(u.id));
+            if (avail.length > 0) po.contents.pickIds.push(avail[Math.floor(Math.random() * avail.length)].id);
+          } else if (po.contents.type === 'inscription' && Array.isArray(po.contents.pickIds)) {
+            const extraIds = D.rollInscriptionPackIds
+              ? D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, 1, false, po.contents.pickIds)
+              : [];
+            if (extraIds[0]) po.contents.pickIds.push(extraIds[0]);
+          }
+        }
+      } else if (c.id === 'c_extra_shelf') {
+        const usedRelicIds = new Set([
+          ...this.run.relics.map((r) => r.id),
+          ...(this.shop.goodsOffers || []).filter((o) => o.kind === 'relic').map((o) => o.tpl.id)
+        ]);
+        const usedSlotIds = new Set(
+          (this.shop.goodsOffers || []).filter((o) => o.kind === 'slot').map((o) => o.slotId)
+        );
+        const extra = this._rollSingleGoodsOffer(usedRelicIds, usedSlotIds, false, false);
+        if (extra) this.shop.goodsOffers.push(extra);
+      }
+
+      if (L) L.onShopAction(this.run, { type: 'buy_contract', contractId: c.id, cost: c.cost });
+      this.audio.playPickup();
+      if (this.tavernShopStage) this.tavernShopStage.triggerCelebrate(c.color || '#ffd966');
+      this.toast(`✦ 签订契约【${c.name}】！（${c.short}）`);
+      this._saveShopState();
+      this.renderShop();
+    }
+
+    upgradeSlot(slotId) {
+      const u = D.SLOT_UPGRADES.find((x) => x.id === slotId);
+      if (!u) return;
+      const lv = this.run.slotLevels[slotId] || 1;
+      const cost = D.getSlotUpgradeCost ? D.getSlotUpgradeCost(slotId, lv) : u.cost;
+      if (this.run.gold < cost) {
+        this.toast(`金币不足（需 ${cost}G）`);
+        return;
+      }
+      this.closeShopInspector();
+      this.spendGold(cost);
+      this.run.slotLevels[slotId] = lv + 1;
+      if (L) L.onShopAction(this.run, {
+        type: 'upgrade_slot',
+        slotId,
+        newLevel: this.run.slotLevels[slotId],
+        cost
+      });
+      this.audio.playPickup();
+      if (this.tavernShopStage) this.tavernShopStage.triggerCelebrate(u.color || '#ffd966');
+      this.toast(`${u.name} 升至 Lv.${this.run.slotLevels[slotId]}！`);
+      this.renderShop();
+    }
+
+    getPackCost(pack, offer = null) {
+      if (offer && offer.free) return 0;
+      if ((pack.kind === 'inscription' || pack.id === 'pack_inscription' || pack.id === 'pack_inscription_big') && this.run.hero.inscriptionDiscount) {
+        return Math.max(1, pack.cost - this.run.hero.inscriptionDiscount);
+      }
+      return pack.cost;
+    }
+
+    openPack(packSlotOrId, isAdReroll = false) {
+      let offer = null;
+      let packId = packSlotOrId;
+      if (typeof packSlotOrId === 'number') {
+        offer = (this.shop.packOffers || [])[packSlotOrId];
+        if (!offer) return;
+        packId = offer.packId;
+      } else if (this.activePackState && isAdReroll) {
+        packId = this.activePackState.packId;
+      }
+      const pack = D.PACKS.find((p) => p.id === packId);
+      if (!pack) return;
+      const actualCost = isAdReroll ? 0 : this.getPackCost(pack, offer);
+      if (!isAdReroll) {
+        if (offer ? offer.sold : this.shop.packSold[packId]) return;
+        if (this.run.gold < actualCost) {
+          this.toast(`金币不足（需 ${actualCost}G）`);
+          return;
+        }
+        this.closeShopInspector();
+        if (actualCost > 0) this.spendGold(actualCost);
+        if (offer) offer.sold = true;
+        else this.shop.packSold[packId] = true;
+        this._saveShopState();
+        this.audio.playCoin ? this.audio.playCoin() : this.audio.playPickup();
+        if (this.tavernShopStage) this.tavernShopStage.triggerCelebrate(pack.accent || '#6be5ff');
+      }
+
+      const extraChoices = this.hasContract('c_thick_pack') ? 1 : 0;
+      // Use pre-rolled contents determined when the shop appeared (only Ad Reroll rolls fresh contents!)
+      const rolled = (!isAdReroll && offer && offer.contents)
+        ? offer.contents
+        : this._rollPackContents(packId, extraChoices);
+
+      if (rolled && rolled.type === 'hero') {
+        const instances = (rolled.instances || []).map((h) => {
+          const copy = JSON.parse(JSON.stringify(h));
+          if (D.refreshHeroFromTpl) D.refreshHeroFromTpl(copy);
+          return copy;
+        });
+        this.activePackState = { type: 'hero', packId, pack, instances, torn: false, cost: actualCost, isAdReroll };
+      } else if (rolled && rolled.type === 'upgrade') {
+        let picks = (rolled.pickIds || []).map((id) => (D.getUnitUpgradeById && D.getUnitUpgradeById(id)) || (D.UNIT_UPGRADES || []).find((u) => u.id === id)).filter(Boolean);
+        if (picks.length === 0) {
+          const upPool = D.UNIT_UPGRADES || [];
+          picks = shuffle(upPool).slice(0, Math.min(upPool.length, (pack.count || 3) + extraChoices));
+        }
+        this.activePackState = { type: 'upgrade', packId, pack, picks, torn: false, cost: actualCost, isAdReroll };
+      } else {
+        const rawIds = (rolled && rolled.pickIds) || [];
+        const validIds = [];
+        for (const id of rawIds) {
+          const ins = D.getInscription ? D.getInscription(id) : (D.INSCRIPTIONS || []).find((x) => x.id === id);
+          if (ins && (!D.isInscriptionUsable || D.isInscriptionUsable(ins, this.run.roster, this.run.activeThemes)) && !validIds.includes(ins.id)) {
+            validIds.push(ins.id);
+          }
+        }
+        if (validIds.length < rawIds.length && D.rollInscriptionPackIds) {
+          const refill = D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, rawIds.length - validIds.length, false, validIds);
+          validIds.push(...refill);
+        }
+        const picks = validIds.map((id) => (D.getInscription ? D.getInscription(id) : (D.INSCRIPTIONS || []).find((x) => x.id === id))).filter(Boolean);
+        this.activePackState = { type: 'inscription', packId, pack, picks, chosenInscription: null, torn: false, cost: actualCost, isAdReroll };
+      }
+      this._saveShopState();
+
+      if (this.packReveal) {
+        this._openPackReveal(isAdReroll);
+        return;
+      }
+
+      const modal = $('pack-ceremony-modal');
+      modal.classList.remove('hidden', 'ceremony-shake');
+      $('pack-target-stage').classList.add('hidden');
+      $('pack-ceremony-title').textContent = pack.name;
+      $('pack-ceremony-sub').textContent = pack.desc;
+
+      const adBtn = $('btn-pack-ad-reroll');
+      adBtn.disabled = this.run.adPackRerollLeft <= 0;
+      adBtn.textContent = this.run.adPackRerollLeft > 0 ? `▶ 看广告重抽本包 (${this.run.adPackRerollLeft}/1)` : '重抽次数已用完';
+
+      this.renderShop();
+      if (this.audio && this.audio.setAmbience) this.audio.setAmbience('ceremony');
+
+      if (isAdReroll) {
+        // Re-roll skips waiting on the sealed pack and immediately erupts into fresh cards
+        $('pack-sealed-stage').classList.add('hidden');
+        $('pack-reveal-stage').classList.remove('hidden');
+        if (this.packCeremonyFX) this.packCeremonyFX.triggerTearBurst(packId);
+        if (this.audio.playPackTear) this.audio.playPackTear(false);
+        else if (this.audio.playSackBurst) this.audio.playSackBurst();
+        this._renderPackRevealCards();
+        return;
+      }
+
+      // Phase 1: Interactive Sealed Foil Booster Sachet / Arcane Rune Coffer Ceremony
+      $('pack-reveal-stage').classList.add('hidden');
+      $('pack-sealed-stage').classList.remove('hidden');
+      const footer = modal.querySelector('.pack-footer');
+      if (footer) footer.classList.add('is-sealed');
+
+      if (this.packCeremonyFX) this.packCeremonyFX.startCharging(packId);
+      if (this.audio.playPackCharge) this.audio.playPackCharge();
+      else if (this.audio.playStampCharge) this.audio.playStampCharge();
+
+      const env = $('pack-foil-envelope');
+      const isHeroPack = packId === 'pack_hero';
+      const hasJackpot = isHeroPack
+        ? this.activePackState.instances.some((h) => h.tier === 'S' || h.tier === 'SSS')
+        : this.activePackState.picks.some((ins) => ins.id === 'm_clone' || ins.id === 'm_red_seal');
+
+      env.className = `v152-ceremony-pack ${isHeroPack ? 'hero-foil' : 'rune-coffer'} ${hasJackpot ? 'has-jackpot' : ''}`;
+      env.innerHTML = isHeroPack ? `
+        <div class="v152-cp-cap">
+          <div class="v152-foil-crimp top"></div>
+          <div class="v152-cp-cap-band"><span>${pack.count}选1 · 稀客招募</span></div>
+        </div>
+        <div class="v152-cp-seam" aria-hidden="true"></div>
+        <div class="v152-cp-body">
+          <div class="v152-foil-sheen" aria-hidden="true"></div>
+          <div class="v152-cp-halo" aria-hidden="true"></div>
+          <div class="v152-cp-vfx-fan" aria-hidden="true">
+            <span class="cp-card left"></span>
+            <span class="cp-card right"></span>
+            <span class="cp-card center"><i>✦</i></span>
+          </div>
+          <div class="v152-cp-titles">
+            <div class="v152-cp-name">${esc(pack.name)}</div>
+            <div class="v152-cp-sub">${esc(pack.subtitle)}</div>
+          </div>
+          <div class="v152-cp-prompt">✦ 轻触或划开封口 ✦</div>
+          <div class="v152-foil-crimp bottom"></div>
+        </div>
+      ` : `
+        <div class="v152-cp-cap coffer-lid">
+          <div class="v152-cp-cap-band"><span>${pack.count}选1 · 秘传铭文</span></div>
+          <div class="v152-cp-wax-latch" aria-hidden="true">封</div>
+        </div>
+        <div class="v152-cp-seam arcane" aria-hidden="true"></div>
+        <div class="v152-cp-body coffer-body">
+          <div class="v152-foil-sheen arcane" aria-hidden="true"></div>
+          <div class="v152-cp-halo arcane" aria-hidden="true"></div>
+          <div class="v152-cp-vfx-sigil" aria-hidden="true">
+            <span class="cp-ring outer"></span>
+            <span class="cp-ring inner"></span>
+            <span class="cp-core-gem"></span>
+          </div>
+          <div class="v152-cp-titles">
+            <div class="v152-cp-name">${esc(pack.name)}</div>
+            <div class="v152-cp-sub">${esc(pack.subtitle)}</div>
+          </div>
+          <div class="v152-cp-prompt">✦ 轻触启封铭文匣 ✦</div>
+        </div>
+      `;
+
+      let swipeStartX = null;
+      const doTear = () => {
+        if (!this.activePackState || this.activePackState.torn) return;
+        this.activePackState.torn = true;
+        env.classList.add('tearing');
+        modal.classList.remove('ceremony-shake');
+        void modal.offsetWidth;
+        modal.classList.add('ceremony-shake');
+
+        if (this.packCeremonyFX) this.packCeremonyFX.triggerTearBurst(packId);
+        if (this.audio.playPackTear) {
+          this.audio.playPackTear(hasJackpot);
+        } else {
+          if (this.audio.playSlash) this.audio.playSlash();
+          setTimeout(() => {
+            if (this.audio.playSackBurst) this.audio.playSackBurst();
+          }, 90);
+        }
+
+        setTimeout(() => {
+          if (!this.activePackState) return;
+          $('pack-sealed-stage').classList.add('hidden');
+          $('pack-reveal-stage').classList.remove('hidden');
+          if (footer) footer.classList.remove('is-sealed');
+          this._renderPackRevealCards();
+        }, 440);
+      };
+
+      env.onclick = () => doTear();
+      env.onpointerdown = (e) => { swipeStartX = e.clientX; };
+      env.onpointermove = (e) => {
+        if (swipeStartX !== null && Math.abs(e.clientX - swipeStartX) > 36) {
+          swipeStartX = null;
+          doTear();
+        }
+      };
+      env.onpointerup = () => { swipeStartX = null; };
+    }
+
+    _renderPackRevealCards() {
+      const st = this.activePackState;
+      if (!st) return;
+      const modal = $('pack-ceremony-modal');
+      const grid = $('pack-cards-grid');
+
+      if (st.type === 'hero') {
+        const instances = st.instances;
+        grid.className = 'v14-modal-choices';
+        grid.innerHTML = instances.map((h, i) => {
+          const th = D.themeOf(h.theme);
+          return `
+            <div class="v14-shop-card v15-shop-3d v152-deal-card tier-border-${h.tier} ${h.tier === 'S' || h.tier === 'SSS' ? 'v15-idle-tilt v15-gentle-tilt' : ''}" data-pidx="${i}" style="--deal-delay:${i * 105}ms">
+              ${renderCardTierOrnament(h.tier, 72, 92)}
+              <div class="v14-shop-card-head">
+                <span class="v14-tier tier-${h.tier}">${h.tier}</span>
+                <span class="v14-theme-pill" style="background:${th.bg};color:${th.color}">${th.short}</span>
+                <span style="color:#ffd966;font-weight:900;font-size:15px;display:inline-flex;align-items:center;gap:2px;">${pxIcon('atk')}${h.atk}</span>
+              </div>
+              <div class="v14-pack-sprite-stage" data-unit="${h.unitId}"></div>
+              <div class="v14-shop-card-name" style="text-align:center">${esc(h.shortName || this._plainName(h.name))}</div>
+              <div class="v14-shop-card-desc">${esc(h.desc)}</div>
+              ${this._renderHeroInscripPills(h, true)}
+            </div>
+          `;
+        }).join('');
+        grid.querySelectorAll('.v14-pack-sprite-stage').forEach((sp) => {
+          if (this.sprites && this.sprites.createDomSprite) {
+            sp.appendChild(this.sprites.createDomSprite(sp.dataset.unit, 'idle', 74));
+          }
+        });
+        grid.querySelectorAll('[data-pidx]').forEach((el) => {
+          this.bindInteractive3DTilt(el, 12, 10, !el.classList.contains('v15-idle-tilt'));
+          el.onclick = () => {
+            const chosen = instances[Number(el.dataset.pidx)];
+            const pst = this.activePackState;
+            this.run.roster.push(chosen);
+            if (L && pst) L.onShopAction(this.run, {
+              type: 'open_pack',
+              packId: pst.packId,
+              cost: pst.cost || 0,
+              isAdReroll: Boolean(pst.isAdReroll),
+              offeredIds: instances.map((h) => h.tplId || h.id),
+              pickedId: chosen.tplId || chosen.id,
+              abandoned: false
+            });
+            this.activePackState = null;
+            if (this.packCeremonyFX) this.packCeremonyFX.stop();
+            if (this.audio && this.audio.setAmbience) this.audio.setAmbience('tavern');
+            modal.classList.add('hidden');
+            if (this.audio.playSynergy) this.audio.playSynergy();
+            if (this.tavernShopStage) this.tavernShopStage.triggerCelebrate('#7ef28a');
+            this.toast(`已招募【${chosen.name}】加入牌组！`);
+            this.renderShop();
+          };
+        });
+
+        if (this.packCeremonyFX) {
+          this.packCeremonyFX.startReveal(instances.map((h) => ({ tier: h.tier })));
+        }
+        instances.forEach((h, i) => {
+          setTimeout(() => {
+            if (!this.activePackState) return;
+            if (this.audio.playCardReveal) this.audio.playCardReveal(h.tier, i);
+            else if (h.tier === 'SSS' && this.audio.playCrit) this.audio.playCrit();
+            else if (h.tier === 'S' && this.audio.playSynergy) this.audio.playSynergy();
+            else if (this.audio.playChainDing) this.audio.playChainDing(i, false);
+          }, i * 105 + 60);
+        });
+        if (window.MT.livingUI) window.MT.livingUI.rescan();
+      this.startCardFxLoop();
+      } else {
+        const picks = st.picks;
+        grid.className = 'v14-modal-choices cols-3';
+        const insTier = (ins) => this._packInsTier(ins);
+        grid.innerHTML = picks.map((ins, i) => {
+          const t = insTier(ins);
+          return `
+            <div class="v14-shop-card v15-shop-3d v152-deal-card tier-border-${t}" data-pidx="${i}" style="--deal-delay:${i * 115}ms;align-items:center;text-align:center;padding:18px 16px;">
+              ${renderCardTierOrnament(t, 64, 72)}
+              <div class="v152-ins-float-stage">
+                ${D.renderInscriptionSvg ? D.renderInscriptionSvg(ins, 'v152-ins-float-icon') : ''}
+              </div>
+              <div class="v14-shop-card-name" style="color:${ins.color};font-size:15.5px;">${esc(ins.name)}</div>
+              <div class="v14-shop-card-desc">${esc(ins.desc)}</div>
+            </div>
+          `;
+        }).join('');
+        grid.querySelectorAll('[data-pidx]').forEach((el) => {
+          this.bindInteractive3DTilt(el, 12, 10, true);
+          el.onclick = () => this.selectInscriptionTarget(picks[Number(el.dataset.pidx)]);
+        });
+        if (this.packCeremonyFX) {
+          this.packCeremonyFX.startReveal(picks.map((ins) => ({ tier: insTier(ins) })));
+        }
+        picks.forEach((ins, i) => {
+          setTimeout(() => {
+            if (!this.activePackState) return;
+            if (this.audio.playCardReveal) this.audio.playCardReveal(insTier(ins), i);
+            else if (this.audio.playChainDing) this.audio.playChainDing(i, insTier(ins) !== 'A');
+          }, i * 115 + 60);
+        });
+        if (window.MT.livingUI) window.MT.livingUI.rescan();
+      this.startCardFxLoop();
+      }
+    }
+
+    _renderHeroInscripPills(h, isPack = false) {
+      const insList = D.getHeroInscriptions ? D.getHeroInscriptions(h) : [];
+      if (!insList.length) return '';
+      return `<div class="v14-card-badges">${insList.map((ins) => `
+        <span class="v14-inscrip-pill ins-slot-${esc(ins.slot)}" style="--ins-col:${ins.color}">
+          ${D.renderInscriptionSvg ? D.renderInscriptionSvg(ins, 'v14-ins-pill-ico') : ''}
+          <span>${esc(isPack ? (ins.chip || ins.short) : ins.short)}</span>
+        </span>
+      `).join('')}</div>`;
+    }
+
+    // Shared card face (battle hand + pack reveal): tier ornament, tier/theme/atk row,
+    // sprite stage, name, perk line and inscription badges. Callers wrap it in
+    // <div class="v14-card v14-card-tier-X">.
+    _unitCardInner(h, extraTop = '', opts = {}) {
+      const theme = D.themeOf(h.theme);
+      const grown = D.heroHasGrown(h);
+      const isPack = Boolean(opts.packMode);
+      const shortPerk = this.getShortPerk(h);
+      const isPlain = !isPack && shortPerk === '无特殊效果';
+      const perkText = isPack ? (h.desc || shortPerk) : shortPerk;
+      return `
+            ${renderCardTierOrnament(h.tier)}
+            ${extraTop}
+            <div class="v14-card-top">
+              ${h.kind === 'starter' ? `<span class="v14-tier tier-base" title="基础卡：每打赢一个首领升 1 级">Lv${h.baseLv || 1}</span>` : `<span class="v14-tier tier-${h.tier}">${h.tier}</span>`}
+              <span class="v14-theme-pill" data-theme-id="${esc(h.theme || 'core')}" style="background:${theme.bg};color:${theme.color}">${theme.short}</span>
+              <span class="v14-card-atk ${grown ? 'grown' : ''}">${pxIcon('atk')}${h.atk}</span>
+            </div>
+            <div class="v14-card-hero-stage">
+              <div class="v14-card-sprite" data-unit="${h.unitId}"></div>
+              <div class="v14-card-name">${esc(h.shortName || this._plainName(h.name))}</div>
+            </div>
+            <div class="v14-card-perk ${isPack ? 'is-full-desc' : ''} ${isPlain ? 'is-plain' : ''}"><span class="v14-perk-flow">${perkText ? richText(perkText) : ''}</span></div>
+            ${this._renderHeroInscripPills(h, isPack)}`;
+    }
+
+    // Non-unit card (relic, inscription) in the same frame as the battle hand card.
+    _itemCardHtml({ tier, pill, pillColor = '#ece4d4', iconHtml, name, nameColor = '', perk, extra = '' }) {
+      return `
+        <div class="v14-card v14-card-tier-${tier} item-card">
+          ${renderCardTierOrnament(tier)}
+          <div class="v14-card-top">
+            <span class="v14-tier tier-${tier}">${tier}</span>
+            <span class="v14-theme-pill" style="background:rgba(16,12,10,0.8);color:${pillColor}">${pill}</span>
+          </div>
+          <div class="v14-card-hero-stage">
+            ${iconHtml}
+            <div class="v14-card-name" ${nameColor ? `style="color:${nameColor}"` : ''}>${esc(name)}</div>
+          </div>
+          <div class="v14-card-perk">${esc(perk)}</div>
+          ${extra}
+        </div>
+      `;
+    }
+
+    // Settlement rows for the meta loop: today's first-run bonus and how far the
+    // next unlock is. Call once per finished run, after the run shards are added.
+    _metaSettleRows() {
+      const rows = [];
+      const daily = this.meta.claimDailyFirstRun ? this.meta.claimDailyFirstRun() : { shards: 0 };
+      if (daily.shards > 0) {
+        rows.push({ label: '今日首局奖励', sub: '每天第一局结束时发放', val: `+${daily.shards} 碎片`, cls: 'cyan' });
+      }
+      const next = this.meta.nextUnlock ? this.meta.nextUnlock() : null;
+      if (next) {
+        rows.push(next.ready
+          ? { label: '可以解锁了', sub: `${next.kind === 'hero' ? '英雄' : '流派'} · ${this._plainName(next.name)} · ${next.cost} 宝珠`, val: '可解锁', cls: 'gold' }
+          : { label: '下一个解锁', sub: `${next.kind === 'hero' ? '英雄' : '流派'} · ${this._plainName(next.name)} · ${next.cost} 宝珠`, val: `还差 ${next.missing} 宝珠`, cls: 'dim' });
+      }
+      return rows;
+    }
+
+    _packInsTier(ins) {
+      if (ins && ins.tier) return ins.tier;
+      return ins.id === 'm_clone' ? 'SSS' : (ins.id === 'm_red_seal' || ins.id === 'm_glass' ? 'S' : 'A');
+    }
+
+    _prHeroFront(h) {
+      const theme = D.themeOf(h.theme);
+      return `<div class="v14-card v14-card-tier-${h.tier} pr-hero-card" style="--card-glow:${theme.bg}">${this._unitCardInner(h, '', { packMode: true })}</div>`;
+    }
+
+    _prInsFront(ins) {
+      const t = this._packInsTier(ins);
+      const slotMeta = (D.INSCRIPTION_SLOTS && D.INSCRIPTION_SLOTS[ins.slot]) || { name: '铭文', color: ins.color };
+      return this._itemCardHtml({
+        tier: t, pill: slotMeta.name, pillColor: slotMeta.color,
+        iconHtml: `<div class="pr-ins-emblem">${D.renderInscriptionSvg ? D.renderInscriptionSvg(ins, 'item-card-ins-svg') : ''}</div>`,
+        name: ins.short || this._plainName(ins.name), nameColor: ins.color,
+        perk: String(ins.desc).replace(/^刻入(兵纹|魂印)槽：/, '').replace(/^一次性秘卷：/, '')
+      });
+    }
+
+    _prUpgradeFront(u) {
+      return this._itemCardHtml({
+        tier: u.tier || 'A', pill: '队员强化', pillColor: u.color || '#7ef28a',
+        iconHtml: `<div class="pr-slot-emblem" style="color:${u.color || '#7ef28a'};font-size:34px;display:flex;align-items:center;justify-content:center;">${esc(u.glyph || '▲')}</div>`,
+        name: u.name, nameColor: u.color || '#7ef28a',
+        perk: u.desc
+      });
+    }
+
+    _closePackRevealToShop() {
+      this.activePackState = null;
+      if (this.run) this.run.savedPack = null;
+      if (this.packReveal) this.packReveal.close();
+      if (this.audio && this.audio.setAmbience) this.audio.setAmbience('tavern');
+      $('pack-ceremony-modal').classList.add('hidden');
+    }
+
+    _openPackReveal(isAdReroll) {
+      const st = this.activePackState;
+      const isHero = st.type === 'hero';
+      const isUpgrade = st.type === 'upgrade';
+      const cards = isHero
+        ? st.instances.map((h) => ({ tier: h.tier, frontHtml: this._prHeroFront(h) }))
+        : isUpgrade
+        ? st.picks.map((u) => ({ tier: 'A', frontHtml: this._prUpgradeFront(u) }))
+        : st.picks.map((ins) => ({ tier: this._packInsTier(ins), frontHtml: this._prInsFront(ins) }));
+      if (this.audio && this.audio.setAmbience) this.audio.setAmbience('ceremony');
+      if (!isHero && !isUpgrade && window.MT.tips) window.MT.tips.show('inscription', '<b>铭文匣</b>：先选一个铭文，再选一名队员把它刻上去。');
+      this.packReveal.open({
+        kind: isHero ? 'hero' : isUpgrade ? 'upgrade' : 'ins',
+        title: st.pack.name,
+        subtitle: isHero
+          ? `${st.instances.length} 选 1 · 招募 1 名队员`
+          : isUpgrade
+          ? `${st.picks.length} 选 1 · 永久强化 1 名队员（可叠加）`
+          : `${st.picks.length} 选 1 · 兵纹 / 魂印 / 秘卷`,
+        pickHint: isHero ? '选择 1 名加入小队' : isUpgrade ? '选择 1 个强化词条，再选队员注入' : '选择 1 个铭文',
+        cards,
+        skipSeal: isAdReroll,
+        reroll: { left: this.run.adPackRerollLeft, onClick: () => this.handlePackAdReroll() },
+        abandonLabel: '放弃本包 · 返还 2G',
+        onAbandon: () => {
+          if (!this.activePackState) return;
+          const pst = this.activePackState;
+          if (L) L.onShopAction(this.run, {
+            type: 'open_pack',
+            packId: pst.packId,
+            cost: pst.cost || 0,
+            isAdReroll: Boolean(pst.isAdReroll),
+            offeredIds: isHero ? st.instances.map((h) => h.tplId || h.id) : st.picks.map((x) => x.id),
+            pickedId: null,
+            abandoned: true
+          });
+          this.run.gold += 2;
+          this._closePackRevealToShop();
+          this._saveShopState();
+          this.toast('放弃本包，返还 2G');
+          this.renderShop();
+        },
+        onPick: (i) => {
+          if (!this.activePackState) return false;
+          if (isHero) {
+            const chosen = st.instances[i];
+            const pst = this.activePackState;
+            this.run.roster.push(chosen);
+            if (L && pst) L.onShopAction(this.run, {
+              type: 'open_pack',
+              packId: pst.packId,
+              cost: pst.cost || 0,
+              isAdReroll: Boolean(pst.isAdReroll),
+              offeredIds: st.instances.map((h) => h.tplId || h.id),
+              pickedId: chosen.tplId || chosen.id,
+              abandoned: false
+            });
+            this._closePackRevealToShop();
+            if (this.tavernShopStage) this.tavernShopStage.triggerCelebrate('#7ef28a');
+            this.toast(`【${chosen.shortName || this._plainName(chosen.name)}】加入小队！`);
+            this._saveShopState();
+            this.renderShop();
+            return true;
+          }
+          if (isUpgrade) {
+            const chosen = st.picks[i];
+            if (!chosen) return false;
+            this.packReveal.hide();
+            const modal = $('pack-ceremony-modal');
+            modal.classList.remove('hidden', 'ceremony-shake');
+            $('pack-sealed-stage').classList.add('hidden');
+            $('pack-reveal-stage').classList.add('hidden');
+            const footer = modal.querySelector('.pack-footer');
+            if (footer) footer.classList.add('hidden');
+            $('pack-ceremony-title').textContent = st.pack.name;
+            $('pack-ceremony-sub').textContent = '';
+            this.selectUnitUpgradeTarget(chosen);
+            return true;
+          }
+          const ins = st.picks[i];
+          if (D.isInscriptionUsable && !D.isInscriptionUsable(ins, this.run.roster, this.run.activeThemes)) {
+            this.toast('当前小队不满足该秘卷施展条件');
+            return false;
+          }
+          // reuse the existing target picker in the old ceremony modal
+          this.packReveal.hide();
+          const modal = $('pack-ceremony-modal');
+          modal.classList.remove('hidden', 'ceremony-shake');
+          $('pack-sealed-stage').classList.add('hidden');
+          $('pack-reveal-stage').classList.add('hidden');
+          const footer = modal.querySelector('.pack-footer');
+          if (footer) footer.classList.add('hidden');
+          $('pack-ceremony-title').textContent = st.pack.name;
+          $('pack-ceremony-sub').textContent = '';
+          this.selectInscriptionTarget(ins);
+          return true;
+        }
+      });
+      this.renderShop();
+    }
+
+    handlePackAdReroll() {
+      if (!this.activePackState || this.run.adPackRerollLeft <= 0) return;
+      const pid = this.activePackState.packId;
+      this.playRewardedAd('免费重抽当前卡包', () => {
+        this.run.adPackRerollLeft -= 1;
+        if (L) L.onAdReward(this.run, 'ad_pack_reroll', { phase: 'shop', wave: this.run.wave, round: null, detail: { packId: pid } });
+        this.openPack(pid, true);
+      });
+    }
+
+    _finishInscriptionApply(ins, toastMsg, targetHeroId = null) {
+      const pst = this.activePackState;
+      if (L && pst) L.onShopAction(this.run, {
+        type: 'open_pack',
+        packId: pst.packId,
+        cost: pst.cost || 0,
+        isAdReroll: Boolean(pst.isAdReroll),
+        offeredIds: (pst.picks || []).map((x) => x.id),
+        pickedId: ins.id,
+        targetHeroId,
+        abandoned: false
+      });
+      this._packTargetStepBack = null;
+      const cBtn = $('btn-pack-target-confirm');
+      if (cBtn) cBtn.classList.add('hidden');
+      this.activePackState = null;
+      if (this.run) this.run.savedPack = null;
+      if (this.packCeremonyFX) this.packCeremonyFX.stop();
+      if (this.packReveal) this.packReveal.close();
+      const pf = $('pack-ceremony-modal').querySelector('.pack-footer');
+      if (pf) pf.classList.remove('hidden');
+      if (this.audio && this.audio.setAmbience) this.audio.setAmbience('tavern');
+      $('pack-ceremony-modal').classList.add('hidden');
+      if (this.audio.playWaxSlam) this.audio.playWaxSlam();
+      if (this.tavernShopStage) this.tavernShopStage.triggerCelebrate(ins.color || '#ffd966');
+      if (toastMsg) this.toast(toastMsg);
+      this._saveShopState();
+      this.renderShop();
+    }
+
+    selectUnitUpgradeTarget(mod) {
+      if (!mod) return;
+      if (this.activePackState) this.activePackState.chosenUpgrade = mod;
+      this._saveShopState();
+      $('pack-reveal-stage').classList.add('hidden');
+      $('pack-target-stage').classList.remove('hidden');
+      const roster = this.run.roster || [];
+      const cBtn = $('btn-pack-target-confirm');
+      const backBtn = $('btn-pack-target-back');
+      if (cBtn) { cBtn.classList.add('hidden'); cBtn.disabled = false; cBtn.onclick = null; }
+      if (backBtn) backBtn.textContent = '← 返回重选强化';
+      this._packTargetStepBack = null;
+
+      const tTitle = $('pack-target-title');
+      const tGrid = $('pack-target-grid');
+      tGrid.className = 'pack-target-cards';
+      tTitle.innerHTML = `
+        <div class="pack-target-head-row"><span style="font-size:20px;color:${mod.color}">${esc(mod.glyph || '▲')}</span><span>选择 1 名队员永久注入 <b style="color:${mod.color}">【${esc(mod.name)} · ${esc(mod.short)}】</b></span></div>
+        <div class="pack-target-sub">${esc(mod.desc)}</div>
+      `;
+      tGrid.innerHTML = roster.map((h, i) => {
+        const theme = D.themeOf(h.theme);
+        const existing = D.formatHeroUnitMods ? D.formatHeroUnitMods(h) : '';
+        const tag = existing
+          ? `<span class="pack-slot-tag is-selected" title="${esc(existing)}">已强化×${(h.unitMods || []).length} · 可叠加</span>`
+          : `<span class="pack-slot-tag is-open">点选注入</span>`;
+        return `
+          <button type="button" class="v14-card v14-card-tier-${h.tier} pr-hero-card pack-target-card" data-hidx="${i}" style="--card-glow:${theme.bg}">
+            ${this._unitCardInner(h, tag, { packMode: true })}
+          </button>
+        `;
+      }).join('');
+      tGrid.querySelectorAll('.pack-target-card [data-unit]').forEach((sp) => {
+        if (this.sprites && this.sprites.createDomSprite) {
+          sp.appendChild(this.sprites.createDomSprite(sp.dataset.unit, 'idle', 56));
+        }
+      });
+      tGrid.querySelectorAll('[data-hidx]').forEach((el) => {
+        el.onclick = () => {
+          const hero = roster[Number(el.dataset.hidx)];
+          if (!hero) return;
+          if (D.applyUnitUpgradeToHero) D.applyUnitUpgradeToHero(hero, mod.id);
+          const pst = this.activePackState;
+          if (L && pst) L.onShopAction(this.run, {
+            type: 'open_pack',
+            packId: pst.packId,
+            cost: pst.cost || 0,
+            isAdReroll: Boolean(pst.isAdReroll),
+            offeredIds: (pst.picks || []).map((u) => u.id),
+            pickedId: mod.id,
+            targetHero: hero.shortName || hero.name,
+            abandoned: false
+          });
+          $('pack-target-stage').classList.add('hidden');
+          this._closePackRevealToShop();
+          if (this.tavernShopStage) this.tavernShopStage.triggerCelebrate(mod.color || '#7ef28a');
+          this.toast(`【${hero.shortName || this._plainName(hero.name)}】获得永久强化：${mod.name}（${mod.short}）！`);
+          this._saveShopState();
+          this.renderShop();
+        };
+      });
+    }
+
+    selectInscriptionTarget(ins) {
+      if (D.isInscriptionUsable && !D.isInscriptionUsable(ins, this.run.roster, this.run.activeThemes)) {
+        this.toast('当前小队不满足该铭文条件');
+        return;
+      }
+      this.activePackState.chosenInscription = ins;
+      this._saveShopState();
+      $('pack-reveal-stage').classList.add('hidden');
+      $('pack-target-stage').classList.remove('hidden');
+      this._renderInscriptionTargetUI(ins);
+    }
+
+    _renderInscriptionTargetUI(ins) {
+      const roster = this.run.roster || [];
+      roster.forEach((h) => { if (D.normalizeHeroInscriptions) D.normalizeHeroInscriptions(h); });
+      const slotMeta = (D.INSCRIPTION_SLOTS && D.INSCRIPTION_SLOTS[ins.slot]) || { name: '铭文', color: ins.color };
+      const cBtn = $('btn-pack-target-confirm');
+      const backBtn = $('btn-pack-target-back');
+      if (cBtn) { cBtn.classList.add('hidden'); cBtn.disabled = false; cBtn.onclick = null; }
+      if (backBtn) backBtn.textContent = '← 返回重选铭文';
+      this._packTargetStepBack = null;
+
+      let stepSrcIdx = null;
+      const selectedSet = new Set();
+      const activeThemes = Array.isArray(this.run.activeThemes) && this.run.activeThemes.length
+        ? this.run.activeThemes
+        : ['discard', 'shield', 'poison'];
+      let convertTheme = activeThemes.find((th) => roster.some((h) => h.theme !== th)) || activeThemes[0];
+
+      const mountSprites = (container) => {
+        container.querySelectorAll('.pack-target-card [data-unit]').forEach((sp) => {
+          if (this.sprites && this.sprites.createDomSprite) {
+            sp.appendChild(this.sprites.createDomSprite(sp.dataset.unit, 'idle', 56));
+          }
+        });
+      };
+
+      const renderView = () => {
+        const tTitle = $('pack-target-title');
+        const tGrid = $('pack-target-grid');
+        tGrid.className = 'pack-target-cards';
+        const icoHtml = D.renderInscriptionSvg ? D.renderInscriptionSvg(ins, 'pack-target-head-ico') : '';
+
+        // 1) Multi-select Scrolls: sc_drill (1~2 units +INS_NUM.drillAtk) & sc_dismiss (1~2 units -> +4G each)
+        if (ins.id === 'sc_drill' || ins.id === 'sc_dismiss') {
+          const isDismiss = ins.id === 'sc_dismiss';
+          const maxPick = isDismiss ? Math.max(1, Math.min(2, roster.length - (D.MIN_DECK || 8))) : Math.min(2, roster.length);
+          tTitle.innerHTML = `
+            <div class="pack-target-head-row">${icoHtml}<span>选择 1~${maxPick} 名队员施展 <b style="color:${ins.color}">【${esc(ins.short)}】</b></span></div>
+            <div class="pack-target-sub">${esc(ins.desc)}</div>
+          `;
+          tGrid.innerHTML = roster.map((h, i) => {
+            const theme = D.themeOf(h.theme);
+            const isSel = selectedSet.has(i);
+            const tag = isSel
+              ? `<span class="pack-slot-tag is-selected">${isDismiss ? '已选 · 遣散+4G' : `已选 · +${D.INS_NUM.drillAtk}攻`}</span>`
+              : `<span class="pack-slot-tag is-open">${isDismiss ? '点选遣散' : '点选操练'}</span>`;
+            return `
+              <button type="button" class="v14-card v14-card-tier-${h.tier} pr-hero-card pack-target-card ${isSel ? 'is-picked' : ''}" data-hidx="${i}" style="--card-glow:${theme.bg}">
+                ${this._unitCardInner(h, tag, { packMode: true })}
+              </button>
+            `;
+          }).join('');
+          mountSprites(tGrid);
+          tGrid.querySelectorAll('[data-hidx]').forEach((el) => {
+            el.onclick = () => {
+              const idx = Number(el.dataset.hidx);
+              if (selectedSet.has(idx)) selectedSet.delete(idx);
+              else {
+                if (selectedSet.size >= maxPick) {
+                  const first = selectedSet.values().next().value;
+                  selectedSet.delete(first);
+                }
+                selectedSet.add(idx);
+              }
+              renderView();
+            };
+          });
+          if (cBtn) {
+            cBtn.classList.remove('hidden');
+            cBtn.disabled = selectedSet.size === 0;
+            cBtn.textContent = isDismiss
+              ? `确认遣散 (${selectedSet.size}/${maxPick}人 · +${selectedSet.size * 4}G)`
+              : `确认操练 (${selectedSet.size}/${maxPick}人 · 各+${D.INS_NUM.drillAtk}攻)`;
+            cBtn.onclick = () => {
+              if (selectedSet.size === 0) return;
+              const idxs = Array.from(selectedSet).sort((a, b) => b - a);
+              const names = idxs.slice().reverse().map((k) => roster[k] && (roster[k].shortName || this._plainName(roster[k].name))).filter(Boolean);
+              const firstTargetId = roster[idxs[idxs.length - 1]] ? roster[idxs[idxs.length - 1]].tplId : null;
+              if (isDismiss) {
+                for (const k of idxs) roster.splice(k, 1);
+                const gainGold = idxs.length * 4;
+                this.run.gold += gainGold;
+                this._finishInscriptionApply(ins, `遣散 ${names.join('、')} · 获得 +${gainGold}G！`, firstTargetId);
+              } else {
+                for (const k of idxs) if (roster[k]) roster[k].atk = (roster[k].atk || 0) + D.INS_NUM.drillAtk;
+                this._finishInscriptionApply(ins, `操练完成：【${names.join('、')}】永久 +${D.INS_NUM.drillAtk} 攻击！`, firstTargetId);
+              }
+            };
+          }
+          return;
+        }
+
+        // 2) Theme Conversion Scroll: sc_convert
+        if (ins.id === 'sc_convert') {
+          const destTh = D.THEMES[convertTheme] || D.THEMES.core;
+          tTitle.innerHTML = `
+            <div class="pack-target-head-row">${icoHtml}<span>先选目标流派，再点 1 名其他流派队员 <b style="color:${ins.color}">【定向转职】</b></span></div>
+            <div class="pack-target-sub">将其转职为【${esc(destTh.short)}】流派同品阶随机队员（C 阶转为 B 阶，保留攻击成长与双槽铭文）</div>
+            <div class="pack-convert-bar">
+              ${activeThemes.map((thId) => {
+                const th = D.THEMES[thId] || D.THEMES.core;
+                return `<button type="button" class="pack-th-pill ${thId === convertTheme ? 'active' : ''}" data-conv-th="${esc(thId)}" style="--th-col:${th.color};--th-bg:${th.bg}">转职【${esc(th.short)}】</button>`;
+              }).join('')}
+            </div>
+          `;
+          tTitle.querySelectorAll('[data-conv-th]').forEach((btn) => {
+            btn.onclick = () => {
+              convertTheme = btn.dataset.convTh;
+              renderView();
+            };
+          });
+          tGrid.innerHTML = roster.map((h, i) => {
+            const theme = D.themeOf(h.theme);
+            const ok = D.canConvertHeroToTheme ? D.canConvertHeroToTheme(h, convertTheme) : (h.theme !== convertTheme);
+            const destTier = h.tier === 'C' ? 'B' : h.tier;
+            const tag = ok
+              ? `<span class="pack-slot-tag is-open">转职 · ${esc(destTh.short)} ${destTier}阶</span>`
+              : `<span class="pack-slot-tag is-same">已是${esc(destTh.short)}</span>`;
+            return `
+              <button type="button" class="v14-card v14-card-tier-${h.tier} pr-hero-card pack-target-card ${ok ? '' : 'is-disabled'}" data-hidx="${i}" ${ok ? '' : 'disabled'} style="--card-glow:${theme.bg}">
+                ${this._unitCardInner(h, tag, { packMode: true })}
+              </button>
+            `;
+          }).join('');
+          mountSprites(tGrid);
+          tGrid.querySelectorAll('[data-hidx]').forEach((el) => {
+            if (el.disabled) return;
+            el.onclick = () => {
+              const h = roster[Number(el.dataset.hidx)];
+              if (!h || h.theme === convertTheme) return;
+              const oldName = h.shortName || this._plainName(h.name);
+              const converted = D.convertHeroInstance ? D.convertHeroInstance(h, convertTheme) : null;
+              if (!converted) return;
+              const newName = converted.shortName || this._plainName(converted.name);
+              this._finishInscriptionApply(ins, `✦ 转职成功：【${oldName}】转职为【${destTh.short} · ${newName}】！`, h.tplId);
+            };
+          });
+          return;
+        }
+
+        // 3) Two-Step Pair Scrolls: sc_inherit (sacrifice -> recipient) & sc_rubbing (source -> empty-slot recipient)
+        if (ins.id === 'sc_inherit' || ins.id === 'sc_rubbing') {
+          const isInherit = ins.id === 'sc_inherit';
+          if (stepSrcIdx === null) {
+            if (backBtn) backBtn.textContent = '← 返回重选铭文';
+            this._packTargetStepBack = null;
+            const validRubSrcs = !isInherit && D.getRubbingSources ? new Set(D.getRubbingSources(roster).map((x) => x.uid)) : null;
+            tTitle.innerHTML = `
+              <div class="pack-target-head-row">${icoHtml}<span>第 1/2 步：${isInherit ? '选择传出功力并销毁的队员' : '选择提供铭文的源队员'} <b style="color:${ins.color}">【${esc(ins.short)}】</b></span></div>
+              <div class="pack-target-sub">${esc(ins.desc)}</div>
+            `;
+            tGrid.innerHTML = roster.map((h, i) => {
+              const theme = D.themeOf(h.theme);
+              const ok = isInherit ? true : validRubSrcs.has(h.uid);
+              const tag = isInherit
+                ? `<span class="pack-slot-tag is-replace">传出 +${Math.ceil((h.atk || 0) * D.INS_NUM.inheritPct)}攻 · 销毁</span>`
+                : ok
+                ? `<span class="pack-slot-tag is-open">可拓印源</span>`
+                : `<span class="pack-slot-tag is-same">无可拓印空槽目标</span>`;
+              return `
+                <button type="button" class="v14-card v14-card-tier-${h.tier} pr-hero-card pack-target-card ${ok ? '' : 'is-disabled'}" data-hidx="${i}" ${ok ? '' : 'disabled'} style="--card-glow:${theme.bg}">
+                  ${this._unitCardInner(h, tag, { packMode: true })}
+                </button>
+              `;
+            }).join('');
+            mountSprites(tGrid);
+            tGrid.querySelectorAll('[data-hidx]').forEach((el) => {
+              if (el.disabled) return;
+              el.onclick = () => {
+                stepSrcIdx = Number(el.dataset.hidx);
+                renderView();
+              };
+            });
+          } else {
+            const src = roster[stepSrcIdx];
+            if (!src) { stepSrcIdx = null; renderView(); return; }
+            if (backBtn) backBtn.textContent = '← 重选第 1 步队员';
+            this._packTargetStepBack = () => { stepSrcIdx = null; renderView(); return true; };
+            const gain = Math.ceil((src.atk || 0) * D.INS_NUM.inheritPct);
+            tTitle.innerHTML = `
+              <div class="pack-target-head-row">${icoHtml}<span>第 2/2 步：${isInherit ? `选择接收 +${gain} 永久攻击的队员` : `选择接收【${esc(src.shortName || src.name)}】铭文空槽的队员`}</span></div>
+              <div class="pack-target-sub">点下方按钮可重选第 1 步队员</div>
+            `;
+            tGrid.innerHTML = roster.map((h, i) => {
+              const theme = D.themeOf(h.theme);
+              const isSrc = i === stepSrcIdx;
+              const ok = !isSrc && (isInherit ? true : D.canRubFromTo(src, h));
+              let tag = '';
+              if (isSrc) {
+                tag = `<span class="pack-slot-tag is-selected">${isInherit ? '传功源 · 将销毁' : '拓印源队员'}</span>`;
+              } else if (isInherit) {
+                tag = `<span class="pack-slot-tag is-open">继承 +${gain} 攻</span>`;
+              } else if (ok) {
+                const parts = [];
+                if (src.weaponRune && !h.weaponRune && D.INSCRIPTION_MAP[src.weaponRune]) parts.push(D.INSCRIPTION_MAP[src.weaponRune].short);
+                if (src.soulSeal && !h.soulSeal && D.INSCRIPTION_MAP[src.soulSeal]) parts.push(D.INSCRIPTION_MAP[src.soulSeal].short);
+                tag = `<span class="pack-slot-tag is-open">拓印：${esc(parts.join('+'))}</span>`;
+              } else {
+                tag = `<span class="pack-slot-tag is-same">对应槽位已满</span>`;
+              }
+              return `
+                <button type="button" class="v14-card v14-card-tier-${h.tier} pr-hero-card pack-target-card ${isSrc ? 'is-picked' : ''} ${ok ? '' : 'is-disabled'}" data-hidx="${i}" ${ok ? '' : 'disabled'} style="--card-glow:${theme.bg}">
+                  ${this._unitCardInner(h, tag, { packMode: true })}
+                </button>
+              `;
+            }).join('');
+            mountSprites(tGrid);
+            tGrid.querySelectorAll('[data-hidx]').forEach((el) => {
+              if (el.disabled) return;
+              el.onclick = () => {
+                const dstIdx = Number(el.dataset.hidx);
+                const dst = roster[dstIdx];
+                if (!dst || dstIdx === stepSrcIdx) return;
+                if (isInherit) {
+                  const srcName = src.shortName || this._plainName(src.name);
+                  const dstName = dst.shortName || this._plainName(dst.name);
+                  dst.atk = (dst.atk || 0) + gain;
+                  roster.splice(stepSrcIdx, 1);
+                  this._finishInscriptionApply(ins, `传功完成：【${srcName}】化功退隐，【${dstName}】永久 +${gain} 攻！`, dst.tplId);
+                } else {
+                  const copied = [];
+                  if (src.weaponRune && !dst.weaponRune) {
+                    D.equipWeaponRune(dst, src.weaponRune);
+                    if (D.INSCRIPTION_MAP[src.weaponRune]) copied.push(D.INSCRIPTION_MAP[src.weaponRune].short);
+                  }
+                  if (src.soulSeal && !dst.soulSeal) {
+                    D.equipSoulSeal(dst, src.soulSeal);
+                    if (D.INSCRIPTION_MAP[src.soulSeal]) copied.push(D.INSCRIPTION_MAP[src.soulSeal].short);
+                  }
+                  this._finishInscriptionApply(ins, `拓印成功：【${dst.shortName || this._plainName(dst.name)}】习得 ${copied.join(' · ')}！`, dst.tplId);
+                }
+              };
+            });
+          }
+          return;
+        }
+
+        // 4) Single-click Equipment (weapon / soul) & Single-click Scrolls (sc_banish / sc_mirror / sc_promote)
+        const actionVerb = ins.slot === 'weapon' ? '刻入兵纹' : ins.slot === 'soul' ? '刻入魂印' : '施展秘卷';
+        tTitle.innerHTML = `
+          <div class="pack-target-head-row">${icoHtml}<span>选择 1 名队员${actionVerb} <b style="color:${ins.color || '#ffd966'}">【${esc(slotMeta.name)} · ${esc(ins.short || this._plainName(ins.name))}】</b></span></div>
+          <div class="pack-target-sub">${esc(ins.desc || '')}</div>
+        `;
+        tGrid.innerHTML = roster.map((h, i) => {
+          const theme = D.themeOf(h.theme);
+          const isNoAtk = Boolean(window.MT.V14_FX && window.MT.V14_FX.unitHasMod(h, '不攻击'));
+          let disabled = false;
+          let tag = '';
+          if (ins.slot === 'weapon') {
+            const cur = h.weaponRune ? D.getInscription(h.weaponRune) : null;
+            if (isNoAtk) { disabled = true; tag = `<span class="pack-slot-tag is-same">辅助不攻击</span>`; }
+            else if (cur && cur.id === ins.id) { disabled = true; tag = `<span class="pack-slot-tag is-same">已刻此兵纹</span>`; }
+            else if (cur) { tag = `<span class="pack-slot-tag is-replace">覆盖：${esc(cur.short)}</span>`; }
+            else { tag = `<span class="pack-slot-tag is-open">空兵纹槽</span>`; }
+          } else if (ins.slot === 'soul') {
+            const cur = h.soulSeal ? D.getInscription(h.soulSeal) : null;
+            const noAtkBlocked = isNoAtk && ['s_vanguard', 's_bounty', 's_frenzy', 's_double', 's_solar'].includes(ins.id);
+            if (noAtkBlocked) { disabled = true; tag = `<span class="pack-slot-tag is-same">辅助不攻击</span>`; }
+            else if (cur && cur.id === ins.id) { disabled = true; tag = `<span class="pack-slot-tag is-same">已刻此魂印</span>`; }
+            else if (cur) { tag = `<span class="pack-slot-tag is-replace">覆盖：${esc(cur.short)}</span>`; }
+            else { tag = `<span class="pack-slot-tag is-open">空魂印槽</span>`; }
+          } else if (ins.id === 'sc_promote') {
+            if (D.canPromoteHero && D.canPromoteHero(h)) {
+              tag = `<span class="pack-slot-tag is-open">${h.tier} → ${D.PROMOTE_NEXT_TIER[h.tier]}阶 (${esc(theme.short)})</span>`;
+            } else {
+              disabled = true;
+              tag = `<span class="pack-slot-tag is-same">已至高阶</span>`;
+            }
+          } else if (ins.id === 'sc_banish' || ins.id === 'm_banish') {
+            tag = `<span class="pack-slot-tag is-replace">驱逐离队</span>`;
+          } else if (ins.id === 'sc_mirror' || ins.id === 'm_clone') {
+            tag = `<span class="pack-slot-tag is-open">完整克隆</span>`;
+          } else if (ins.id === 'sc_fuse') {
+            const mate = D.getFusePartner && D.getFusePartner(roster, h);
+            if (mate) tag = `<span class="pack-slot-tag is-open">熔铸：${h.atk || 0}+${mate.atk || 0} 攻 · 升一档</span>`;
+            else { disabled = true; tag = `<span class="pack-slot-tag is-same">没有同名队员</span>`; }
+          }
+          return `
+            <button type="button" class="v14-card v14-card-tier-${h.tier} pr-hero-card pack-target-card ${disabled ? 'is-disabled' : ''}" data-hidx="${i}" ${disabled ? 'disabled' : ''} style="--card-glow:${theme.bg}">
+              ${this._unitCardInner(h, tag, { packMode: true })}
+            </button>
+          `;
+        }).join('') + this._slotEngraveTargetsHtml(ins);
+        mountSprites(tGrid);
+        // 塞拉·刻位：把兵纹 / 魂印刻在出战位上
+        tGrid.querySelectorAll('[data-slotidx]').forEach((el) => {
+          if (el.disabled) return;
+          el.onclick = () => {
+            const si = Number(el.dataset.slotidx);
+            const runes = this.run.slotRunes || [{}, {}, {}];
+            const key = ins.slot === 'weapon' ? 'w' : 's';
+            runes[si] = { ...(runes[si] || {}) };
+            if (this._slotEngraveCap() <= 1) { runes[si] = {}; }
+            runes[si][key] = ins.id;
+            this.run.slotRunes = runes;
+            this._finishInscriptionApply(ins, `已把 ${ins.short} 刻在 ${si + 1} 号出战位上！`, null);
+          };
+        });
+        tGrid.querySelectorAll('[data-hidx]').forEach((el) => {
+          if (el.disabled) return;
+          el.onclick = () => {
+            const idx = Number(el.dataset.hidx);
+            const h = roster[idx];
+            if (!h) return;
+            const targetId = h.tplId || h.id;
+            const hName = h.shortName || this._plainName(h.name);
+            if (ins.slot === 'weapon' || ins.slot === 'soul') {
+              D.equipInscriptionOnHero(h, ins);
+              this._finishInscriptionApply(ins, `已为【${hName}】刻入 ${ins.short}！`, targetId);
+            } else if (ins.id === 'sc_mirror' || ins.id === 'm_clone') {
+              const mc = D.cloneHeroInstance(h);
+              mc.atk = (mc.atk || 0) + D.INS_NUM.mirrorBonusAtk;
+              roster.push(mc);
+              this._finishInscriptionApply(ins, `已镜像克隆【${hName}】加入牌组（克隆体 +${D.INS_NUM.mirrorBonusAtk} 攻）！`, targetId);
+            } else if (ins.id === 'sc_fuse') {
+              const mate = D.fuseHeroes(roster, h);
+              if (!mate) return;
+              this._finishInscriptionApply(ins, `🔥 熔铸成功：两名【${hName}】合成一名，攻击 ${h.atk}，升为 ${h.tier} 阶！`, targetId);
+            } else if (ins.id === 'sc_banish' || ins.id === 'm_banish') {
+              roster.splice(idx, 1);
+              this._finishInscriptionApply(ins, `已将【${hName}】驱逐离队！`, targetId);
+            } else if (ins.id === 'sc_promote') {
+              const promoted = D.promoteHeroInstance(h);
+              const newName = promoted ? (promoted.shortName || this._plainName(promoted.name)) : (h.shortName || h.name);
+              this._finishInscriptionApply(ins, `✦ 晋升成功：【${hName}】蜕变为 ${h.tier} 阶【${newName}】！`, h.tplId);
+            }
+          };
+        });
+      };
+
+      renderView();
+    }
+
+    // 莱拉 Ⅱ·挑牌：新摸到的牌里选 1 张烧进离场区
+    _openPickDrawOverlay(cands) {
+      return new Promise((resolve) => {
+        const b = this.battle;
+        if (!b || !cands || cands.length < 2) { resolve(); return; }
+        const ov = document.createElement('div');
+        ov.className = 'v14-pickdraw-overlay';
+        ov.innerHTML = `<div class="v14-pickdraw-box"><div class="v14-pickdraw-title">挑牌 · 选 1 张烧进离场区</div>
+          <div class="v14-pickdraw-sub">烧掉的牌这一手打不出去，但会算进洗牌高潮的离场攻击</div>
+          <div class="v14-pickdraw-grid">${cands.map((h, i) => {
+            const th = D.themeOf(h.theme);
+            return `<button type="button" class="v14-card v14-card-tier-${h.tier} pr-hero-card pack-target-card" data-pick="${i}" style="--card-glow:${th.bg}">${this._unitCardInner(h, `<span class="pack-slot-tag is-replace">烧掉</span>`, { packMode: true })}</button>`;
+          }).join('')}</div></div>`;
+        document.body.appendChild(ov);
+        mountSprites(ov);
+        ov.querySelectorAll('[data-pick]').forEach((el) => {
+          el.onclick = () => {
+            const card = cands[Number(el.dataset.pick)];
+            const evs = E.resolvePickDraw(b, card, this.run.roster) || [];
+            evs.filter((e) => e.type === 'toast').forEach((e) => this.toast(e.text));
+            const stageEvs = evs.filter((e) => e && e.type !== 'toast');
+            if (stageEvs.length && this.battleStage && this.battleStage.playEvents) {
+              this.battleStage.playEvents(stageEvs, this.makePlayEventHooks(this.snapshotBattleHud())).catch(() => {});
+            }
+            ov.remove();
+            this.syncBattleUI();
+            resolve();
+          };
+        });
+      });
+    }
+
+    // 出战位上的「可选择」卡：小恶魔（献祭手牌）、殉爆死士（退场 自身）
+    _slotChoiceKind(h) {
+      const effs = (window.MT.V14_FX && window.MT.V14_FX.effectsOf(h)) || [];
+      if (effs.some((e) => e.action === '献祭' && String(e.param || '手牌').startsWith('手牌'))) return 'sac';
+      if (effs.some((e) => e.action === '退场' && String(e.param) === '自身' && /choice/.test(e.cond || ''))) return 'exit';
+      return null;
+    }
+    _hintSlotChoice(h) {
+      const k = this._slotChoiceKind(h);
+      if (k === 'sac') {
+        const t = (this.battle.hand || []).find((x) => x.uid === h.sacTargetUid);
+        this.toast(`祭品：${t ? `【${t.shortName || t.name}】` : '攻击最低的手牌'}（再点一下换祭品）`);
+      } else if (k === 'exit') this.toast(`${h.battleChoice ? '这次不退场' : '出手 ×1.7 后退场'}（再点一下切换）`);
+    }
+    _cycleSlotChoice(h) {
+      const k = this._slotChoiceKind(h);
+      const b = this.battle;
+      if (k === 'exit') {
+        h.battleChoice = h.battleChoice ? 0 : 1;
+        this.toast(h.battleChoice ? `【${h.shortName}】这次不退场（也不 ×1.7）` : `【${h.shortName}】出手 ×1.7 后退场`);
+        if (this.audio && this.audio.playPickup) this.audio.playPickup();
+        return true;
+      }
+      if (k === 'sac') {
+        const slotted = new Set(b.slots.filter(Boolean).map((x) => x.uid));
+        const pool = (b.hand || []).filter((x) => x && !x.isCurse && !slotted.has(x.uid) && x.uid !== h.uid);
+        if (!pool.length) { this.toast('手里没有可献祭的队员'); return true; }
+        const i = pool.findIndex((x) => x.uid === h.sacTargetUid);
+        const next = pool[(i + 1) % pool.length];
+        h.sacTargetUid = next.uid;
+        this.toast(`祭品改为【${next.shortName || next.name}】（攻击 ${next.atk}）`);
+        if (this.audio && this.audio.playPickup) this.audio.playPickup();
+        return true;
+      }
+      return false;
+    }
+
+    _slotEngraveCap() {
+      const fx = this.run && this.run.hero && this.run.hero.evoFx;
+      return (fx && fx.slotEngrave) || 0;
+    }
+
+    // 塞拉·刻位：铭文目标里多出三个出战位
+    _slotEngraveTargetsHtml(ins) {
+      const cap = this._slotEngraveCap();
+      if (!cap || !ins || (ins.slot !== 'weapon' && ins.slot !== 'soul')) return '';
+      const runes = (this.run && this.run.slotRunes) || [{}, {}, {}];
+      const key = ins.slot === 'weapon' ? 'w' : 's';
+      return [0, 1, 2].map((si) => {
+        const r = runes[si] || {};
+        const cur = r[key] ? D.getInscription(r[key]) : null;
+        const other = cap <= 1 ? (r.w || r.s) : null;
+        const otherIns = other && other !== r[key] ? D.getInscription(other) : null;
+        const same = cur && cur.id === ins.id;
+        const tag = same ? '已刻此铭文' : cur ? `覆盖：${cur.short}` : otherIns ? `覆盖：${otherIns.short}` : '空刻位';
+        return `
+          <button type="button" class="v14-card pr-hero-card pack-target-card pack-slot-engrave ${same ? 'is-disabled' : ''}" data-slotidx="${si}" ${same ? 'disabled' : ''}>
+            <div class="pack-slot-engrave-inner"><b>${si + 1} 号出战位</b><small>谁站这里谁享受</small>
+              <span class="pack-slot-tag ${same ? 'is-same' : cur || otherIns ? 'is-replace' : 'is-open'}">${esc(tag)}</span></div>
+          </button>`;
+      }).join('');
+    }
+
+    _slotEmblemSvg(slotId, cls = 'v152-slot-emblem') {
+      const map = {
+        slot1: './assets/icons/slot_upgrade_1.png?v=2',
+        slot2: './assets/icons/slot_upgrade_2.png?v=2',
+        slot3: './assets/icons/slot_upgrade_3.png?v=2',
+        hand:  './assets/icons/slot_upgrade_hand.png?v=2'
+      };
+      const src = map[slotId] || map.slot2;
+      return `<img class="${cls}" src="${src}" alt="" loading="eager" decoding="async" style="image-rendering:pixelated;width:100%;height:100%;object-fit:contain;" />`;
+    }
+
+    _bossPatternChip(code, roundIdx) {
+      const map = {
+        heavy:  { label: '重击', cls: 'heavy' },
+        charge: { label: '蓄力', cls: 'charge' },
+        shield: { label: '加盾', cls: 'shield' },
+        thorns: { label: '反伤', cls: 'thorns' },
+        lock3:  { label: '封3号', cls: 'lock' }
+      };
+      const info = map[code] || { label: '重击', cls: 'heavy' };
+      return `<span class="v152-pat-chip ${info.cls}"><b>${roundIdx + 1}回</b>${info.label}</span>`;
+    }
+
+    _slotLevelPreview(u, curLv) {
+      const nextLv = curLv + 1;
+      const curBonus = curLv - 1;
+      const nextBonus = nextLv - 1;
+      if (u.id === 'slot1') {
+        return `当前 Lv.${curLv}（+${curBonus * 15}攻 / +${curBonus * 12}盾） → 升至 Lv.${nextLv}（+${nextBonus * 15}攻 / +${nextBonus * 12}盾）`;
+      }
+      if (u.id === 'slot2') {
+        return `当前 Lv.${curLv}（+${curBonus * 28}攻） → 升至 Lv.${nextLv}（+${nextBonus * 28}攻）`;
+      }
+      if (u.id === 'slot3') {
+        return `当前 Lv.${curLv}（+${(curBonus * 0.25).toFixed(2)}×） → 升至 Lv.${nextLv}（+${(nextBonus * 0.25).toFixed(2)}×）`;
+      }
+      return `当前 Lv.${curLv}（留手 +${curBonus * 6}永久攻） → 升至 Lv.${nextLv}（留手 +${nextBonus * 6}永久攻）`;
+    }
+
+    _shogunBubbleTailSvg() {
+      return `<svg class="shg-bubble-tail" viewBox="0 0 20 14" width="20" height="14" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="4" y="0" width="12" height="4" fill="#161820"/>
+        <rect x="2" y="2" width="2" height="2" fill="#dfd8c8"/>
+        <rect x="16" y="2" width="2" height="2" fill="#dfd8c8"/>
+        <rect x="6" y="4" width="8" height="2" fill="#161820"/>
+        <rect x="4" y="4" width="2" height="2" fill="#dfd8c8"/>
+        <rect x="14" y="4" width="2" height="2" fill="#dfd8c8"/>
+        <rect x="2" y="4" width="2" height="2" fill="#07060a"/>
+        <rect x="16" y="4" width="2" height="2" fill="#07060a"/>
+        <rect x="8" y="6" width="4" height="2" fill="#161820"/>
+        <rect x="6" y="6" width="2" height="2" fill="#dfd8c8"/>
+        <rect x="12" y="6" width="2" height="2" fill="#dfd8c8"/>
+        <rect x="4" y="6" width="2" height="2" fill="#07060a"/>
+        <rect x="14" y="6" width="2" height="2" fill="#07060a"/>
+        <rect x="8" y="8" width="4" height="2" fill="#dfd8c8"/>
+        <rect x="6" y="8" width="2" height="2" fill="#07060a"/>
+        <rect x="12" y="8" width="2" height="2" fill="#07060a"/>
+        <rect x="8" y="10" width="4" height="2" fill="#07060a"/>
+      </svg>`;
+    }
+
+    _placeShogunBubble(tipEl, anchorSpec, preferredDir = 'above', opts = null) {
+      if (!tipEl || !this.stage) return;
+      const stageRect = this.stage.getBoundingClientRect();
+      const scaleX = 1280 / Math.max(1, stageRect.width);
+      const scaleY = 720 / Math.max(1, stageRect.height);
+
+      let ax = 640;
+      let aTop = 360;
+      let aBot = 400;
+      if (anchorSpec && typeof anchorSpec.getBoundingClientRect === 'function') {
+        const r = anchorSpec.getBoundingClientRect();
+        ax = ((r.left + r.right) * 0.5 - stageRect.left) * scaleX;
+        aTop = (r.top - stageRect.top) * scaleY;
+        aBot = (r.bottom - stageRect.top) * scaleY;
+      } else if (anchorSpec && typeof anchorSpec.x === 'number') {
+        ax = anchorSpec.x;
+        aTop = anchorSpec.top !== undefined ? anchorSpec.top : 300;
+        aBot = anchorSpec.bottom !== undefined ? anchorSpec.bottom : 420;
+      }
+
+      // 先套上气泡样式再测量宽高，避免第一次打开时按旧尺寸算错位置与箭头
+      tipEl.classList.add('shg-pixel-bubble');
+      tipEl.classList.toggle('shg-dir-above', preferredDir === 'above');
+      tipEl.classList.toggle('shg-dir-below', preferredDir === 'below');
+      tipEl.classList.toggle('shg-dir-left', preferredDir === 'left');
+
+      const w = tipEl.offsetWidth || 340;
+      const h = tipEl.offsetHeight || 168;
+      const gap = (opts && typeof opts.gap === 'number') ? opts.gap : 14;
+      const lockDir = Boolean(opts && opts.lockDir);
+      const safeL = parseFloat(this.stage.style.getPropertyValue('--stage-safe-l')) || 0;
+      const safeR = parseFloat(this.stage.style.getPropertyValue('--stage-safe-r')) || 0;
+      const minX = 18 + safeL;
+      const maxX = Math.max(minX, 1262 - safeR - w);
+      let dir = preferredDir;
+      let left = Math.round(Math.max(minX, Math.min(maxX, ax - w * 0.5)));
+      let top = dir === 'below' ? Math.round(aBot + gap) : Math.round(aTop - h - gap);
+      let arrowX = Math.round(Math.max(24, Math.min(w - 24, ax - left)));
+      let arrowY = Math.round(h * 0.5);
+
+      if (dir === 'left') {
+        left = Math.round(Math.max(minX, Math.min(maxX, ax - w - gap)));
+        const anchorMidY = (aTop + aBot) * 0.5;
+        top = Math.round(Math.max(62, Math.min(480 - h, anchorMidY - h * 0.5)));
+        arrowY = Math.round(Math.max(28, Math.min(h - 28, anchorMidY - top)));
+      } else {
+        if (!lockDir) {
+          if (dir === 'above' && top < 46) {
+            dir = 'below';
+            top = Math.round(aBot + gap);
+          } else if (dir === 'below' && top + h > 706) {
+            dir = 'above';
+            top = Math.max(46, Math.round(aTop - h - gap));
+          }
+        }
+        top = Math.max(12, Math.min(712 - h, top));
+      }
+
+      tipEl.classList.add('shg-pixel-bubble');
+      tipEl.classList.toggle('shg-dir-above', dir === 'above');
+      tipEl.classList.toggle('shg-dir-below', dir === 'below');
+      tipEl.classList.toggle('shg-dir-left', dir === 'left');
+      tipEl.style.setProperty('left', `${left}px`, 'important');
+      tipEl.style.setProperty('top', `${top}px`, 'important');
+      tipEl.style.setProperty('right', 'auto', 'important');
+      tipEl.style.setProperty('bottom', 'auto', 'important');
+      tipEl.style.setProperty('transform', 'none', 'important');
+      tipEl.style.setProperty('--tip-arrow-x', `${arrowX}px`);
+      tipEl.style.setProperty('--tip-arrow-y', `${arrowY}px`);
+    }
+
+    closeShopInspector() {
+      this.inspectedShopKey = null;
+      const pop = $('shop-detail-popover');
+      if (pop) {
+        pop.classList.add('hidden');
+        pop.innerHTML = '';
+      }
+      document.querySelectorAll('#market-main-stage .is-inspected').forEach((el) => {
+        el.classList.remove('is-inspected');
+      });
+    }
+
+    inspectShopItem(key, anchorEl, spec) {
+      // Tap #2 on the same selected card: fast-confirm if allowed
+      if (this.inspectedShopKey === key) {
+        if (spec.canConfirm) {
+          spec.onConfirm();
+        } else {
+          this.toast(spec.disabledReason || '当前无法购买');
+        }
+        return;
+      }
+
+      // Close top relic strip so only one inspector is active at a time
+      if (this.selectedRelicUid) {
+        this.selectedRelicUid = null;
+        const insp = $('relic-inspect-bar');
+        if (insp) insp.classList.add('hidden');
+        document.querySelectorAll('#top-relic-rack .pulse').forEach((el) => el.classList.remove('pulse'));
+      }
+
+      this.inspectedShopKey = key;
+      document.querySelectorAll('#market-main-stage .is-inspected').forEach((el) => {
+        el.classList.remove('is-inspected');
+      });
+      if (anchorEl) anchorEl.classList.add('is-inspected');
+
+      const pop = $('shop-detail-popover');
+      if (!pop) return;
+
+      if (window.MT.SHOGUN_UI) {
+        pop.innerHTML = `
+          <div class="shg-bubble-head">
+            <div class="shg-bubble-title-row">
+              <i class="shg-bubble-rule" aria-hidden="true"></i>
+              <span class="shg-bubble-title">${esc(spec.title)}</span>
+              <i class="shg-bubble-rule is-r" aria-hidden="true"></i>
+            </div>
+            ${spec.badgesHtml ? `<div class="shg-bubble-sub">${spec.badgesHtml}</div>` : ''}
+          </div>
+          <div class="shg-bubble-desc">${richText(spec.desc)}${renderKeywordNotes(spec.desc)}</div>
+          ${spec.extraHtml ? `<div class="shg-bubble-extra">${spec.extraHtml}</div>` : ''}
+          <div class="sdp-actions shg-bubble-actions">
+            <button type="button" class="sdp-btn-cancel" id="sdp-btn-cancel">取消</button>
+            <button type="button" class="sdp-btn-confirm ${spec.canConfirm ? '' : 'disabled'}" id="sdp-btn-confirm" ${spec.canConfirm ? '' : 'aria-disabled="true"'}>
+              ${spec.canConfirm ? `${esc(spec.confirmLabel)} · ${spec.cost}G` : esc(spec.disabledReason)}
+            </button>
+          </div>
+          ${this._shogunBubbleTailSvg()}
+        `;
+        pop.classList.remove('hidden');
+        this._placeShogunBubble(pop, anchorEl, 'above');
+      } else {
+        pop.innerHTML = `
+          <div class="sdp-head">
+            <div class="sdp-icon-wrap">${spec.iconHtml}</div>
+            <div class="sdp-head-text">
+              <div class="sdp-badges">${spec.badgesHtml}</div>
+              <div class="sdp-title">${esc(spec.title)}</div>
+            </div>
+            <div class="sdp-price-badge">${pxIcon('gold')}${spec.cost}G</div>
+          </div>
+          <div class="sdp-desc">${richText(spec.desc)}${renderKeywordNotes(spec.desc)}</div>
+          ${spec.extraHtml ? `<div class="sdp-extra">${spec.extraHtml}</div>` : ''}
+          <div class="sdp-actions">
+            <button type="button" class="sdp-btn-cancel" id="sdp-btn-cancel">取消</button>
+            <button type="button" class="sdp-btn-confirm ${spec.canConfirm ? '' : 'disabled'}" id="sdp-btn-confirm" ${spec.canConfirm ? '' : 'aria-disabled="true"'}>
+              ${spec.canConfirm ? `${esc(spec.confirmLabel)} · ${spec.cost}G` : esc(spec.disabledReason)}
+            </button>
+          </div>
+        `;
+
+        pop.classList.remove('hidden');
+
+        // Smart positioning inside the 1280x720 #stage coordinate space
+        const stageRect = this.stage.getBoundingClientRect();
+        const anchorRect = anchorEl.getBoundingClientRect();
+        const scaleX = 1280 / Math.max(1, stageRect.width);
+        const scaleY = 720 / Math.max(1, stageRect.height);
+
+        const aLeft = (anchorRect.left - stageRect.left) * scaleX;
+        const aRight = (anchorRect.right - stageRect.left) * scaleX;
+        const aTop = (anchorRect.top - stageRect.top) * scaleY;
+        const aCenterY = aTop + (anchorRect.height * scaleY) / 2;
+
+        const popW = pop.offsetWidth || 356;
+        const popH = pop.offsetHeight || 200;
+
+        const MARKET_MIN_X = 472;
+        const aCenterX = (aLeft + aRight) / 2;
+        let left = aRight + 14;
+        if (left + popW > 1258) {
+          left = aLeft - popW - 14;
+        }
+        if (left < MARKET_MIN_X) {
+          left = Math.max(MARKET_MIN_X, Math.min(1258 - popW, Math.round(aCenterX - popW / 2)));
+        }
+        let top = Math.round(aCenterY - popH / 2);
+        if (left < aRight && left + popW > aLeft) {
+          const belowTop = Math.round(aTop + (anchorRect.height * scaleY) + 10);
+          const aboveTop = Math.round(aTop - popH - 10);
+          top = (belowTop + popH <= 704) ? belowTop : Math.max(70, aboveTop);
+        }
+        top = Math.max(70, Math.min(704 - popH, top));
+
+        pop.style.left = `${Math.round(left)}px`;
+        pop.style.top = `${Math.round(top)}px`;
+      }
+
+      $('sdp-btn-cancel').onclick = (e) => {
+        e.stopPropagation();
+        this.closeShopInspector();
+      };
+      $('sdp-btn-confirm').onclick = (e) => {
+        e.stopPropagation();
+        if (spec.canConfirm) {
+          spec.onConfirm();
+        } else {
+          this.toast(spec.disabledReason || '当前无法购买');
+        }
+      };
+    }
+
+    // Card / relic names are stored as "主题 档位 · 名字"; the shop shows the plain name.
+    _plainName(n) {
+      const s = String(n || '');
+      const i = s.lastIndexOf('·');
+      return i >= 0 ? s.slice(i + 1).trim() : s;
+    }
+
+    // ─── 备战营地 (between-wave camp): boss + squad on the left, one shop panel on the right ───
+    renderShop() {
+      this.closeShopInspector();
+      const run = this.run;
+
+      // 1. Top bar: chapter/stage progress, hero, relic rack, gold
+      const nextStage = run.stage || 'boss';
+      $('hud-wave').textContent = `第 ${run.wave} / ${run.maxWaves} 章 · ${nextStage === 'outpost' ? '前哨前' : '首领前'}`;
+      $('hud-gold').textContent = `${run.gold}G`;
+      const pipEl = $('camp-wave-pips');
+      if (pipEl) {
+        const pips = [];
+        for (let w = 1; w <= run.maxWaves; w++) {
+          const cls = w < run.wave ? 'done' : w === run.wave ? 'now' : '';
+          pips.push(`<i class="${cls} ${w === run.maxWaves ? 'last' : ''}"></i>`);
+        }
+        pipEl.innerHTML = pips.join('');
+      }
+      const effHero = this.refreshEffectiveHero() || run.hero;
+      const baseHero = this.meta.getHero(effHero.id) || effHero;
+      const evoTier = effHero.evoTier || 1;
+      const roman = evoTier >= 3 ? 'Ⅲ' : evoTier === 2 ? 'Ⅱ' : 'Ⅰ';
+      const evos = Array.isArray(run.heroEvolutions) ? run.heroEvolutions : [];
+      const shortHeroName = this._shortHeroLabel(baseHero.name || '');
+      $('hud-hearts').innerHTML = `
+        <div class="camp-hero-wrap">
+          <button type="button" id="camp-hero-chip" class="camp-hero-chip ${evoTier >= 2 ? 'is-evolved' : ''}" title="点击查看主将词条与进化">
+            <img class="camp-hero-ava" src="${esc(baseHero.portrait || '')}" alt="" style="object-position:${esc(baseHero.avatarPos || '50% 22%')};" />
+            <span class="camp-hero-name">${esc(shortHeroName)}</span>
+            <span class="camp-hero-tier ${evoTier >= 2 ? 'is-evolved' : ''}">${roman}</span>
+          </button>
+          <div id="camp-hero-popover" class="camp-hero-popover hidden">
+            <div class="chp-head">
+              <strong>${esc(baseHero.name || '')}</strong>
+              <span>NO.${esc(baseHero.code || '01')} · ${roman}阶</span>
+            </div>
+            <div class="chp-sec">主将初始被动</div>
+            <div class="chp-desc">${richText(baseHero.desc || '')}</div>
+            ${evos.length > 0 ? `<div class="chp-sec">已觉醒进化</div>${evos.map((ev, idx) => `
+              <div class="chp-evo-row">
+                <span class="chp-evo-tag">${ev.kind === 'exclusive' ? '专属' : '通用'}·${idx === 0 ? 'Ⅱ' : 'Ⅲ'}</span>
+                <div><b>${esc(ev.name)}</b><p>${richText(ev.desc)}</p></div>
+              </div>
+            `).join('')}` : `<div class="chp-hint">击败第 2 / 5 章首领后可触发主将进化</div>`}
+          </div>
+        </div>
+      `;
+      const campChip = $('camp-hero-chip');
+      if (campChip) {
+        campChip.onclick = (ev) => {
+          ev.stopPropagation();
+          const pop = $('camp-hero-popover');
+          if (pop) pop.classList.toggle('hidden');
+        };
+      }
+
+      const maxSlots = run.maxRelicSlots || 5;
+      if (run.relics.length >= maxSlots && window.MT.tips) window.MT.tips.show('rack_full', '秘宝栏满了：点顶部已装备的秘宝可以<b>出售</b>腾出位置。');
+      const rack = $('top-relic-rack');
+      const slotHtml = [];
+      for (let i = 0; i < maxSlots; i++) {
+        const r = run.relics[i];
+        if (r) {
+          const isSel = this.selectedRelicUid === r.uid;
+          const liveStat = this.formatRelicLiveStat(r);
+          const statTag = (liveStat && /[+×%\/]/.test(liveStat) && liveStat.length <= 6) ? `<span class="camp-rslot-stat">${esc(liveStat)}</span>` : '';
+          slotHtml.push(`
+            <button type="button" class="camp-rslot filled tier-${r.tier || 'A'} ${isSel ? 'is-sel' : ''}" data-ridx="${i}" title="${esc(this._plainName(r.name))}">
+              ${this.renderSafeIconImg(r.icon, r.theme || 'core', 'camp-rslot-icon')}
+              ${statTag}
+            </button>
+          `);
+        } else {
+          slotHtml.push(`<div class="camp-rslot empty" aria-label="空秘宝槽 ${i + 1}"><span>${i + 1}</span></div>`);
+        }
+      }
+      rack.setAttribute('aria-label', `秘宝 ${run.relics.length}/${maxSlots}`);
+      rack.innerHTML = `<div class="camp-rslots">${slotHtml.join('')}</div>`;
+      rack.querySelectorAll('[data-ridx]').forEach((el) => {
+        el.onclick = (e) => {
+          e.stopPropagation();
+          this.closeShopInspector();
+          const r = run.relics[Number(el.dataset.ridx)];
+          this.selectedRelicUid = this.selectedRelicUid === r.uid ? null : r.uid;
+          this.renderShop();
+        };
+      });
+
+      const insp = $('relic-inspect-bar');
+      const selIdx = run.relics.findIndex((r) => r.uid === this.selectedRelicUid);
+      if (selIdx >= 0) {
+        const r = run.relics[selIdx];
+        const sellVal = Math.max(2, Math.floor(r.cost / 2));
+        insp.classList.remove('hidden');
+        insp.innerHTML = `
+          <b class="camp-ri-name">${esc(this._plainName(r.name))}</b>
+          <span class="camp-ri-desc">${richText(r.desc)}</span>
+          <div class="camp-ri-actions">
+            ${selIdx > 0 ? `<button class="camp-btn ghost sm" id="btn-r-left">← 左移</button>` : ''}
+            ${selIdx < run.relics.length - 1 ? `<button class="camp-btn ghost sm" id="btn-r-right">右移 →</button>` : ''}
+            <button class="camp-btn danger sm" id="btn-r-sell">出售 +${sellVal}G</button>
+            <button class="camp-btn ghost sm" id="btn-r-close" title="关闭">✕</button>
+          </div>
+        `;
+        if ($('btn-r-left')) $('btn-r-left').onclick = () => {
+          [run.relics[selIdx - 1], run.relics[selIdx]] = [run.relics[selIdx], run.relics[selIdx - 1]];
+          this._saveShopState();
+          this.renderShop();
+        };
+        if ($('btn-r-right')) $('btn-r-right').onclick = () => {
+          [run.relics[selIdx + 1], run.relics[selIdx]] = [run.relics[selIdx], run.relics[selIdx + 1]];
+          this._saveShopState();
+          this.renderShop();
+        };
+        $('btn-r-sell').onclick = () => {
+          const sold = run.relics[selIdx];
+          run.relics.splice(selIdx, 1);
+          run.gold += sellVal;
+          if (L && sold) L.onShopAction(this.run, {
+            type: 'sell_relic',
+            relicId: sold.id,
+            gain: sellVal
+          });
+          this.selectedRelicUid = null;
+          if (this.tavernShopStage) this.tavernShopStage.triggerCelebrate('#ffd966');
+          this._saveShopState();
+          this.toast(`出售秘宝 +${sellVal}G`);
+          this.renderShop();
+        };
+        $('btn-r-close').onclick = () => {
+          this.selectedRelicUid = null;
+          this.renderShop();
+        };
+      } else {
+        insp.classList.add('hidden');
+      }
+
+      // 2. Next encounter (Outpost or Boss) + optional Skip Outpost button
+      const nextBoss = D.getStageEncounter ? D.getStageEncounter(run.wave, nextStage, run.encounterSeq) : D.getWaveBoss(run.wave);
+      const isNextOutpost = Boolean(nextBoss.isOutpost);
+      const asc = this.meta.getAscension(run.ascension || 0);
+      const nextBossHp = Math.round(nextBoss.maxHp * asc.hpMult);
+      const nextBossAtk = Math.round((nextBoss.heavyDmg || 12) * asc.dmgMult);
+      const bountyGold = Math.max(1, nextBoss.reward + (run.hero.rewardDelta || 0));
+
+      let bossTier = isNextOutpost ? 1 : (run.wave >= 7 ? 4 : run.wave >= 5 ? 3 : run.wave >= 3 ? 2 : 1);
+      if (!isNextOutpost && asc.lv >= 3 && bossTier < 4) bossTier += 1;
+      let bossAura = 'ember';
+      if (bossTier === 4) bossAura = 'eclipse';
+      else if (bossTier === 3) bossAura = nextBoss.id === 'b_boreal' ? 'frost' : 'inferno';
+      else if (bossTier === 2) bossAura = 'blood';
+
+      const bossEl = $('boss-bounty-panel');
+      bossEl.className = `camp-boss tier-${bossTier} ${isNextOutpost ? 'is-outpost' : 'is-boss'}`;
+      const humanTraitDesc = (tid) => {
+        if (tid === 'fragile') return '低血高攻（面板已折算）';
+        if (tid === 'thick') return '高血低攻（面板已折算）';
+        return D.traitText(tid, nextBoss);
+      };
+      const traitLines = (nextBoss.traits || []).map((t) => {
+        const tt = (D.ENEMY_TRAITS || {})[t];
+        const isAffix = (nextBoss.affixes || []).includes(t) && !(nextBoss.baseTraits || []).includes(t);
+        return tt ? `<div class="camp-boss-trait${isAffix ? ' is-affix' : ''}" style="--tc:${tt.color}"><b>${esc(tt.name)}</b>${isAffix ? '<em>词缀</em>' : ''}<span>${esc(humanTraitDesc(t))}</span></div>` : '';
+      }).join('');
+      const MOVE_LABELS = {
+        shield: '加盾', lock3: '封3号位', thorns: '反伤', pierce: '无视护盾',
+        cleanse: '清毒冰', drain: '吸血', burn: '烧手牌', seal: '禁换牌', disarm: '缴械', curse: '塞诅咒'
+      };
+      const specialMoves = [];
+      if (!isNextOutpost && Array.isArray(nextBoss.pattern)) {
+        for (const k of nextBoss.pattern) {
+          if (MOVE_LABELS[k] && !specialMoves.includes(MOVE_LABELS[k])) specialMoves.push(MOVE_LABELS[k]);
+        }
+      }
+      const moveLine = specialMoves.length
+        ? `<div class="camp-boss-trait is-move" style="--tc:#f2c97d"><b>招式</b><span>会使用：${esc(specialMoves.join(' · '))}</span></div>`
+        : '';
+      const chapterBoss = isNextOutpost && D.getStageEncounter && !run.isTutorial ? D.getStageEncounter(run.wave, 'boss', run.encounterSeq) : null;
+      const chapterBossTraits = chapterBoss
+        ? (chapterBoss.traits || []).map((t) => (D.ENEMY_TRAITS && D.ENEMY_TRAITS[t] ? D.ENEMY_TRAITS[t].name : '')).filter(Boolean).join(' · ')
+        : '';
+      // 仅在首领商店（当前场上站的就是首领本人）展示换首领按钮，点完文字与像素立绘同步切换！
+      const canRerollBoss = !isNextOutpost && !run.isTutorial && run.encounterSeq && (run.adBossRerollLeft || 0) > 0;
+      const stageRuleTxt = isNextOutpost ? '3 回合 · 不回血' : '4 回合 · 过关回血';
+      // 中间板子精简为低密度行动卡；特性、招式与本章首领详情改为点击右侧敌人后弹出查看
+      bossEl.innerHTML = `
+        <div class="camp-boss-head-row">
+          <span class="camp-boss-stage-tag">第 ${run.wave} 章 · ${isNextOutpost ? '前哨' : '首领'}${asc.lv > 0 ? ` · 进阶${asc.lv}` : ''}</span>
+          <span class="camp-boss-bounty-tag">赏金 <b>+${bountyGold}G</b></span>
+        </div>
+        <div class="camp-boss-name"><b>${esc(nextBoss.name)}</b><span class="camp-boss-peek-hint">点右侧敌人看详情</span></div>
+        <div class="camp-boss-hp"><i></i><span class="cbh-l"><b>${nextBossHp.toLocaleString()}</b><small>HP</small></span><span class="cbh-r"><small>普攻</small><b>${nextBossAtk}</b></span></div>
+        ${canRerollBoss ? `<button class="camp-boss-reroll" id="btn-boss-reroll" type="button">▶ 看广告 · 换个首领</button>` : ''}
+      `;
+      const rerollBtn = $('btn-boss-reroll');
+      if (rerollBtn) {
+        rerollBtn.onclick = (ev) => {
+          ev.stopPropagation();
+          this.rerollChapterBoss();
+        };
+      }
+      const toggleCampBossDetail = (ev) => {
+        if (ev) ev.stopPropagation();
+        if (this.tavernShopStage) this.tavernShopStage.triggerBossRoar();
+        if (this.audio && this.audio.playPickup) this.audio.playPickup();
+        const pop = $('shop-detail-popover');
+        const hit = $('camp-boss-hitbox') || bossEl;
+        if (!pop) return;
+        if (this.inspectedShopKey === 'camp_boss' && !pop.classList.contains('hidden')) {
+          this.closeShopInspector();
+          return;
+        }
+        this.closeShopInspector();
+        this.inspectedShopKey = 'camp_boss';
+        const detailBlocks = [];
+        if (traitLines || moveLine) detailBlocks.push(`<div class="camp-boss-traits">${traitLines}${moveLine}</div>`);
+        if (!detailBlocks.length) detailBlocks.push(`<div class="camp-boss-pop-empty">无特殊特性，仅使用普通攻击。</div>`);
+        pop.innerHTML = `
+          <div class="shg-bubble-head">
+            <div class="shg-bubble-title-row">
+              <i class="shg-bubble-rule" aria-hidden="true"></i>
+              <span class="shg-bubble-title">${esc(nextBoss.name)}</span>
+              <i class="shg-bubble-rule is-r" aria-hidden="true"></i>
+            </div>
+            <div class="camp-boss-pop-stats">
+              <span class="cbp-role ${isNextOutpost ? 'is-outpost' : 'is-boss'}">${isNextOutpost ? '前哨' : '首领'}</span>
+              <span class="cbp-stat"><small>生命</small><b>${nextBossHp.toLocaleString()}</b></span>
+              <span class="cbp-stat"><small>普攻</small><b>${nextBossAtk}</b></span>
+            </div>
+          </div>
+          <div class="shg-bubble-desc camp-boss-pop-body">${detailBlocks.join('')}</div>
+          <svg class="shg-bubble-tail" viewBox="0 0 20 14" shape-rendering="crispEdges" aria-hidden="true">
+            <path d="M0 0 H20 V2 H18 V4 H16 V6 H14 V8 H12 V10 H10 V12 H8 V10 H6 V8 H4 V6 H2 V4 H0 Z" fill="#050408"/>
+            <path d="M2 0 H18 V2 H16 V4 H14 V6 H12 V8 H10 V10 H8 V8 H6 V6 H4 V4 H2 Z" fill="#e6dcc6"/>
+            <path d="M4 0 H16 V2 H14 V4 H12 V6 H10 V8 H8 V6 H6 V4 H4 Z" fill="#171923"/>
+          </svg>
+        `;
+        pop.classList.remove('hidden');
+        this._placeShogunBubble(pop, { x: 972, top: 145, bottom: 336 }, 'left', { lockDir: true, gap: 14 });
+      };
+      bossEl.onclick = toggleCampBossDetail;
+      const bossHit = $('camp-boss-hitbox');
+      if (bossHit) {
+        bossHit.onclick = toggleCampBossDetail;
+      }
+      if (this.tavernShopStage && this.tavernShopStage.setScene) {
+        const scene = this._getWaveScene(run.wave, bossTier);
+        this.tavernShopStage.setScene({
+          biome: (scene && scene.biome) || (run.wave % 3 === 0 ? 'ice' : run.wave % 2 === 0 ? 'dark' : 'default'),
+          mapId: scene ? scene.mapId : null,
+          weather: scene ? scene.weather : 'drizzle',
+          bossUnitId: nextBoss.unitId,
+          bossTier,
+          isOutpost: isNextOutpost,
+          aura: bossAura,
+          roster: run.roster
+        });
+      }
+
+      $('btn-shop-next').innerHTML = `
+        <span class="camp-cta-k">${isNextOutpost ? '出战' : '挑战首领'}</span>
+        <span class="camp-cta-arrow" aria-hidden="true">→</span>
+      `;
+      const skipBtn = $('btn-shop-skip');
+      if (skipBtn) {
+        if (isNextOutpost && !run.isTutorial) {
+          const skipTag = (D.SKIP_TAGS || []).find((t) => t.id === run.nextSkipTagId) || (D.SKIP_TAGS && D.SKIP_TAGS[0]);
+          if (window.MT.tips) {
+            window.MT.tips.show('skip_outpost_intro', '每章先打<b>前哨</b>再战<b>首领</b>：打前哨可多逛一次商店；跳过前哨则直接领奖励挑战首领。');
+          }
+          skipBtn.classList.remove('hidden');
+          skipBtn.style.setProperty('--tag-col', (skipTag && skipTag.color) || '#ffd966');
+          const skipTopLbl = (skipTag && skipTag.id === 'tag_cash') ? '跳过前哨 · 领钱备战' : '跳过前哨 · 直战首领';
+          skipBtn.innerHTML = `
+            <span class="camp-skip-top">${skipTopLbl}</span>
+            <span class="camp-skip-sub">奖励：${esc(skipTag ? skipTag.short : '立即 +8G')}</span>
+          `;
+          skipBtn.onclick = () => this.skipOutpost();
+        } else {
+          skipBtn.classList.add('hidden');
+          skipBtn.onclick = null;
+        }
+      }
+
+      // 3. Squad: the units are drawn in the scene; DOM only adds hover tags + a header
+      const themeCounts = {};
+      for (const h of run.roster) {
+        const k = h.theme || 'core';
+        themeCounts[k] = (themeCounts[k] || 0) + 1;
+      }
+      const themeSummary = Object.entries(themeCounts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([k, cnt]) => {
+          const th = D.THEMES[k] || D.THEMES.core;
+          return `<span style="color:${th.color}">${th.short} ${cnt}</span>`;
+        }).join('');
+      $('squad-ledger-strip').innerHTML = `
+        <span class="camp-sec-title">小队 <b>${run.roster.length}</b> 人</span>
+        <span class="camp-link">查看名册 →</span>
+      `;
+      const spots = (window.MT.TavernShopStage && window.MT.TavernShopStage.squadSpots) ? window.MT.TavernShopStage.squadSpots(run.roster.length) : [];
+      $('squad-roam-zone').innerHTML = spots.map((sp, i) => {
+        const h = run.roster[i];
+        const buffed = h.atk > (h.baseAtk || h.atk);
+        return `<div class="camp-hit tier-${h.tier} ${sp.back ? 'back' : ''}" style="left:${sp.x}px;top:${sp.y}px">
+          <span class="camp-hit-tag"><i class="camp-tier tier-${h.tier}">${h.tier}</i>${esc(h.shortName || this._plainName(h.name))}<b class="${buffed ? 'up' : ''}">${h.atk}</b></span>
+        </div>`;
+      }).join('') + (run.roster.length > 10 ? `<div class="camp-more">+${run.roster.length - 10}</div>` : '');
+      $('squad-roam-zone').querySelectorAll('.camp-hit').forEach((hit) => {
+        hit.onclick = (e) => {
+          e.stopPropagation();
+          clearTimeout(this._campTagTimer);
+          $('squad-roam-zone').querySelectorAll('.camp-hit.show').forEach((x) => x.classList.remove('show'));
+          hit.classList.add('show');
+          if (this.audio && this.audio.playPickup) this.audio.playPickup();
+          this._campTagTimer = setTimeout(() => hit.classList.remove('show'), 2200);
+        };
+      });
+
+      // 4. Shop header controls
+      const adRerollBtn = $('btn-shop-ad-reroll');
+      adRerollBtn.disabled = run.adShopRerollLeft <= 0;
+      adRerollBtn.innerHTML = run.adShopRerollLeft > 0 ? `${pxIcon('play')} 保底刷新 (${run.adShopRerollLeft})` : '已用';
+      $('btn-shop-reroll').innerHTML = (this.shop && this.shop.freeRerollLeft > 0)
+        ? `免费刷新 (${this.shop.freeRerollLeft}) <b>0G</b>`
+        : `刷新 <b>${pxIcon('gold')}${this.shop.rerollCost}</b>`;
+
+      const slotCrestMeta = {
+        slot1: {
+          glyph: `<rect x="4" y="2" width="8" height="2" fill="#c9e8ff"/><rect x="3" y="4" width="10" height="5" fill="#78b7ff"/><rect x="4" y="9" width="8" height="3" fill="#4f8ed6"/><rect x="6" y="12" width="4" height="2" fill="#3266a8"/><rect x="7" y="4" width="2" height="7" fill="#fff8e0"/><rect x="5" y="6" width="6" height="2" fill="#fff8e0"/>`
+        },
+        slot2: {
+          glyph: `<rect x="11" y="2" width="3" height="3" fill="#fff6cc"/><rect x="9" y="4" width="3" height="3" fill="#ffe07a"/><rect x="7" y="6" width="3" height="3" fill="#ffd966"/><rect x="5" y="8" width="3" height="3" fill="#e5a935"/><rect x="3" y="8" width="2" height="2" fill="#ffd966"/><rect x="6" y="11" width="2" height="2" fill="#ffd966"/><rect x="3" y="11" width="3" height="3" fill="#8f5418"/><rect x="2" y="12" width="2" height="2" fill="#ffd966"/>`
+        },
+        slot3: {
+          glyph: `<rect x="7" y="1" width="2" height="14" fill="#ff7b6b"/><rect x="1" y="7" width="14" height="2" fill="#ff7b6b"/><rect x="5" y="5" width="6" height="6" fill="#ffb8ad"/><rect x="6" y="6" width="4" height="4" fill="#fff6d6"/><rect x="3" y="3" width="2" height="2" fill="#ffd966"/><rect x="11" y="3" width="2" height="2" fill="#ffd966"/><rect x="3" y="11" width="2" height="2" fill="#ffd966"/><rect x="11" y="11" width="2" height="2" fill="#ffd966"/>`
+        },
+        hand: {
+          glyph: `<rect x="3" y="4" width="6" height="9" fill="#3a8a4b"/><rect x="4" y="5" width="4" height="7" fill="#7ef28a"/><rect x="7" y="2" width="7" height="10" fill="#183822"/><rect x="8" y="3" width="5" height="8" fill="#a8ffb2"/><rect x="9" y="5" width="3" height="4" fill="#fff8d6"/>`
+        }
+      };
+
+      // 5. Mixed Goods shelf (3 slots, or 4 with 扩充货架: ~70% Relic / ~30% single-buy Slot Upgrade)
+      const goods = this.shop.goodsOffers || this.shop.relicOffers || [];
+      const rRow = $('shop-relics-row');
+      rRow.className = `camp-relics-row ${goods.length >= 4 ? 'cols-4' : ''}`;
+      rRow.innerHTML = goods.map((o, idx) => {
+        const cost = this.getGoodsOfferCost(o);
+        const canAfford = run.gold >= cost;
+        if (o.kind === 'slot') {
+          const u = o.tpl;
+          const lv = (run.slotLevels && run.slotLevels[u.id]) || 1;
+          const mod = (o.modId && D.getSlotModById && D.getSlotModById(o.modId)) || null;
+          const slotThemeMap = { slot1: 'shield', slot2: 'attack', slot3: 'blood', hand: 'attack' };
+          const slotTheme = (mod && mod.theme) || slotThemeMap[u.id] || 'attack';
+          const accentCol = (mod && mod.color) || u.color;
+          const displayTitle = mod ? `${u.name} · ${mod.name}` : u.name;
+          const cleanStat = mod ? mod.short : String(u.short || this._slotLevelPreview(u, lv) || u.desc || '').replace(/^升级\s*/, '');
+          return `
+            <button type="button" class="camp-relic camp-goods-slot tier-A ${o.sold ? 'sold' : ''} ${!o.sold && !canAfford ? 'poor' : ''}" data-buyg="${idx}" data-shop-inspect="goods:${idx}" data-pressable style="--tc:${accentCol};--slot-col:${u.color}" ${o.sold ? 'disabled' : ''}>
+              <span class="relic-altar slot-altar">
+                <canvas class="lv-fx" data-painter="relic" data-theme="${slotTheme}" data-tier="A" width="90" height="76" aria-hidden="true"></canvas>
+                <span class="relic-icon">
+                  ${this._slotEmblemSvg(u.id, 'relic-icon-img')}
+                </span>
+              </span>
+              <span class="relic-plate">
+                <span class="relic-meta-row">
+                  <span class="relic-tier-pill slot-pill">站位强化</span>
+                  <span class="slot-lv-inline">Lv.${lv} <b>→ ${lv + 1}</b></span>
+                </span>
+                <span class="relic-name">${esc(displayTitle)}</span>
+                <span class="relic-perk"><span class="v14-perk-flow">${richText(cleanStat)}</span></span>
+                <span class="relic-foot">
+                  <span class="camp-slot-cta ${o.sold ? 'sold' : canAfford ? '' : 'short'}">${o.sold ? '已购' : `${pxIcon('gold')}<b>${cost}</b>`}</span>
+                </span>
+              </span>
+            </button>
+          `;
+        }
+        const thKey = o.tpl.theme || 'core';
+        const th = D.THEMES[thKey] || D.THEMES.core;
+        let src = '';
+        if (o.tpl.requiresSource) {
+          const cnt = E.countThemeSources(run.roster, run.hero, o.tpl.requiresSource);
+          const srcLabel = o.tpl.requiresSource === 'poison' ? '挂毒' : (o.tpl.requiresSource === 'frost' ? '挂冰' : th.short);
+          src = `<span class="relic-src ${cnt === 0 ? 'warn' : 'ok'}">${cnt === 0 ? `缺${srcLabel}卡` : `${srcLabel}卡 ${cnt}`}</span>`;
+        }
+        const halfBadge = o.halfPrice ? `<span class="relic-half-pill">半价</span>` : '';
+        const priceHtml = o.sold
+          ? '已购'
+          : o.halfPrice
+          ? `<s class="price-orig">${o.tpl.cost}</s>${pxIcon('gold')}<b>${cost}</b>`
+          : `${pxIcon('gold')}<b>${cost}</b>`;
+        return `
+          <button type="button" class="camp-relic tier-${o.tpl.tier} ${o.sold ? 'sold' : ''} ${!o.sold && !canAfford ? 'poor' : ''}" data-buyg="${idx}" data-buyr="${idx}" data-shop-inspect="goods:${idx}" data-pressable ${o.sold ? 'disabled' : ''}>
+            <span class="relic-altar">
+              <canvas class="lv-fx" data-painter="relic" data-theme="${thKey}" data-tier="${o.tpl.tier}" width="90" height="76" aria-hidden="true"></canvas>
+              <span class="relic-icon">${this.renderSafeIconImg(o.tpl.icon, thKey, 'relic-icon-img')}</span>
+              ${halfBadge}
+            </span>
+            <span class="relic-plate">
+              <span class="relic-meta-row">
+                <span class="relic-tier-pill tier-${o.tpl.tier}">${o.tpl.tier}</span>
+                <span class="relic-school" style="color:${th.color}">${th.short}</span>
+                ${src}
+              </span>
+              <span class="relic-name">${esc(this._plainName(o.tpl.name))}</span>
+              <span class="relic-perk"><span class="v14-perk-flow">${richText(String(o.tpl.desc || o.tpl.short || ''))}</span></span>
+              <span class="relic-foot">
+                <span class="camp-slot-cta ${o.sold ? 'sold' : canAfford ? '' : 'short'}">${priceHtml}</span>
+              </span>
+            </span>
+          </button>
+        `;
+      }).join('');
+      if (window.MT.livingUI) window.MT.livingUI.rescan();
+
+      rRow.querySelectorAll('[data-buyg]').forEach((el) => {
+        el.onclick = (e) => {
+          e.stopPropagation();
+          const idx = Number(el.dataset.buyg);
+          const offer = goods[idx];
+          if (!offer || offer.sold) return;
+          const cost = this.getGoodsOfferCost(offer);
+          const afford = run.gold >= cost;
+          if (offer.kind === 'slot') {
+            const u = offer.tpl;
+            const lv = (run.slotLevels && run.slotLevels[u.id]) || 1;
+            const mod = (offer.modId && D.getSlotModById && D.getSlotModById(offer.modId)) || null;
+            const curSum = D.formatSlotModsSummary ? D.formatSlotModsSummary(run.slotMods, u.id, lv) : '';
+            const extraNote = curSum
+              ? `当前已叠加：${curSum}（本条将永久叠加其上，每回合稳定触发）`
+              : `稀有站位强化：永久绑定于 ${u.name}，每回合稳定触发`;
+            this.inspectShopItem(`goods:${idx}`, el, {
+              iconHtml: this._slotEmblemSvg(u.id),
+              badgesHtml: `<span class="v152-theme-chip" style="color:${u.color};border-color:${u.color}66;background:rgba(16,12,10,0.85)">稀有站位强化 · Lv.${lv} → Lv.${lv + 1}</span>`,
+              title: mod ? `${u.name} · ${mod.name}` : u.name,
+              cost,
+              desc: mod ? mod.desc : u.desc,
+              extraHtml: `<div class="sdp-note ok">${esc(extraNote)}</div>`,
+              canConfirm: afford,
+              confirmLabel: '确认强化',
+              disabledReason: `金币不足 · 需 ${cost}G`,
+              onConfirm: () => this.buyGoodsOffer(idx)
+            });
+            return;
+          }
+          const th = D.themeOf(offer.tpl.theme);
+          const rackFull = run.relics.length >= run.maxRelicSlots;
+          let extraHtml = '';
+          if (offer.halfPrice) {
+            extraHtml += `<div class="sdp-note ok">✦ 半价券生效：原价 ${offer.tpl.cost}G → <b>${cost}G</b></div>`;
+          }
+          if (offer.tpl.requiresSource) {
+            const cnt = E.countThemeSources(run.roster, run.hero, offer.tpl.requiresSource);
+            const srcLabel = offer.tpl.requiresSource === 'poison' ? '挂毒' : (offer.tpl.requiresSource === 'frost' ? '挂冰' : th.short);
+            extraHtml += `<div class="sdp-note ${cnt === 0 ? 'warn' : 'ok'}">当前牌组${srcLabel}手段：<b>${cnt} 张</b>${cnt === 0 ? `（需搭配${srcLabel}队员才能生效）` : '（已就绪，购入即可生效）'}</div>`;
+          }
+          if (rackFull) {
+            extraHtml += `<div class="sdp-note warn">秘宝栏已满（${run.relics.length}/${run.maxRelicSlots}），可以先点顶部已装备的秘宝出售腾位。</div>`;
+          }
+          this.inspectShopItem(`goods:${idx}`, el, {
+            iconHtml: this.renderSafeIconImg(offer.tpl.icon, offer.tpl.theme || 'core', 'sdp-icon-img'),
+            badgesHtml: `<span class="v14-tier tier-${offer.tpl.tier}">${offer.tpl.tier}</span><span class="v152-theme-chip" style="color:${th.color};border-color:${th.color}66;background:${th.bg}">${th.short}</span>`,
+            title: this._plainName(offer.tpl.name),
+            cost,
+            desc: offer.tpl.desc,
+            extraHtml,
+            canConfirm: !rackFull && afford,
+            confirmLabel: '确认购入',
+            disabledReason: rackFull ? `秘宝栏已满 (${run.relics.length}/${run.maxRelicSlots})` : `金币不足 · 需 ${cost}G`,
+            onConfirm: () => this.buyGoodsOffer(idx)
+          });
+        };
+      });
+
+      // 6. Lower shelf: 2 random booster packs + Contract slot (Boss shops) / Status plaque (Outpost shops)
+      const lower = $('shop-packs-row');
+      lower.className = 'camp-lower';
+      const packEmblemSvg = (kind) => kind === 'hero'
+        ? `<svg class="camp-pack-svg" viewBox="0 0 88 88" fill="none" aria-hidden="true">
+             <circle cx="44" cy="44" r="36" stroke="#f2dba2" stroke-opacity="0.28" stroke-width="1.2" stroke-dasharray="3 3"/>
+             <circle cx="44" cy="44" r="29" fill="rgba(20,6,9,0.55)" stroke="#d4ae68" stroke-opacity="0.65" stroke-width="1.2"/>
+             <g transform="rotate(-18 44 46)">
+               <rect x="27" y="20" width="26" height="38" rx="2" fill="#2c0b12" stroke="#d4ae68" stroke-width="1.6"/>
+               <rect x="30" y="23" width="20" height="32" rx="1" stroke="#f2dba2" stroke-opacity="0.35" stroke-width="1"/>
+             </g>
+             <g transform="rotate(18 44 46)">
+               <rect x="35" y="20" width="26" height="38" rx="2" fill="#2c0b12" stroke="#d4ae68" stroke-width="1.6"/>
+               <rect x="38" y="23" width="20" height="32" rx="1" stroke="#f2dba2" stroke-opacity="0.35" stroke-width="1"/>
+             </g>
+             <rect x="30" y="18" width="28" height="42" rx="2" fill="url(#pkHeroGold)" stroke="#14080a" stroke-width="1.5"/>
+             <rect x="32.5" y="20.5" width="23" height="37" rx="1" fill="#3a0d16" stroke="#fff0c2" stroke-width="1.2"/>
+             <path d="M44 26 L46.6 35.4 L55 39 L46.6 42.6 L44 52 L41.4 42.6 L33 39 L41.4 35.4 Z" fill="#ffe7a8" stroke="#5a1820" stroke-width="0.9"/>
+             <circle cx="44" cy="39" r="2.2" fill="#fffaf0"/>
+             <defs>
+               <linearGradient id="pkHeroGold" x1="30" y1="18" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+                 <stop offset="0%" stop-color="#fff0c2"/><stop offset="50%" stop-color="#d4ae68"/><stop offset="100%" stop-color="#8a6228"/>
+               </linearGradient>
+             </defs>
+           </svg>`
+        : kind === 'upgrade'
+        ? `<svg class="camp-pack-svg" viewBox="0 0 88 88" fill="none" aria-hidden="true">
+             <circle cx="44" cy="44" r="35" stroke="#9bf5a8" stroke-opacity="0.34" stroke-width="1.2" stroke-dasharray="3 3"/>
+             <circle cx="44" cy="44" r="27" fill="rgba(8,28,16,0.65)" stroke="#7ef28a" stroke-opacity="0.7" stroke-width="1.3"/>
+             <path d="M44 16 L64 38 L53 38 L53 68 L35 68 L35 38 L24 38 Z" fill="#2c7a45" stroke="#e4ffea" stroke-width="1.6"/>
+             <path d="M44 24 L56 37 L49 37 L49 62 L39 62 L39 37 L32 37 Z" fill="#7ef28a"/>
+             <circle cx="44" cy="44" r="3" fill="#ffffff"/>
+           </svg>`
+        : `<svg class="camp-pack-svg" viewBox="0 0 88 88" fill="none" aria-hidden="true">
+             <circle cx="44" cy="44" r="35" stroke="#d8beff" stroke-opacity="0.32" stroke-width="1.2" stroke-dasharray="2 3"/>
+             <circle cx="44" cy="44" r="27" fill="rgba(16,8,34,0.62)" stroke="#e8c77e" stroke-opacity="0.7" stroke-width="1.3"/>
+             <polygon points="44,12 68,44 44,76 20,44" fill="none" stroke="#e8c77e" stroke-opacity="0.5" stroke-width="1.2"/>
+             <polygon points="44,18 64,44 44,70 24,44" fill="url(#pkInsPrism)" stroke="#fff0c2" stroke-width="1.5"/>
+             <polygon points="44,25 56,44 44,63 32,44" fill="#231048" stroke="#d4b3ff" stroke-width="1.2"/>
+             <polygon points="44,32 50,44 44,56 38,44" fill="#e8c77e"/>
+             <circle cx="44" cy="44" r="3" fill="#ffffff"/>
+             <defs>
+               <linearGradient id="pkInsPrism" x1="24" y1="18" x2="64" y2="70" gradientUnits="userSpaceOnUse">
+                 <stop offset="0%" stop-color="#e5ccff"/><stop offset="45%" stop-color="#7c4dff"/><stop offset="100%" stop-color="#2c125c"/>
+               </linearGradient>
+             </defs>
+           </svg>`;
+
+      const extraPick = this.hasContract('c_thick_pack') ? 1 : 0;
+      const packOffers = this.shop.packOffers || [];
+      const contractOffer = this.shop.contractOffer;
+      const ownedContracts = (run.contracts || []).map((cid) => (D.CONTRACTS || []).find((c) => c.id === cid)).filter(Boolean);
+      let contractHtml = '';
+      if (this.shop.isBossShop && contractOffer) {
+        const c = contractOffer.tpl;
+        const sold = Boolean(contractOffer.sold);
+        const canAfford = run.gold >= c.cost;
+        contractHtml = `
+          <button type="button" class="camp-contract ${sold ? 'sold' : ''} ${!sold && !canAfford ? 'poor' : ''}" id="btn-shop-contract" data-shop-inspect="contract" data-pressable style="--c-col:${c.color};--tc:${c.color}" ${sold ? 'disabled' : ''}>
+            <span class="camp-contract-altar">
+              <span class="camp-contract-icon">
+                ${this.renderSafeIconImg(c.icon, 'core', 'camp-contract-img')}
+              </span>
+            </span>
+            <span class="camp-contract-plate">
+              <span class="camp-contract-head">
+                <span class="camp-contract-tag">首领契约</span>
+                <span class="camp-contract-once">整局生效</span>
+              </span>
+              <span class="camp-contract-name">${esc(c.name)}</span>
+              <span class="camp-contract-short">${esc(c.short)}</span>
+              <span class="camp-contract-desc">${esc(c.desc)}</span>
+              <span class="camp-contract-foot">
+                <span class="camp-slot-cta ${sold ? 'sold' : canAfford ? '' : 'short'}">${sold ? '已签订' : `${pxIcon('gold')}<b>${c.cost}</b>`}</span>
+              </span>
+            </span>
+          </button>
+        `;
+      } else {
+        const allDone = this.shop.isBossShop;
+        const hasOwned = ownedContracts.length > 0;
+        contractHtml = `
+          <div class="camp-contract camp-contract-locked">
+            <span class="camp-contract-altar">
+              <span class="camp-contract-seal" aria-hidden="true">
+                <svg viewBox="0 0 48 48" fill="none">
+                  <circle cx="24" cy="24" r="20" stroke="#d4ae68" stroke-opacity="0.42" stroke-width="1.5" stroke-dasharray="3 3"/>
+                  <polygon points="24,8 38,24 24,40 10,24" fill="rgba(20,15,11,0.75)" stroke="#d4ae68" stroke-opacity="0.6" stroke-width="1.5"/>
+                  <path d="M19 23v-3a5 5 0 0 1 10 0v3" stroke="#f2dba2" stroke-width="2" stroke-linecap="round"/>
+                  <rect x="17" y="23" width="14" height="10" rx="1.5" fill="#2a1f16" stroke="#f2dba2" stroke-width="1.6"/>
+                  <circle cx="24" cy="28" r="1.6" fill="#f2dba2"/>
+                </svg>
+              </span>
+            </span>
+            <span class="camp-contract-plate is-locked">
+              <span class="camp-contract-head">
+                <span class="camp-contract-tag is-dim">首领契约</span>
+                <span class="camp-contract-once">${allDone ? '5 / 5 已签满' : hasOwned ? `已签 ${ownedContracts.length} 份` : '整局增益'}</span>
+              </span>
+              <span class="camp-contract-name">${allDone ? '全部契约生效中' : hasOwned ? '生效中的契约' : '永久经济契约'}</span>
+              ${hasOwned ? `
+                <span class="camp-ci-owned">
+                  ${ownedContracts.map((oc) => `<span class="camp-ci-chip" style="border-color:${oc.color}77;color:${oc.color}">${esc(oc.name)}</span>`).join('')}
+                </span>
+              ` : `<span class="camp-contract-desc">每章击败首领后刷新 1 份整局经济加成，暂不购买也会保留到下一章。</span>`}
+              ${allDone ? '' : `<span class="camp-contract-foot"><span class="camp-slot-cta sold">击败首领后刷新</span></span>`}
+            </span>
+          </div>
+        `;
+      }
+
+      lower.innerHTML = `
+        <div class="camp-group packs">
+          <div class="camp-packs">
+            ${packOffers.map((po, pIdx) => {
+              const p = D.PACKS.find((x) => x.id === po.packId) || D.PACKS[0];
+              const c = this.getPackCost(p, po);
+              const sold = Boolean(po.sold);
+              const canAfford = run.gold >= c;
+              const kind = p.kind === 'upgrade' ? 'upgrade' : p.kind === 'inscription' ? 'ins' : 'hero';
+              const shownCount = Math.min(
+                p.kind === 'inscription' ? D.INSCRIPTIONS.length : p.kind === 'upgrade' ? (D.UNIT_UPGRADES || []).length : 99,
+                (p.count || 3) + extraPick
+              );
+              return `
+                <button type="button" class="camp-pack ${kind} ${p.size === 'big' ? 'is-big' : ''} ${po.free ? 'is-free' : ''} ${sold ? 'sold' : ''} ${!sold && !canAfford ? 'poor' : ''}" data-pack-idx="${pIdx}" data-pack="${p.id}" data-shop-inspect="pack:${pIdx}" data-pressable ${sold ? 'disabled' : ''}>
+                  <span class="camp-pack-foil" aria-hidden="true">
+                    <i class="camp-pack-crimp top"></i>
+                    <span class="camp-pack-face">
+                      <i class="camp-pack-corners"></i>
+                      <span class="camp-pack-count">${po.free ? '免费 · ' : ''}${shownCount} 选 1</span>
+                      <span class="camp-pack-emblem">${packEmblemSvg(kind)}</span>
+                      <span class="camp-pack-banner">
+                        <span class="camp-pack-name">${esc(p.name)}</span>
+                        <span class="camp-pack-sub">${kind === 'hero' ? '招募新队员' : kind === 'upgrade' ? '队员强化' : '强化队员铭文'}</span>
+                      </span>
+                    </span>
+                    <i class="camp-pack-sheen"></i>
+                    <i class="camp-pack-crimp bottom"></i>
+                  </span>
+                  <span class="camp-price ${sold ? 'sold' : canAfford ? '' : 'short'}">${sold ? '已购' : po.free ? '<b>免费</b>' : `${pxIcon('gold')}<b>${c}</b>`}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+        <div class="camp-group contract">
+          ${contractHtml}
+        </div>
+      `;
+
+      lower.querySelectorAll('[data-pack-idx]').forEach((el) => {
+        el.onclick = (e) => {
+          e.stopPropagation();
+          const pIdx = Number(el.dataset.packIdx);
+          const po = packOffers[pIdx];
+          if (!po || po.sold) return;
+          const p = D.PACKS.find((x) => x.id === po.packId);
+          if (!p) return;
+          const cost = this.getPackCost(p, po);
+          const afford = run.gold >= cost;
+          const isHeroPack = p.kind === 'hero';
+          const isUpgradePack = p.kind === 'upgrade';
+          const shownCount = Math.min(
+            p.kind === 'inscription' ? D.INSCRIPTIONS.length : p.kind === 'upgrade' ? D.SLOT_UPGRADES.length : 99,
+            (p.count || 3) + extraPick
+          );
+          const extraHtml = po.free
+            ? `<div class="sdp-note ok">✦ 大包券生效：本卡包 <b>免费开启</b>！</div>`
+            : isHeroPack
+            ? `<div class="sdp-note ok">当前可抽取的流派：<b>${run.activeThemes.map((k) => (D.THEMES[k] && D.THEMES[k].short) || k).join(' / ')}</b></div>`
+            : isUpgradePack
+            ? `<div class="sdp-note ok">随机展示 ${shownCount} 个站位，选择 1 个立即升级（不涨价）。</div>`
+            : `<div class="sdp-note ok">${run.hero.inscriptionDiscount ? `英雄铭文折扣：原价 ${p.cost}G → ${cost}G` : `先 ${shownCount} 选 1 铭文，再指定 1 名队员施加。`}</div>`;
+          this.inspectShopItem(`pack:${pIdx}`, el, {
+            iconHtml: `<div class="sdp-vfx-badge ${isHeroPack ? 'hero-fan' : 'coffer-seal'}" aria-hidden="true"><span>${isHeroPack ? '✦' : isUpgradePack ? '▲' : '◆'}</span></div>`,
+            badgesHtml: `<span class="v152-theme-chip" style="color:${p.accent};border-color:${p.accent}66;background:rgba(16,14,12,0.85)">${shownCount} 选 1</span>`,
+            title: p.name,
+            cost,
+            desc: p.desc,
+            extraHtml,
+            canConfirm: afford,
+            confirmLabel: po.free ? '免费开启' : '开包',
+            disabledReason: `金币不足 · 需 ${cost}G`,
+            onConfirm: () => this.openPack(pIdx, false)
+          });
+        };
+      });
+
+      const cBtn = $('btn-shop-contract');
+      if (cBtn && contractOffer && !contractOffer.sold) {
+        cBtn.onclick = (e) => {
+          e.stopPropagation();
+          const c = contractOffer.tpl;
+          const afford = run.gold >= c.cost;
+          this.inspectShopItem('contract', cBtn, {
+            iconHtml: this.renderSafeIconImg(c.icon, 'core', 'sdp-icon-img'),
+            badgesHtml: `<span class="v152-theme-chip" style="color:${c.color};border-color:${c.color}66;background:rgba(16,14,12,0.85)">首领契约 · 限购 1 次</span>`,
+            title: c.name,
+            cost: c.cost,
+            desc: c.desc,
+            extraHtml: `<div class="sdp-note ok">本契约若暂不购买，将在后续首领商店持续保留直到签下。</div>`,
+            canConfirm: afford,
+            confirmLabel: '签订契约',
+            disabledReason: `金币不足 · 需 ${c.cost}G`,
+            onConfirm: () => this.buyContract()
+          });
+        };
+      }
+
+      if (window.MT.livingUI) window.MT.livingUI.rescan();
+      this.startCardFxLoop();
+    }
+
+    startNextWaveBattle() {
+      if (this.run && this.run.isTutorial && this.tutorial) {
+        this.tutorial.onSortie();
+        return;
+      }
+      this.startWaveBattle(this.run.wave, this.run.stage || 'boss');
+    }
+
+    // 广告位：每局一次，同段重抽本章首领（换考题，文字与桥面立绘同步切换）
+    rerollChapterBoss() {
+      const run = this.run;
+      if (!run || run.isTutorial || !run.encounterSeq || (run.adBossRerollLeft || 0) <= 0) return;
+      const before = D.getStageEncounter(run.wave, 'boss', run.encounterSeq);
+      this.playRewardedAd(`换掉首领【${before.name}】`, () => {
+        const pick = D.rerollSeqBoss(run.encounterSeq, run.wave);
+        if (!pick) { this.toast('这一段没有其他首领可换了'); return; }
+        run.adBossRerollLeft -= 1;
+        if (L) L.onAdReward(run, 'ad_boss_reroll', { phase: 'shop', wave: run.wave, round: null, detail: { from: before.id, to: pick.id } });
+        this.meta.saveActiveRun(run);
+        this.renderShop();
+        if (this.tavernShopStage && this.tavernShopStage.triggerBossRoar) {
+          this.tavernShopStage.triggerBossRoar();
+        }
+        if (this.audio && this.audio.playSlash) this.audio.playSlash();
+        this.toast(`首领已切换为：${pick.name}`);
+      });
+    }
+
+    skipOutpost() {
+      if (!this.run || this.run.phase !== 'shop' || this.run.stage !== 'outpost' || this.run.isTutorial) return;
+      const tag = (D.SKIP_TAGS || []).find((t) => t.id === this.run.nextSkipTagId) || (D.rollSkipTag ? D.rollSkipTag() : null);
+      this.run.nextSkipTagId = null;
+      this.closeShopInspector();
+      const stayInShop = Boolean(tag && tag.id === 'tag_cash');
+      if (tag) {
+        if (tag.id === 'tag_cash') {
+          this.run.gold += 8;
+          this.toast('跳过前哨战 · 立即获得 +8G！可在当前商店消费后再【挑战首领】');
+        } else {
+          if (!Array.isArray(this.run.pendingSkipTags)) this.run.pendingSkipTags = [];
+          this.run.pendingSkipTags.push(tag.id);
+          this.toast(`跳过前哨战 · 获得【${tag.name}】（${tag.short}）！直面本章首领`);
+        }
+        if (L) L.onShopAction(this.run, { type: 'skip_outpost', chapter: this.run.wave, tagId: tag.id });
+      }
+      this.run.stage = 'boss';
+      if (stayInShop) {
+        if (this.audio && this.audio.playPickup) this.audio.playPickup();
+        this._saveShopState();
+        this.renderShop();
+        return;
+      }
+      this.run.savedShop = null;
+      this.run.savedPack = null;
+      this.meta.saveActiveRun(this.run);
+      this.startWaveBattle(this.run.wave, 'boss');
+    }
+
+    // ─── tutorial level ────────────────────────────────────────────────
+    startTutorialRun() {
+      if (!this.tutorial) { this.openPrepHall(); return; }
+      this._pendingTutorial = true;
+      this.startNewRun('hero_01', false);
+      this.tutorial.begin();
+    }
+
+    // Wave-1 hand script: round 1 剑客 剑客 盾卫 (+斥候 鼓手 小二 kept for round 2).
+    _tutorialDrawPile(roster) {
+      const take = (id) => {
+        const i = roster.findIndex((h) => h.id === id && !used.has(h.uid));
+        if (i < 0) return null;
+        used.add(roster[i].uid);
+        return roster[i];
+      };
+      const used = new Set();
+      // drawToHandSize pops from the end, so the first hand is the last six
+      const firstApp = (roster.find((h) => /^st_app_/.test(h.id)) || {}).id || 'st_blade';
+      const firstHand = ['st_blade', 'st_drummer', 'st_scout', 'st_guard', 'st_blade', firstApp].map(take).filter(Boolean);
+      const rest = roster.filter((h) => !used.has(h.uid));
+      return [...rest, ...firstHand];
+    }
+
+    endTutorial(completed) {
+      if (this.tutorial) this.tutorial.end();
+      if (this.packReveal) this.packReveal.close();
+      this.activePackState = null;
+      this._closePayoutModal();
+      this.closeShopInspector();
+      let reward = { shards: 0 };
+      if (completed) reward = this.meta.completeTutorial(10);
+      else this.meta.skipTutorial();
+      this.run = null;
+      this.battle = null;
+      this.openPrepHall();
+      if (reward.shards > 0) {
+        this.toast(`教程完成 +${reward.shards} 宝珠碎片${reward.mergedOrbs > 0 ? `（合成 +${reward.mergedOrbs} 宝珠）` : ''}`);
+      }
+      const next = this.meta.nextUnlock ? this.meta.nextUnlock() : null;
+      if (next && next.ready && window.MT.tips) {
+        window.MT.tips.show('can_unlock', `宝珠够了！可以解锁<b>${esc(this._plainName(next.name))}</b>（${next.cost} 宝珠）。`);
+      }
+    }
+
+    _stopLiveDomPortraits() {
+      if (this._livePortraitRaf) {
+        cancelAnimationFrame(this._livePortraitRaf);
+        this._livePortraitRaf = 0;
+      }
+      this._livePortraitEntries = [];
+    }
+
+    _stopModalLivePortraits() {
+      if (this._modalPortraitRaf) {
+        cancelAnimationFrame(this._modalPortraitRaf);
+        this._modalPortraitRaf = 0;
+      }
+      this._modalPortraitEntries = [];
+    }
+
+    _triggerLivePortraitAttack(canvas) {
+      if (!canvas) return;
+      const entry = (this._livePortraitEntries || []).find((e) => e.canvas === canvas)
+        || (this._modalPortraitEntries || []).find((e) => e.canvas === canvas);
+      if (!entry) return;
+      entry.anim = 'attack';
+      entry.animT = 0;
+      // Lazy preload attack sheet if needed
+      const kit = this.sprites && this.sprites.initKit ? this.sprites.initKit() : null;
+      const clip = kit && kit.unit(entry.unitId, 'attack');
+      if (clip && (!this.sprites.duelystImages || !this.sprites.duelystImages.has(`${entry.unitId}:attack`))) {
+        kit.image(clip).then((img) => {
+          if (this.sprites.duelystImages) this.sprites.duelystImages.set(`${entry.unitId}:attack`, img);
+        }).catch(() => {});
+      }
+    }
+
+    _drawLivePortraitEntry(entry, nowSec) {
+      const { canvas, ctx, unitId, flipX, phase } = entry;
+      if (!canvas || !canvas.isConnected || !ctx || !this.sprites) return false;
+      const cw = canvas.width;
+      const ch = canvas.height;
+      let dc = null;
+      let cell = null;
+      if (entry.anim === 'attack' && this.sprites.getDuelystClip) {
+        const atkDc = this.sprites.getDuelystClip(unitId, 'attack');
+        if (atkDc && atkDc.clip && atkDc.img) {
+          const frameCount = atkDc.clip.count || (atkDc.clip.frames && atkDc.clip.frames.length) || 8;
+          const durSec = Math.max(0.45, frameCount / (atkDc.clip.fps || 12));
+          if (entry.animT < durSec) {
+            dc = atkDc;
+            cell = atkDc.kit.frame(atkDc.clip, entry.animT * 1000, { loop: false });
+          } else {
+            entry.anim = 'idle';
+            entry.animT = 0;
+          }
+        } else {
+          entry.anim = 'idle';
+          entry.animT = 0;
+        }
+      }
+      if (!dc && this.sprites.getDuelystClip) {
+        dc = this.sprites.getDuelystClip(unitId, 'idle');
+        if (dc && dc.clip && dc.img) {
+          cell = dc.kit.frame(dc.clip, (nowSec + phase) * 1000, { loop: true });
+        }
+      }
+      if (dc && dc.img && cell) {
+        ctx.clearRect(0, 0, cw, ch);
+        const fit = Math.min((cw - 8) / cell.width, (ch - 6) / cell.height);
+        const dw = Math.max(1, Math.round(cell.width * fit));
+        const dh = Math.max(1, Math.round(cell.height * fit));
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        if (flipX) {
+          ctx.translate(cw, 0);
+          ctx.scale(-1, 1);
+        }
+        ctx.drawImage(dc.img, cell.sx, cell.sy, cell.width, cell.height, Math.round((cw - dw) / 2), Math.round(ch - dh - 3), dw, dh);
+        ctx.restore();
+      }
+      return true;
+    }
+
+    _startLiveDomPortraits(root) {
+      this._stopLiveDomPortraits();
+      if (!root || !this.sprites) return;
+      const canvases = root.querySelectorAll('canvas[data-live-unit]');
+      if (!canvases.length) return;
+      const kit = this.sprites.initKit ? this.sprites.initKit() : null;
+      const entries = [];
+      canvases.forEach((canvas, idx) => {
+        const unitId = canvas.dataset.liveUnit;
+        if (!unitId) return;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        const entry = {
+          canvas,
+          ctx,
+          unitId,
+          flipX: canvas.dataset.liveFlip === '1',
+          phase: parseFloat(canvas.dataset.livePhase || String(idx * 0.37)) || 0,
+          anim: 'idle',
+          animT: 0
+        };
+        entries.push(entry);
+        // Lazy-load idle & attack sheets
+        ['idle', 'attack'].forEach((a) => {
+          const clip = kit && kit.unit(unitId, a);
+          if (clip && (!this.sprites.duelystImages || !this.sprites.duelystImages.has(`${unitId}:${a}`))) {
+            kit.image(clip).then((img) => {
+              if (this.sprites.duelystImages) this.sprites.duelystImages.set(`${unitId}:${a}`, img);
+            }).catch(() => {});
+          }
+        });
+      });
+      this._livePortraitEntries = entries;
+      let lastTs = performance.now();
+      let acc = 0;
+      const tick = (now) => {
+        if (!this._livePortraitEntries.length) { this._livePortraitRaf = 0; return; }
+        const dt = Math.min(0.08, (now - lastTs) / 1000);
+        lastTs = now;
+        acc += dt;
+        if (acc >= 0.048) { // crisp ~20fps pixel-art animation cadence
+          const stepDt = acc;
+          acc = 0;
+          const nowSec = now / 1000;
+          let alive = 0;
+          for (const e of this._livePortraitEntries) {
+            if (e.anim === 'attack') e.animT += stepDt;
+            if (this._drawLivePortraitEntry(e, nowSec)) alive++;
+          }
+          if (!alive) {
+            this._stopLiveDomPortraits();
+            return;
+          }
+        }
+        this._livePortraitRaf = requestAnimationFrame(tick);
+      };
+      // Paint frame 0 immediately
+      const t0 = performance.now() / 1000;
+      for (const e of entries) this._drawLivePortraitEntry(e, t0);
+      this._livePortraitRaf = requestAnimationFrame(tick);
+    }
+
+    _startModalLivePortraits(root) {
+      this._stopModalLivePortraits();
+      if (!root || !this.sprites) return;
+      const canvases = root.querySelectorAll('canvas[data-portrait-unit]');
+      if (!canvases.length) return;
+      const entries = [];
+      canvases.forEach((canvas, idx) => {
+        const unitId = canvas.dataset.portraitUnit;
+        if (!unitId) return;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        entries.push({
+          canvas,
+          ctx,
+          unitId,
+          flipX: canvas.dataset.portraitFlip === '1',
+          phase: idx * 0.29,
+          anim: 'idle',
+          animT: 0
+        });
+      });
+      this._modalPortraitEntries = entries;
+      let lastTs = performance.now();
+      let acc = 0;
+      const tick = (now) => {
+        const modal = $('roster-modal');
+        if (!modal || modal.classList.contains('hidden') || !this._modalPortraitEntries.length) {
+          this._stopModalLivePortraits();
+          return;
+        }
+        const dt = Math.min(0.08, (now - lastTs) / 1000);
+        lastTs = now;
+        acc += dt;
+        if (acc >= 0.065) { // ~15fps gentle breathing across Codex/Roster portraits
+          acc = 0;
+          const nowSec = now / 1000;
+          let alive = 0;
+          for (const e of this._modalPortraitEntries) {
+            if (this._drawLivePortraitEntry(e, nowSec)) alive++;
+          }
+          if (!alive) { this._stopModalLivePortraits(); return; }
+        }
+        this._modalPortraitRaf = requestAnimationFrame(tick);
+      };
+      this._modalPortraitRaf = requestAnimationFrame(tick);
+    }
+
+    // Lightweight crisp pixel portrait renderer for Theme Packs, Codex & Leaderboard
+    _paintDomPortraits(root) {
+      if (!root || !this.sprites) return;
+      const canvases = root.querySelectorAll('canvas[data-portrait-unit]');
+      canvases.forEach((canvas) => {
+        const unitId = canvas.dataset.portraitUnit;
+        const flipX = canvas.dataset.portraitFlip === '1';
+        if (!unitId) return;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        const cw = canvas.width;
+        const ch = canvas.height;
+        const drawNow = () => {
+          ctx.clearRect(0, 0, cw, ch);
+          ctx.imageSmoothingEnabled = false;
+          const dc = this.sprites.getDuelystClip ? this.sprites.getDuelystClip(unitId, 'idle') : null;
+          if (dc && dc.clip && dc.img) {
+            const cell = dc.kit.frame(dc.clip, 0, { loop: true });
+            if (!cell) return;
+            const fit = Math.min((cw - 6) / cell.width, (ch - 4) / cell.height);
+            const dw = Math.max(1, Math.round(cell.width * fit));
+            const dh = Math.max(1, Math.round(cell.height * fit));
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            if (flipX) {
+              ctx.translate(cw, 0);
+              ctx.scale(-1, 1);
+            }
+            ctx.drawImage(dc.img, cell.sx, cell.sy, cell.width, cell.height, Math.round((cw - dw) / 2), Math.round(ch - dh - 2), dw, dh);
+            ctx.restore();
+            return;
+          }
+          const info = this.sprites.getFrameInfo ? this.sprites.getFrameInfo(unitId, 'idle') : null;
+          if (info && info.img) {
+            const fit = Math.min((cw - 6) / info.frameW, (ch - 4) / info.frameH);
+            const dw = Math.round(info.frameW * fit);
+            const dh = Math.round(info.frameH * fit);
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            if (flipX) {
+              ctx.translate(cw, 0);
+              ctx.scale(-1, 1);
+            }
+            ctx.drawImage(info.img, 0, 0, info.frameW, info.frameH, Math.round((cw - dw) / 2), Math.round(ch - dh - 2), dw, dh);
+            ctx.restore();
+          }
+        };
+        drawNow();
+        // If lazy-loaded image arrives shortly after, repaint once
+        const kit = this.sprites.initKit ? this.sprites.initKit() : null;
+        const clip = kit && kit.unit(unitId, 'idle');
+        if (clip && (!this.sprites.duelystImages || !this.sprites.duelystImages.has(`${unitId}:idle`))) {
+          kit.image(clip).then((img) => {
+            if (this.sprites.duelystImages) this.sprites.duelystImages.set(`${unitId}:idle`, img);
+            if (canvas.isConnected) drawNow();
+          }).catch(() => {});
+        }
+      });
+    }
+
+    _vaultEmblemSvg(kind) {
+      if (kind === 'trophy') {
+        return `<svg class="v16-vault-svg" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="4" y="2" width="8" height="6" fill="#f0b840"/><rect x="5" y="3" width="6" height="4" fill="#ffe68c"/>
+          <rect x="2" y="3" width="2" height="3" fill="#c9862c"/><rect x="12" y="3" width="2" height="3" fill="#c9862c"/>
+          <rect x="5" y="8" width="6" height="2" fill="#d49228"/><rect x="7" y="10" width="2" height="3" fill="#b5741e"/>
+          <rect x="4" y="13" width="8" height="2" fill="#f0b840"/><rect x="5" y="13" width="6" height="1" fill="#fff2b2"/>
+        </svg>`;
+      }
+      if (kind === 'crown') {
+        return `<svg class="v16-vault-svg" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="2" y="5" width="2" height="6" fill="#f0b840"/><rect x="7" y="3" width="2" height="8" fill="#ffe68c"/>
+          <rect x="12" y="5" width="2" height="6" fill="#f0b840"/><rect x="4" y="7" width="8" height="4" fill="#d49228"/>
+          <rect x="2" y="11" width="12" height="2" fill="#fff2b2"/><rect x="7" y="8" width="2" height="2" fill="#ff5c7a"/>
+        </svg>`;
+      }
+      return `<svg class="v16-vault-svg" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="3" y="2" width="10" height="12" fill="#3a284c"/><rect x="4" y="3" width="8" height="10" fill="#e8b85c"/>
+        <rect x="5" y="4" width="6" height="8" fill="#182036"/><rect x="7" y="6" width="2" height="4" fill="#7be8ff"/>
+      </svg>`;
+    }
+
+    _achMedalSvg(achId, done) {
+      const dim = !done;
+      const hi = dim ? '#8da0bf' : '#fff2b2';
+      const mid = dim ? '#586884' : '#f0b840';
+      const acc = (() => {
+        if (dim) return '#6a7c9c';
+        if (achId.includes('shield')) return '#6be5ff';
+        if (achId.includes('poison')) return '#7ef28a';
+        if (achId.includes('freeze')) return '#9cf4ff';
+        if (achId.includes('sac')) return '#d48cff';
+        if (achId.includes('hit')) return '#ff7a52';
+        if (achId.includes('clear_w8')) return '#ff5c8a';
+        return '#ffd966';
+      })();
+      if (achId.includes('shield')) {
+        return `<svg class="v16-medal-svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+          <rect x="3" y="2" width="10" height="7" fill="${mid}"/><rect x="4" y="3" width="8" height="6" fill="${acc}"/>
+          <rect x="4" y="9" width="8" height="3" fill="${mid}"/><rect x="6" y="12" width="4" height="2" fill="${mid}"/>
+          <rect x="5" y="4" width="2" height="4" fill="${hi}"/>
+        </svg>`;
+      }
+      if (achId.includes('poison')) {
+        return `<svg class="v16-medal-svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+          <rect x="6" y="2" width="4" height="2" fill="${hi}"/><rect x="7" y="4" width="2" height="2" fill="${mid}"/>
+          <rect x="4" y="6" width="8" height="7" fill="${acc}"/><rect x="5" y="13" width="6" height="1" fill="${mid}"/>
+          <rect x="5" y="7" width="2" height="3" fill="${hi}"/>
+        </svg>`;
+      }
+      if (achId.includes('freeze')) {
+        return `<svg class="v16-medal-svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+          <rect x="7" y="2" width="2" height="12" fill="${acc}"/><rect x="2" y="7" width="12" height="2" fill="${acc}"/>
+          <rect x="4" y="4" width="2" height="2" fill="${hi}"/><rect x="10" y="4" width="2" height="2" fill="${hi}"/>
+          <rect x="4" y="10" width="2" height="2" fill="${hi}"/><rect x="10" y="10" width="2" height="2" fill="${hi}"/>
+          <rect x="6" y="6" width="4" height="4" fill="${hi}"/>
+        </svg>`;
+      }
+      if (achId.includes('hit')) {
+        return `<svg class="v16-medal-svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+          <rect x="11" y="2" width="3" height="3" fill="${hi}"/><rect x="9" y="4" width="3" height="3" fill="${acc}"/>
+          <rect x="7" y="6" width="3" height="3" fill="${acc}"/><rect x="5" y="8" width="3" height="3" fill="${mid}"/>
+          <rect x="3" y="10" width="4" height="2" fill="${hi}"/><rect x="2" y="12" width="3" height="2" fill="${mid}"/>
+        </svg>`;
+      }
+      if (achId.includes('hero') || achId.includes('pack') || achId.includes('sac')) {
+        return `<svg class="v16-medal-svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+          <rect x="6" y="2" width="4" height="2" fill="${hi}"/><rect x="4" y="4" width="8" height="8" fill="${acc}"/>
+          <rect x="6" y="12" width="4" height="2" fill="${mid}"/><rect x="6" y="5" width="3" height="3" fill="${hi}"/>
+        </svg>`;
+      }
+      // Boss / Clear Crown
+      return `<svg class="v16-medal-svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+        <rect x="2" y="5" width="2" height="6" fill="${mid}"/><rect x="7" y="3" width="2" height="8" fill="${hi}"/>
+        <rect x="12" y="5" width="2" height="6" fill="${mid}"/><rect x="4" y="7" width="8" height="4" fill="${mid}"/>
+        <rect x="2" y="11" width="12" height="2" fill="${hi}"/><rect x="7" y="8" width="2" height="2" fill="${acc}"/>
+      </svg>`;
+    }
+
+    _setVaultHeader(mode, title = '', subtitle = '', emblem = 'book') {
+      const tabsWrap = $('rm-tabs-wrap');
+      const modeTitle = $('rm-mode-title');
+      if (mode === 'codex') {
+        if (tabsWrap) tabsWrap.classList.remove('hidden');
+        if (modeTitle) modeTitle.classList.add('hidden');
+      } else {
+        if (tabsWrap) tabsWrap.classList.add('hidden');
+        if (modeTitle) {
+          modeTitle.classList.remove('hidden');
+          modeTitle.innerHTML = `
+            ${this._vaultEmblemSvg(emblem)}
+            <div class="rm-mt-text">
+              <span class="rm-mt-main">${esc(title)}</span>
+              ${subtitle ? `<span class="rm-mt-sub">${esc(subtitle)}</span>` : ''}
+            </div>
+          `;
+        }
+      }
+    }
+
+    openLeaderboardModal() {
+      const showLocal = (list) => {
+        $('roster-modal').classList.remove('hidden');
+        this._setVaultHeader('board', '战绩榜', 'HALL OF FAME', 'crown');
+
+        const d = this.meta.data;
+        const bestKills = list.reduce((mx, r) => Math.max(mx, r.kills || 0), 0);
+        const bestPeak = list.reduce((mx, r) => Math.max(mx, r.peakHit || 0), 0);
+        const achCount = (d.unlockedAchievements || []).length;
+        const achTotal = T ? T.ACHIEVEMENTS.length : 12;
+        const heroCount = (d.unlockedHeroes || []).length;
+        const ready = this.tap && this.tap.getStatusSummary().boardReady;
+
+        $('rm-summary').innerHTML = `
+          <div class="v16-board-stats">
+            <div class="v16-stat-card">
+              <span class="v16-stat-lbl">最高通关章数</span>
+              <b class="v16-stat-val gold">${bestKills > 0 ? `第 ${bestKills} / 8 章` : '--'}</b>
+            </div>
+            <div class="v16-stat-card">
+              <span class="v16-stat-lbl">单手峰值直伤</span>
+              <b class="v16-stat-val crimson">${bestPeak > 0 ? bestPeak.toLocaleString() : '--'}</b>
+            </div>
+            <div class="v16-stat-card">
+              <span class="v16-stat-lbl">已解锁主将</span>
+              <b class="v16-stat-val cyan">${heroCount} / ${M.HEROES_META.length}</b>
+            </div>
+            <div class="v16-stat-card">
+              <span class="v16-stat-lbl">荣耀成就</span>
+              <b class="v16-stat-val green">${achCount} / ${achTotal}</b>
+            </div>
+          </div>
+          <div class="v16-board-rule">
+            <span>${ready ? 'TapTap 全服荣耀排行' : '本机荣耀战绩榜'}</span>
+            <span class="v16-rule-sep">·</span>
+            <span>计分规则：通关章数 × 10,000 + 单手最高直伤</span>
+          </div>
+        `;
+
+        const heroByName = (name) => M.HEROES_META.find((h) => h.name === name) || M.HEROES_META[0];
+        $('rm-body').innerHTML = list.length === 0
+          ? `
+            <div class="v16-board-empty">
+              ${this._vaultEmblemSvg('crown')}
+              <div class="v16-be-title">荣耀碑尚未铭刻战绩</div>
+              <div class="v16-be-desc">完成任意一局讨伐（或挑战至更高章节），你的主将阵容、流派构筑与单手峰值直伤将自动镌刻于此。</div>
+              <button type="button" class="v16-be-cta" id="btn-board-go-play">返回点将台 · 开启首局出征 →</button>
+            </div>
+          `
+          : `<div class="v16-board-list">${list.map((item, idx) => {
+              const rank = idx + 1;
+              const rankCls = rank === 1 ? 'r1' : rank === 2 ? 'r2' : rank === 3 ? 'r3' : 'rn';
+              const heroMeta = heroByName(item.heroName);
+              return `
+                <div class="v16-board-row ${rankCls}">
+                  <div class="v16-br-rank">#${rank}</div>
+                  <div class="v16-br-avatar">
+                    <canvas class="v16-portrait-canvas" width="46" height="46" data-portrait-unit="${esc(heroMeta.unitId)}"></canvas>
+                  </div>
+                  <div class="v16-br-info">
+                    <div class="v16-br-hero">${esc(item.heroName)}</div>
+                    <div class="v16-br-meta">
+                      <span>通关 <b>${item.kills}</b> 章</span>
+                      <span>峰值 <b>${(item.peakHit || 0).toLocaleString()}</b> 伤</span>
+                      ${item.themes ? `<span class="v16-br-themes">${esc(item.themes)}</span>` : ''}
+                    </div>
+                  </div>
+                  <div class="v16-br-score">
+                    <b>${(item.score || 0).toLocaleString()}</b>
+                    <span>荣耀分</span>
+                  </div>
+                </div>
+              `;
+            }).join('')}</div>`;
+
+        this._paintDomPortraits($('rm-body'));
+        this._startModalLivePortraits($('rm-body'));
+        if ($('btn-board-go-play')) {
+          $('btn-board-go-play').onclick = () => $('roster-modal').classList.add('hidden');
+        }
+      };
+      if (this.tap) {
+        this.tap.openLeaderboard(showLocal);
+      } else {
+        showLocal([]);
+      }
+    }
+
+    openAchievementsModal() {
+      $('roster-modal').classList.remove('hidden');
+      this._setVaultHeader('ach', '荣耀成就殿堂', 'ACHIEVEMENTS', 'trophy');
+
+      const unlocked = new Set(this.meta.data.unlockedAchievements || []);
+      const list = T ? T.ACHIEVEMENTS : [];
+      const totalShards = list.reduce((sum, a) => sum + (a.shards || 0), 0);
+      const earnedShards = list.reduce((sum, a) => sum + (unlocked.has(a.id) ? (a.shards || 0) : 0), 0);
+      const pct = list.length ? Math.round((unlocked.size / list.length) * 100) : 0;
+
+      $('rm-summary').innerHTML = `
+        <div class="v16-ach-banner">
+          <div class="v16-ach-prog-col">
+            <div class="v16-ach-prog-head">
+              <span>殿堂完成度 <b>${unlocked.size} / ${list.length}</b> (${pct}%)</span>
+              <span class="v16-ach-shard-total">${pxIcon('orb')} 已获碎片 <b>${earnedShards}</b> / ${totalShards}</span>
+            </div>
+            <div class="v16-ach-bar-track">
+              <div class="v16-ach-bar-fill" style="width:${pct}%"></div>
+            </div>
+          </div>
+          <div class="v16-ach-hint">达成即自动发放宝珠碎片 · 满 10 碎片自动合成 1 宝珠</div>
+        </div>
+      `;
+
+      $('rm-body').innerHTML = `<div class="v16-ach-grid">${list.map((a) => {
+        const done = unlocked.has(a.id);
+        return `
+          <article class="v16-ach-card ${done ? 'is-done' : 'is-locked'}">
+            <div class="v16-ach-medal-box">
+              ${this._achMedalSvg(a.id, done)}
+            </div>
+            <div class="v16-ach-content">
+              <div class="v16-ach-top">
+                <b class="v16-ach-name">${esc(a.name)}</b>
+                <span class="v16-ach-reward ${done ? 'claimed' : ''}">
+                  ${done ? `${pxIcon('check')} 已达成` : `+${a.shards} 碎片`}
+                </span>
+              </div>
+              <p class="v16-ach-desc">${esc(a.desc)}</p>
+            </div>
+          </article>
+        `;
+      }).join('')}</div>`;
+    }
+
+    openCreditsModal(mode = 'credits') {
+      $('roster-modal').classList.remove('hidden');
+      if (mode === 'age') {
+        this._setVaultHeader('ach', '适龄提示（12+）', 'CADPA 12+', 'trophy');
+        $('rm-summary').innerHTML = `
+          <div class="v16-ach-banner">
+            <div class="v16-ach-hint">本游戏适合年满 12 周岁及以上的用户使用，建议未成年人在家长监护下合理安排游戏时间。</div>
+          </div>
+        `;
+        $('rm-body').innerHTML = `
+          <div style="padding:18px 22px;line-height:1.8;font-size:14px;color:#e8e4f8;">
+            <p style="margin-bottom:12px;"><b>1. 游戏类型与内容说明：</b>本作是一款轻度幻想题材的单局策略构筑游戏，核心玩法为小队排兵布阵与数值策略搭配，包含卡通像素风格奇幻战斗演出，无写实血腥、恐怖或违法不良导向内容。</p>
+            <p style="margin-bottom:12px;"><b>2. 商业化与社交说明：</b>本游戏免费畅玩，无付费充值与随机付费抽卡，仅包含自愿观看的激励视频广告；游戏内不含陌生人文字/语音聊天功能。</p>
+            <p style="color:#ffd966;"><b>《健康游戏忠告》：</b>抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。</p>
+          </div>
+        `;
+        return;
+      }
+      this._setVaultHeader('ach', '制作鸣谢与开源许可', 'CREDITS & LICENSES', 'crown');
+      $('rm-summary').innerHTML = `
+        <div class="v16-ach-banner">
+          <div class="v16-ach-hint">《王牌小队》由阿芙工作室制作 · 感谢以下开源项目与创作者授权支持</div>
+        </div>
+      `;
+      $('rm-body').innerHTML = `
+        <div style="padding:16px 22px;line-height:1.75;font-size:13.5px;color:#e8e4f8;display:flex;flex-direction:column;gap:14px;">
+          <div>
+            <b style="color:#ffd966;">✦ 像素战斗特效引擎 · pixelfx（MIT License）</b>
+            <p style="opacity:0.86;">Copyright (c) 2026 Patch &amp; Hugo Duprez. Permission is hereby granted, free of charge, under the MIT License (see <code>assets/vfx/PIXELFX-LICENSE.txt</code>).</p>
+          </div>
+          <div>
+            <b style="color:#ffd966;">✦ 中文像素字体 · 缝合像素体 Fusion Pixel 12px（SIL OFL 1.1）</b>
+            <p style="opacity:0.86;">Copyright (c) 2022 TakWolf. Licensed under the SIL Open Font License, Version 1.1 (see <code>assets/fonts/OFL.txt</code>).</p>
+          </div>
+          <div>
+            <b style="color:#ffd966;">✦ 像素单位与图标美术资源（CC0 1.0 Universal）</b>
+            <p style="opacity:0.86;">Unit animations and pixel icons dedicated to the public domain under Creative Commons Zero v1.0 Universal (see <code>assets/duelyst/UPSTREAM-CC0.txt</code>; upstream trademarks excluded).</p>
+          </div>
+          <div>
+            <b style="color:#ffd966;">✦ 程序化音效引擎</b>
+            <p style="opacity:0.86;">全游戏战斗打击、秘宝连携与拆包仪式音效均由内置 WebAudio 合成器实时生成。</p>
+          </div>
+        </div>
+      `;
+    }
+
+    openCodexModal(tab = 'roster') {
+      $('roster-modal').classList.remove('hidden');
+      this.renderCodexModal(tab);
+    }
+
+    renderCodexModal(tab) {
+      this._setVaultHeader('codex');
+      const hasRun = Boolean(this.run && this.run.roster && this.run.roster.length > 0);
+      const effectiveTab = (tab === 'roster' && !hasRun) ? 'codex' : tab;
+      $('rm-tab-roster').classList.toggle('active', effectiveTab === 'roster');
+      $('rm-tab-hands').classList.toggle('active', effectiveTab === 'codex');
+      if ($('rm-tab-wiki')) $('rm-tab-wiki').classList.toggle('active', effectiveTab === 'wiki');
+      $('rm-tab-roster').disabled = !hasRun;
+
+      const body = $('rm-body');
+      const sum = $('rm-summary');
+
+      if (effectiveTab === 'wiki') {
+        const wikiSec = this.wikiSection || 'all';
+        const sections = [
+          {
+            id: 'rules',
+            title: '基础规则',
+            items: [
+              { term: '出战位', badge: '1号位 2号位 3号位', desc: '每回合最多派 3 名队员上阵，按 1 号位 → 2 号位 → 3 号位依次出手。1 号位承受 Boss 攻击；留空出战位可触发空位类效果。' },
+              { term: '换牌与离场区', badge: '换牌', desc: '点选手牌再点【换牌】可弃掉并补抽新牌。换牌弃掉和「退场」的牌都会进入离场区，等抽牌堆抽空、补牌洗牌时一起洗回（换牌本身不洗牌）。' },
+              { term: '洗牌高潮', badge: '高潮', desc: '通过【换牌】恰好把抽牌堆换空时，本回合进入「洗牌高潮」，激活对应主将与秘宝的爆发加成。' },
+              { term: '破招与蓄力', badge: '破招', desc: 'Boss 蓄力准备高伤技能时，本回合伤害达到破招线即可打断蓄力并削弱攻势。' },
+              { term: '基础卡升级', badge: 'Lv1→Lv5', desc: '带 Lv 标记的基础卡与学徒卡，每击败 1 名首领自动升 1 级（Lv5 解锁质变）。战斗手牌直接显示当前等级的实际数值。' },
+              { term: '章节与利息', badge: '8章 · 利息', desc: '一局共 8 章，每章「前哨战 → 首领战」，战后进商店买秘宝、拆卡包与铭文匣。每持有 5G 结算 +1G 利息（默认上限 5G）。' }
+            ]
+          },
+          {
+            id: 'keywords',
+            title: '状态与词条',
+            items: [
+              { term: '易伤', badge: '易伤', desc: '本回合 Boss 后续受到的所有伤害 ×1.4。' },
+              { term: '剧毒', badge: '剧毒', desc: '回合末每层扣 10 血（无视护盾），结算后保留 60% 层数。' },
+              { term: '冰霜与冻结', badge: '冰霜 冻结', desc: '每层冰霜降低 Boss 攻击 5%（回合末保留 50%）。叠满 8 层触发冻结：Boss 跳过本回合行动、打断蓄力且受伤 ×1.3；回合末碎冰清零，下次冻结所需层数 +4。' },
+              { term: '厄运', badge: '厄运', desc: '抛币或掷骰每输 1 次 +1 层；满 3 层时下一次判定必定正面，随后清零。' },
+              { term: '运势', badge: '运势 1–6', desc: '回合开始或抽到时掷出 1–6 点，用于按点数加攻或触发高点连携。' },
+              { term: '退场', badge: '退场', desc: '本回合结束后进入离场区，直到下一次洗牌才回到牌堆；离场瞬间会触发「退场」效果。' },
+              { term: '护盾', badge: '护盾', desc: '优先抵挡 Boss 攻击，回合末默认清零；部分主将、队员或秘宝可按比例跨回合保留。' },
+              { term: '再动与追打', badge: '再动', desc: '同一回合内让指定队员额外再出手 1 次，可触发连段计数与再动类加成。' },
+              { term: '飞刀', badge: '飞刀', desc: '换牌流派蓄积的额外投射物，随本回合出手自动齐射造成额外伤害。' },
+              { term: '影子牌', badge: '影子牌', desc: '仅本场战斗有效的临时幻影牌：携带【换牌】流派开战时，会按低阶优先权重（绝不复制 SSS）往抽牌堆随机混入 2 张【影子牌】（不继承铭文与永久成长）；部分换牌队员也能在战斗中复制影子。影子牌可正常上阵或被换牌弃置（照常触发被弃效果），进入离场区后在下次洗牌时消散。' },
+              { term: '剑灵与残魂', badge: '临时卡', desc: '献祭流派召唤或生成的临时单位，仅本场战斗有效，离场即消失。' }
+            ]
+          },
+          {
+            id: 'triggers',
+            title: '触发时机',
+            items: [
+              { term: '出手时', badge: '上阵生效', desc: '派上出战位并轮到自己行动时触发。' },
+              { term: '命中后', badge: '击中生效', desc: '攻击命中 Boss 后触发，常用于挂易伤、挂剧毒、叠冰霜或永久成长。' },
+              { term: '留手 / 回合末留手', badge: '留手', desc: '留在手牌不上阵即可生效；标明「回合末」的会在本回合结束时结算。' },
+              { term: '被弃', badge: '换牌触发', desc: '通过【换牌】弃掉该牌时触发，适合与高换牌次数搭配。' },
+              { term: '在场 / 留手', badge: '全局光环', desc: '无论派上出战位还是留在手牌，只要在当前手中就持续生效。' }
+            ]
+          },
+          {
+            id: 'slots',
+            title: '铭文与养成',
+            items: [
+              { term: '兵纹槽', badge: '攻击向', desc: '每名队员可刻 1 条兵纹，偏重攻击力、倍率、连击与直接爆发。' },
+              { term: '魂印槽', badge: '机制向', desc: '每名队员可刻 1 条魂印，偏重触发联动、回血护盾与流派配合。' },
+              { term: '战位强化', badge: '1号位 2号位 3号位', desc: '商店中可升级 1/2/3 号位或手牌上限，整局永久生效，站在对应位置即可吃满加成。' }
+            ]
+          },
+          {
+            id: 'themes',
+            title: '八大流派速览',
+            isThemes: true,
+            items: [
+              { id: 'discard', term: '换牌流', desc: '靠频繁换牌触发「被弃」收益、蓄飞刀与洗牌高潮爆发。' },
+              { id: 'shield', term: '盾反流', desc: '叠高额护盾硬抗 Boss，再把护盾转化为反伤或巨额加攻。' },
+              { id: 'poison', term: '剧毒流', desc: '快速叠高剧毒层数，靠回合末穿盾结算或主动毒爆收割。' },
+              { id: 'frost', term: '极寒流', desc: '叠冰霜削弱 Boss 攻击并触发冻结控场，趁冻结打出高倍碎冰。' },
+              { id: 'hand', term: '留手流', desc: '核心牌留在手里吃光环、养身材或借攻，配合空位爆发。' },
+              { id: 'summon', term: '献祭流', desc: '通过吞噬与退场继承攻击、召唤剑灵，堆叠本场退场次数放大全队。' },
+              { id: 'blood', term: '燃血流', desc: '主动卖血换取超高倍率与成长，压低血线触发残血爆发与吸血续航。' },
+              { id: 'dice', term: '奇运流', desc: '靠抛币、掷骰与运势博取高倍上限，配合厄运保底稳住下限。' }
+            ]
+          }
+        ];
+
+        const shownSections = wikiSec === 'all' ? sections : sections.filter((s) => s.id === wikiSec);
+        sum.innerHTML = `
+          <div class="v16-codex-controls">
+            <div class="v16-codex-kind-row">
+              <div class="v16-kind-pills">
+                <button type="button" class="v16-filter-btn ${wikiSec === 'all' ? 'active' : ''}" data-wiki-sec="all">全部词条</button>
+                ${sections.map((s) => `<button type="button" class="v16-filter-btn ${wikiSec === s.id ? 'active' : ''}" data-wiki-sec="${s.id}">${s.title}</button>`).join('')}
+              </div>
+              <span class="v16-codex-meta">专有名词与机制速查</span>
+            </div>
+          </div>
+        `;
+        body.innerHTML = `<div class="v21-wiki-wrap">${shownSections.map((sec) => `
+          <section class="v21-wiki-sec">
+            <h4 class="v21-wiki-sec-title">${sec.title}</h4>
+            <div class="v21-wiki-grid ${sec.isThemes ? 'is-themes' : ''}">
+              ${sec.items.map((it) => {
+                if (sec.isThemes) {
+                  const th = D.themeOf(it.id);
+                  return `
+                    <article class="v21-wiki-card is-theme-jump" data-wiki-jump-theme="${it.id}" style="--th-col:${th.color};--th-bg:${th.bg};" role="button" tabindex="0">
+                      <div class="v21-wc-head">
+                        <span class="v14-theme-pill" style="background:${th.bg};color:${th.color}">${th.short}</span>
+                        <b class="v21-wc-term">${esc(it.term)}</b>
+                        <span class="v21-wc-jump">看卡牌 →</span>
+                      </div>
+                      <p class="v21-wc-desc">${richText(it.desc)}</p>
+                    </article>
+                  `;
+                }
+                return `
+                  <article class="v21-wiki-card">
+                    <div class="v21-wc-head">
+                      <b class="v21-wc-term">${esc(it.term)}</b>
+                      <span class="v21-wc-badge">${richText(it.badge)}</span>
+                    </div>
+                    <p class="v21-wc-desc">${richText(it.desc)}</p>
+                  </article>
+                `;
+              }).join('')}
+            </div>
+          </section>
+        `).join('')}</div>`;
+
+        sum.querySelectorAll('[data-wiki-sec]').forEach((btn) => {
+          btn.onclick = () => {
+            this.wikiSection = btn.dataset.wikiSec;
+            this.audio.playPickup();
+            this.renderCodexModal('wiki');
+          };
+        });
+        body.querySelectorAll('[data-wiki-jump-theme]').forEach((card) => {
+          card.onclick = () => {
+            this.codexFilterKind = 'all';
+            this.codexFilterTheme = card.dataset.wikiJumpTheme;
+            this.audio.playPickup();
+            this.renderCodexModal('codex');
+          };
+        });
+        return;
+      }
+
+      if (effectiveTab === 'roster' && hasRun) {
+        const sl = this.run.slotLevels || { slot1: 1, slot2: 1, slot3: 1, hand: 1 };
+        sum.innerHTML = `
+          <div class="v16-roster-bar">
+            <span>当前出征牌组 <b>${this.run.roster.length}</b> 名队员</span>
+            <span class="v16-rule-sep">·</span>
+            <span>主将：<b>${esc(this.run.hero.name)}</b></span>
+            <span class="v16-rule-sep">·</span>
+            <span>战位强化：1号 Lv.${sl.slot1} / 2号 Lv.${sl.slot2} / 3号 Lv.${sl.slot3} / 手牌 Lv.${sl.hand}</span>
+          </div>
+        `;
+        body.innerHTML = `<div class="v16-codex-grid is-unit-grid">${this.run.roster.map((h) => {
+          const th = D.themeOf(h.theme);
+          const grown = h.atk > h.baseAtk;
+          const insList = D.getHeroInscriptions ? D.getHeroInscriptions(h) : [];
+          return `
+            <article class="v16-codex-card is-unit tier-${h.tier}" style="--th-col:${th.color};--th-bg:${th.bg};">
+              <div class="v16-cc-top">
+                <span class="v14-tier tier-${h.tier}">${h.tier}</span>
+                <span class="v16-cc-theme" style="color:${th.color}">${th.short}</span>
+                <span class="v16-cc-stat ${grown ? 'grown' : ''}">${pxIcon('atk')}${h.atk}</span>
+              </div>
+              <div class="v16-cc-stage">
+                <canvas class="v16-portrait-canvas" width="84" height="84" data-portrait-unit="${esc(h.unitId)}"></canvas>
+              </div>
+              <div class="v16-cc-name">${esc(h.shortName || h.name)}</div>
+              ${insList.length ? `<div class="v16-cc-ins-row">${insList.map((ins) => `<span class="v16-cc-inscrip" style="color:${ins.color};border-color:${ins.color}66">${D.renderInscriptionSvg ? D.renderInscriptionSvg(ins, 'v16-cc-ins-mini') : ''}${esc(ins.short)}</span>`).join('')}</div>` : ''}
+              <p class="v16-cc-desc">${richText(h.desc)}</p>
+            </article>
+          `;
+        }).join('')}</div>`;
+        this._paintDomPortraits(body);
+        return;
+      }
+
+      // Full Visual Codex with Interactive Theme & Category Filters (Heroes / Relics / Inscriptions / Contracts)
+      const allHeroes = (D.SHOP_HEROES || []);
+      const allRelics = (D.RELICS || []);
+      const allInscriptions = (D.INSCRIPTIONS || []);
+      const allContracts = (D.CONTRACTS || []);
+      const pvThemes = this.meta.previewRunThemes ? this.meta.previewRunThemes().themes : ['discard', 'shield', 'poison'];
+      const activeThemes = new Set(['core', ...(this.run && this.run.activeThemes ? this.run.activeThemes : pvThemes)]);
+      const themeOrder = ['all', 'core', 'discard', 'shield', 'poison', 'frost', 'hand', 'summon', 'blood', 'dice'];
+
+      const filterTheme = this.codexFilterTheme || 'all';
+      const filterKind = this.codexFilterKind || 'all';
+
+      const shownHeroes = (filterKind === 'all' || filterKind === 'heroes')
+        ? allHeroes.filter((h) => filterTheme === 'all' || h.theme === filterTheme)
+        : [];
+      const shownRelics = (filterKind === 'all' || filterKind === 'relics')
+        ? allRelics.filter((r) => filterTheme === 'all' || r.theme === filterTheme)
+        : [];
+      const shownInscriptions = (filterKind === 'all' || filterKind === 'inscriptions') && (filterTheme === 'all' || filterTheme === 'core')
+        ? allInscriptions
+        : [];
+      const shownContracts = (filterKind === 'all' || filterKind === 'contracts') && (filterTheme === 'all' || filterTheme === 'core')
+        ? allContracts
+        : [];
+
+      const totalCount = allHeroes.length + allRelics.length + allInscriptions.length + allContracts.length;
+      const hideThemeRow = filterKind === 'inscriptions' || filterKind === 'contracts';
+
+      sum.innerHTML = `
+        <div class="v16-codex-controls">
+          <div class="v16-codex-kind-row">
+            <div class="v16-kind-pills">
+              <button type="button" class="v16-filter-btn ${filterKind === 'all' ? 'active' : ''}" data-codex-kind="all">全部 (${totalCount})</button>
+              <button type="button" class="v16-filter-btn ${filterKind === 'heroes' ? 'active' : ''}" data-codex-kind="heroes">队员 (${allHeroes.length})</button>
+              <button type="button" class="v16-filter-btn ${filterKind === 'relics' ? 'active' : ''}" data-codex-kind="relics">秘宝 (${allRelics.length})</button>
+              <button type="button" class="v16-filter-btn ${filterKind === 'inscriptions' ? 'active' : ''}" data-codex-kind="inscriptions">铭文 (${allInscriptions.length})</button>
+              <button type="button" class="v16-filter-btn ${filterKind === 'contracts' ? 'active' : ''}" data-codex-kind="contracts">契约 (${allContracts.length})</button>
+            </div>
+            <span class="v16-codex-meta">当前显示：<b>${shownHeroes.length + shownRelics.length + shownInscriptions.length + shownContracts.length}</b> 项</span>
+          </div>
+          ${hideThemeRow ? '' : `<div class="v16-theme-filter-row">
+            ${themeOrder.map((tid) => {
+              const isAll = tid === 'all';
+              const th = isAll ? { short: '全流派', color: '#ffe08a', bg: '#2c2214' } : (D.THEMES[tid] || D.THEMES.core);
+              const isOn = filterTheme === tid;
+              const inRun = !isAll && activeThemes.has(tid);
+              return `<button type="button" class="v16-th-chip ${isOn ? 'active' : ''} ${inRun ? 'in-run' : ''}" data-codex-theme="${tid}" style="--th-col:${th.color};--th-bg:${th.bg};">${esc(th.short)}</button>`;
+            }).join('')}
+          </div>`}
+        </div>
+      `;
+
+      const heroSectionHtml = shownHeroes.length > 0 ? `
+        <div class="v16-codex-sec-title"><span>队员图鉴</span><b>${shownHeroes.length} 名</b></div>
+        <div class="v16-codex-grid is-unit-grid">${shownHeroes.map((h) => {
+          const th = D.themeOf(h.theme);
+          const shortTitle = (h.name || '').includes('·') ? h.name.split('·').pop().trim() : h.name;
+          return `
+            <article class="v16-codex-card is-unit tier-${h.tier}" style="--th-col:${th.color};--th-bg:${th.bg};">
+              <div class="v16-cc-top">
+                <span class="v14-tier tier-${h.tier}">${h.tier}</span>
+                <span class="v16-cc-theme" style="color:${th.color}">${th.short}</span>
+                <span class="v16-cc-stat">${pxIcon('atk')}${h.atk}</span>
+              </div>
+              <div class="v16-cc-stage">
+                <canvas class="v16-portrait-canvas" width="84" height="84" data-portrait-unit="${esc(h.unitId)}"></canvas>
+              </div>
+              <div class="v16-cc-name">${esc(shortTitle)}</div>
+              <p class="v16-cc-desc">${richText(h.desc)}</p>
+            </article>
+          `;
+        }).join('')}</div>
+      ` : '';
+
+      const relicSectionHtml = shownRelics.length > 0 ? `
+        <div class="v16-codex-sec-title relic"><span>星界秘宝</span><b>${shownRelics.length} 件</b></div>
+        <div class="v16-codex-grid is-item-grid">${shownRelics.map((r) => {
+          const th = D.themeOf(r.theme);
+          const shortTitle = (r.name || '').includes('·') ? r.name.split('·').pop().trim() : r.name;
+          return `
+            <article class="v16-codex-card is-item tier-${r.tier}" style="--th-col:${th.color};--th-bg:${th.bg};">
+              <div class="v16-cc-top">
+                <span class="v14-tier tier-${r.tier}">${r.tier}</span>
+                <span class="v16-cc-theme" style="color:${th.color}">${th.short}</span>
+                <span class="v16-cc-stat gold">${pxIcon('gold')}${r.cost}G</span>
+              </div>
+              <div class="v16-cc-icon-stage">
+                ${this.renderSafeIconImg(r.icon, r.theme, 'v16-cc-relic-img')}
+              </div>
+              <div class="v16-cc-name">${esc(shortTitle)}</div>
+              <p class="v16-cc-desc">${richText(r.desc)}</p>
+            </article>
+          `;
+        }).join('')}</div>
+      ` : '';
+
+      const inscripSectionHtml = shownInscriptions.length > 0 ? `
+        <div class="v16-codex-sec-title relic"><span>铭文图鉴（兵纹 · 魂印 · 秘卷）</span><b>${shownInscriptions.length} 种</b></div>
+        <div class="v16-codex-grid is-item-grid">${shownInscriptions.map((ins) => {
+          const tier = this._packInsTier(ins);
+          const slotMeta = (D.INSCRIPTION_SLOTS && D.INSCRIPTION_SLOTS[ins.slot]) || { name: '铭文', color: ins.color, bg: '#1c1228' };
+          const shortTitle = ins.short || ((ins.name || '').includes('·') ? ins.name.split('·').pop().trim() : ins.name);
+          return `
+            <article class="v16-codex-card is-item tier-${tier}" style="--th-col:${ins.color};--th-bg:${slotMeta.bg};">
+              <div class="v16-cc-top">
+                <span class="v14-tier tier-${tier}">${tier}</span>
+                <span class="v16-cc-theme" style="color:${slotMeta.color}">${esc(slotMeta.name)}</span>
+              </div>
+              <div class="v16-cc-icon-stage">
+                ${D.renderInscriptionSvg ? D.renderInscriptionSvg(ins, 'v16-cc-ins-svg') : ''}
+              </div>
+              <div class="v16-cc-name" style="color:${ins.color}">${esc(shortTitle)}</div>
+              <p class="v16-cc-desc">${richText(ins.desc)}</p>
+            </article>
+          `;
+        }).join('')}</div>
+      ` : '';
+
+      const contractSectionHtml = shownContracts.length > 0 ? `
+        <div class="v16-codex-sec-title relic"><span>首领契约</span><b>${shownContracts.length} 份</b></div>
+        <div class="v16-codex-grid is-item-grid">${shownContracts.map((c) => `
+          <article class="v16-codex-card is-item tier-S" style="--th-col:${c.color};--th-bg:rgba(32,24,14,0.85);">
+            <div class="v16-cc-top">
+              <span class="v16-cc-theme" style="color:${c.color}">首领契约</span>
+              <span class="v16-cc-stat gold">${pxIcon('gold')}${c.cost}G</span>
+            </div>
+            <div class="v16-cc-icon-stage">
+              ${this.renderSafeIconImg(c.icon, 'core', 'v16-cc-relic-img')}
+            </div>
+            <div class="v16-cc-name">${esc(c.name)}</div>
+            <p class="v16-cc-desc">${richText(c.desc)}</p>
+          </article>
+        `).join('')}</div>
+      ` : '';
+
+      body.innerHTML = heroSectionHtml + relicSectionHtml + inscripSectionHtml + contractSectionHtml;
+      this._paintDomPortraits(body);
+
+      sum.querySelectorAll('[data-codex-kind]').forEach((btn) => {
+        btn.onclick = () => {
+          this.codexFilterKind = btn.dataset.codexKind;
+          this.renderCodexModal('codex');
+        };
+      });
+      sum.querySelectorAll('[data-codex-theme]').forEach((btn) => {
+        btn.onclick = () => {
+          this.codexFilterTheme = btn.dataset.codexTheme;
+          this.renderCodexModal('codex');
+        };
+      });
+    }
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    if (document.fonts && document.fonts.load) {
+      document.fonts.load('12px "FusionPixel"').catch(() => {});
+      document.fonts.load('24px "FusionPixel"').catch(() => {});
+    }
+    window.MT.app = new V14App();
+  });
+})();
