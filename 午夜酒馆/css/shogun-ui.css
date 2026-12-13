@@ -1277,3 +1277,39 @@ html.shogun-ui #tavern-view .camp-relic .relic-plate {
 }
 html.shogun-ui #tavern-view .camp-relic .relic-name { font-size: 16px; }
 html.shogun-ui #tavern-view .camp-relic .relic-foot { margin-top: 2px; }
+
+/* 同一次推演分两行显示，先看输出，再看对方行动。 */
+html.shogun-ui #battle-view #bt-forecast-bar .v14-fc-metrics {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 2px !important;
+  white-space: nowrap;
+}
+#bt-forecast-bar .fc-outgoing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+#bt-forecast-bar .fc-coin-case,
+html.shogun-ui #battle-view #bt-forecast-bar .v14-fc-pill.luck {
+  font-size: 16px !important;
+  color: #ffd58b;
+}
+html.shogun-ui #battle-view #bt-forecast-bar .v14-fc-pill.shield {
+  border-top: 1px solid #3c4352 !important;
+  width: 100%;
+  justify-content: center;
+  padding: 3px 0 !important;
+  font-size: 18px !important;
+  line-height: 22px;
+}
+#payout-modal .po-loss-review {
+  display: grid;
+  gap: 5px;
+  padding: 9px 0;
+  color: #e4dfce;
+  font-size: 16px;
+  text-align: center;
+}
+#payout-modal .po-loss-review b { color: #ffad98; }

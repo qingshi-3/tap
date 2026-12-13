@@ -1,9 +1,10 @@
-// v14.1 Main Controller: Live-Gear Heroes x 7-Phase Event Bus x Meta Orbs / 10 Neutral Heroes / 7 Rewarded Ad Placements
+// v14.1 Main Controller: Live-Gear Heroes x 7-Phase Event Bus x Meta Orbs / 10 Neutral Heroes
 (function () {
   window.MT = window.MT || {};
   const D = window.MT.V14_DATA;
   const E = window.MT.V14_ENGINE;
   const M = window.MT.V14_META;
+  const LIVE_PACKS = M.THEME_PACKS_META.filter(tp => tp.live);
   const T = window.MT.V14_TAP;
   const L = window.MT.runLogger;
 
@@ -188,6 +189,7 @@
   class V14App {
     constructor() {
       this.stage = $('stage');
+      this.transition = new MT.SceneTransition($('scene-transition'));
       this.audio = window.MT.audio || window.MT.sfx;
       this.sprites = window.MT.sprites;
       this.vfx = window.MT.vfx;
@@ -221,15 +223,7 @@
       }
       this.titleRain = window.MT.TitleRainFX ? new window.MT.TitleRainFX($('title-fx-canvas'), this.sprites) : null;
       this.heroMusterStage = window.MT.HeroMusterStage ? new window.MT.HeroMusterStage(this.sprites, this.meta) : null;
-      const isDevEnv = location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.protocol === 'file:' || new URLSearchParams(location.search).get('dev') === '1';
-      this.isDevEnv = isDevEnv;
-      this.previewStudio = (isDevEnv && window.MT.PreviewStudio) ? new window.MT.PreviewStudio(this) : null;
-      if (isDevEnv && this.previewStudio) {
-        ['btn-title-preview', 'btn-bt-preview', 'btn-shop-preview'].forEach((id) => {
-          const el = $(id);
-          if (el) el.classList.remove('hidden');
-        });
-      }
+      this.previewStudio = null;
       this.themeSanctumStage = window.MT.ThemeSanctumStage ? new window.MT.ThemeSanctumStage() : null;
       this._livePortraitRaf = 0;
       this._livePortraitEntries = [];
@@ -239,7 +233,6 @@
       this.shop = null;
       this.busy = false;
       this.discardMode = false;
-      this.pureFilterMode = false; // Ad #7: pure filter without triggering discard skills
       this.discardPicks = new Set();
       this.swapSlotIdx = -1;
       this.selectedRelicUid = null;
@@ -249,7 +242,6 @@
       this.previewHeroId = this.meta.data.selectedHeroId || 'hero_01';
       const initThemes = this.meta.previewRunThemes ? this.meta.previewRunThemes(this.previewHeroId).themes : ['discard'];
       this.previewThemeId = initThemes[0] || 'discard';
-      this._prepWishOpen = false;
       this.codexFilterTheme = 'all';
       this.codexFilterKind = 'all';
       this.speed = 1;
@@ -398,23 +390,35 @@
         if (!$('deck-select-modal').classList.contains('hidden')) this.renderPrepHall();
       });
       const isLocalDev = location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.protocol === 'file:';
-      const demo = isLocalDev ? new URLSearchParams(window.location.search).get('demo') : null;
+      const link = new URLSearchParams(location.search);
+      // TapTap 也可能从本地地址启动。只在显式调试时创建工坊和离屏画布。
+      if (window.MT.PreviewStudio && (link.get('dev') === '1' || (isLocalDev && link.has('preview')))) {
+        this.previewStudio = new window.MT.PreviewStudio(this);
+        this.previewStudio.openLink(link);
+      }
+      const demo = isLocalDev ? link.get('demo') : null;
       if (demo === 'tiers') {
         this.launchTierShowcase();
       } else {
         this.showTitleScreen();
+        const collection = isLocalDev && link.get('codex');
+        if (collection && (collection === 'all' || Object.hasOwn(D.THEMES, collection)) && !link.has('preview')) {
+          this.codexFilterTheme = collection;
+          this.openCodexModal('codex');
+          const id = link.get('card');
+          const entry = Array.from($('rm-body').querySelectorAll('[data-frost-entry]'))
+            .find(el => el.dataset.frostEntry === id);
+          if (entry) {
+            entry.scrollIntoView({ block: 'nearest' });
+            entry.click();
+          }
+        }
       }
 
       if (preloader) {
         preloader.classList.add('is-done');
         setTimeout(() => preloader.classList.add('hidden'), 360);
       }
-      // Single-event TapDB pilot: keep telemetry outside gameplay and reward paths.
-      try {
-        setTimeout(() => {
-          try { window.MT.V14_ANALYTICS.reportLaunch(); } catch (_) {}
-        }, preloader ? 360 : 0);
-      } catch (_) {}
     }
 
     launchTierShowcase() {
@@ -1115,6 +1119,7 @@
     }
 
     fitViewport() {
+      this.tutorial?.refresh(); // coalesced next frame, after safe-area and scale changes
       const vp = $('viewport');
       const vv = window.visualViewport;
       const rawW = Math.max(240, vv ? vv.width : window.innerWidth);
@@ -1186,6 +1191,8 @@
       this.stage.classList.toggle('mobile-compact', isCompact);
       this.stage.classList.toggle('is-ultrawide', isUltraWide);
       document.documentElement.classList.toggle('mobile-compact', isCompact);
+      const row = $('bt-cards-row');
+      if (row?.childElementCount) this.layoutBattleHand(row, row.childElementCount);
     }
 
     toast(msg) {
@@ -1198,7 +1205,8 @@
     }
 
     // Unified Rewarded Ad Bridge (Real TapTap SDK on Host, 3s Local Preview Mock on Browser)
-    playRewardedAd(title, onReward, contextCheck = null) {
+    playRewardedAd(title, onReward, contextCheck = null, onCancel = null) {
+      if (this.tap?.adBusy || !$('ad-sim-modal').classList.contains('hidden')) return onCancel?.();
       const showLocalMock = (adTitle, doneCb) => {
         const modal = $('ad-sim-modal');
         const bar = $('ad-sim-bar');
@@ -1233,16 +1241,17 @@
             if (onReward) onReward();
           },
           onCancelled: (reason) => {
+            onCancel?.();
             if (reason) this.toast(reason);
           },
           onMockShow: showLocalMock
         });
       } else {
         showLocalMock(title, (ok) => {
-          if (ok) {
+          if (ok && (!contextCheck || contextCheck())) {
             this.meta.recordAdWatch();
             if (onReward) onReward();
-          }
+          } else onCancel?.();
         });
       }
     }
@@ -1258,10 +1267,12 @@
     bindEvents() {
       $('btn-title-enter').onclick = () => {
         if (this.tutorial && !this.meta.data.tutorialDone) this.startTutorialRun();
-        else this.openPrepHall();
+        else {
+          this.audio.ensure();
+          this.transition.play('iris', () => this.openPrepHall());
+        }
       };
       if ($('btn-title-tutorial')) $('btn-title-tutorial').onclick = () => this.startTutorialRun();
-      if ($('btn-title-preview')) $('btn-title-preview').onclick = () => this.previewStudio && this.previewStudio.open('skill');
       if ($('btn-title-credits')) $('btn-title-credits').onclick = () => this.openCreditsModal('credits');
       if ($('btn-title-age')) $('btn-title-age').onclick = () => this.openCreditsModal('age');
       $('btn-title-hands').onclick = () => this.openCodexModal('codex');
@@ -1284,16 +1295,39 @@
       }
       $('btn-contracts-hands').onclick = () => this.openCodexModal('codex');
       $('btn-contracts-mute').onclick = () => this.toggleMute();
-      $('btn-meta-daily-ad').onclick = () => this.handleDailyAdButton();
+      this.bindDailyCheckin();
+      $('btn-title-ach').onclick = () => this.openAchievementsModal();
+      $('btn-title-board').onclick = () => this.openLeaderboardModal();
+      $('btn-title-wiki').onclick = () => this.openCodexModal('wiki');
+      $('btn-title-themes').onclick = () => this.openPrepHall('themes');
       $('btn-meta-board').onclick = () => this.openLeaderboardModal();
       $('btn-meta-ach').onclick = () => this.openAchievementsModal();
 
-      // Keyboard Left/Right cycling on BOTH Hero Gallery and 8-Theme-Pack Sanctum
+      // Modal controls take precedence over gallery navigation.
       window.addEventListener('keydown', (e) => {
+        if (!$('daily-modal').classList.contains('hidden') || MT.FrostGallery?.isOpen()) return;
+        if (e.key === 'Escape' && !$('hero-evo-modal').classList.contains('hidden') && $('evo-preview-close')) {
+          $('evo-preview-close').click();
+          return;
+        }
+        if ($('player-confirm') || document.querySelector('#hero-evo-modal:not(.hidden), #ad-sim-modal:not(.hidden)')) return;
+        if (this.previewStudio?.isOpen) {
+          if (e.key === 'Escape') { e.preventDefault(); this.previewStudio.close(); }
+          return;
+        }
+        if (!$('roster-modal').classList.contains('hidden')) {
+          if (e.key === 'Escape') { e.preventDefault(); $('rm-close-btn').click(); }
+          return;
+        }
+        if (e.key === 'Enter' && !e.repeat && e.target === document.body && !$('title-screen-view').classList.contains('hidden')) {
+          e.preventDefault();
+          $('btn-title-enter').click();
+          return;
+        }
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        if (document.querySelector('#v17-menu-popover:not(.hidden), #v18-ts-popover:not(.hidden)')) return;
         const modal = $('deck-select-modal');
         if (!modal || modal.classList.contains('hidden')) return;
-        if (!$('roster-modal').classList.contains('hidden') || !$('ad-sim-modal').classList.contains('hidden')) return;
         const step = e.key === 'ArrowRight' ? 1 : -1;
         if (this.prepTab === 'heroes') {
           const list = M.ALL_HEROES_META || M.HEROES_META || [];
@@ -1303,7 +1337,7 @@
           e.preventDefault();
           this.selectMusterHero(list[nextIdx].id, true);
         } else if (this.prepTab === 'themes') {
-          const list = M.THEME_PACKS_META || [];
+          const list = LIVE_PACKS;
           if (!list.length) return;
           const idx = Math.max(0, list.findIndex((t) => t.id === this.previewThemeId));
           const nextIdx = (idx + step + list.length) % list.length;
@@ -1314,13 +1348,22 @@
 
       $('btn-bt-roster').onclick = () => this.openCodexModal('roster');
       $('btn-bt-hands').onclick = () => this.openCodexModal('codex');
-      if ($('btn-bt-preview')) $('btn-bt-preview').onclick = () => this.previewStudio && this.previewStudio.open('skill');
       $('bt-speed-btn').onclick = () => {
-        this.speed = this.speed === 1 ? 1.8 : 1;
+        this.speed = this.speed === 1 ? 2 : 1;
         this.battleStage.setSpeed(this.speed);
-        $('bt-speed-btn').textContent = this.speed === 1 ? '1×' : '2×';
+        $('bt-speed-btn').textContent = `${this.speed}×`;
+        $('bt-speed-btn').setAttribute('aria-label', `战斗速度 ${this.speed} 倍`);
       };
-      if ($('btn-bt-home')) $('btn-bt-home').onclick = () => this.exitToTitleFromRun();
+      if ($('btn-bt-home')) $('btn-bt-home').onclick = () => {
+        if (this.busy) { this.toast('请等待本次结算结束'); return; }
+        this.askPlayer('返回首页？', this.run?.isTutorial ? '退出后，练习会从头开始。' : '保留开战前的队伍和进度。下次继续时会从本场第一回合开始。', '返回首页', () => this.exitToTitleFromRun());
+      };
+      for (const id of ['v14-card-tip', 'bt-hero-tip']) {
+        $(id).onclick = ev => {
+          ev.stopPropagation();
+          this._clearBattleDetails();
+        };
+      }
 
       $('btn-bt-discard').onclick = () => this.handleDiscardButton();
       $('btn-bt-strike').onclick = () => this.handleStrikeButton();
@@ -1334,7 +1377,6 @@
         };
       }
 
-      if ($('btn-shop-preview')) $('btn-shop-preview').onclick = () => this.previewStudio && this.previewStudio.open('skill');
       $('btn-hands-open').onclick = () => this.openCodexModal('codex');
       $('btn-mute').onclick = () => this.toggleMute();
       $('btn-restart').onclick = () => this.openPrepHall();
@@ -1351,6 +1393,7 @@
       };
 
       // Outside-click & Escape dismissal for shop popover (goods, packs, boss, and equipped relics) and battle relic tip
+      $('tavern-view').addEventListener('pointerdown', () => window.MT.tips?.clear?.(), true);
       $('tavern-view').addEventListener('click', (e) => {
         if ((this.inspectedShopKey || this.selectedRelicUid)
           && !e.target.closest('#shop-detail-popover')
@@ -1372,28 +1415,22 @@
           && !e.target.closest('#battle-canvas')
           && !e.target.closest('.v14-card')
           && !e.target.closest('.v15-bridge-hitbox')) {
-          this.inspectedBoss = false;
-          this.inspectedRelicUid = null;
-          if (this.battleStage) this.battleStage.inspectedBoss = false;
-          tip.classList.add('hidden');
+          this._clearBattleDetails();
         }
       });
       window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           if (this.inspectedShopKey || this.selectedRelicUid) this.closeShopInspector();
-          const tip = $('v14-card-tip');
-          if (tip && !tip.classList.contains('hidden')) {
-            this.inspectedBoss = false;
-            this.inspectedRelicUid = null;
-            if (this.battleStage) this.battleStage.inspectedBoss = false;
-            tip.classList.add('hidden');
-          }
+          if (!$('battle-view').classList.contains('hidden')) this._clearBattleDetails();
         }
       });
 
       $('rm-tab-roster').onclick = () => this.renderCodexModal('roster');
       $('rm-tab-hands').onclick = () => this.renderCodexModal('codex');
       if ($('rm-tab-wiki')) $('rm-tab-wiki').onclick = () => this.renderCodexModal('wiki');
+      $('roster-modal').onclick = e => {
+        if (e.target === $('roster-modal')) $('rm-close-btn').click();
+      };
       $('rm-close-btn').onclick = () => {
         $('roster-modal').classList.add('hidden');
         this._stopModalLivePortraits();
@@ -1419,6 +1456,7 @@
         const cBtn = $('btn-pack-target-confirm');
         if (cBtn) cBtn.classList.add('hidden');
         this.activePackState.chosenInscription = null;
+        this.activePackState.chosenUpgrade = null;
         this._saveShopState();
         if (this.packReveal) {
           $('pack-ceremony-modal').classList.add('hidden');
@@ -1436,6 +1474,7 @@
       $('btn-title-mute').textContent = m ? '音效：关' : '音效：开';
       $('btn-mute').textContent = m ? '静音' : '音效';
       $('btn-contracts-mute').textContent = m ? '静音' : '音效';
+      return m;
     }
 
     exitToTitleFromRun() {
@@ -1448,6 +1487,7 @@
     }
 
     showTitleScreen() {
+      window.MT.tips?.clear?.();
       if (this.tutorial && this.tutorial.active) {
         // leaving the tutorial mid-way (e.g. the 首页 button): drop the tutorial run
         this.tutorial.end();
@@ -1483,7 +1523,9 @@
     // =========================================================================
     // META PREP HALL: RAINY NIGHT PORCH MUSTER DAIS + UNTOUCHED 8 THEME PACKS
     // =========================================================================
-    openPrepHall() {
+    openPrepHall(tab = 'heroes') {
+      this.transition.warm('sortie');
+      window.MT.tips?.clear?.();
       this._battleToken = (this._battleToken || 0) + 1;
       this._clearSwapFx();
       this.busy = false;
@@ -1499,7 +1541,9 @@
       this.closeShopInspector();
       const bv = $('battle-view');
       if (bv) bv.classList.remove('scoring-active');
-      this.prepTab = 'heroes';
+      this.themesFromTitle = tab === 'themes';
+      this.prepTab = tab;
+      if (this.themesFromTitle) this.previewHeroId = this.meta.data.selectedHeroId || 'hero_01';
       if (this.meta.isPreviewHero && this.meta.isPreviewHero(this.previewHeroId)) {
         this.previewHeroId = this.meta.data.selectedHeroId || 'hero_01';
       }
@@ -1515,26 +1559,129 @@
       this.renderPrepHall({ triggerEntryFlourish: true });
     }
 
-    handleDailyAdButton() {
+    bindDailyCheckin() {
+      const modal = $('daily-modal');
+      $('btn-title-daily').onclick = e => this.openDailyCheckin(e.currentTarget);
+      $('btn-daily-free').onclick = () => this.claimDaily(false);
+      $('btn-daily-double').onclick = () => this.claimDaily(true);
+      const close = () => {
+        if (this.dailyPending) return;
+        modal.classList.add('hidden');
+        $(this.dailyOrigin)?.focus({ preventScroll: true });
+        this.dailyOrigin = null;
+      };
+      $('btn-daily-close').onclick = $('btn-daily-done').onclick = close;
+      modal.onclick = e => { if (e.target === modal) close(); };
+      // The main keyboard listener skips this dialog, including Enter and the hero arrows.
+      modal.onkeydown = e => {
+        if (e.key === 'Escape') { e.preventDefault(); close(); }
+        if (e.key !== 'Tab') return;
+        const controls = [...modal.querySelectorAll('button:not(.hidden):enabled')];
+        const index = controls.indexOf(document.activeElement);
+        e.preventDefault();
+        if (controls.length) controls[(index + (e.shiftKey ? -1 : 1) + controls.length) % controls.length].focus({ preventScroll:true });
+      };
+      const refresh = () => {
+        clearTimeout(this.dailyTimer);
+        if (document.hidden) return;
+        if (!$('title-screen-view').classList.contains('hidden') || !$('deck-select-modal').classList.contains('hidden')) this.renderDaily();
+        const next = new Date();
+        next.setHours(24,0,0,50);
+        this.dailyTimer = setTimeout(refresh, Math.max(100, next.getTime() - Date.now()));
+      };
+      document.addEventListener('visibilitychange', refresh);
+      window.addEventListener('pageshow', refresh);
+      refresh();
+    }
+
+    openDailyCheckin(button) {
+      if (this.tap?.adBusy || this.dailyPending) return;
+      window.MT.tips?.clear?.();
+      this.dailyOrigin = button.id;
+      const modal = $('daily-modal');
+      modal.classList.remove('hidden');
+      this.renderDaily();
+      this.focusDaily();
+    }
+
+    focusDaily() {
+      const d = this.meta.data;
+      const id = d.dailyCheckinDoubled ? 'done' : d.dailyCheckedIn ? 'close' : 'free';
+      $('btn-daily-' + id).focus({ preventScroll:true });
+    }
+
+    renderDaily(merged = 0) {
       this.meta.checkDailyReset();
       const d = this.meta.data;
-      if (!d.dailyCheckedIn) {
-        const res = this.meta.claimDailyCheckin();
+      const free = !d.dailyCheckedIn, done = d.dailyCheckinDoubled, pending = !!this.dailyPending;
+      const {CHECKIN_MIN: min, CHECKIN_MAX: max, SHARDS_PER_ORB: per} = M.ECONOMY;
+      const base = d.dailyCheckinBase || min;
+      const state = free ? 'free' : done ? 'done' : 'extra';
+      $('title-orbs').textContent = d.orbs;
+      $('title-shards').textContent = (d.shards || 0) + '/' + per;
+      $('title-daily-label').textContent = free ? '每日签到' : done ? '已签到' : '签到翻倍';
+      for (const id of ['btn-title-daily', 'v17-m-daily', 'v18-m-daily']) {
+        const btn = $(id);
+        if (!btn) continue;
+        btn.dataset.daily = state;
+        if (id !== 'btn-title-daily') btn.textContent = free ? '每日签到' : done ? '已签到' : '签到翻倍';
+      }
+      const modal = $('daily-modal');
+      if (modal.classList.contains('hidden')) return;
+      modal.dataset.daily = state;
+      $('daily-amount').textContent = free ? '宝珠碎片  × ' + min + '～' + max
+        : done ? '今日共获得 ' + base * 2 + ' 碎片' : '已领取 ' + base + ' 碎片';
+      $('daily-detail').textContent = pending ? '正在等待广告结果…'
+        : free ? '看完广告可领双倍，共 ' + min * 2 + '～' + max * 2 + ' 碎片'
+        : done ? '双倍奖励已到账，明天再来吧！' : '看完广告还能再领 ' + base + ' 碎片，今天随时可补领';
+      const basic = $('btn-daily-free'), video = $('btn-daily-double');
+      basic.textContent = free ? '免费领取' : '免费奖励已领';
+      video.textContent = free ? '看广告领双倍' : '看广告再领 ' + base + ' 碎片';
+      basic.disabled = !free || pending;
+      video.disabled = done || pending;
+      $('btn-daily-close').disabled = pending;
+      basic.classList.toggle('hidden', done);
+      video.classList.toggle('hidden', done);
+      $('btn-daily-done').classList.toggle('hidden', !done);
+      $('daily-wallet').textContent = '宝珠 ' + d.orbs + '　·　碎片 ' + (d.shards || 0) + '/' + per +
+        (merged ? '　·　已合成 ' + merged + ' 宝珠' : '　·　每 ' + per + ' 碎片合成 1 宝珠');
+    }
+
+    claimDaily(withVideo) {
+      if (this.dailyPending || this.tap?.adBusy || $('daily-modal').classList.contains('hidden')) return;
+      this.meta.checkDailyReset();
+      const d = this.meta.data, date = d.dailyDate, claimed = d.dailyCheckedIn, scene = this._battleToken;
+      if (d.dailyCheckinDoubled || (!withVideo && claimed)) return this.renderDaily();
+      const finish = result => {
+        this.dailyPending = false;
+        this.renderDaily(result?.mergedOrbs);
+        if ($('daily-modal').classList.contains('hidden')) return;
+        this.focusDaily();
+        if (!result) return;
         this.audio.playPickup();
-        this.toast(`每日签到成功：+${res.base} 宝珠碎片${res.mergedOrbs > 0 ? `（合成 +${res.mergedOrbs} 宝珠!）` : ''}`);
-        this.renderPrepHall();
-        return;
-      }
-      if (!d.dailyCheckinDoubled) {
-        const extra = d.dailyCheckinBase || 5;
-        this.playRewardedAd(`每日签到碎片 ×2 · 额外领取 +${extra} 碎片`, () => {
-          const res = this.meta.doubleDailyCheckin();
-          this.toast(`签到翻倍：额外 +${res.extra} 宝珠碎片${res.mergedOrbs > 0 ? `（合成 +${res.mergedOrbs} 宝珠!）` : ''}`);
-          this.renderPrepHall();
-        });
-        return;
-      }
-      this.toast('今日签到及翻倍已完成');
+        // Refresh affordability without dismissing the reward or rebuilding a hidden screen.
+        if (!$('deck-select-modal').classList.contains('hidden')) {
+          this.syncPrepTopRail();
+          if (this.prepTab === 'heroes') this.updateMusterFolio();
+          else {
+            $('v18-ts-orbs').querySelector('b').textContent = d.orbs;
+            this._updateThemeSanctumShowcase(false);
+          }
+        }
+      };
+      if (!withVideo) return finish(this.meta.claimDailyCheckin());
+      this.dailyPending = true;
+      this.renderDaily();
+      $('daily-modal').focus({preventScroll:true});
+      this.playRewardedAd(claimed ? '签到补领 ' + d.dailyCheckinBase + ' 碎片' : '领取双倍签到碎片',
+        () => finish(claimed ? this.meta.doubleDailyCheckin() : this.meta.claimDailyCheckin(true)),
+        () => {
+          this.meta.checkDailyReset();
+          return this.dailyPending && d === this.meta.data && d.dailyDate === date &&
+            d.dailyCheckedIn === claimed && !d.dailyCheckinDoubled && scene === this._battleToken &&
+            !$('daily-modal').classList.contains('hidden');
+        },
+        () => finish());
     }
 
     // 卡面短描述（战斗展示层）：
@@ -1553,13 +1700,13 @@
         case 'st_blade': return `跟斩 上一段${45 + 5 * lv}%`;
         case 'st_guard': return `出伤回合 +${10 + 3 * lv}盾`;
         case 'st_scout': return `易伤×${(1.35 + 0.05 * lv).toFixed(2)}`;
-        case 'st_drummer': return `左侧再动 +${10 * lv}%`;
+        case 'st_drummer': return `右邻再动 +${10 * lv}%`;
         case 'st_app_discard': return `被弃 本场全队+${5 + 2 * lv}%`;
         case 'st_app_hand': return `在手 场上+${6 + 2 * lv}%`;
-        case 'st_app_summon': return `退场 本场+${6 + 2 * lv}%`;
+        case 'st_app_summon': return `退场 全队+${6 + 2 * lv}%`;
         case 'st_app_shield': return `每10盾 +${5 + lv}%`;
         case 'st_app_blood': return `扣5%血 +${35 + 5 * lv}%`;
-        case 'st_app_poison': return `毒层+${20 + 5 * lv}% ≤${10 * lv}`;
+        case 'st_app_poison': return `毒+${20 + 5 * lv}%（5~${10 * lv}层）`;
         case 'st_app_frost': return `满冰冻结 否则+${2 + lv}冰`;
         case 'st_app_dice': {
           const per = 8 + 2 * lv;
@@ -1834,7 +1981,17 @@
       }
     }
 
+    _confirmSortie(go) {
+      const saved = this.meta.data.activeRun;
+      if (!saved) return go();
+      this.askPlayer('开始新征程', `将替换第 ${saved.wave} 章的旧存档。想继续旧局，请取消并返回首页。`, '替换并出征', go);
+    }
+
     updateTitleSavedSlot() {
+      if (this.meta.data.tutorialDone && !$('title-screen-view').classList.contains('hidden')) {
+        this.transition.warm('iris');
+      }
+      this.renderDaily();
       const tutBtn = $('btn-title-tutorial');
       if (tutBtn) tutBtn.classList.toggle('hidden', !this.meta.data.tutorialDone);
       const slot = $('title-saved-slot');
@@ -1859,9 +2016,11 @@
       }
       if ($('btn-title-discard')) {
         $('btn-title-discard').onclick = () => {
-          this.meta.clearActiveRun();
-          this.toast('已放弃旧对局');
-          this.updateTitleSavedSlot();
+          this.askPlayer('放弃旧局', `第 ${savedRun.wave} 章 · ${savedStage}的存档将被删除。`, '确认放弃', () => {
+            this.meta.clearActiveRun();
+            this.toast('已放弃旧对局');
+            this.updateTitleSavedSlot();
+          });
         };
       }
     }
@@ -1874,11 +2033,14 @@
     updateMusterFolio() {
       // Refresh floating corner HUD & inline action dock inside the currently expanded hero slice
       const d = this.meta.data;
-      const liveUnlocked = M.THEME_PACKS_META.filter((tp) => tp.live && this.meta.isThemeUnlocked(tp.id));
+      const liveUnlocked = LIVE_PACKS.filter(tp => this.meta.isThemeUnlocked(tp.id));
       const curHero = this.meta.getGalleryHero ? this.meta.getGalleryHero(this.previewHeroId) : this.meta.getHero(this.previewHeroId);
       const isPreview = Boolean(curHero && curHero.previewOnly);
       const curUnlocked = !isPreview && this.meta.isHeroUnlocked(curHero.id);
-      const curCanTrial = !isPreview && this.meta.canTrialHero(curHero.id);
+      const trial = this.meta.heroTrialStatus(curHero.id);
+      const trialButton = trial === 'free' || trial === 'ad'
+        ? `<button type="button" class="v17-hero-cta trial" id="btn-prep-trial">${trial === 'free' ? '首次免费试用' : '看广告试用一局'}</button>`
+        : `<button type="button" class="v17-hero-cta trial" disabled>${trial === 'used' ? '今日已试用' : '今日试用已满'}</button>`;
       const curAsc = this.meta.getAscension(d.selectedAscension || 0);
       const achCount = (d.unlockedAchievements || []).length;
       const achTotal = T ? T.ACHIEVEMENTS.length : 12;
@@ -1886,17 +2048,8 @@
       const orbPill = $('v17-corner-orbs');
       if (orbPill) orbPill.innerHTML = `${pxIcon('orb')} <b>${d.orbs}</b>`;
       const thBtn = $('v17-corner-themes');
-      if (thBtn) thBtn.textContent = `主题包 ${liveUnlocked.length}/8`;
-      const menuDot = $('v17-menu-dot');
-      if (menuDot) menuDot.classList.toggle('hidden', Boolean(d.dailyCheckedIn && d.dailyCheckinDoubled));
-
-      // Update menu popover items
-      const mDaily = $('v17-m-daily');
-      if (mDaily) {
-        if (!d.dailyCheckedIn) { mDaily.textContent = '每日签到 (领 5~10 碎片)'; mDaily.disabled = false; }
-        else if (!d.dailyCheckinDoubled) { mDaily.textContent = `签到翻倍 (+${d.dailyCheckinBase}碎片)`; mDaily.disabled = false; }
-        else { mDaily.textContent = '今日已签到'; mDaily.disabled = true; }
-      }
+      if (thBtn) thBtn.textContent = `主题包 ${liveUnlocked.length}/${LIVE_PACKS.length}`;
+      if ($('daily-modal').classList.contains('hidden')) this.renderDaily();
       const mAch = $('v17-m-ach');
       if (mAch) mAch.textContent = `荣耀成就 (${achCount}/${achTotal})`;
       const mMute = $('v17-m-mute');
@@ -1931,44 +2084,25 @@
       const bundleShort = uInfo.bundleTp ? (uInfo.bundleTp.name || '').replace(/^主题包\s*·\s*/, '') : '';
       const canRandHero = (d.unlockedHeroes || []).length >= 2;
       const wishShort = pv.wishTheme && D.THEMES[pv.wishTheme] ? D.THEMES[pv.wishTheme].short : '';
-      const wishCandidates = pv.canPickWish
-        ? liveUnlocked.filter((tp) => tp.id !== pv.coreTheme)
-        : [];
-
       const themePillsHtml = pv.themes.map((tid) => {
         const th = D.THEMES[tid] || D.THEMES.core;
         const isCore = tid === pv.coreTheme;
         const isWish = !isCore && tid === pv.wishTheme;
         const isNew = !isCore && !isWish && (pv.guaranteedThemes || []).includes(tid);
         const tagCls = isCore ? 'is-core' : (isWish ? 'is-wish' : (isNew ? 'is-new' : ''));
-        const prefix = isCore ? '🔒' : (isWish ? '🎯' : (isNew ? '✦' : ''));
+        const prefix = isCore ? '◆' : (isWish ? '✦' : (isNew ? '✦' : ''));
         const tip = isCore
           ? `主将专属核心流派「${th.short}」，本局必出`
           : (isWish ? `本局自选锁定「${th.short}」` : (isNew ? `新解锁流派「${th.short}」首局必出` : `本局随机流派「${th.short}」`));
         return `<span class="v17-th-chip ${tagCls}" style="--th-col:${th.color};" title="${esc(tip)}">${prefix}${esc(th.short)}</span>`;
       }).join('');
 
-      const rerollBtnsHtml = !pv.canReroll
-        ? `<button type="button" class="v17-th-reroll is-more" id="btn-prep-goto-th">解锁流派 (${liveUnlocked.length}/8) →</button>`
-        : `${pv.freeRerollAvailable
-            ? `<button type="button" class="v17-th-reroll is-free" id="btn-prep-reroll-th" title="每日首次免费更换本局随机流派">🎲 换一批·首免</button>`
-            : `<button type="button" class="v17-th-reroll is-ad" id="btn-prep-reroll-th" title="看激励广告更换本局随机流派（不限次数，满2次可自选1包）">${pxIcon('play')} 换一批${pv.canPickWish ? '' : ` (${pv.adRerollCount}/2自选)`}</button>`}
-           ${pv.canPickWish
-             ? `<button type="button" class="v17-th-wish ${pv.wishTheme ? 'is-set' : ''}" id="btn-prep-wish-th" title="本局满2次换池特权：免广告指定1个已解锁流派">🎯 ${wishShort ? `自选:${esc(wishShort)}` : '自选1包'}</button>`
-             : ''}`;
-
-      const wishDrawerHtml = (pv.canPickWish && this._prepWishOpen && wishCandidates.length > 0)
-        ? `<div class="v17-wish-drawer">
-             <span class="v17-wd-lbl">指定本局1包：</span>
-             <div class="v17-wd-list">
-               ${wishCandidates.map((tp) => {
-                 const th = D.THEMES[tp.id] || D.THEMES.core;
-                 const active = pv.wishTheme === tp.id;
-                 return `<button type="button" class="v17-wd-chip ${active ? 'active' : ''}" data-wish-theme="${tp.id}" style="--th-col:${th.color};">${esc(th.short)}${active ? ' ✓' : ''}</button>`;
-               }).join('')}
-             </div>
-           </div>`
-        : '';
+      const rerollBtnsHtml = [
+        pv.freeRerollAvailable ? '<button type="button" class="v17-th-reroll is-free" id="btn-prep-reroll-th">免费换一批</button>' : '',
+        pv.canPickWish || pv.canUnlockWish
+          ? `<button type="button" class="v17-th-wish ${wishShort ? 'is-set' : ''}" id="btn-prep-wish-th">${pv.canPickWish ? (wishShort ? '改选·' + esc(wishShort) : '自选流派') : '看广告自选'}</button>`
+          : `<button type="button" class="v17-th-reroll is-more" id="btn-prep-goto-th">解锁流派 (${liveUnlocked.length}/${LIVE_PACKS.length}) →</button>`
+      ].join('');
 
       dock.innerHTML = `
         <div class="v17-id-themes">
@@ -1978,7 +2112,6 @@
           </div>
           <div class="v17-idt-right">${rerollBtnsHtml}</div>
         </div>
-        ${wishDrawerHtml}
         <div class="v17-id-asc" title="${esc(curAsc.desc || '')}">
           <span class="v17-id-asc-lbl">难度</span>
           <div class="v17-id-asc-pills">
@@ -1993,17 +2126,13 @@
           ${curUnlocked
             ? `<button type="button" class="v17-hero-cta start" id="btn-prep-start">${pxIcon('atk')} 开始出征 →</button>
                ${canRandHero
-                 ? `<button type="button" class="v17-hero-cta trial rand-hero" id="btn-prep-rand-hero" title="从已解锁主将中随机 1 位出征，结算碎片 +25%">🎲 随机主将 +25%</button>`
+                 ? `<button type="button" class="v17-hero-cta trial rand-hero" id="btn-prep-rand-hero" title="从已解锁主将中随机 1 位出征，结算碎片 +25%">◇ 随机主将 +25%</button>`
                  : ''}`
             : (uInfo.isMilestone
-              ? `<button type="button" class="v17-hero-cta buy milestone-locked" disabled>🏆 ${esc(uInfo.milestone.label)}</button>
-                 ${curCanTrial
-                   ? `<button type="button" class="v17-hero-cta trial" id="btn-prep-trial">${pxIcon('play')} 免费试用</button>`
-                   : `<button type="button" class="v17-hero-cta trial" disabled>已试用</button>`}`
+              ? `<button type="button" class="v17-hero-cta buy milestone-locked" disabled>✦ ${esc(uInfo.milestone.label)}</button>
+                 ${trialButton}`
               : `<button type="button" class="v17-hero-cta buy" id="btn-prep-buy" ${d.orbs < uInfo.cost ? 'disabled' : ''}>${pxIcon('orb')} ${uInfo.isBundled ? `${uInfo.cost} 珠解锁「${esc(bundleShort)}+${esc(curHero.name)}」` : `${uInfo.cost} 宝珠解锁`}</button>
-                 ${curCanTrial
-                   ? `<button type="button" class="v17-hero-cta trial" id="btn-prep-trial">${pxIcon('play')} 免费试用</button>`
-                   : `<button type="button" class="v17-hero-cta trial" disabled>已试用</button>`}`)
+                 ${trialButton}`)
           }
         </div>
       `;
@@ -2012,6 +2141,7 @@
         btn.onclick = (e) => {
           e.stopPropagation();
           this.meta.setSelectedAscension(Number(btn.dataset.asc));
+          this.toast(this.meta.getAscension(Number(btn.dataset.asc)).desc);
           this.audio.playPickup();
           this.updateMusterFolio();
         };
@@ -2033,60 +2163,60 @@
       if ($('btn-prep-wish-th')) {
         $('btn-prep-wish-th').onclick = (e) => {
           e.stopPropagation();
-          this._prepWishOpen = !this._prepWishOpen;
-          this.audio.playPickup();
-          this.updateMusterFolio();
+          this.chooseRunTheme(curHero.id, null, () => this.updateMusterFolio());
         };
       }
-      dock.querySelectorAll('[data-wish-theme]').forEach((btn) => {
-        btn.onclick = (e) => {
-          e.stopPropagation();
-          const tid = btn.dataset.wishTheme;
-          this.meta.setPrepWishTheme(tid);
-          this._prepWishOpen = false;
-          this.audio.playPickup();
-          const nowWish = this.meta.data.prepWishTheme;
-          this.toast(nowWish ? `🎯 本局已指定「${(D.THEMES[nowWish] && D.THEMES[nowWish].short) || nowWish}」流派！` : '已取消指定流派');
-          this.updateMusterFolio();
-        };
-      });
       if ($('btn-prep-start')) {
         $('btn-prep-start').onclick = (e) => {
           e.stopPropagation();
-          if (this.audio.playWaxSlam) this.audio.playWaxSlam();
-          this.startNewRun(curHero.id, false);
+          this._confirmSortie(() => {
+            if (this.audio.playWaxSlam) this.audio.playWaxSlam();
+            this.transition.play('sortie', () => this.startNewRun(curHero.id, false));
+          });
         };
       }
       if ($('btn-prep-rand-hero')) {
         $('btn-prep-rand-hero').onclick = (e) => {
           e.stopPropagation();
-          const pool = (d.unlockedHeroes || []).slice();
-          if (!pool.length) return;
-          const rMod = window.MT && window.MT.V14_RNG;
-          const pickedId = (rMod && rMod.pickOne) ? rMod.pickOne(pool) : pool[Math.floor(Math.random() * pool.length)];
-          const pickedHero = this.meta.getHero(pickedId);
-          if (this.audio.playWaxSlam) this.audio.playWaxSlam();
-          this.toast(`🎲 随机点将：【${pickedHero.name}】出征（结算碎片 +25%）`);
-          this.startNewRun(pickedHero.id, false, { randomHeroBonus: true });
+          this._confirmSortie(() => {
+            const pool = (d.unlockedHeroes || []).slice();
+            if (!pool.length) return;
+            const rMod = window.MT && window.MT.V14_RNG;
+            const pickedId = (rMod && rMod.pickOne) ? rMod.pickOne(pool) : pool[Math.floor(Math.random() * pool.length)];
+            const pickedHero = this.meta.getHero(pickedId);
+            if (this.audio.playWaxSlam) this.audio.playWaxSlam();
+            this.toast(`◇ 随机点将：【${pickedHero.name}】出征（结算碎片 +25%）`);
+            this.transition.play('sortie', () => this.startNewRun(pickedHero.id, false, { randomHeroBonus: true }));
+          });
         };
       }
       if ($('btn-prep-buy')) {
         $('btn-prep-buy').onclick = (e) => {
           e.stopPropagation();
-          if (this.meta.buyHero(curHero.id)) {
-            if (this.audio.playCheer) this.audio.playCheer();
-            this.toast(uInfo.isBundled ? `已同捆解锁「${bundleShort}」流派与主将【${curHero.name}】！` : `已解锁【${curHero.name}】！`);
-            this.syncPrepTopRail();
-            this.selectMusterHero(curHero.id, true, true);
-          }
+          const purchase = uInfo.isBundled ? `${bundleShort}流派与${curHero.name}` : curHero.name;
+          this.askPlayer('解锁主将', `花费 ${uInfo.cost} 宝珠解锁${purchase}，当前持有 ${d.orbs} 宝珠。`, '确认解锁', () => {
+            if (this.meta.buyHero(curHero.id)) {
+              if (this.audio.playCheer) this.audio.playCheer();
+              this.toast(uInfo.isBundled ? `已同捆解锁「${bundleShort}」流派与主将【${curHero.name}】！` : `已解锁【${curHero.name}】！`);
+              this.syncPrepTopRail();
+              this.selectMusterHero(curHero.id, true, true);
+            }
+          });
         };
       }
       if ($('btn-prep-trial')) {
         $('btn-prep-trial').onclick = (e) => {
           e.stopPropagation();
-          this.playRewardedAd(`免费试用【${curHero.name}】（每英雄限 1 次）`, () => {
-            this.meta.markHeroTrialed(curHero.id);
-            this.startNewRun(curHero.id, true);
+          this._confirmSortie(() => {
+            const start = () => {
+              if (this.meta.markHeroTrialed(curHero.id)) this.transition.play('sortie', () => this.startNewRun(curHero.id, true));
+              else this.updateMusterFolio();
+            };
+            const status = this.meta.heroTrialStatus(curHero.id);
+            if (status === 'free') start();
+            else if (status === 'ad') this.playRewardedAd(`试用【${curHero.name}】一局`, start,
+              () => !$('deck-select-modal').classList.contains('hidden') && this.previewHeroId === curHero.id);
+            else this.updateMusterFolio();
           });
         };
       }
@@ -2094,67 +2224,56 @@
 
     handlePrepThemeReroll(heroId, onDone) {
       const pv = this.meta.previewRunThemes(heroId);
-      if (!pv.canReroll) {
-        this.toast('解锁第 4 个流派包后开启酒馆换池');
-        return;
-      }
-      const fmt = (list) => list.map((k) => (D.THEMES[k] && D.THEMES[k].short) || k).join(' · ');
-      if (pv.freeRerollAvailable) {
-        const nextPv = this.meta.rerollPrepThemes(heroId, false);
+      if (!pv.freeRerollAvailable) return;
+      const next = this.meta.rerollPrepThemes(heroId);
+      this.audio.playPickup();
+      this.toast(`今日免费换池 · ${next.themes.map(k => D.THEMES[k].short).join(' · ')}`);
+      if (onDone) onDone(next);
+    }
+
+    chooseRunTheme(heroId, targetId, refresh) {
+      const select = id => {
+        if (!this.meta.setPrepWishTheme(id)) return;
         this.audio.playPickup();
-        this.toast(`🎲 今日首次免费换池：${fmt(nextPv.themes)}`);
-        if (onDone) onDone(nextPv);
-        return;
-      }
-      const curAds = pv.adRerollCount || 0;
-      const adTitle = curAds === 0
-        ? '换一批本局酒馆流派（看满 2 次可自选 1 包 · 0/2）'
-        : (curAds === 1 ? '换一批本局酒馆流派（本次后解锁本局自选 1 包！）' : '换一批本局酒馆流派');
-      this.playRewardedAd(adTitle, () => {
-        const nextPv = this.meta.rerollPrepThemes(heroId, true);
-        if (curAds === 1) {
-          this._prepWishOpen = true;
-          this.toast(`🎯 已满 2 次换池，解锁本局「自选 1 包」特权！`);
-        } else {
-          this.toast(`🎲 已换新流派：${fmt(nextPv.themes)}`);
-        }
-        if (onDone) onDone(nextPv);
-      });
+        this.toast(this.meta.data.prepWishTheme ? `本局已指定「${D.THEMES[id].short}」` : '已取消指定，出征前可重新选择');
+        refresh();
+      };
+      const choose = () => {
+        if (targetId) return select(targetId);
+        refresh();
+        const pv = this.meta.previewRunThemes(heroId);
+        const options = this.meta.getLiveUnlockedThemes().filter(id => id !== pv.coreTheme);
+        this.askPlayer('本局自选流派', '指定一个流派加入酒馆，出征前可以改选。', '', select,
+          options.map(id => ({ id, label: D.THEMES[id].short, color: D.THEMES[id].color, active: pv.wishTheme === id })));
+      };
+      const pv = this.meta.previewRunThemes(heroId);
+      if (pv.canPickWish) return choose();
+      if (pv.canUnlockWish) this.playRewardedAd('本局自选 1 个流派', () => {
+        if (this.meta.grantPrepWish(heroId)) choose();
+      }, () => !$('deck-select-modal').classList.contains('hidden') && this.meta.previewRunThemes(heroId).canUnlockWish);
     }
 
     syncPrepTopRail() {
       this.meta.checkDailyReset();
       const d = this.meta.data;
       $('meta-orbs-badge').innerHTML = `${pxIcon('orb')} 宝珠 <b>${d.orbs}</b> · 碎片 ${d.shards || 0}/10`;
-      const dailyBtn = $('btn-meta-daily-ad');
-      if (!d.dailyCheckedIn) {
-        dailyBtn.innerHTML = `${pxIcon('gold')} 每日签到 (领 5~10 碎片)`;
-        dailyBtn.disabled = false;
-      } else if (!d.dailyCheckinDoubled) {
-        dailyBtn.innerHTML = `${pxIcon('play')} 签到翻倍 (+${d.dailyCheckinBase}碎片)`;
-        dailyBtn.disabled = false;
-      } else {
-        dailyBtn.innerHTML = `${pxIcon('check')} 今日已签到`;
-        dailyBtn.disabled = true;
-      }
-
       const syncEl = $('meta-sync-badge');
       if (syncEl && this.tap) syncEl.innerHTML = `${pxIcon('cloud')} ${esc(this.tap.syncStatus)}`;
       const achCount = (d.unlockedAchievements || []).length;
       const achTotal = T ? T.ACHIEVEMENTS.length : 12;
       if ($('btn-meta-ach')) $('btn-meta-ach').textContent = `成就 ${achCount}/${achTotal}`;
 
-      const liveUnlocked = M.THEME_PACKS_META.filter((tp) => tp.live && this.meta.isThemeUnlocked(tp.id));
+      const liveUnlocked = LIVE_PACKS.filter(tp => this.meta.isThemeUnlocked(tp.id));
       const topThemesBtn = $('btn-prep-themes-top');
       if (topThemesBtn) {
         topThemesBtn.textContent = this.prepTab === 'themes'
           ? '← 返回点将台'
-          : `8大主题包 (${liveUnlocked.length}/8)`;
+          : `主题包 (${liveUnlocked.length}/${LIVE_PACKS.length})`;
         topThemesBtn.classList.toggle('gold', this.prepTab === 'themes');
       }
       const titleEl = document.querySelector('#deck-select-modal .crt-main');
       if (titleEl) {
-        titleEl.textContent = this.prepTab === 'themes' ? '出征准备 · 8 大主题包' : '霓虹星廊 · 英雄点将';
+        titleEl.textContent = this.prepTab === 'themes' ? '出征准备 · 主题包' : '霓虹星廊 · 英雄点将';
       }
     }
 
@@ -2167,7 +2286,7 @@
       const modal = $('deck-select-modal');
       const body = $('deck-select-grid');
       const d = this.meta.data;
-      const liveUnlocked = M.THEME_PACKS_META.filter((tp) => tp.live && this.meta.isThemeUnlocked(tp.id));
+      const liveUnlocked = LIVE_PACKS.filter(tp => this.meta.isThemeUnlocked(tp.id));
       const canRandom = liveUnlocked.length >= 4;
 
       if (this.prepTab === 'heroes') {
@@ -2185,13 +2304,13 @@
                 <button type="button" class="v17-ghost-pill" id="v17-corner-back">← 返回</button>
                 <div class="v17-corner-right">
                   <span class="v17-ghost-pill orbs" id="v17-corner-orbs">${pxIcon('orb')} <b>${d.orbs}</b></span>
-                  <button type="button" class="v17-ghost-pill" id="v17-corner-themes">主题包 ${liveUnlocked.length}/8</button>
+                  <button type="button" class="v17-ghost-pill" id="v17-corner-themes">主题包 ${liveUnlocked.length}/${LIVE_PACKS.length}</button>
+                  <button type="button" class="v17-ghost-pill" id="v17-m-daily" aria-haspopup="dialog">每日签到</button>
                   <div class="v17-menu-wrap">
                     <button type="button" class="v17-ghost-pill menu-btn" id="v17-corner-menu" aria-label="更多功能">
-                      ☰ 更多<i id="v17-menu-dot" class="v17-menu-dot hidden"></i>
+                      ☰ 更多
                     </button>
                     <div id="v17-menu-popover" class="v17-menu-popover hidden">
-                      <button type="button" class="v17-mp-item gold" id="v17-m-daily">每日签到</button>
                       <button type="button" class="v17-mp-item" id="v17-m-board">战绩榜</button>
                       <button type="button" class="v17-mp-item" id="v17-m-ach">荣耀成就</button>
                       <button type="button" class="v17-mp-item" id="v17-m-codex">全卡池图鉴</button>
@@ -2308,17 +2427,31 @@
           const menuBtn = $('v17-corner-menu');
           const menuPop = $('v17-menu-popover');
           if (menuBtn && menuPop) {
-            menuBtn.onclick = (e) => {
-              e.stopPropagation();
-              menuPop.classList.toggle('hidden');
+            const toggle = open => {
+              menuPop.classList.toggle('hidden', !open);
+              menuBtn.setAttribute('aria-expanded', String(open));
             };
-            document.addEventListener('click', (e) => {
-              if (!menuPop.classList.contains('hidden') && !menuPop.contains(e.target) && e.target !== menuBtn) {
-                menuPop.classList.add('hidden');
+            menuBtn.setAttribute('aria-controls', menuPop.id);
+            toggle(false);
+            menuBtn.onclick = () => toggle(menuPop.classList.contains('hidden'));
+            const root = $('muster-stage-root');
+            root.addEventListener('click', e => {
+              if (menuPop.classList.contains('hidden') || menuBtn.contains(e.target)) return;
+              if (!menuPop.contains(e.target) && !e.target.closest('#v17-m-daily')) {
+                e.preventDefault();
+                e.stopPropagation();
               }
-            });
+              toggle(false);
+            }, true);
+            root.onkeydown = e => {
+              if (e.key === 'Escape' && !menuPop.classList.contains('hidden')) {
+                toggle(false);
+                menuBtn.focus({ preventScroll: true });
+                e.stopPropagation();
+              }
+            };
           }
-          if ($('v17-m-daily')) $('v17-m-daily').onclick = () => { if (menuPop) menuPop.classList.add('hidden'); this.handleDailyAdButton(); };
+          $('v17-m-daily').onclick = e => this.openDailyCheckin(e.currentTarget);
           if ($('v17-m-board')) $('v17-m-board').onclick = () => { if (menuPop) menuPop.classList.add('hidden'); this.openLeaderboardModal(); };
           if ($('v17-m-ach')) $('v17-m-ach').onclick = () => { if (menuPop) menuPop.classList.add('hidden'); this.openAchievementsModal(); };
           if ($('v17-m-codex')) $('v17-m-codex').onclick = () => { if (menuPop) menuPop.classList.add('hidden'); this.openCodexModal('codex'); };
@@ -2332,7 +2465,7 @@
           }
           if ($('v17-m-mute')) {
             $('v17-m-mute').onclick = () => {
-              const muted = this.audio.toggleMute();
+              const muted = this.toggleMute();
               this.toast(muted ? '音效已静音' : '音效已开启');
               this.updateMusterFolio();
             };
@@ -2356,19 +2489,25 @@
               startScroll = vp.scrollLeft;
               vp.classList.add('is-dragging');
             });
-            window.addEventListener('pointermove', (e) => {
+            vp.addEventListener('pointermove', (e) => {
               if (!isDown) return;
               const dx = e.clientX - startX;
               draggedDist = Math.max(draggedDist, Math.abs(dx));
-              vp.scrollLeft = startScroll - dx * 1.15;
+              if (draggedDist > 7 && vp.hasPointerCapture && !vp.hasPointerCapture(e.pointerId)) {
+                if (e.buttons || e.pointerType === 'touch') vp.setPointerCapture(e.pointerId);
+              }
+              const scale = vp.getBoundingClientRect().width / vp.clientWidth;
+              vp.scrollLeft = startScroll - dx / (scale || 1);
             });
             const endDrag = () => {
               if (!isDown) return;
               isDown = false;
               vp.classList.remove('is-dragging');
             };
-            window.addEventListener('pointerup', endDrag);
-            window.addEventListener('pointercancel', endDrag);
+            vp.addEventListener('pointerup', endDrag);
+            vp.addEventListener('pointercancel', endDrag);
+            vp.addEventListener('lostpointercapture', e => { if (e.target === vp) endDrag(); });
+            vp.addEventListener('pointerleave', e => { if (!vp.hasPointerCapture(e.pointerId)) endDrag(); });
 
             vp.addEventListener('wheel', (e) => {
               if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
@@ -2415,7 +2554,7 @@
                 this.selectMusterHero(hid, true, false);
               });
               slice.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
+                if (e.target === slice && (e.key === 'Enter' || e.key === ' ')) {
                   e.preventDefault();
                   this.selectMusterHero(hid, true, false);
                 }
@@ -2445,6 +2584,7 @@
           }
 
           setTimeout(() => {
+            if (this.prepTab !== 'heroes' || modal.classList.contains('hidden')) return;
             this._centerActiveHeroSlice(false);
             if (opts.triggerEntryFlourish && this.heroMusterStage) {
               this.selectMusterHero(this.previewHeroId, false, false);
@@ -2462,11 +2602,56 @@
         return;
       }
 
-      // ─── v18.0 SLANTED ASTROLABE SANCTUM: 8 THEME PACKS (Unified Ghost Chrome + Living 4-Unit Dais!) ───
+      // ─── v18.0 SLANTED ASTROLABE SANCTUM: THEME PACKS ───
       if (this.heroMusterStage) this.heroMusterStage.stop();
       modal.classList.remove('muster-mode');
       modal.classList.add('themes-mode');
       this.renderThemeSanctum(opts);
+    }
+
+    askPlayer(title, message, confirmLabel, onConfirm, choices = null) {
+      if ($('player-confirm')) return;
+      const previous = document.activeElement;
+      const layer = document.createElement('div');
+      layer.id = 'player-confirm';
+      layer.setAttribute('role', 'dialog');
+      layer.setAttribute('aria-modal', 'true');
+      layer.setAttribute('aria-labelledby', 'player-confirm-title');
+      layer.setAttribute('aria-describedby', 'player-confirm-desc');
+      layer.innerHTML = `<section>
+        <h2 id="player-confirm-title">${esc(title)}</h2>
+        <p id="player-confirm-desc">${esc(message)}</p>
+        ${choices ? `<div class="run-theme-options">${choices.map(item =>
+          `<button type="button" style="--theme:${item.color}" aria-pressed="${item.active}" data-wish-theme="${item.id}">${esc(item.label)}${item.active ? ' ✓' : ''}</button>`).join('')}</div>` : ''}
+        <div><button type="button" id="player-confirm-cancel">${choices ? '稍后再选' : '取消'}</button>
+        ${choices ? '' : `<button type="button" id="player-confirm-ok">${esc(confirmLabel)}</button>`}</div>
+      </section>`;
+      $('stage').append(layer);
+      const cancel = $('player-confirm-cancel'), ok = $('player-confirm-ok');
+      const buttons = [...layer.querySelectorAll('button')];
+      const finish = confirmed => {
+        if (!layer.isConnected) return;
+        window.removeEventListener('keydown', key, true);
+        layer.remove();
+        if (previous?.isConnected) previous.focus({preventScroll:true});
+        if (confirmed) onConfirm(choices ? confirmed : undefined);
+      };
+      const key = e => {
+        e.stopImmediatePropagation();
+        if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          const index = buttons.indexOf(document.activeElement) + (e.shiftKey ? -1 : 1);
+          buttons[(index + buttons.length) % buttons.length].focus({preventScroll:true});
+        }
+      };
+      layer.onclick = e => {
+        e.stopPropagation();
+        if (e.target.dataset.wishTheme) finish(e.target.dataset.wishTheme);
+        else if (e.target === ok || e.target === cancel || e.target === layer) finish(e.target === ok);
+      };
+      window.addEventListener('keydown', key, true);
+      cancel.focus({preventScroll:true});
     }
 
     _themeMetaCode(tpId) {
@@ -2500,12 +2685,12 @@
       const body = $('deck-select-grid');
       if (!body) return;
       const d = this.meta.data;
-      const liveUnlocked = M.THEME_PACKS_META.filter((tp) => tp.live && this.meta.isThemeUnlocked(tp.id));
+      const liveUnlocked = LIVE_PACKS.filter((tp) => this.meta.isThemeUnlocked(tp.id));
       const curHero = this.meta.isPreviewHero && this.meta.isPreviewHero(this.previewHeroId)
         ? this.meta.getHero(d.selectedHeroId || 'hero_01')
         : this.meta.getHero(this.previewHeroId || d.selectedHeroId || 'hero_01');
       const pv = this.meta.previewRunThemes(curHero);
-      if (!M.THEME_PACKS_META.some((tp) => tp.id === this.previewThemeId)) {
+      if (!LIVE_PACKS.some((tp) => tp.id === this.previewThemeId)) {
         this.previewThemeId = pv.themes[0] || 'discard';
       }
 
@@ -2514,22 +2699,17 @@
           const th = D.THEMES[tid] || D.THEMES.core;
           const isCore = tid === pv.coreTheme;
           const isWish = !isCore && tid === pv.wishTheme;
-          const prefix = isCore ? '🔒' : (isWish ? '🎯' : '');
-          return `<span class="v18-slot-pill is-filled" data-jump-theme="${tid}" style="--th-col:${th.color};" title="点击查看「${esc(th.short)}」">
+          const prefix = isCore ? '专属·' : (isWish ? '指定·' : '');
+          return `<button type="button" class="v18-slot-pill is-filled" data-jump-theme="${tid}" style="--th-col:${th.color};" title="点击查看「${esc(th.short)}」">
             <i class="v18-sp-dot"></i>${prefix}${esc(th.short)}
-          </span>`;
+          </button>`;
         }).join('')}
-        ${pv.canReroll
-          ? `<button type="button" class="v18-mode-toggle" id="v18-ts-reroll" title="更换本局随机流派（满2次看广告解锁自选1包）">${pv.freeRerollAvailable ? '🎲 换一批·首免' : `▶ 换一批${pv.canPickWish ? '' : `(${pv.adRerollCount}/2)`}`}</button>`
-          : `<span class="v18-slot-hint">已开 ${liveUnlocked.length}/8 包</span>`}`;
+        ${pv.freeRerollAvailable
+          ? `<button type="button" class="v18-mode-toggle" id="v18-ts-reroll">免费换一批</button>`
+          : `<span class="v18-slot-hint">已开 ${liveUnlocked.length}/${LIVE_PACKS.length} 包</span>`}`;
 
       const achCount = (d.unlockedAchievements || []).length;
       const achTotal = T ? T.ACHIEVEMENTS.length : 12;
-      const hasDailyDot = !d.dailyCheckedIn || !d.dailyCheckinDoubled;
-      const dailyTxt = !d.dailyCheckedIn
-        ? '每日签到（领碎片）'
-        : (!d.dailyCheckinDoubled ? `签到翻倍 (+${d.dailyCheckinBase}碎片)` : '今日已签到 ✓');
-
       body.innerHTML = `
         <section id="v18-sanctum-root" class="v18-sanctum-root">
           <!-- Living 60fps Pixel Astrolabe & Elemental Nebula Canvas -->
@@ -2537,7 +2717,7 @@
 
           <!-- Unified Floating Corner Chrome (100% consistent with Hero Gallery!) -->
           <div class="v17-corner-bar v18-ts-corner-bar">
-            <button type="button" class="v17-ghost-pill" id="v18-ts-back">← 返回点将</button>
+            <button type="button" class="v17-ghost-pill" id="v18-ts-back">← ${this.themesFromTitle ? '返回首页' : '返回点将'}</button>
 
             <div class="v18-ts-loadout-bar" aria-label="本局酒馆流派">
               <span class="v18-lb-kicker">【${esc(curHero.name)}】本局酒馆</span>
@@ -2546,12 +2726,12 @@
 
             <div class="v17-corner-right">
               <span class="v17-ghost-pill orbs" id="v18-ts-orbs">${pxIcon('orb')} <b>${d.orbs}</b></span>
+              <button type="button" class="v17-ghost-pill" id="v18-m-daily" aria-haspopup="dialog">每日签到</button>
               <div class="v17-menu-wrap">
-                <button type="button" class="v17-ghost-pill menu-btn" id="v18-ts-menu" aria-label="更多殿堂">
-                  ☰ 殿堂<i class="v17-menu-dot ${hasDailyDot ? '' : 'hidden'}"></i>
+                <button type="button" class="v17-ghost-pill menu-btn" id="v18-ts-menu" aria-expanded="false" aria-controls="v18-ts-popover" aria-label="更多殿堂">
+                  ☰ 殿堂
                 </button>
                 <div id="v18-ts-popover" class="v17-menu-popover hidden">
-                  <button type="button" class="v17-mp-item gold" id="v18-m-daily" ${hasDailyDot ? '' : 'disabled'}>${esc(dailyTxt)}</button>
                   <button type="button" class="v17-mp-item" id="v18-m-board">战绩榜</button>
                   <button type="button" class="v17-mp-item" id="v18-m-ach">荣耀成就 (${achCount}/${achTotal})</button>
                   <button type="button" class="v17-mp-item" id="v18-m-codex">全卡池图鉴</button>
@@ -2566,12 +2746,12 @@
 
           <!-- Bottom Slanted Parallelogram 8-Style Selector Dock (zero Web <Tag> boxes!) -->
           <div class="v18-ts-dock-wrap">
-            <div class="v18-ts-dock" id="v18-ts-dock">
-              ${M.THEME_PACKS_META.map((tp, idx) => {
+            <div class="v18-ts-dock" id="v18-ts-dock" style="--pack-count:${LIVE_PACKS.length}">
+              ${LIVE_PACKS.map((tp, idx) => {
                 const unlocked = this.meta.isThemeUnlocked(tp.id);
-                const isBanned = unlocked && pv.bannedThemeId === tp.id;
+                const isBanned = unlocked && pv.coreTheme !== tp.id && pv.bannedThemeId === tp.id;
                 const isPicked = unlocked && pv.themes.includes(tp.id);
-                const isGuaranteed = unlocked && (pv.guaranteedThemes || []).includes(tp.id);
+                const isGuaranteed = isPicked && (pv.guaranteedThemes || []).includes(tp.id);
                 const isFocused = tp.id === this.previewThemeId;
                 const th = D.THEMES[tp.id] || D.THEMES.core;
                 const tpHeroes = (D.SHOP_HEROES || []).filter((h) => h.theme === tp.id);
@@ -2624,6 +2804,7 @@
       // Wire unified corner controls
       if ($('v18-ts-back')) {
         $('v18-ts-back').onclick = () => {
+          if (this.themesFromTitle) return this.showTitleScreen();
           this.prepTab = 'heroes';
           this.audio.playPickup();
           this.renderPrepHall({ triggerEntryFlourish: true });
@@ -2642,31 +2823,42 @@
       const tsMenu = $('v18-ts-menu');
       const tsPop = $('v18-ts-popover');
       if (tsMenu && tsPop) {
-        tsMenu.onclick = (e) => {
-          e.stopPropagation();
-          tsPop.classList.toggle('hidden');
+        const toggle = open => {
+          tsPop.classList.toggle('hidden', !open);
+          tsMenu.setAttribute('aria-expanded', String(open));
         };
-        const closePop = (e) => {
-          if (!tsPop.isConnected) { document.removeEventListener('click', closePop); return; }
-          if (!tsPop.classList.contains('hidden') && !tsPop.contains(e.target) && e.target !== tsMenu) {
-            tsPop.classList.add('hidden');
+        tsMenu.onclick = () => toggle(tsPop.classList.contains('hidden'));
+        const root = $('v18-sanctum-root');
+        root.addEventListener('click', e => {
+          if (tsPop.classList.contains('hidden') || tsMenu.contains(e.target)) return;
+          if (!tsPop.contains(e.target) && !e.target.closest('#v18-m-daily')) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+          toggle(false);
+        }, true);
+        root.onkeydown = e => {
+          if (e.key === 'Escape' && !tsPop.classList.contains('hidden')) {
+            toggle(false);
+            tsMenu.focus({preventScroll:true});
+            e.stopPropagation();
           }
         };
-        document.addEventListener('click', closePop);
       }
-      if ($('v18-m-daily')) $('v18-m-daily').onclick = () => { if (tsPop) tsPop.classList.add('hidden'); this.handleDailyAdButton(); };
+      $('v18-m-daily').onclick = e => this.openDailyCheckin(e.currentTarget);
+      this.renderDaily();
       if ($('v18-m-board')) $('v18-m-board').onclick = () => { if (tsPop) tsPop.classList.add('hidden'); this.openLeaderboardModal(); };
       if ($('v18-m-ach')) $('v18-m-ach').onclick = () => { if (tsPop) tsPop.classList.add('hidden'); this.openAchievementsModal(); };
       if ($('v18-m-codex')) $('v18-m-codex').onclick = () => { if (tsPop) tsPop.classList.add('hidden'); this.openCodexModal('codex'); };
       if ($('v18-m-mute')) {
         $('v18-m-mute').onclick = () => {
-          const muted = this.audio.toggleMute();
+          const muted = this.toggleMute();
           this.toast(muted ? '音效已静音' : '音效已开启');
           this.renderThemeSanctum();
         };
       }
 
-      // Wire bottom slanted 8-style dock cards
+      // Wire bottom theme dock
       const dock = $('v18-ts-dock');
       if (dock) {
         dock.querySelectorAll('.v18-ts-slice').forEach((card) => {
@@ -2699,13 +2891,13 @@
         : this.meta.getHero(this.previewHeroId || d.selectedHeroId || 'hero_01');
       const pv = this.meta.previewRunThemes(curHero);
 
-      const idx = Math.max(0, M.THEME_PACKS_META.findIndex((t) => t.id === this.previewThemeId));
-      const tp = M.THEME_PACKS_META[idx] || M.THEME_PACKS_META[0];
+      const idx = Math.max(0, LIVE_PACKS.findIndex((t) => t.id === this.previewThemeId));
+      const tp = LIVE_PACKS[idx] || LIVE_PACKS[0];
       const th = D.THEMES[tp.id] || D.THEMES.core;
       const unlocked = this.meta.isThemeUnlocked(tp.id);
       const isPicked = unlocked && pv.themes.includes(tp.id);
-      const isBanned = unlocked && pv.bannedThemeId === tp.id;
-      const canBan = this.meta.canBanTheme();
+      const isBanned = unlocked && pv.coreTheme !== tp.id && pv.bannedThemeId === tp.id;
+      const canBan = this.meta.canBanTheme() && pv.coreTheme !== tp.id;
       const canBuy = d.orbs >= tp.cost;
       const grantHero = tp.grantHeroId ? this.meta.getHero(tp.grantHeroId) : null;
       const shortTitle = (tp.name || '').replace(/^主题包\s*·\s*/, '');
@@ -2758,21 +2950,23 @@
       if (!unlocked) {
         const buyLbl = grantHero
           ? `${tp.cost} 宝珠解锁「${esc(shortTitle)}+${esc(grantHero.name)}」`
-          : `${tp.cost} 宝珠解锁流派（下局必出）`;
+          : `${tp.cost} 宝珠解锁流派`;
         ctaHtml = `<button type="button" class="v18-ts-cta unlock ${canBuy ? 'ready' : ''}" id="v18-ts-action" ${canBuy ? '' : 'disabled'}>
           ${pxIcon('orb')} ${canBuy ? buyLbl : `需 ${tp.cost} 宝珠（差 ${tp.cost - d.orbs}）`}
         </button>`;
-      } else if (pv.canPickWish && tp.id !== pv.coreTheme) {
+      } else if (tp.id === pv.coreTheme) {
+        ctaHtml = '<span class="v18-ts-note">主将专属 · 本局必出</span>';
+      } else if (pv.canPickWish || pv.canUnlockWish) {
         const isWish = pv.wishTheme === tp.id;
         ctaHtml = `<button type="button" class="v18-ts-cta ${isWish ? 'picked' : 'equip'}" id="v18-ts-action">
-          🎯 ${isWish ? `已指定为本局流派 · 点击取消` : `指定「${esc(shortTitle)}」进入本局`}
-        </button>`;
+          ${isWish ? '取消本局指定' : pv.canPickWish ? '指定本局出场' : '看广告指定本局流派'}
+        </button>${canBan ? `<button type="button" class="v18-ts-cta rand" id="v18-ts-ban">${isBanned ? '恢复随机抽取' : '移出随机池 · 限 1'}</button>` : ''}`;
       } else if (canBan) {
         ctaHtml = isBanned
-          ? `<button type="button" class="v18-ts-cta rand" id="v18-ts-action">🚫 已设为暂不营业 · 点击恢复</button>`
-          : `<button type="button" class="v18-ts-cta equip" id="v18-ts-action">✓ 轮换营业中 · 设为暂不营业(限1包)</button>`;
+          ? `<button type="button" class="v18-ts-cta rand" id="v18-ts-action">恢复随机抽取</button>`
+          : `<button type="button" class="v18-ts-cta equip" id="v18-ts-action">从随机池移除 · 限 1 个</button>`;
       } else {
-        ctaHtml = `<button type="button" class="v18-ts-cta picked" id="v18-ts-action" disabled>${pxIcon('check')} 已加入酒馆轮换（满5包开屏蔽位）</button>`;
+        ctaHtml = `<span class="v18-ts-note">${pxIcon('check')} 已解锁 · 开满 5 包可屏蔽 1 包</span>`;
       }
 
       const cursorSvg = `<svg class="v18-cursor-gem" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
@@ -2787,14 +2981,14 @@
       stage.style.setProperty('--th-bg', th.bg);
       stage.innerHTML = `
         <div class="v18-ts-layout ${animateEnter ? 'is-entering' : ''}">
-          <!-- ROW 1: Frameless Editorial Header (Title + Direct Style Action Seal) -->
+          <!-- 标题与流派操作 -->
           <div class="v18-ts-hero-header">
             <div class="v18-ts-head-left">
               <div class="v18-ts-kicker-line">
                 <i class="v18-kicker-diamond" aria-hidden="true"></i>
-                <span class="v18-ts-code">STYLE ${code} / 08 · ${this._themeMetaCode(tp.id)}</span>
+                <span class="v18-ts-code">${code} / ${String(LIVE_PACKS.length).padStart(2, '0')} · ${this._themeMetaCode(tp.id)}</span>
                 <span class="v18-ts-state-txt ${isPicked ? 'picked' : (unlocked ? 'owned' : 'locked')}">
-                  ${isBanned ? '· 暂不营业（随机池已屏蔽）' : (isPicked ? '· 本局参战中' : (unlocked ? '· 已加入酒馆轮换' : '· 未解锁'))}
+                   ${pv.coreTheme === tp.id ? '· 主将专属' : isBanned ? '· 已从随机池移除' : (isPicked ? '· 本局参战中' : (unlocked ? '· 已加入酒馆轮换' : '· 未解锁'))}
                 </span>
               </div>
               <div class="v18-ts-title-row">
@@ -2809,24 +3003,24 @@
 
           <!-- ROW 2: Symmetric Open Dual-Wing Arena (ZERO boxed-in relic container!) -->
           <div class="v18-ts-arena">
-            <!-- Left Wing: 4 Live Animated Heroes on Celestial Spotlight Dais -->
+            <!-- 每个流派按实际队员数量分两排 -->
             <div class="v18-arena-units">
               <div class="v18-wing-label">
                 <span class="v18-wl-main">流派队员</span>
                 <span class="v18-wl-line" aria-hidden="true"></span>
-                <span class="v18-wl-sub">${tpHeroes.length} UNITS · 点击演武</span>
+                <span class="v18-wl-sub">${tpHeroes.length} 人 · 点选看招式</span>
               </div>
               <div class="v18-ts-dais-wrap">
                 <div class="v18-ts-dais-ring" aria-hidden="true"></div>
-                <div class="v18-ts-squad-row">
+                <div class="v18-ts-squad-row" style="--cols:${Math.ceil(tpHeroes.length / 2)}">
                   ${tpHeroes.map((h, i) => `
                     <button type="button" class="v18-live-hero ${i === 0 ? 'is-inspected' : ''}" data-ts-hero-idx="${i}">
                       <span class="v18-lh-spotlight" aria-hidden="true"></span>
                       <span class="v18-lh-cursor">${cursorSvg}</span>
                       <span class="v18-rank-gem sm tier-${D.unitTierCls(h.tier)}">${D.unitTierLabel(h.tier)}</span>
                       <canvas class="v18-live-canvas" width="96" height="96"
-                        data-live-unit="${esc(h.unitId)}"
-                        data-live-flip="${i >= 2 ? '1' : '0'}"
+                        data-live-unit="${esc(h.unitId)}" data-live-id="${esc(h.id)}"
+                        data-live-flip="${h.id !== 'u_dic_astro' && i % Math.ceil(tpHeroes.length / 2) >= Math.ceil(tpHeroes.length / 4) ? '1' : '0'}"
                         data-live-phase="${(i * 0.42).toFixed(2)}"></canvas>
                       <span class="v18-lh-halo" aria-hidden="true"></span>
                       <span class="v18-lh-name">${esc(h.shortName)}</span>
@@ -2836,14 +3030,14 @@
               </div>
             </div>
 
-            <!-- Right Wing: 5 Open Floating Arcane Relics (NO boxy container around relics!) -->
+            <!-- 专属秘宝同样排成两行 -->
             <div class="v18-arena-relics">
               <div class="v18-wing-label">
                 <span class="v18-wl-main">专属星界秘宝</span>
                 <span class="v18-wl-line" aria-hidden="true"></span>
-                <span class="v18-wl-sub">${tpRelics.length} RELICS</span>
+                <span class="v18-wl-sub">${tpRelics.length} 件 · 点选看效果</span>
               </div>
-              <div class="v18-ts-relics-row">
+              <div class="v18-ts-relics-row" style="--cols:${Math.ceil(tpRelics.length / 2)}">
                 ${tpRelics.map((r, i) => `
                   <button type="button" class="v18-ts-relic tier-${r.tier}" data-ts-relic-idx="${i}" title="${esc(r.name)}">
                     <span class="v18-tr-cursor">${cursorSvg}</span>
@@ -2862,13 +3056,13 @@
           </div>
 
           <!-- ROW 3: Full-Width FIXED-HEIGHT Obsidian Lore Plaque (serves BOTH heroes & relics, ZERO jump!) -->
-          <div class="v18-ts-lore-plaque" id="v18-ts-inspector">
+          <div class="v18-ts-lore-plaque" id="v18-ts-inspector" aria-live="polite">
             ${defaultHero ? renderLoreHero(defaultHero) : `<p class="v18-lore-desc">${esc(cleanDesc)}</p>`}
           </div>
         </div>
       `;
 
-      // Start live Duelyst idle/attack animation for all 4 heroes on the dais
+      // Start live Duelyst idle/attack animation for every hero on the dais
       this._startLiveDomPortraits(stage);
 
       const syncSpotlightToEl = (el) => {
@@ -2907,10 +3101,7 @@
         const h = tpHeroes[Number(btn.dataset.tsHeroIdx)];
         if (!h) return;
         const cv = btn.querySelector('canvas[data-live-unit]');
-        btn.onmouseenter = () => {
-          setInspectorHero(h, btn);
-          this._triggerLivePortraitAttack(cv);
-        };
+        btn.onfocus = () => setInspectorHero(h, btn);
         btn.onclick = () => {
           setInspectorHero(h, btn);
           this._triggerLivePortraitAttack(cv);
@@ -2921,45 +3112,46 @@
       stage.querySelectorAll('[data-ts-relic-idx]').forEach((btn) => {
         const r = tpRelics[Number(btn.dataset.tsRelicIdx)];
         if (!r) return;
-        btn.onmouseenter = () => setInspectorRelic(r, btn);
+        btn.onfocus = () => setInspectorRelic(r, btn);
         btn.onclick = () => {
           setInspectorRelic(r, btn);
           if (this.audio && this.audio.playPickup) this.audio.playPickup();
         };
       });
 
+      const toggleBan = () => {
+        if (!canBan || !this.meta.toggleBanTheme(tp.id)) return;
+        const banned = this.meta.data.bannedThemeId === tp.id;
+        if (banned) this.audio.playDrop();
+        else this.audio.playPickup();
+        this.toast(banned ? `已将「${shortTitle}」移出随机池` : `已恢复「${shortTitle}」随机抽取`);
+        this.renderThemeSanctum();
+      };
+      const banBtn = $('v18-ts-ban');
+      if (banBtn) banBtn.onclick = toggleBan;
       const actionBtn = $('v18-ts-action');
       if (actionBtn) {
         actionBtn.onclick = () => {
           if (!unlocked) {
-            if (this.meta.buyThemePack(tp.id)) {
+            const product = grantHero ? `「${shortTitle}」及主将${grantHero.name}` : `「${shortTitle}」`;
+            this.askPlayer('解锁主题包', `花费 ${tp.cost} 宝珠解锁${product}，当前持有 ${d.orbs} 宝珠。新流派将优先加入酒馆。`, '确认解锁', () => {
+              if (!this.meta.buyThemePack(tp.id)) { this.renderThemeSanctum(); return; }
               if (this.audio.playCheer) this.audio.playCheer();
               else this.audio.playPickup();
               this.toast(grantHero
-                ? `已同捆解锁「${shortTitle}」流派与主将【${grantHero.name}】（下局必出）！`
-                : `已解锁「${shortTitle}」流派（下一局必进酒馆）！`);
+                ? `已同捆解锁「${shortTitle}」流派与主将【${grantHero.name}】！`
+                : `已解锁「${shortTitle}」流派！`);
               if (this.themeSanctumStage) this.themeSanctumStage.triggerBurst(tp.id, true);
               this.syncPrepTopRail();
               this.renderThemeSanctum();
-            }
+            });
             return;
           }
-          if (pv.canPickWish && tp.id !== pv.coreTheme) {
-            this.meta.setPrepWishTheme(tp.id);
-            this.audio.playPickup();
-            const nowWish = this.meta.data.prepWishTheme;
-            this.toast(nowWish ? `🎯 本局已指定「${shortTitle}」流派！` : '已取消指定流派');
-            this.renderThemeSanctum();
+          if ((pv.canPickWish || pv.canUnlockWish) && tp.id !== pv.coreTheme) {
+            this.chooseRunTheme(curHero.id, tp.id, () => this.renderThemeSanctum());
             return;
           }
-          if (canBan) {
-            this.meta.toggleBanTheme(tp.id);
-            const nowBanned = this.meta.data.bannedThemeId === tp.id;
-            if (nowBanned) this.audio.playDrop();
-            else this.audio.playPickup();
-            this.toast(nowBanned ? `🚫 已将「${shortTitle}」设为暂不营业（随机槽屏蔽）` : `✓ 已恢复「${shortTitle}」正常轮换`);
-            this.renderThemeSanctum();
-          }
+          toggleBan();
         };
       }
     }
@@ -2970,13 +3162,15 @@
         return;
       }
       this.audio.ensure();
-      this._prepWishOpen = false;
       const baseHero = this.meta.getHero(heroId);
-      if (!isTrial && this.meta.setSelectedPlayableHero) {
+      if (!isTrial && !this._pendingTutorial && this.meta.setSelectedPlayableHero) {
         this.meta.setSelectedPlayableHero(baseHero.id);
       }
       const hero = M.buildEffectiveHero ? M.buildEffectiveHero(baseHero, []) : { ...baseHero, evoFx: {}, evoList: [], evoTier: 1 };
-      const themeSetup = this.meta.resolveRunThemes(baseHero, { randomHeroBonus: Boolean(opts && opts.randomHeroBonus) });
+      const themeSetup = this._pendingTutorial
+        ? { themes: ['discard', 'frost', 'poison'], bonusMult: 1 }
+        : this.meta.resolveRunThemes(baseHero, { randomHeroBonus: Boolean(opts && opts.randomHeroBonus) });
+      if (!this._pendingTutorial && this.meta.data.prepWishTheme) this.meta.consumePrepWish();
       const activeRelicPool = D.getActiveRelics(themeSetup.themes);
       const startRelics = [];
 
@@ -3013,15 +3207,11 @@
         totalKills: 0,
         peakHit: 0,
         adReviveLeft: 1,
-        adShopRerollLeft: 1,
-        adShopRerollTier: 1,
-        adPackRerollLeft: 1,
-        adFilterLeft: 1,
-        adBossRerollLeft: 1,
+        adRerollLeft: this._pendingTutorial ? 0 : 1,
         encounterSeq: D.rollEncounterSeq ? D.rollEncounterSeq(8, Math.random, { themes: themeSetup.themes }) : null
       };
       if (this._pendingTutorial) {
-        // Tutorial level: standard difficulty, never saved, ends at the first 出战.
+        // 两场练习固定为进阶 0，独立于正式存档。
         this._pendingTutorial = false;
         this.run.isTutorial = true;
         this.run.encounterSeq = null; // 教程关固定打第 1 章旧 Boss
@@ -3039,7 +3229,6 @@
       $('title-screen-view').classList.add('hidden');
       $('deck-select-modal').classList.add('hidden');
       this._closePayoutModal();
-      this.playHeroSortieTransition(hero);
       // 卡米拉：开局先签一份契约（docs/设计-英雄重写.md 4.10）
       if (hero.evoFx && hero.evoFx.contracts && !this.run.isTutorial) {
         const st0 = this.run.stage;
@@ -3067,39 +3256,17 @@
       return fallback;
     }
 
-    playHeroSortieTransition(hero) {
-      const veil = $('hero-sortie-veil');
-      if (!veil || !hero) return;
-      if (this._sortieTimer) {
-        clearTimeout(this._sortieTimer);
-        this._sortieTimer = null;
-      }
-      const acc = hero.accent || '#ffd966';
-      const acc2 = hero.accent2 || '#ff6e96';
-      veil.style.setProperty('--hsv-acc', acc);
-      veil.style.setProperty('--hsv-acc2', acc2);
-      veil.style.setProperty('--hsv-acc-rgb', this._hexToRgbCsv(acc, '255, 217, 102'));
-      veil.style.setProperty('--hsv-acc2-rgb', this._hexToRgbCsv(acc2, '255, 110, 150'));
-
-      const img = $('hsv-char-img');
-      if (img) {
-        img.src = hero.portraitChar || hero.portrait || '';
-        img.alt = hero.name || '';
-        img.style.objectPosition = hero.slicePos || '50% 20%';
-      }
-      const codeEl = $('hsv-code');
-      if (codeEl) codeEl.textContent = `NO.${hero.code || '01'} · ${hero.codename || 'VANGUARD'}`;
-      const nameEl = $('hsv-name');
-      if (nameEl) nameEl.textContent = hero.name || '';
-
-      veil.classList.remove('hidden', 'playing');
-      void veil.offsetWidth;
-      veil.classList.add('playing');
-      this._sortieTimer = setTimeout(() => {
-        veil.classList.remove('playing');
-        veil.classList.add('hidden');
-        this._sortieTimer = null;
-      }, 1320);
+    _evolutionRows(evos) {
+      const atoneAt = evos.findIndex(e => e.fx?.atonement);
+      return evos.map((ev, i) => {
+        const contract = ev.kind === 'contract';
+        const cleared = contract && i < atoneAt;
+        const tier = ev.tier === 3 || (!ev.tier && i > 0) ? 'Ⅲ' : 'Ⅱ';
+        const label = contract ? (cleared ? '已赎罪' : '已签') : `${ev.kind === 'exclusive' ? '专属' : '通用'}·${tier}`;
+        const lines = String(ev.desc || '').split('<br>');
+        const detail = (cleared ? lines.slice(0,1) : lines).map(richText).join('<br>');
+        return { label, name:ev.name, detail };
+      });
     }
 
     applyBattleHeroVisuals(hero) {
@@ -3130,12 +3297,12 @@
       const evoRowsHtml = evos.length > 0
         ? `<div class="bht-evo-block">
             <div class="bht-passive-title">已觉醒进化词条 (${roman}阶)</div>
-            ${evos.map((ev, idx) => `
+            ${this._evolutionRows(evos).map(ev => `
               <div class="bht-evo-item">
-                <span class="bht-evo-tag">${ev.kind === 'exclusive' ? '专属' : '通用'}·${idx === 0 ? 'Ⅱ' : 'Ⅲ'}</span>
+                <span class="bht-evo-tag">${ev.label}</span>
                 <div class="bht-evo-copy">
                   <strong>${esc(ev.name)}</strong>
-                  <span>${richText(ev.desc)}</span>
+                  <span>${ev.detail}</span>
                 </div>
               </div>
             `).join('')}
@@ -3162,6 +3329,8 @@
           const t = $('bt-hero-tip');
           if (!t) return;
           const willShow = t.classList.contains('hidden');
+          this._clearBattleDetails();
+          t.scrollTop = 0;
           t.classList.toggle('hidden', !willShow);
           if (willShow && this.audio && this.audio.playPickup) this.audio.playPickup();
         });
@@ -3362,6 +3531,86 @@
       });
     }
 
+    _renderEvolutionChoices(baseHero, pack, stage, preview) {
+      window.MT.tips?.clear?.();
+      const modal = $('hero-evo-modal');
+      modal.onclick = null;
+      modal.querySelector('#evo-preview-close')?.remove();
+      if (preview) {
+        const close = document.createElement('button');
+        close.id = 'evo-preview-close';
+        close.textContent = '关闭预览';
+        close.onclick = () => {
+          modal.classList.add('hidden');
+          modal.onclick = null;
+        };
+        modal.querySelector('.v20-evo-head').append(close);
+      }
+      const acc = baseHero.accent || '#ffd966';
+      const acc2 = baseHero.accent2 || '#ff5c8a';
+      modal.style.setProperty('--evo-acc', acc);
+      modal.style.setProperty('--evo-acc2', acc2);
+      modal.style.setProperty('--evo-acc-rgb', this._hexToRgbCsv(acc, '255, 217, 102'));
+
+      const img = $('v20-evo-portrait');
+      if (img) {
+        img.src = baseHero.portrait || '';
+        img.alt = baseHero.name || '';
+        img.style.objectPosition = baseHero.slicePos || '50% 20%';
+      }
+      if ($('v20-evo-code')) $('v20-evo-code').textContent = `NO.${baseHero.code || '01'} · ${baseHero.codename || ''}${preview ? ' · 预览模式' : ''}`;
+      if ($('v20-evo-hero-name')) $('v20-evo-hero-name').textContent = baseHero.name || '';
+      if ($('v20-evo-quote')) $('v20-evo-quote').textContent = pack.quote || '';
+      const contracts = pack.options.some(opt => opt.kind === 'contract');
+      const title = contracts ? '深渊契约' : '主将进化';
+      modal.classList.toggle('is-contract', contracts);
+      const hint = contracts
+        ? (pack.options.some(opt => opt.id === 'contract_decline')
+          ? '新签秘宝占用普通秘宝槽，代价持续整局。也可拒绝。'
+          : '首份契约自带 1 格秘宝槽，代价持续整局。')
+        : '选择一项，本局持续生效，不占秘宝槽。';
+      modal.setAttribute('aria-label', title);
+      modal.querySelector('.v20-evo-title').textContent = title;
+      modal.querySelector('.v20-evo-sub').textContent = preview ? '点选可预览演出，不影响当前对局。' : hint;
+      $('v20-evo-stage-badge').textContent = pack.badge || `第 ${M.HERO_EVO_AFTER_WAVE[stage]} 章突破 · ${stage === 2 ? 'Ⅰ → Ⅱ' : 'Ⅱ → Ⅲ'} 阶`;
+      const traits = $('v20-evo-current-traits');
+      const previous = preview ? [] : this.run.heroEvolutions || [];
+      // Contract descriptions contain a line break between the reward and its cost.
+      const describe = desc => String(desc || '').split('<br>').map(richText).join('<br>');
+      traits.innerHTML = `
+        <div class="v20-ect-row"><span>初始${esc(baseHero.skillType || '技能')}</span><p>${describe(baseHero.desc)}</p></div>
+        ${this._evolutionRows(previous).map(ev => `<div class="v20-ect-row is-evo"><span>${ev.label} · ${esc(ev.name)}</span><p>${ev.detail}</p></div>`).join('')}`;
+      traits.scrollTop = 0;
+      const cards = $('v20-evo-cards');
+      cards.style.gridTemplateColumns = `repeat(${pack.options.length}, minmax(0, 1fr))`;
+      cards.innerHTML = pack.options.map((opt, idx) => {
+        const decline = opt.id === 'contract_decline';
+        const relic = contracts && D.RELICS.find(r => r.id === opt.fx?.grantRelicId);
+        const badge = contracts ? (decline ? '保留原状' : (relic?.tier || '') + ' 阶秘宝') :
+          opt.kind === 'exclusive' ? (opt.route ? `主将专属 · 路线 ${opt.route}` : '主将专属进化') : '通用规则进化';
+        const action = preview ? '预览演出' : decline ? '拒绝本次契约' : contracts ? '签订契约' : '选择此项';
+        const exclusive = opt.kind === 'exclusive' || (contracts && !decline);
+        const url = relic ? this.getIconUrlSafe(relic.icon) : MT.AceArt.choice(opt.id);
+        // 保留数据中的实际效果和代价。货品名称和路线已在标题标注。
+        const [ability, cost] = opt.desc.split('<br>');
+        const desc = (relic ? ability.replace(/^获得.+?秘宝【.+?】：/, '') : ability)
+          .replace(/^路线 [AB]：/, '').replace(/^路线 [AB]（([^）]+)）：/, '$1 · ');
+        const change = desc.match(/^(.*?)(\d+% → \d+%)；(.+)$/);
+        const effect = change
+          ? `${describe(change[1])}<b class="ace-change">${esc(change[2])}</b>${describe(change[3])}`
+          : describe(desc);
+        return `
+          <button type="button" class="v20-evo-card ${exclusive ? 'is-exclusive' : 'is-general'}" data-evo-idx="${idx}">
+            <div class="v20-ec-top"><span class="v20-ec-badge ${exclusive ? 'ex' : 'gen'}">${esc(badge)}</span></div>
+            <span class="ace-sigil"><img alt="" src="${esc(url)}"></span>
+            <strong class="v20-ec-name">${esc(contracts ? opt.name.replace(/^契约\s*·\s*/, '') : opt.name)}</strong>
+            <p class="v20-ec-desc">${effect}${cost ? `<span class="ace-price">${describe(cost)}</span>` : ''}</p>
+            <span class="v20-ec-cta">${action} →</span>
+          </button>`;
+      }).join('');
+      return cards;
+    }
+
     // Full-screen hero evolution ceremony (after W2 -> II, after W5 -> III; see M.HERO_EVO_AFTER_WAVE)
     openHeroEvolutionModal(stage, onComplete) {
       const modal = $('hero-evo-modal');
@@ -3382,57 +3631,13 @@
       this.run.pendingHeroEvoStage = stage;
       this.meta.saveActiveRun(this.run);
 
-      const acc = baseHero.accent || '#ffd966';
-      const acc2 = baseHero.accent2 || '#ff5c8a';
-      modal.style.setProperty('--evo-acc', acc);
-      modal.style.setProperty('--evo-acc2', acc2);
-      modal.style.setProperty('--evo-acc-rgb', this._hexToRgbCsv(acc, '255, 217, 102'));
-
-      const img = $('v20-evo-portrait');
-      if (img) {
-        img.src = baseHero.portrait || '';
-        img.alt = baseHero.name || '';
-        img.style.objectPosition = baseHero.slicePos || '50% 20%';
-      }
-      if ($('v20-evo-code')) $('v20-evo-code').textContent = `NO.${baseHero.code || '01'} · ${baseHero.codename || ''}`;
-      if ($('v20-evo-hero-name')) $('v20-evo-hero-name').textContent = baseHero.name || '';
-      if ($('v20-evo-quote')) $('v20-evo-quote').textContent = pack.quote || '';
-      if ($('v20-evo-stage-badge')) {
-        const evoAt = M.HERO_EVO_AFTER_WAVE || { 2: 3, 3: 6 };
-        $('v20-evo-stage-badge').textContent = pack.badge || `第 ${evoAt[stage]} 章突破 · ${stage === 2 ? 'Ⅰ → Ⅱ' : 'Ⅱ → Ⅲ'} 阶`;
-      }
-
-      const curWrap = $('v20-evo-current-traits');
-      if (curWrap) {
-        const prevEvos = this.run.heroEvolutions || [];
-        curWrap.innerHTML = `
-          <div class="v20-ect-row"><span>初始被动</span><p>${richText(baseHero.desc || '')}</p></div>
-          ${prevEvos.map((ev) => `<div class="v20-ect-row is-evo"><span>${ev.kind === 'contract' ? '已签' : `${ev.tier === 3 ? 'Ⅲ' : 'Ⅱ'}阶已选`} · ${esc(ev.name)}</span><p>${richText(ev.desc)}</p></div>`).join('')}
-        `;
-      }
-
-      const cardsWrap = $('v20-evo-cards');
+      const cardsWrap = this._renderEvolutionChoices(baseHero, pack, stage, false);
       if (cardsWrap) {
-        cardsWrap.innerHTML = pack.options.map((opt, idx) => {
-          const isEx = opt.kind === 'exclusive' || opt.kind === 'contract';
-          const badgeText = opt.kind === 'contract' ? (opt.id === 'contract_decline' ? '不签约' : '深渊契约') : isEx ? (opt.route ? `主将专属 · 路线 ${opt.route}` : '主将专属进化') : '通用规则进化';
-          return `
-            <button type="button" class="v20-evo-card ${isEx ? 'is-exclusive' : 'is-general'}" data-evo-idx="${idx}">
-              <div class="v20-ec-top">
-                <span class="v20-ec-badge ${isEx ? 'ex' : 'gen'}">${badgeText}</span>
-                <span class="v20-ec-stage">${stage === 2 ? 'Ⅱ 阶' : 'Ⅲ 阶'}</span>
-              </div>
-              <strong class="v20-ec-name">${esc(opt.name)}</strong>
-              <p class="v20-ec-desc">${richText(opt.desc)}</p>
-              <span class="v20-ec-cta">选择此项进化 →</span>
-            </button>
-          `;
-        }).join('');
-
         cardsWrap.querySelectorAll('[data-evo-idx]').forEach((btn) => {
-          btn.onclick = async () => {
-            const chosen = pack.options[Number(btn.dataset.evoIdx)];
-            if (!chosen) return;
+          const chosen = pack.options[Number(btn.dataset.evoIdx)];
+          if (!chosen) return;
+          const accept = async () => {
+            if (this.run?.pendingHeroEvoPack !== pack) return;
             modal.classList.add('hidden');
             if (chosen.id !== 'contract_decline') this.run.heroEvolutions = [...(this.run.heroEvolutions || []), chosen];
             this.run.pendingHeroEvoStage = null;
@@ -3451,12 +3656,25 @@
             grantMsgs.forEach((m) => this.toast(m));
             this.meta.saveActiveRun(this.run);
 
+            if (chosen.id === 'contract_decline') {
+              this.toast('已拒绝本次契约');
+              if (onComplete) onComplete();
+              return;
+            }
             await this.playDnfAwakeningCutIn(
-              `${stage === 2 ? 'Ⅱ阶觉醒' : 'Ⅲ阶觉醒'} · ${chosen.name}`,
+              chosen.kind === 'contract' ? chosen.name : `${stage === 2 ? 'Ⅱ阶觉醒' : 'Ⅲ阶觉醒'} · ${chosen.name}`,
               chosen.desc,
               { style: stage === 3 ? 'eclipse' : 'rise', kicker: `NO.${baseHero.code || '01'} · ${baseHero.codename || ''} · ${stage === 2 ? 'Ⅱ' : 'Ⅲ'}`, duration: stage === 3 ? 1120 : 1060 }
             );
             if (onComplete) onComplete();
+          };
+          btn.onclick = () => {
+            const sale = chosen.fx?.grantRelicId && this.run.heroEvolutions?.some(e => e.kind === 'contract')
+              ? M.contractSale(this.run) : null;
+            if (!sale) return accept();
+            this.askPlayer('秘宝栏已满',
+              `签约将出售【${sale.relic.shortName || sale.relic.name}】，获得 ${sale.gold}G。取消可返回重选。`,
+              '出售并签约', accept);
           };
         });
       }
@@ -3471,52 +3689,15 @@
       if (!modal || !M.pickHeroEvolutionOptions) return;
       const baseHero = this.meta.getHero(heroId) || M.HEROES_META[0];
       const pack = M.pickHeroEvolutionOptions(baseHero.id, stage, []);
-      const acc = baseHero.accent || '#ffd966';
-      const acc2 = baseHero.accent2 || '#ff5c8a';
-      modal.style.setProperty('--evo-acc', acc);
-      modal.style.setProperty('--evo-acc2', acc2);
-      modal.style.setProperty('--evo-acc-rgb', this._hexToRgbCsv(acc, '255, 217, 102'));
-
-      const img = $('v20-evo-portrait');
-      if (img) {
-        img.src = baseHero.portrait || '';
-        img.alt = baseHero.name || '';
-        img.style.objectPosition = baseHero.slicePos || '50% 20%';
-      }
-      if ($('v20-evo-code')) $('v20-evo-code').textContent = `NO.${baseHero.code || '01'} · ${baseHero.codename || ''} · 预览模式`;
-      if ($('v20-evo-hero-name')) $('v20-evo-hero-name').textContent = baseHero.name || '';
-      if ($('v20-evo-quote')) $('v20-evo-quote').textContent = pack.quote || '';
-      if ($('v20-evo-stage-badge')) {
-        const evoAt = M.HERO_EVO_AFTER_WAVE || { 2: 3, 3: 6 };
-        $('v20-evo-stage-badge').textContent = `预览 · 第 ${evoAt[stage]} 章突破 (${stage === 2 ? 'Ⅰ → Ⅱ' : 'Ⅱ → Ⅲ'} 阶)`;
-      }
-      const curWrap = $('v20-evo-current-traits');
-      if (curWrap) {
-        curWrap.innerHTML = `<div class="v20-ect-row"><span>初始被动</span><p>${richText(baseHero.desc || '')}</p></div>`;
-      }
-      const cardsWrap = $('v20-evo-cards');
+      const cardsWrap = this._renderEvolutionChoices(baseHero, pack, stage, true);
       if (cardsWrap) {
-        cardsWrap.innerHTML = pack.options.map((opt, idx) => {
-          const isEx = opt.kind === 'exclusive';
-          return `
-            <button type="button" class="v20-evo-card ${isEx ? 'is-exclusive' : 'is-general'}" data-evo-idx="${idx}">
-              <div class="v20-ec-top">
-                <span class="v20-ec-badge ${isEx ? 'ex' : 'gen'}">${isEx ? '主将专属进化' : '通用规则进化'}</span>
-                <span class="v20-ec-stage">${stage === 2 ? 'Ⅱ 阶' : 'Ⅲ 阶'}</span>
-              </div>
-              <strong class="v20-ec-name">${esc(opt.name)}</strong>
-              <p class="v20-ec-desc">${richText(opt.desc)}</p>
-              <span class="v20-ec-cta">点此预览觉醒演出 →</span>
-            </button>
-          `;
-        }).join('');
         cardsWrap.querySelectorAll('[data-evo-idx]').forEach((btn) => {
           btn.onclick = async () => {
             const chosen = pack.options[Number(btn.dataset.evoIdx)];
             modal.classList.add('hidden');
             if (chosen) {
               await this.playDnfAwakeningCutIn(
-                `${stage === 2 ? 'Ⅱ阶觉醒' : 'Ⅲ阶觉醒'} · ${chosen.name}`,
+                chosen.kind === 'contract' ? chosen.name : `${stage === 2 ? 'Ⅱ阶觉醒' : 'Ⅲ阶觉醒'} · ${chosen.name}`,
                 chosen.desc,
                 { hero: baseHero, kicker: `NO.${baseHero.code || '01'} · ${baseHero.codename || ''} · ${stage === 2 ? 'Ⅱ' : 'Ⅲ'}`, duration: 1050 }
               );
@@ -3764,7 +3945,12 @@
       }
       if (!Array.isArray(this.run.contracts)) this.run.contracts = [];
       if (!Array.isArray(this.run.pendingSkipTags)) this.run.pendingSkipTags = [];
-      if (typeof this.run.adShopRerollTier !== 'number') this.run.adShopRerollTier = this.run.chapter >= 5 ? 2 : 1;
+      // 旧存档若在任一入口用过重抽，沿用已消耗的状态。
+      if (this.run.adRerollLeft == null) {
+        const oldAllowance = this.run.adShopRerollTier || (this.run.chapter >= 5 ? 2 : 1);
+        const used = this.run.adShopRerollLeft < oldAllowance || this.run.adPackRerollLeft === 0;
+        this.run.adRerollLeft = used || this.run.isTutorial ? 0 : 1;
+      }
       // 敌人池更新前的存档：已打过和当前这一章保持旧顺序，之后的章节随机
       if (!this.run.encounterSeq && !this.run.isTutorial && D.rollEncounterSeq) {
         const seq = D.rollEncounterSeq(this.run.maxWaves || 8, Math.random, { themes: this.run.activeThemes || null });
@@ -3777,7 +3963,7 @@
         }
         this.run.encounterSeq = seq;
       }
-      if (typeof this.run.adBossRerollLeft !== 'number') this.run.adBossRerollLeft = 1;
+
 
       this.selectedRelicUid = null;
       if (this.heroMusterStage) this.heroMusterStage.stop();
@@ -3788,18 +3974,12 @@
       $('deck-select-modal').classList.add('hidden');
       this._closePayoutModal();
       if (this.run.pendingHeroEvoStage) {
-        this.openHeroEvolutionModal(this.run.pendingHeroEvoStage, () => this.openShop());
+        this.openHeroEvolutionModal(this.run.pendingHeroEvoStage, () => {
+          if (this.run.phase === 'shop') this.openShop();
+          else this.startWaveBattle(this.run.wave, this.run.stage);
+        });
       } else if (this.run.phase === 'shop') {
         this.openShop();
-      } else if (typeof this.run.pendingDefeatBossHp === 'number') {
-        const lostHp = this.run.pendingDefeatBossHp;
-        delete this.run.pendingDefeatBossHp;
-        this.startWaveBattle(this.run.wave, this.run.stage);
-        if (this.battle) {
-          this.battle.squadHp = 0;
-          this.battle.bossHp = lostHp;
-          this.finishBattle(false);
-        }
       } else {
         this.startWaveBattle(this.run.wave, this.run.stage);
       }
@@ -3813,6 +3993,7 @@
     // BEAT 1: MIRROR-LAKE 7-PHASE BATTLE
     // =========================================================================
     startWaveBattle(wave, stage = null) {
+      window.MT.tips?.clear?.();
       this._battleToken = (this._battleToken || 0) + 1;
       this._clearSwapFx();
       if (this.tavernShopStage) this.tavernShopStage.stop();
@@ -3832,7 +4013,9 @@
       this.run.phase = 'battle';
       this.run.savedShop = null;
       this.run.savedPack = null;
-      this.meta.saveActiveRun(this.run);
+      const lostHp = this.run.pendingDefeatBossHp;
+      const restoringLoss = typeof lostHp === 'number';
+      if (!restoringLoss) this.meta.saveActiveRun(this.run);
 
       const rawBoss = D.getStageEncounter ? D.getStageEncounter(chapter, stg, this.run.encounterSeq) : D.getWaveBoss(chapter);
       const asc = this.meta.getAscension(this.run.ascension || 0);
@@ -3938,8 +4121,11 @@
         hand: [],
         slots: [null, null, null]
       };
-      if (E.applyHeroBattleSetup) E.applyHeroBattleSetup(this.battle, this.run);
-      if (L) L.onWaveStart(this.run, this.battle);
+      if (this.run.isTutorial && chapter === 2) this.tutorial.prepareRematch(this.battle);
+      if (!restoringLoss) {
+        if (E.applyHeroBattleSetup) E.applyHeroBattleSetup(this.battle, this.run);
+        if (L) L.onWaveStart(this.run, this.battle);
+      }
 
       const scene = this._getWaveScene(wave, bossCfg.tier || (wave >= 8 ? 4 : wave >= 6 ? 3 : wave >= 3 ? 2 : 1));
       const biome = scene ? scene.biome : (wave % 3 === 0 ? 'ice' : wave % 2 === 0 ? 'dark' : 'default');
@@ -3973,12 +4159,23 @@
           }
           if (this.inspectedSlotIdx < 0) return;
           if (ev.target.closest('.v15-bridge-hitbox') || ev.target.closest('#v14-card-tip')) return;
+          // 保留按下的目标节点，等抬起后由按钮或拖放逻辑刷新。
           this.inspectedSlotIdx = -1;
           if (this.battleStage.setInspectedSlot) this.battleStage.setInspectedSlot(-1, []);
-          this.syncBattleUI();
+          $('v14-card-tip').classList.add('hidden');
         });
       }
       this.battleStage.start(bossCfg, biome, hero, scene);
+      if (restoringLoss) {
+        // 只恢复结算，不重抽手牌、触发开场技或重播入场。兼容仅记敌方血量的旧存档。
+        const loss = this.run.pendingDefeat;
+        delete this.run.pendingDefeatBossHp;
+        delete this.run.pendingDefeat;
+        Object.assign(this.battle, { squadHp: loss?.squadHp ?? 0, bossHp: lostHp,
+          round: loss?.round || 1, lossReview: loss?.review });
+        this.finishBattle(false);
+        return;
+      }
       this.beginRound();
     }
 
@@ -4011,7 +4208,6 @@
       const TN = D.TRAIT_NUM || {};
       const enraged = Boolean(cfg.traits && cfg.traits.includes('enrage') && b.bossHp < b.bossMaxHp * (TN.enrageBelow || 0.5));
       b.bossEnraged = enraged;
-      const em = enraged ? (TN.enrageMult || 1.4) : 1;
       const cyc = (Array.isArray(cfg.cycle) && cfg.cycle.length) ? cfg.cycle : (Array.isArray(cfg.pattern) && cfg.pattern.length ? cfg.pattern : ['prep', 'heavy']);
       const pos = ((b.round || 1) - 1) % cyc.length;
       let kind = cyc[pos];
@@ -4022,8 +4218,7 @@
       b.cycleKinds = cyc.slice(); // 节奏显示用（○ 出题 / ● 出伤，当前位置高亮）
       b.cyclePos = pos;
       // 本次（或下一次）出伤的基础值：第 k 次出伤 = 重击基数 × hitMult × growth^(k-1) × (1 + 蓄怒)
-      const earlyScale = (R.earlyHitScale && R.earlyHitScale[b.chapter || b.wave]) || 1; // 第 1–2 章新手保护
-      const hitBase = (k) => Math.round((cfg.heavyDmg || 0) * em * (cfg.hitMult || R.hitMult || 2) * earlyScale * Math.pow(R.growth || 1.5, Math.max(0, k - 1)) * (1 + (b.bossRagePct || 0)));
+      const hitBase = (k) => D.enemyHitBase(cfg, b.chapter || b.wave, k, enraged, b.bossRagePct || 0);
       const act = A[kind];
       const tagE = enraged ? '😡' : '';
       const mk = (extra) => Object.assign({ kind, cat: act.cat, dmg: 0, skillName: act.name, color: act.color }, extra);
@@ -4063,7 +4258,7 @@
         b.intent = mk({
           dmg: 0, shieldGain: kind === 'shield' ? cfg.shieldGain : 0, channelEnd: kind === 'channel' && nextKind !== 'channel', counterBase: kind === 'weak' ? nextHit : 0,
           compact: `${tagE}${act.icon || ''}${act.name}`,
-          label: `${act.icon || ''} ${act.name} · 本回合不攻击 · 下回合：${nextAct.name}${nextAct.cat === 'hit' ? `（约 ${nextHit}）` : ''}`
+          label: `${act.icon || ''} ${act.name}${kind === 'weak' ? ' · 回合末反击' : kind === 'thorns' ? ' · 每段反伤' : ''} · 下回合${nextAct.name}`
         });
       }
       if (enraged && b.intent) b.intent.label = `😡 激怒 · ${b.intent.label}`;
@@ -4071,7 +4266,7 @@
 
     // 补牌（体系重做 · 离场区，docs/设计-流派重写-换牌.md 1.2 节）：
     // - 抽牌堆空时，把弃牌堆和离场区一起洗回（离场区的牌「到下一次洗牌回来」）；临时卡离场后直接消失。
-    // - opts.noReshuffle：换牌时补牌不能触发洗牌，抽牌堆空了就补不上，这一手手牌少于上限。
+    // - opts.noReshuffle：仅在调用方明确禁止洗牌时提前停止抽取。
     // 返回本次新抽到的牌（给「被抽到时」时机用）。
     // 卡上有「掷运势」才显示运势角标
     // 卡面计数格子：带限次的追打 / 额外出手，显示本回合已用几次（R6）
@@ -4109,11 +4304,11 @@
     }
 
     beginRound() {
+      window.MT.tips?.clear?.();
       const b = this.battle;
       this._clearSwapFx();
       this.busy = false;
       this.discardMode = false;
-      this.pureFilterMode = false;
       this.discardPicks.clear();
       this.swapSlotIdx = -1;
       this.inspectedCardUid = null;
@@ -4175,7 +4370,20 @@
       const T = window.MT.tips;
       if (!b || !T || !this.run || this.run.isTutorial) return;
       const k = b.intent && b.intent.kind;
-      if (k === 'shield') T.show('boss_shield', 'Boss 要开<b>魔盾</b>：护盾会先吸收伤害，这回合多打点伤害把盾打穿。');
+      // 只在重击教学尚未看过时检查单卡，排除缴械、诅咒和随机结果。
+      const heavy = k === 'heavy' && b.intent.dmg > 0;
+      if (heavy && (this.meta.shouldShowTip('boss_hit') || this.meta.shouldShowTip('first_finisher'))) {
+        const finisher = b.hand.find(h => {
+          if (h.isCurse || h.uid === b.disarmedUid) return false;
+          const fc = E.forecast(b, [h, null, null], b.hand.filter(x => x !== h));
+          return fc.willDirectKill && !fc.hasGamble;
+        });
+        if (finisher) {
+          T.show('first_finisher', `敌人还剩 <b>${b.bossHp}</b> 血。把<b>${esc(finisher.shortName)}</b>放到 1 号位，看到「斩杀」就可以抢在重击前结束战斗。`);
+          return;
+        }
+      }
+      if (k === 'shield') T.show('boss_shield', 'Boss 回合末获得<b>魔盾</b>。下回合优先破盾，剩余护盾会增强它的下一击。');
       if (k === 'thorns') T.show('boss_thorns', 'Boss 开了<b>荆棘反甲</b>：每段攻击都会反伤小队，少用多段攻击的队员。');
       if (k === 'lock3') T.show('boss_lock3', 'Boss <b>封锁了 3 号位</b>：这回合最多派 2 人上场。');
       if (k === 'pierce') T.show('boss_pierce', 'Boss 要用<b>破甲击</b>：这一击无视护盾，堆盾挡不住，留好血量。');
@@ -4184,21 +4392,29 @@
       if (k === 'burn') T.show('boss_burn', 'Boss 用了<b>焚手</b>：烧掉了 2 张手牌，这回合可选的牌变少了。');
       if (k === 'seal') T.show('boss_seal', 'Boss 用了<b>禁换</b>：这回合不能换牌，用手上的牌打。');
       if (k === 'disarm') T.show('boss_disarm', 'Boss 用了<b>缴械</b>：手牌里攻击最高的那张这回合不能上场。');
-      if (k === 'curse') T.show('boss_curse', 'Boss 要下<b>诅咒</b>：会往抽牌堆塞 2 张 0 攻的废牌，本场有效。');
-      const tr = (b.bossCfg && b.bossCfg.traits) || [];
-      if (tr.includes('armor')) T.show('trait_armor', `敌人有<b>铁皮</b>：每段攻击伤害 −${b.bossCfg.armor}，多段小伤害吃亏，单发大伤害更划算。`);
-      if (tr.includes('dodge')) T.show('trait_dodge', '敌人<b>灵巧</b>：每回合第一段攻击会落空，先用便宜的攻击骗掉闪避。');
-      if (tr.includes('bulwark')) T.show('trait_bulwark', '敌人有<b>壁垒</b>：每回合受到的伤害有上限，一次爆发打不死，要稳定输出。');
-      if (tr.includes('regen')) T.show('trait_regen', '敌人会<b>再生</b>：每回合结束回血，拖得越久越难打。');
-      if (b.intent && b.intent.cat === 'hit') T.show('boss_hit', `这回合 Boss 会<b>出伤</b>：上场队员的<b>守值</b>加起来就是本回合护盾，挡不住的部分扣血。想少掉血就派守值高的队员，或者在它出手前打死它。`);
-      if (b.intent && b.intent.cat && b.intent.cat !== 'hit') T.show('boss_quiet', 'Boss 这回合<b>不攻击</b>：放心输出、攒组合，留意它下回合要做什么。');
+      if (k === 'curse') T.show('boss_curse', '首领会塞入 2 张<b>诅咒</b>。留一次换牌，抽到后换掉就能净化。');
+      if (b.discardsLeft > 0 && !b.discardSealed && b.hand.some(h => h.isCurse && !h.unpurifiable))
+        T.show('cleanse_hand', '手中有<b>诅咒</b>，点选它再确认换牌，净化后这场不会再抽到它。');
       if (k === 'mark') T.show('boss_mark', 'Boss 要<b>点名斩</b>：被点名的号位上的队员本手不出手，但守值 ×1.5，小队只受一半伤害；空着就全额挨打。');
       if (k === 'mirror') T.show('boss_mirror', 'Boss 用了<b>扰阵</b>：这回合 1 号位和 3 号位会互换后出手，看位置的连携要重新摆。');
       if (k === 'weak') T.show('boss_weak', 'Boss 露出<b>破绽</b>：这回合它受到的伤害 ×1.5，但回合末会按你打的伤害反击，可以用护盾挡。');
       if (k === 'channel') T.show('boss_channel', 'Boss 在<b>读条回复</b>：读条期间打得越多，它最后回的血越少。');
       if (k === 'rage') T.show('boss_rage', 'Boss 在<b>蓄怒</b>：之后的出伤会变高；这回合打得越多，叠上的怒气越少。');
       if (k === 'charge') T.show('boss_charge2', 'Boss 在<b>蓄力</b>：下回合放蓄力斩；这回合每打一点伤害，蓄力斩就弱一分。');
-      if (b.squadHp > 0 && b.squadHp / b.squadMaxHp < 0.3) T.show('low_hp', '小队<b>血量很低</b>了：Boss 出伤回合多派守值高的队员。');
+      if (k === 'siege') T.show('boss_siege', '首领正在<b>围堵</b>，每空一格都会让下一击多打 25%。尽量派满三人。');
+      if (k === 'sweep') T.show('boss_sweep', '首领准备<b>横扫</b>。每留一张队员牌多受 10% 伤害，尽量派满三人。');
+      if (k === 'multi') T.show('boss_multi', '首领<b>连斩</b>四次，每次都能用一半护盾抵挡。高守队员很划算。');
+      if (k === 'oppress') T.show('boss_oppress', '首领发动<b>威压</b>，回合末留在手里的队员本场扣 8 攻。优先派出主力。');
+      if (k === 'rob') T.show('boss_rob', '首领<b>抢夺</b>了手里攻击最高的牌。下一击增强 30%，出手后归还。');
+      const tr = (b.bossCfg && b.bossCfg.traits) || [];
+      if (tr.includes('armor')) T.show('trait_armor', `敌人有<b>铁皮</b>：每段攻击伤害 −${b.bossCfg.armor}，多段小伤害吃亏，单发大伤害更划算。`);
+      if (tr.includes('dodge')) T.show('trait_dodge', '敌人<b>灵巧</b>：每回合第一段攻击会落空，先用便宜的攻击骗掉闪避。');
+      if (tr.includes('bulwark')) T.show('trait_bulwark', '敌人有<b>壁垒</b>：每回合受到的伤害有上限，一次爆发打不死，要稳定输出。');
+      if (tr.includes('regen')) T.show('trait_regen', '敌人会<b>再生</b>：每回合结束回血，拖得越久越难打。');
+      const breach = b.squadHp > 0 && b.squadHp <= b.squadMaxHp * D.TRAIT_NUM.breachHpPct;
+      if (breach) T.show('low_hp', '生命降到 <b>25% 或更低</b>，护盾每段最多挡一半伤害。优先找回复或提前击败敌人。');
+      else if (heavy) T.show('boss_hit', '重击将至。先看能否<b>斩杀</b>，再试换上高守队员，对比<b>预计掉血</b>。');
+      if (k === 'prep') T.show('boss_quiet', '敌人这回合<b>不攻击</b>。试试调整站位，看看哪种顺序伤害更高。');
     }
 
     getRemainingHand() {
@@ -4253,7 +4469,7 @@
           return;
         }
       }
-      this.toast(b.slot3Locked ? '3 号位已封锁，当前最多上阵 2 人' : '1~3 号位已满，可点击桥上单位撤回');
+      this.toast(b.slot3Locked ? '3 号位已封锁，当前最多上阵 2 人' : '1~3 号位已满，把队员拖回手牌可撤回');
     }
 
     toggleCardInHand(heroUid) {
@@ -4270,8 +4486,8 @@
         return;
       }
 
-      // If no discards remain (and not in pure filter mode), clicking only inspects 1 card cleanly
-      if (b.discardsLeft <= 0 && !this.pureFilterMode) {
+      // 禁换回合仍可看详情和拖动，但不要把卡标为可换。
+      if (b.discardSealed || b.discardsLeft <= 0) {
         this.discardPicks.clear();
         this.inspectedCardUid = (this.inspectedCardUid === heroUid) ? null : heroUid;
         this.audio.playPickup();
@@ -4280,7 +4496,7 @@
       }
 
       // Balatro-style direct selection: tap 1~limit hand cards to lift & inspect, then tap 换牌 once to discard!
-      const limit = this.pureFilterMode ? 3 : 4;
+      const limit = 4;
       if (this.discardPicks.has(heroUid)) {
         this.discardPicks.delete(heroUid);
         const remaining = Array.from(this.discardPicks);
@@ -4325,81 +4541,74 @@
       this.syncBattleUI();
     }
 
+    _sparePicks(b) {
+      return this.run.isTutorial ? [] : E.sparePicks(b);
+    }
+
+    _discardHint(b, picks = this.discardPicks, brief = false) {
+      const fx = E.forecastDiscard(b, picks);
+      if (brief) {
+        if (!fx) return '';
+        if (fx.purified) return '净化诅咒';
+        if (fx.shield) return `护盾+${fx.shield}`;
+        if (fx.frost) return `冰霜+${fx.frost}`;
+        if (fx.poison) return `剧毒+${fx.poison}`;
+        if (fx.teamPct) return `全队+${fx.teamPct}%`;
+        if (fx.teamAtk) return `全队+${fx.teamAtk}攻`;
+        if (fx.knives) return `飞刀×${fx.knives}`;
+        return '';
+      }
+      if (!fx) return '再点选中的牌可取消';
+      const notes = [
+        b.hand.some(h => this.discardPicks.has(h.uid) && E.hasHoldBenefit(h)) && '换走留手牌',
+        fx.purified && `净化诅咒×${fx.purified}`,
+        fx.exhausted && `退场×${fx.exhausted}`,
+        fx.vulnerable && '挂易伤',
+        fx.shield && `护盾+${fx.shield}`,
+        fx.frost && `冰霜+${fx.frost}`,
+        fx.poison && `剧毒+${fx.poison}`,
+        fx.knives && `蓄飞刀×${fx.knives}`,
+        fx.followUps && `追打×${fx.followUps}`,
+        fx.roundPct && `本手全队+${fx.roundPct}%`,
+        fx.teamPct && `本场全队+${fx.teamPct}%`,
+        fx.teamAtk && `本场全队+${fx.teamAtk}攻`,
+        fx.roundAtk && `本手全队+${fx.roundAtk}攻`,
+        fx.refunded && `换牌+${fx.refunded}次`,
+        ...fx.growth.map(g => `${g.name}永久+${g.atk}攻`)
+      ].filter(Boolean);
+      if (notes.length) return notes.slice(0,3).join(' · ') + (notes.length > 3 ? ' 等' : '');
+      if (b.hand.some(h => this.discardPicks.has(h.uid) && window.MT.V14_FX.effectsOf(h).some(e => e.trigger === '被弃'))) return '被弃条件未满足';
+      return this.discardPicks.size > b.drawPile.length ? '抽牌堆将见底，可能抽回弃牌' : '保留阵位 · 再点选中的牌可取消';
+    }
+
     async handleDiscardButton() {
       if (this.busy) return;
       const b = this.battle;
       if (b.discardSealed) {
-        this.toast('🚫 Boss 施放了禁换：本回合不能换牌');
+        this.toast('首领施放禁换，本回合不能换牌');
         return;
       }
 
-      // Ad #7: Emergency Pure Filter (when discardsLeft === 0 and adFilterLeft > 0)
-      if (b.discardsLeft <= 0 && !this.pureFilterMode) {
-        if (this.run.adFilterLeft > 0) {
-          this.playRewardedAd('绝境纯调度 · 换最多 3 张牌（不触发弃牌技）', () => {
-            this.run.adFilterLeft -= 1;
-            if (L) L.onAdReward(this.run, 'ad_filter', { phase: 'battle', wave: b.wave, round: b.round });
-            this.pureFilterMode = true;
-            this.discardPicks.clear();
-            this.toast('请点选最多 3 张手牌，再点【确认纯调度】');
-            this.syncBattleUI();
-          });
-          return;
-        }
-        this.toast('本波换牌次数已用尽');
-        return;
-      }
-
-      if (this.pureFilterMode) {
-        if (this.discardPicks.size === 0) {
-          this.toast('请先点选 1~3 张手牌进行纯调度');
-          return;
-        }
-        this.busy = true;
-        const token = this._battleToken || 0;
-        const pickedUids = new Set(this.discardPicks);
-        const origHandLen = b.hand.length;
-        let movedCount = 0;
-
-        await this._playSwapHandTransition({
-          pickedUids,
-          token,
-          onMutateState: () => {
-            const moved = b.hand.filter((h) => pickedUids.has(h.uid));
-            movedCount = moved.length;
-            b.hand = b.hand.filter((h) => !pickedUids.has(h.uid));
-            const keptUids = new Set(b.hand.map((h) => h.uid));
-            b.slots = b.slots.map((s) => (s && pickedUids.has(s.uid) ? null : s));
-            // 核心循环 v2（docs/设计-核心循环v2.md 2.3 节）：换掉的牌进弃牌堆；抽牌堆空了照常洗牌
-            const rs0 = b.reshuffleCount || 0;
-            b.discardPile.push(...moved.filter((h) => h && (!h.isCurse || h.unpurifiable)));
-            this.drawToHandSize();
-            if ((b.reshuffleCount || 0) > rs0) b.roundClimax = 1; // 洗牌高潮：本回合换牌触发了洗牌
-            if (L) L.onDiscard(this.run, b, moved, { pure: true, isAdFilter: true });
-            this.pureFilterMode = false;
-            this.discardPicks.clear();
-            this.inspectedCardUid = null;
-            const drawnHeroes = b.hand.filter((h) => !keptUids.has(h.uid));
-            this._swapHiddenUids = new Set(drawnHeroes.map((h) => h.uid));
-            this.syncBattleUI();
-            return { drawnHeroes, events: [], preSnap: null };
-          }
-        });
-        if (this._battleToken !== token) return;
-        this._clearSwapFx();
-        this.busy = false;
-        this.toast(`已完成纯调度（换出 ${movedCount} 张，手牌保持 ${b.hand.length} 张）`);
-        this.syncBattleUI();
-        return;
-      }
+      if (b.discardsLeft <= 0) return;
 
       // Balatro-style 1-step discard: directly discard currently selected cards (no modal mode!)
       if (this.discardPicks.size === 0) {
-        this.toast('请先点选 1~4 张手牌，再点【换牌】弃牌抽新');
+        const spare = this._sparePicks(b);
+        if (spare.length) {
+          this.discardPicks = new Set(spare.map(h => h.uid));
+          this.inspectedCardUid = this.inspectedRelicUid = null;
+          this.inspectedSlotIdx = -1;
+          this.inspectedBoss = false;
+          this.audio.playPickup();
+          this.syncBattleUI();
+          return;
+        }
+        this.toast('点选 1~4 张手牌再确认。先上阵，能保住想用的队员。');
         return;
       }
 
       this.busy = true;
+      this.tutorial?.refresh();
       const token = this._battleToken || 0;
       const pickedUids = new Set(this.discardPicks);
 
@@ -4427,7 +4636,7 @@
           // 核心循环 v2（docs/设计-核心循环v2.md 2.3 节）：换掉的非诅咒牌进弃牌堆（诅咒牌直接净化移除）；抽牌堆空了照常洗牌
           const purifiedCurses = discarded.filter((h) => h && h.isCurse && !h.unpurifiable).length;
           const rs0 = b.reshuffleCount || 0;
-          b.discardPile.push(...discarded.filter((h) => h && (!h.isCurse || h.unpurifiable)));
+          E.placeDiscards(b, discarded, res);
           if (purifiedCurses > 0) this.toast(`✨ 换牌净化了 ${purifiedCurses} 张【诅咒】！`);
           this.drawToHandSize();
           if (b.extraDrawPending > 0) {
@@ -4855,20 +5064,25 @@
       // 没有主动技能的主将：按钮本来就隐藏
     }
 
-    renderHeroBurstButton(b) {
+    renderHeroBurstButton(b, forecast = null) {
       const btn = $('btn-hero-burst');
       if (!btn) return;
-      const info = b && E.heroSkillInfo ? E.heroSkillInfo(b) : null;
+      const info = b && E.heroSkillInfo ? E.heroSkillInfo(b, forecast) : null;
       if (info) {
         const hidden = Boolean(this.run && this.run.isTutorial && b.wave === 1);
         btn.classList.toggle('hidden', hidden);
         if (hidden) return;
-        btn.disabled = !info.enabled;
+        btn.dataset.skill = info.kind;
+        const fixedRelic = info.kind === 'rotation' && info.armed && b.relics?.length === 1;
+        btn.disabled = !info.enabled || fixedRelic;
         btn.classList.toggle('is-armed', Boolean(info.armed) && info.kind !== 'rotation' && info.kind !== 'echoPick');
-        btn.classList.toggle('is-spent', !info.enabled);
+        btn.classList.toggle('is-spent', !info.enabled && !info.armed);
         btn.setAttribute('aria-pressed', info.armed ? 'true' : 'false');
         btn.title = `${info.title}：${info.sub}`;
-        btn.innerHTML = `<b>${esc(info.title)}</b><small>${esc(info.sub)}</small>`;
+        // 短行按语义换行，底部说明保留完整的次数、代价和状态。
+        const sub = esc(info.sub).replaceAll(' · ', '<br>')
+          .replace('点击在 1 号 / 2 号之间切换', '点击切换<br>1 号 / 2 号');
+        btn.innerHTML = `<b>${esc(info.title)}</b><small>${sub}</small>`;
         if (window.MT.tips && b.heroPassive) window.MT.tips.show('hero_skill_' + info.kind, `主将技能<b>【${esc(b.heroPassive.skillName || info.title)}】</b>：${richText(b.heroPassive.desc || '')}`);
         return;
       }
@@ -4885,6 +5099,7 @@
       }
 
       this.busy = true;
+      this.tutorial?.refresh();
       const token = this._battleToken || 0;
       this.inspectedSlotIdx = -1;
       if (this.battleStage.setInspectedSlot) this.battleStage.setInspectedSlot(-1, []);
@@ -4892,32 +5107,24 @@
       const remainingHand = this.getRemainingHand();
 
       const preStrikeSnap = this.snapshotBattleHud();
-      const preCharging = b.bossCharging;
-      const preBreakProgress = b.bossBreakProgress;
-      const preBreakThreshold = b.bossBreakThreshold;
 
+      // 出手会改变牌堆、成长和敌人状态，趁原手牌仍在时找一个可复盘的选择。
+      const alternative = this.run.isTutorial ? '' : this._survivalChoice(b, slotted, remainingHand);
       const prevPeakHit = this.run.peakHit || 0;
       const strikeRes = E.executeStrike(b, slotted, remainingHand, this.run.roster);
       if (L) L.onStrike(this.run, b, slotted, remainingHand, strikeRes);
       const procTags = (strikeRes.evoProcs || []).slice();
       if (procTags.length > 0) this.flashHeroEvoProc(procTags);
       this.renderHeroBurstButton(b);
-      const isLethalKill = strikeRes.directDmg >= preStrikeSnap.bossHp + preStrikeSnap.bossShield;
-      const isNewPeakBurst = strikeRes.directDmg >= 650 && strikeRes.directDmg > prevPeakHit;
-      if (!isLethalKill) {
-        if (!b.dnfCutInUsedThisWave && isNewPeakBurst) {
-          b.dnfCutInUsedThisWave = true;
-          await this.playDnfAwakeningCutIn(
-            '巅峰爆发！',
-            `单手直伤 ${strikeRes.directDmg.toLocaleString()}`,
-            { style: 'eclipse', duration: 1120 }
-          );
-          if (this._battleToken !== token) return;
-        } else if (preCharging && preBreakProgress + strikeRes.directDmg >= preBreakThreshold) {
-          this.triggerHeroCutIn('破招强袭！', `打断蓄力 · 眩晕 ×1.5`, { color: '#7be8ff' });
-        } else if (strikeRes.directDmg >= 220) {
-          this.triggerHeroCutIn('绝技连携！', `爆发直伤 ${strikeRes.directDmg}`);
-        }
+      // 破招跟随造成破招的那一击。普通连携只用计分板，避免遮住主将动作。
+      if (!strikeRes.willDirectKill && !b.dnfCutInUsedThisWave && strikeRes.directDmg >= 650 && strikeRes.directDmg > prevPeakHit) {
+        b.dnfCutInUsedThisWave = true;
+        await this.playDnfAwakeningCutIn(
+          '巅峰爆发！',
+          `单手直伤 ${strikeRes.directDmg.toLocaleString()}`,
+          { style: 'eclipse', duration: 1120 }
+        );
+        if (this._battleToken !== token) return;
       }
       this.run.gold = b.gold;
       if (strikeRes.directDmg > this.run.peakHit) this.run.peakHit = strikeRes.directDmg;
@@ -4938,6 +5145,8 @@
         this.battleStage.beginScoringTally(preStrikeSnap.bossHp + preStrikeSnap.bossShield, strikeHooks);
       }
       try {
+        // 扰阵后按实际站位播放，原始选牌顺序留给回合收尾。
+        if (b.intent && b.intent.kind === 'mirror') this.battleStage.syncSlots(slotted.slice().reverse(), { slot3Locked: b.slot3Locked });
         await this.battleStage.playEvents(strikeRes.events, strikeHooks);
       } finally {
         if (this.battleStage && this.battleStage.endScoringTally) {
@@ -4959,6 +5168,8 @@
 
       const preBossSnap = this.snapshotBattleHud();
       const bossEvents = E.onBossActAndRoundEnd(b, slotted, remainingHand, b.intent, this.run.roster);
+      // 播放期间 HUD 会逐段修改 preBossSnap，先记录来袭前的生命和阵位。
+      if (b.squadHp <= 0 || b.round >= D.HARD_ROUND_CAP) b.lossReview = this._lossReview(b, bossEvents, preBossSnap, alternative);
       if (L) L.onBossRoundEnd(this.run, b, bossEvents);
       this.run.gold = b.gold;
 
@@ -5012,6 +5223,37 @@
         const ctx = cv.getContext('2d');
         if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
       }
+    }
+
+    renderClearScene(card, milestones) {
+      const run = this.run;
+      const hero = this.meta.getHero(run.hero.id);
+      const scene = document.createElement('div');
+      scene.className = 'ace-tableau';
+      scene.innerHTML = `
+        <canvas width="320" height="320" aria-hidden="true"></canvas>
+        <div class="ace-dawn-title">
+          <div class="ace-stages" aria-hidden="true">${'<i></i>'.repeat(run.maxWaves)}</div>
+          <strong>全章通关</strong>
+          <span>${run.ascension ? '进阶 ' + run.ascension : '标准难度'}　◆　第 ${run.maxWaves} 章完结</span>
+        </div>
+        <div class="ace-party">
+          <strong>${esc(hero.name)}的小队</strong>
+          <span>队员 ${run.roster.length} 名　·　秘宝 ${run.relics.length} 件</span>
+        </div>`;
+      card.prepend(scene);
+      const spotlight = document.createElement('div');
+      spotlight.className = 'ace-reward';
+      const cast = milestones.length ? milestones : [hero];
+      spotlight.innerHTML = cast.map(h => `
+        <div class="ace-companion">
+          <img src="${esc(h.portrait)}" style="object-position:${esc(h.slicePos || '50% 20%')}" alt="">
+          <div><span>${milestones.length ? '进阶 ' + esc(String(h.unlockMilestone.ascLv)) + ' 通关 · 新主将永久入队' : '本局主将'}</span>
+            <strong>${esc(h.name)}</strong><small>${esc(h.title)}</small>
+          </div>
+        </div>`).join('');
+      card.append(spotlight);
+      MT.victoryArt.compose(scene.querySelector('canvas'), this.sprites, run);
     }
 
     _closePayoutModal() {
@@ -5142,7 +5384,108 @@
       this._poFxRaf = requestAnimationFrame(tick);
     }
 
+    _survivalChoice(b, slots, hand) {
+      const original = E.forecast(b, slots, hand);
+      const lastTurn = b.round >= D.HARD_ROUND_CAP;
+      if ((!lastTurn && original.survivesHit) || original.willDirectKill || original.willPoisonKill || original.hasGamble) return '';
+      // 一次换位或换人。只用现有手牌，不预测抽牌堆，不把抛币的最佳情况当成答案。
+      const count = b.slot3Locked ? 2 : 3;
+      const inspect = (next, action) => {
+        const active = new Set(next.filter(Boolean).map(h => h.uid));
+        const fc = E.forecast(b, next, b.hand.filter(h => !active.has(h.uid)));
+        if (!fc.survivesHit || fc.hasGamble || (lastTurn && !fc.willDirectKill && !fc.willPoisonKill)) return '';
+        const outcome = fc.willDirectKill ? '可先击败敌人' : fc.willPoisonKill ? '可撑到毒杀' :
+          fc.enemySkip ? '可让敌人跳过行动' : '预计能扛住这次来袭';
+        return `刚才若${action}，${outcome}。`;
+      };
+      for (let i = 0; i < count; i++) {
+        for (let j = i + 1; j < count; j++) {
+          if (!slots[i] && !slots[j]) continue;
+          const next = slots.slice();
+          [next[i], next[j]] = [next[j], next[i]];
+          const choice = inspect(next, `对调 ${i+1}、${j+1} 号位`);
+          if (choice) return choice;
+        }
+      }
+      const positions = Array.from({ length: count }, (_,i) => i)
+        .sort((a,b) => Number(!!slots[a]) - Number(!!slots[b]));
+      for (const i of positions) {
+        for (const h of hand) {
+          if (h.isCurse || h.uid === b.disarmedUid) continue;
+          const next = slots.slice();
+          next[i] = h;
+          const choice = inspect(next, `让${h.shortName}站 ${i+1} 号位`);
+          if (choice) return choice;
+        }
+      }
+      return '';
+    }
+
+    _lossReview(b, events, before, alternative = '') {
+      if (b.squadHp > 0 && b.round >= D.HARD_ROUND_CAP) {
+        return { title: `已到第 ${D.HARD_ROUND_CAP} 回合，敌人还剩 ${b.bossHp} 血`,
+          tip: alternative || '下次补一些持续增伤，争取在时限前击败它。' };
+      }
+      const hit = events.find(e => e.type === 'boss_attack');
+      if (!hit || b.squadHp > 0) return '';
+      const name = hit.label || b.intent?.skillName || '来袭';
+      const atRisk = before.squadHp <= b.squadMaxHp * D.TRAIT_NUM.breachHpPct;
+      let tip = '';
+      if (alternative) tip = alternative;
+      else if (b.round >= D.HARD_ROUND_CAP) tip = '这是最后一回合。优先争取斩杀，扛住来袭也会超时。';
+      else if (b.discardsLeft > 0 && !b.discardSealed && b.hand.some(h => h.isCurse && !h.unpurifiable)) tip = '还有换牌次数。先换掉诅咒，腾出手牌找高守队员。';
+      else if (events.some(e => e.type === 'breach')) tip = '残血时每段最多挡一半，尽量提前回血。';
+      else if (b.intent.kind === 'mark' && !before.slots[b.intent.markIdx]) tip = `把高守队员放在点名的 ${b.intent.markIdx + 1} 号位，来袭减半。`;
+      else if (b.intent.kind === 'weak') tip = '打中破绽越重，反击越强。先看护盾能挡多少。';
+      else if (b.intent.kind === 'multi') tip = '每段连斩都能用一半护盾，优先派高守队员。';
+      else if (b.intent.kind === 'chargehit') tip = '上一回合集中打蓄力，能削弱这一击。';
+      else if (b.intent.kind === 'sweep') tip = '横扫按留手人数增伤，尽量多派队员。';
+      else if (atRisk) tip = '血量见底前多带一个高守队员，留住血量。';
+      else if (!b.discardSealed && b.discardsLeft > 0) tip = `还剩 ${b.discardsLeft} 次换牌。先放好主力，再换备用牌找护盾。`;
+      else tip = '来袭前试换一名高守队员，看预估掉血的变化。';
+      return { title: `${name} ${hit.rawDmg} · 挡下 ${hit.blocked} · 剩 ${before.squadHp} 血承受 ${hit.hpLost} 伤害`, tip };
+    }
+
+    _offerShardBonus(shards, outcome) {
+      if (shards <= 0 || this.run.isTutorial) return;
+      const run = this.run;
+      const next = this.meta.nextUnlock();
+      const { orbs, shards: balance } = this.meta.data;
+      const cost = M.ECONOMY.SHARDS_PER_ORB;
+      const canUnlock = next && !next.ready && (next.cost - orbs) * cost <= balance + shards;
+      const label = canUnlock ? ` · 可解锁${this._plainName(next.name)}` : '';
+      const button = document.createElement('button');
+      button.id = 'btn-po-double-orbs';
+      button.className = 'v14-ad-btn';
+      button.textContent = `看广告再领 ${shards} 碎片${label}`;
+      $('po-extra-actions').replaceChildren(button);
+      button.onclick = () => {
+        if (button.disabled) return;
+        this.playRewardedAd(`再领 ${shards} 宝珠碎片`, () => {
+          button.disabled = true;
+          const r = this.meta.addShards(shards);
+          if (L) L.onAdReward(run, 'ad_double_shards', { phase: 'payout', wave: run.wave, round: null, detail: { shardsAdded: shards, outcome } });
+          button.textContent = `已加领 ${shards} 碎片`;
+          const target = $('po-rows').querySelector('[data-next-unlock]');
+          const updated = this.meta.nextUnlock();
+          if (target && updated) {
+            target.classList.toggle('is-zero', !updated.ready);
+            target.querySelector('.v16-pr-label').textContent = updated.ready ? '可以解锁了' : '下一个解锁';
+            target.querySelector('.v16-pr-val').textContent = updated.ready ? '可解锁' : `还差 ${updated.missing} 宝珠`;
+            target.querySelector('.v16-pr-val').className = 'v16-pr-val ' + (updated.ready ? 'gold' : 'dim');
+          }
+          this.toast(`额外获得 ${shards} 碎片${r.mergedOrbs ? `，合成 ${r.mergedOrbs} 宝珠` : ''}`);
+        }, () => this.run === run && button.isConnected && !button.disabled && !$('payout-modal').classList.contains('hidden'));
+      };
+    }
+
     finishBattle(won) {
+      this.audio?.setAmbience?.('ceremony');
+      window.MT.tips?.clear?.();
+      if (won && this.run?.isTutorial && this.battle?.wave === 2) {
+        this.tutorial.showRematchResult();
+        return;
+      }
       if (!won && this.run && this.run.isTutorial) {
         if (this.tutorial) this.tutorial.end();
         this.run = null;
@@ -5160,6 +5503,7 @@
 
       const modal = $('payout-modal');
       const card = $('po-card');
+      card.querySelectorAll('.ace-tableau,.ace-reward').forEach(node => node.remove());
       const emblemBox = $('po-emblem');
       const kickerEl = $('po-kicker');
       const titleEl = $('po-title');
@@ -5196,8 +5540,7 @@
         const fxWaveGold = E.onWaveClear(this.run.relics, b, this.run.roster);
 
         const baseReward = Math.max(1, b.bossCfg.reward + (this.run.hero.rewardDelta || 0));
-        const maxInt = (this.run.hero.maxInterest || 5) + (this.hasContract('c_compound_ledger') ? 2 : 0);
-        const interest = Math.min(maxInt, Math.floor(this.run.gold / 5));
+        const { cap: maxInt, amount: interest } = D.interestOf(this.run.gold, this.run.hero, this.hasContract('c_compound_ledger'));
         const roundBonus = D.speedBonusOf ? D.speedBonusOf(b) : 0; // 速胜金：每提前一次出伤击杀 +2G
         const totalEarn = baseReward + interest + roundBonus + fxWaveGold;
         this.run.gold += totalEarn;
@@ -5217,6 +5560,7 @@
         this.run.squadMaxHp = b.squadMaxHp;
 
         const isFinalClear = !isOutpost && b.wave === this.run.maxWaves;
+        const reviewRunId = isFinalClear && !this.run.isTutorial ? this.run.runId : null;
         let shardsEarned = 0;
         let ascBonusOrbs = 0;
         let milestoneHeroes = [];
@@ -5225,6 +5569,7 @@
           shardsEarned = this.meta.calcRunShards(this.run.chaptersCleared || 0, true, this.run.shardBonusMult || 1.0, this.run.ascension || 0);
           const r = this.meta.addShards(shardsEarned);
           if (r.mergedOrbs > 0) mergedInfo = `（合成 +${r.mergedOrbs} 宝珠）`;
+          if (reviewRunId) this.meta.recordReviewClear(this.run);
           const ascRes = this.meta.recordAscensionClear(this.run.ascension || 0);
           ascBonusOrbs = ascRes.bonusOrbs || 0;
           milestoneHeroes = ascRes.unlockedHeroes || [];
@@ -5257,15 +5602,14 @@
           : { code: 'B', cls: 'rank-b' };
 
         card.className = `v16-po-vault ${isFinalClear ? 'is-final' : 'is-win'}`;
+        if (isFinalClear) this.renderClearScene(card, milestoneHeroes);
         emblemBox.innerHTML = `<canvas class="v16-portrait-canvas" width="52" height="52" data-portrait-unit="${esc(b.bossCfg.unitId)}" data-portrait-flip="1"></canvas>`;
         this._paintDomPortraits(emblemBox);
 
         kickerEl.textContent = isFinalClear
           ? '全 8 章通关'
           : `第 ${b.wave} / ${this.run.maxWaves} 章 · ${isOutpost ? '前哨' : '首领'}`;
-        titleEl.textContent = isFinalClear
-          ? `击败 ${b.bossCfg.name} · 全章通关`
-          : `击败 ${b.bossCfg.name}`;
+        titleEl.textContent = `击败 ${b.bossCfg.name}`;
 
         const roundTxt = `${b.round} 回合 · 出伤 ${b.hitsLanded || 0} 次`;
         const hpTxt = (!isFinalClear && !isOutpost && restGained > 0)
@@ -5283,7 +5627,7 @@
         const lootItems = [
           { label: '过关赏金', sub: '', val: `+${baseReward}G`, cls: 'gold', gold: baseReward },
           { label: '存款利息', sub: `每存 5G +1G，上限 ${maxInt}G`, val: `+${interest}G`, cls: interest > 0 ? 'gold' : 'dim', gold: interest },
-          { label: '速胜奖励', sub: roundBonus > 0 ? `提前 ${roundBonus} 回合结束` : '最后一回合过关', val: `+${roundBonus}G`, cls: roundBonus > 0 ? 'cyan' : 'dim', gold: roundBonus }
+          { label: '速胜奖励', sub: roundBonus > 0 ? `少承受 ${roundBonus / D.RHYTHM.speedGoldPerHit} 次出伤 · 每次 ${D.RHYTHM.speedGoldPerHit}G` : '已用完速胜奖励次数', val: `+${roundBonus}G`, cls: roundBonus > 0 ? 'cyan' : 'dim', gold: roundBonus }
         ];
         if (fxWaveGold > 0) {
           lootItems.push({ label: '额外收益', sub: '秘宝与队员效果', val: `+${fxWaveGold}G`, cls: 'gold', gold: fxWaveGold });
@@ -5291,16 +5635,14 @@
         if (isFinalClear) {
           lootItems.push({ label: '通关奖励', sub: `通关 ${this.run.chaptersCleared || 0} 章${(this.run.ascension || 0) > 0 ? ` · 进阶 ${this.run.ascension}` : ''}${mergedInfo}`, val: `+${shardsEarned} 碎片`, cls: 'cyan' });
         }
-        for (const mh of milestoneHeroes) {
-          lootItems.push({ label: '新主将解锁', sub: `${(mh.unlockMilestone && mh.unlockMilestone.label) || '通关奖励'} · 免费永久入队`, val: `【${mh.name}】`, cls: 'gold' });
-        }
+        // The permanent recruit and unlock condition are featured above the ledger.
         if (ascBonusOrbs > 0) {
           lootItems.push({ label: '进阶首通', sub: `首次通过进阶 ${this.run.ascension || 0}`, val: `+${ascBonusOrbs} 宝珠`, cls: 'gold' });
         }
         if (isFinalClear) lootItems.push(...this._metaSettleRows());
 
         rowsEl.innerHTML = lootItems.map((it, idx) => `
-          <div class="v16-po-row${it.cls === 'dim' ? ' is-zero' : ''}" data-po-row="${idx}" data-po-gold="${it.gold || 0}">
+          <div class="v16-po-row${it.cls === 'dim' ? ' is-zero' : ''}" ${it.unlock ? 'data-next-unlock' : ''} data-po-row="${idx}" data-po-gold="${it.gold || 0}">
             <div class="v16-pr-left">
               <span class="v16-pr-label">${esc(it.label)}</span>
               ${it.sub ? `<span class="v16-pr-sub">${esc(it.sub)}</span>` : ''}
@@ -5321,18 +5663,7 @@
           </div>
         `;
 
-        if (isFinalClear && shardsEarned > 0) {
-          extraBox.innerHTML = `<button class="v14-ad-btn" id="btn-po-double-orbs">▶ 看广告 · 碎片 ×2 (+${shardsEarned}碎片)</button>`;
-          $('btn-po-double-orbs').onclick = () => {
-            this.playRewardedAd(`结算碎片翻倍 (+${shardsEarned} 宝珠碎片)`, () => {
-              const r = this.meta.addShards(shardsEarned);
-              if (L) L.onAdReward(this.run, 'ad_double_shards', { phase: 'payout', wave: b.wave, round: null, detail: { shardsAdded: shardsEarned, outcome: 'victory' } });
-              $('btn-po-double-orbs').disabled = true;
-              $('btn-po-double-orbs').textContent = `已翻倍 (+${shardsEarned}碎片)`;
-              this.toast(`额外获得 +${shardsEarned} 碎片${r.mergedOrbs > 0 ? `（合成 +${r.mergedOrbs} 宝珠!）` : ''}`);
-            });
-          };
-        }
+        if (isFinalClear) this._offerShardBonus(shardsEarned, 'victory');
 
         const evoAt = M.HERO_EVO_AFTER_WAVE || { 2: 3, 3: 6 };
         const evoStageAfterWave = (isOutpost || isFinalClear) ? 0 : M.heroEvoStageAfter ? M.heroEvoStageAfter(this.run.hero.id, b.wave) : b.wave === evoAt[2] ? 2 : b.wave === evoAt[3] ? 3 : 0;
@@ -5340,6 +5671,7 @@
         if (E.onHeroBattleWon) E.onHeroBattleWon(b, this.run);
         // Commit post-battle transition & save immediately so refreshing on the victory modal never loses rewards or replays the fight!
         if (!isFinalClear) {
+          if (!this.run.isTutorial && !evoStageAfterWave) this.transition.warm('shop');
           if (!this.run.isTutorial && !this.run.poolConsumed) {
             this.run.poolConsumed = true;
             this.meta.refreshPrepPoolAfterRun(this.run.hero.id);
@@ -5356,11 +5688,8 @@
             this.run.wave += 1;
             this.run.chapter = this.run.wave;
             this.run.stage = 'outpost';
-            if (this.run.chapter >= 5 && (this.run.adShopRerollTier || 1) < 2) {
-              this.run.adShopRerollTier = 2;
-              this.run.adShopRerollLeft = (this.run.adShopRerollLeft || 0) + 1;
-            }
-            this.run.nextSkipTagId = D.rollSkipTag ? D.rollSkipTag().id : null;
+            this.run.nextSkipTagId = null;
+            this.run.nextSkipTagId = D.resolveSkipTag(this.run).id;
           }
           if (evoStageAfterWave) this.run.pendingHeroEvoStage = evoStageAfterWave;
           this.meta.saveActiveRun(this.run);
@@ -5372,14 +5701,23 @@
           : evoStageAfterWave
           ? (this.run.hero.evoFx && this.run.hero.evoFx.contracts ? (evoStageAfterWave === 3 ? '深渊抉择' : '签订契约') : `选择主将进化（${evoStageAfterWave === 2 ? 'Ⅱ' : 'Ⅲ'}阶）`)
           : '前往商店';
-        nextBtn.onclick = () => {
+        const toShop = () => {
           this._closePayoutModal();
+          this.openShop();
+        };
+        nextBtn.onclick = () => {
           if (isFinalClear) {
+            this._closePayoutModal();
             this.openPrepHall();
+            if (reviewRunId && !document.hidden) this.meta.inviteAfterClear(reviewRunId, this.tap);
           } else if (evoStageAfterWave) {
+            // The evolution already has its own full-screen cut-in.
+            this._closePayoutModal();
             this.openHeroEvolutionModal(evoStageAfterWave, () => this.openShop());
+          } else if (this.run.isTutorial) {
+            toShop();
           } else {
-            this.openShop();
+            this.transition.play('shop', toShop);
           }
         };
 
@@ -5434,7 +5772,7 @@
         const chaptersDone = this.run.chaptersCleared || 0;
         const shardsEarned = this.meta.calcRunShards(chaptersDone, false, this.run.shardBonusMult || 1.0, this.run.ascension || 0);
         const stageLabel = b.isOutpost ? '前哨' : '首领';
-        const renderLossContent = (isFinalSettle) => {
+        const renderLossContent = (isFinalSettle, declinedRevive = false) => {
           card.className = 'v16-po-vault is-lose';
           emblemBox.innerHTML = `<canvas class="v16-portrait-canvas" width="52" height="52" data-portrait-unit="${esc(b.bossCfg.unitId)}" data-portrait-flip="1"></canvas>`;
           this._paintDomPortraits(emblemBox);
@@ -5473,8 +5811,11 @@
           }
           const metaRows = isFinalSettle ? this._metaSettleRows() : [];
 
-          rowsEl.innerHTML = metaRows.map((it) => `
-            <div class="v16-po-row is-shown">
+          const review = b.lossReview;
+          const reviewHtml = review?.title
+            ? `<div class="po-loss-review"><b>${esc(review.title)}</b><span>${esc(review.tip)}</span></div>` : '';
+          rowsEl.innerHTML = reviewHtml + metaRows.map((it) => `
+            <div class="v16-po-row is-shown" ${it.unlock ? 'data-next-unlock' : ''}>
               <div class="v16-pr-left"><span class="v16-pr-label">${esc(it.label)}</span>${it.sub ? `<span class="v16-pr-sub">${esc(it.sub)}</span>` : ''}</div>
               <b class="v16-pr-val ${it.cls}">${esc(it.val)}</b>
             </div>
@@ -5490,20 +5831,8 @@
           `;
 
           if (isFinalSettle) {
-            extraBox.innerHTML = shardsEarned > 0
-              ? `<button class="v14-ad-btn" id="btn-po-double-orbs">▶ 看广告 · 碎片 ×2 (+${shardsEarned}碎片)</button>`
-              : '';
-            if ($('btn-po-double-orbs')) {
-              $('btn-po-double-orbs').onclick = () => {
-                this.playRewardedAd(`结算碎片翻倍 (+${shardsEarned} 宝珠碎片)`, () => {
-                  const r2 = this.meta.addShards(shardsEarned);
-                  if (L) L.onAdReward(this.run, 'ad_double_shards', { phase: 'payout', wave: b.wave, round: null, detail: { shardsAdded: shardsEarned, outcome: 'defeat' } });
-                  $('btn-po-double-orbs').disabled = true;
-                  $('btn-po-double-orbs').textContent = `已翻倍 (+${shardsEarned}碎片)`;
-                  this.toast(`额外获得 +${shardsEarned} 碎片${r2.mergedOrbs > 0 ? `（合成 +${r2.mergedOrbs} 宝珠!）` : ''}`);
-                });
-              };
-            }
+            extraBox.replaceChildren();
+            if (!declinedRevive) this._offerShardBonus(shardsEarned, 'defeat');
             nextBtn.className = 'v16-po-cta lose';
             nextBtn.textContent = '返回选将台';
             nextBtn.onclick = () => {
@@ -5522,17 +5851,17 @@
                 this.run.squadHp = reviveHp;
                 this._closePayoutModal();
                 this.startWaveBattle(this.run.wave, b.stage || this.run.stage);
-              });
+              }, () => this.battle === b && this.run?.adReviveLeft > 0 && !!$('btn-po-revive') && !modal.classList.contains('hidden'));
             };
             nextBtn.className = 'v16-po-cta lose';
             nextBtn.textContent = '直接结算';
-            nextBtn.onclick = () => renderLossContent(true);
+            nextBtn.onclick = () => renderLossContent(true, true);
           }
         };
 
         this._startPayoutFx('lose');
-        if (this.run.adReviveLeft > 0) {
-          this.meta.saveActiveRunDefeatPending(b.bossHp);
+        if (this.run.wave >= 3 && this.run.adReviveLeft > 0) {
+          this.meta.saveActiveRunDefeatPending(this.run, b);
           renderLossContent(false);
         } else {
           renderLossContent(true);
@@ -5554,6 +5883,8 @@
         maxRounds: b.maxRounds,
         gold: b.gold,
         waveExhaustCount: b.waveExhaustCount || 0,
+        slots: b.slots.slice(), slot3Locked: b.slot3Locked, echoSlotIdx: b.echoSlotIdx, slotRunes: b.slotRunes,
+        roundExileAtk: b.roundExileAtk, roundClimax: b.roundClimax, fightBloodLockUsed: b.fightBloodLockUsed,
         waveBadLuck: b.waveBadLuck || 0,
         squadHp: b.squadHp,
         squadMaxHp: b.squadMaxHp,
@@ -5563,6 +5894,7 @@
         bossMaxHp: b.bossMaxHp,
         bossShield: b.bossShield,
         bossPoison: b.bossPoison || 0,
+        slotLevels: b.slotLevels, slotMods: b.slotMods,
         bossVuln: Boolean(b.bossVuln),
         bossStunned: Boolean(b.bossStunned),
         intent: b.intent
@@ -5578,12 +5910,11 @@
       };
       let lethalCutInPlayed = false;
       return {
+        onBladeCharge: ev => {
+          const every = this.battle?.heroPassive?.evoFx?.bladeEvery || 3;
+          this.playBladeChargeForStrike(ev, this.battleStage, every, (p, c, sl) => this._setBladeGauge(p, c, sl));
+        },
         onBeforeBossDamage: async (ev, dmg, ignoreShield = false) => {
-          if (ev && ev.bladeAfter !== undefined && ev.type === 'strike') {
-            // 剑势充能：从敌人受击处飞出绯红樱花光粒到太刀剑势槽，落地后点亮刀身与剑势数字
-            const bfx = this.battle && this.battle.heroPassive && this.battle.heroPassive.evoFx;
-            this.playBladeChargeForStrike(ev, this.battleStage, (bfx && bfx.bladeEvery) || 3, (p, c, sl) => this._setBladeGauge(p, c, sl));
-          }
           if (!snap || lethalCutInPlayed || snap.bossHp <= 0) return;
           const effHp = ignoreShield ? snap.bossHp : (snap.bossHp + (snap.bossShield || 0));
           if ((Number(dmg) || 0) < effHp) return;
@@ -5620,22 +5951,28 @@
             rem -= blk;
             snap.squadHp = Math.max(1, snap.squadHp - rem);
           } else if (ev) {
-            snap.squadShield = Math.max(0, snap.squadShield - (Number(ev.blocked) || 0));
-            snap.squadHp = Math.max(0, snap.squadHp - (Number(ev.hpLost) || 0));
-            if (ev.higanLock && snap.squadHp <= 0) {
-              snap.squadHp = 1;
-              snap.fightBloodLockUsed = true;
-            }
+            snap.squadShield = ev.shieldAfter ?? Math.max(0, snap.squadShield - (Number(ev.blocked) || 0));
+            snap.squadHp = ev.hpAfter ?? (ev.higanLock ? 1 : Math.max(0, snap.squadHp - (Number(ev.hpLost) || 0)) + (ev.healed || 0));
+            if (ev.higanLock) snap.fightBloodLockUsed = true;
           }
           this.syncBattleHudOnly(snap);
           pulseBar(document.querySelector('#battle-top-bar .bt-sq-bar-wrap'));
         },
         onBossStatus: (st) => {
           if (!snap || !st) { this.syncBattleHudOnly(); return; }
+          if (st.poison != null) snap.bossPoison = st.poison;
           if (st.addPoison) snap.bossPoison = (snap.bossPoison || 0) + st.addPoison;
           if (st.vuln) snap.bossVuln = true;
           if (st.stunned) snap.bossStunned = true;
           if (st.addShield) snap.bossShield = (snap.bossShield || 0) + st.addShield;
+          this.syncBattleHudOnly(snap);
+        },
+        onBloodCost: cost => {
+          if (snap) snap.squadHp = Math.max(1, snap.squadHp - cost);
+          this.syncBattleHudOnly(snap);
+        },
+        onRetain: ev => {
+          if (snap) snap.squadShield = ev.shield;
           this.syncBattleHudOnly(snap);
         },
         onShieldGain: (delta) => {
@@ -5656,16 +5993,13 @@
         onHeroSlash: async (ev) => {
           this._setBladeGauge(0, ev.bladeCountAfter || 0, true);
         },
-        // 主将技能：每场第一次用某个技能时配立绘切入（之后只亮头像，避免打断节奏）
-        onHeroSkill: async (ev) => {
-          const b = this.battle; const hp = b && b.heroPassive;
+        // 施法全程留在桥面，不再插入一张遮挡主将的立绘。
+        onHeroSkill: ev => {
           this.pulseHeroMedallion();
-          if (!b || !hp) return;
-          b.skillCutInShown = b.skillCutInShown || {};
-          if (b.skillCutInShown[ev.kind]) return;
-          b.skillCutInShown[ev.kind] = true;
-          const sub = ev.kind === 'goldRain' ? `花 ${ev.gold}G` : ev.kind === 'shieldBash' ? '守值翻倍' : ev.kind === 'climax' ? (ev.encore ? '满堂彩重放' : '离场增伤') : '伤害化毒';
-          this.triggerHeroCutIn(hp.skillName || '主将技', sub, { color: hp.accent || '#ffd966', color2: hp.uiAccent || hp.accent2 || '#b8323f' });
+          if (snap && ev.kind === 'goldRain') {
+            snap.gold -= ev.gold;
+            this.syncBattleHudOnly(snap);
+          }
         },
         onRelicPulse: (uid, lbl, meta) => this.pulseRelicChip(uid, lbl, meta),
         onHeatChange: (lv) => this.setBattleHeatLevel(lv),
@@ -5684,199 +6018,86 @@
       }
     }
 
-    // tgt：可选的外部槽位 { el, state }（预览工坊复用局内同一套槽位逻辑）；缺省为局内左上角 #bt-blade-gauge
-    _mountHeroGaugeEffect(effectId, initOpts, tgt = null) {
-      const holder = tgt || this;
-      const el = tgt ? tgt.el : $('bt-blade-gauge');
-      if (!el || !window.MT.vfx || !window.MT.vfx.mountUi) return null;
-      if (holder._bladeGaugeUi && holder._bladeGaugeEffectId !== effectId) {
-        holder._bladeGaugeUi.stop();
-        holder._bladeGaugeUi = null;
-      }
-      if (!holder._bladeGaugeUi) {
-        holder._bladeGaugeEffectId = effectId;
-        holder._bladeGaugeUi = window.MT.vfx.mountUi(el.querySelector('.bbg-canvas'), effectId, initOpts);
-      }
-      return holder._bladeGaugeUi;
-    }
-
-    // 全部 12 位可玩主将的左上角 112×34 专属 PixelFX 动态槽条统一驱动
-    _syncHeroGauge(st, flashed = false, tgt = null) {
-      const el = tgt ? tgt.el : $('bt-blade-gauge');
-      const holder = tgt || this;
-      const hp = (st && st.heroPassive) || (!tgt && this.battle && this.battle.heroPassive);
-      const fx = (hp && hp.evoFx) || {};
-      if (!el || !hp) {
-        if (el) el.classList.add('hidden');
-        if (holder._bladeGaugeUi) holder._bladeGaugeUi.stop();
-        return false;
-      }
-      const s = st || this.battle || {};
-      const liveB = tgt ? s : (this.battle || s);
-      if (hp.id === 'hero_01') {
-        if (!fx.bladeDance) { el.classList.add('hidden'); return false; }
-        el.classList.remove('hidden');
-        const every = fx.bladeEvery || 3;
-        const cnt = s.bladeCount || 0;
-        const pwr = s.bladePower || 0;
-        const ready = cnt >= every - 1 && cnt > 0 ? 1 : 0;
-        const ui = this._mountHeroGaugeEffect('ace/sakura-gauge', { fill: 0, count: 0, every, ready: 0, flash: 0 }, tgt);
-        if (ui) {
-          Object.assign(ui.opts, { fill: Math.min(1, cnt / every), count: cnt, every, ready });
-          if (flashed) ui.opts.flash = 1;
-          ui.start();
-        }
-        const num = el.querySelector('.bbg-num');
-        if (num) num.textContent = Math.round(pwr).toLocaleString();
-        el.classList.toggle('ready', Boolean(ready));
-        if (flashed) { el.classList.remove('slash'); void el.offsetWidth; el.classList.add('slash'); }
-        return true;
-      }
-      let effectId = null, opts = {}, label = '', isReady = false;
-      switch (hp.id) {
-        case 'hero_02': {
-          const maxCh = fx.bashCharges || 1;
-          const left = Math.max(0, maxCh - (liveB.fightBashUsed || 0));
-          const sh = Math.max(0, s.squadShield || 0);
-          const armed = liveB.skillArmed && left > 0 ? 1 : 0;
-          const keepAll = (fx.mods && fx.mods['护盾保留'] >= 1) || fx.bashKeep ? 1 : 0;
-          const doubleBreak = 0;
-          effectId = 'ace/aegis-gauge';
-          opts = { shieldFill: Math.min(1, sh / 120), armed, keepAll, charges: left, maxCharges: Math.min(2, maxCh), doubleBreak };
-          label = armed ? '壁垒就绪' : `壁垒·余${left}次`;
-          isReady = Boolean(armed || doubleBreak);
-          break;
-        }
-        case 'hero_04': {
-          const g = s.gold != null ? s.gold : (liveB.gold || 0);
-          const spendable = Math.max(0, Math.min(fx.rainMax || 6, g + (fx.rainDebt || 0)));
-          const armed = liveB.skillArmed && !liveB.roundRainUsed ? 1 : 0;
-          const inDebt = g < 0 ? 1 : 0;
-          effectId = 'ace/gilded-gauge';
-          opts = { coins: Math.max(0, Math.min(6, g < 0 ? spendable : g)), maxCoins: 6, armed, canBreak: fx.rainBreak ? 1 : 0, inDebt, compound: fx.noInterestCap ? 1 : 0 };
-          label = armed ? `砸${spendable}G` : (inDebt ? `欠${Math.abs(g)}G` : `${g}G`);
-          isReady = Boolean(armed);
-          break;
+    // 只提示会影响当前出手的条件。护盾、毒层、金币、厄运等沿用各自的显示位置。
+    _heroNote(id, fx, b) {
+      const slots = b.slots || [];
+      switch (id) {
+        case 'hero_03': {
+          const extra = Math.round((b.roundExileAtk || 0) * (fx.climaxPct || 0));
+          if (!extra) return '';
+          return b.roundClimax ? `本回合每击 +${extra} 攻` : `触发洗牌后每击 +${extra} 攻`;
         }
         case 'hero_05': {
-          const slots = liveB.slots || [];
-          const activeN = slots.filter(Boolean).length;
-          const emptyN = activeN > 0 ? (3 - activeN) : 0;
-          const branch = (fx.lynnPack || fx.lynnPackRetrig) ? 2 : (fx.lynnLonePct || fx.lynnSoloTriple) ? 1 : 0;
-          const soloTriple = fx.lynnSoloTriple && emptyN === 2 ? 1 : 0;
-          effectId = 'ace/eclipse-gauge';
-          opts = { emptySlots: Math.min(2, emptyN), branch, soloTriple };
-          label = soloTriple ? '独行×3' : (emptyN > 0 ? `补位×${emptyN}` : '待空位');
-          isReady = emptyN > 0;
-          break;
+          const empty = 3 - slots.filter(Boolean).length;
+          if (!empty) return '试试留空让琳恩补位';
+          if (empty === 3) return '';
+          return `琳恩补位 ${fx.lynnSoloTriple && empty === 2 ? 3 : empty} 次`;
         }
         case 'hero_06': {
-          const echoSlot = fx.echoPick ? (liveB.echoSlotIdx === 0 ? 0 : 1) : 1;
-          effectId = 'ace/echo-gauge';
-          opts = { echoSlot, echoAll: fx.echoAll ? 1 : 0, trio: fx.echoTrio ? 1 : 0 };
-          label = fx.echoTrio ? '三重奏' : `回声${echoSlot + 1}号`;
-          isReady = Boolean(fx.echoTrio || fx.echoAll);
-          break;
+          if (b.slot3Locked || ['lock3','mirror','mark'].includes(b.intent?.kind)) return '';
+          const idx = fx.echoPick && b.echoSlotIdx === 0 ? 0 : 1;
+          if (!slots[2] && !slots[idx]) return '';
+          if (!slots[2]) return '派上 3 号位可触发回声';
+          if (!slots[idx]) return `派上 ${idx+1} 号位接回声`;
+          const other = fx.echoTrio && slots[1-idx] ? `、${2-idx}` : '';
+          return `3 号${fx.echoAll ? '每次' : '首次'}出手后，${idx+1}${other} 号再动`;
         }
-        case 'hero_07': {
-          const psn = Math.max(0, s.bossPoison != null ? s.bossPoison : (liveB.bossPoison || 0));
-          const armed = (liveB.skillArmed || liveB.roundCatalyzed) ? 1 : 0;
-          effectId = 'ace/venom-gauge';
-          opts = { poisonFill: Math.min(1, psn / 30), armed, rootFloor: fx.poisonFloor ? 1 : 0, temper: fx.poisonTemper ? 1 : 0 };
-          label = armed ? '催化中' : `☣${psn}层`;
-          isReady = Boolean(armed || psn >= 20);
+        case 'hero_08':
+          if (fx.fullEngravePct && [0,1,2].every(i => b.slotRunes?.[i]?.w || b.slotRunes?.[i]?.s)) {
+            return `阵纹 · 全队 +${Math.round(fx.fullEngravePct*100)}%`;
+          }
           break;
-        }
-        case 'hero_03': {
-          const exAtk = liveB.roundExileAtk || 0;
-          const climax = liveB.roundClimax ? 1 : 0;
-          effectId = 'ace/deal-gauge';
-          opts = { exileFill: Math.min(1, exAtk / 160), climax, infinite: (hp.extraDiscards || 0) >= 50 ? 1 : 0, encore: fx.climaxReplay ? 1 : 0 };
-          label = climax ? `+${Math.round(exAtk * (fx.climaxPct || 0.25))}攻!` : `离${(liveB.exhaustPile || []).length}张`;
-          isReady = Boolean(climax);
+        case 'hero_10':
+          if (fx.abyssPct && !fx.atonement && fx.teamDmgPctAdd) return `全队伤害 +${Math.round(fx.teamDmgPctAdd*100)}%`;
           break;
-        }
-        case 'hero_08': {
-          const sr = liveB.slotRunes || (this.run && this.run.slotRunes) || [];
-          let eng = 0;
-          for (let i = 0; i < 3; i++) { if (sr[i] && sr[i].w) eng++; if (sr[i] && sr[i].s) eng++; }
-          const formation = fx.fullEngravePct && [0, 1, 2].every((k) => sr[k] && (sr[k].w || sr[k].s)) ? 1 : 0;
-          const amp = fx.mods && fx.mods['铭文增幅'] > 0 ? 1 : 0;
-          effectId = 'ace/rune-gauge';
-          opts = { engraved: Math.min(5, eng), amp, formation };
-          label = formation ? '阵纹+40%' : `刻位${eng}`;
-          isReady = Boolean(formation || amp);
-          break;
-        }
-        case 'hero_09': {
-          const rels = liveB.relics || (this.run && this.run.relics) || [];
-          const maxR = (this.run && this.run.maxRelicSlots) || 6;
-          const rIdx = liveB.rotationIdx == null ? 0 : liveB.rotationIdx;
-          effectId = 'ace/vault-gauge';
-          opts = { relicFill: Math.min(1, rels.length / Math.max(1, maxR)), appraise: (fx.rotationK || 2) >= 3 ? 1 : 0, collector: fx.allowDupRelics ? 1 : 0, pair: fx.rotationPair ? 1 : 0 };
-          label = rels[rIdx] ? `轮#${rIdx + 1}×${fx.rotationK || 2}` : `${rels.length}/${maxR}宝`;
-          isReady = rels.length > 0;
-          break;
-        }
-        case 'hero_10': {
-          const evos = (hp && hp.evoList) || (this.run && this.run.heroEvolutions) || [];
-          const atone = fx.atonement ? 1 : 0;
-          const pacts = atone ? 0 : evos.filter((e) => e && e.kind === 'contract' && e.fx && e.fx.contractCost).length;
-          const abyssAmp = fx.abyssPct > 0 ? 1 : 0;
-          effectId = 'ace/abyss-gauge';
-          opts = { pacts: Math.min(4, pacts), abyssAmp, atone };
-          label = atone ? '已赎罪' : (abyssAmp ? `+${Math.round((fx.teamDmgPctAdd || 0) * 100)}%` : `罪契${pacts}`);
-          isReady = Boolean(abyssAmp || atone || pacts > 0);
-          break;
-        }
         case 'hero_11': {
-          const hpPct = Math.max(0, Math.min(1, (s.squadHp || 0) / Math.max(1, s.squadMaxHp || 100)));
-          const tier = (this.run && this.run.hero && this.run.hero.evoTier) || 1;
-          const lowReady = fx.bloodLowExtraAct && hpPct <= fx.bloodLowExtraAct ? 1 : 0;
-          const parasolState = fx.bloodLock ? (s.fightBloodLockUsed ? 2 : 1) : 0;
-          const dance1Hp = fx.oneHpMult > 1 && (s.squadHp || 0) === 1 ? 1 : 0;
-          const shieldMode = fx.bloodShield ? 1 : 0;
-          effectId = 'ace/higan-gauge';
-          opts = { hpPct, tier, lowReady, parasolState, dance1Hp, shieldMode };
-          label = dance1Hp ? '×2狂舞' : lowReady ? '再动' : shieldMode ? '血盾' : parasolState === 1 ? '红伞' : '×1.5';
-          isReady = Boolean(dance1Hp || lowReady);
-          break;
+          const notes = [];
+          if (fx.bloodLock && !b.fightBloodLockUsed) notes.push('可挡一次致命伤');
+          if (fx.oneHpMult > 1 && b.squadHp === 1) notes.push(`全队伤害 ×${fx.oneHpMult}`);
+          if (fx.bloodLowExtraAct && b.squadHp > 0 && b.squadHp <= b.squadMaxHp * fx.bloodLowExtraAct) notes.push('残血再动');
+          return notes.join(' · ');
         }
-        case 'hero_12': {
-          const luckMax = (E.badLuckThresholdOf && this.battle) ? E.badLuckThresholdOf(this.battle) : ((fx.mods && fx.mods['厄运阈值'] < 0) ? 2 : 3);
-          const luckN = s.waveBadLuck != null ? s.waveBadLuck : (liveB.waveBadLuck || 0);
-          const pityFill = Math.min(1, luckN / Math.max(1, luckMax));
-          const armed = liveB.roundRerollArmed ? 1 : 0;
-          effectId = 'ace/dice-gauge';
-          opts = { pityFill, armed, highRoller: luckMax <= 2 ? 1 : 0, chosen: fx.fortuneTopExtra ? 1 : 0 };
-          label = pityFill >= 1 ? '必中!' : (armed ? '重掷待发' : `厄${luckN}/${luckMax}`);
-          isReady = Boolean(pityFill >= 1 || armed);
-          break;
-        }
-        default:
-          el.classList.add('hidden');
-          if (holder._bladeGaugeUi) holder._bladeGaugeUi.stop();
-          return false;
       }
-      el.classList.remove('hidden');
-      const ui = this._mountHeroGaugeEffect(effectId, { ...opts, flash: 0 }, tgt);
+      return '';
+    }
+
+    // 露西娅独占剑势。工坊传入自己的 HUD，避免改到正在进行的战斗。
+    _syncHeroGauge(st, flashed = false, tgt = null) {
+      const holder = tgt || this;
+      const el = tgt ? tgt.el : $('bt-blade-gauge');
+      const note = tgt ? tgt.note : $('bt-hero-note');
+      const b = tgt ? st : this.battle;
+      const hp = st?.heroPassive || b?.heroPassive;
+      const fx = hp?.evoFx || {};
+      const blade = hp?.id === 'hero_01' && fx.bladeDance;
+      if (note) note.textContent = hp && !blade ? this._heroNote(hp.id, fx, st || b) : '';
+      if (!el) return false;
+      el.classList.toggle('hidden', !blade);
+      if (!blade) {
+        holder._bladeGaugeUi?.stop();
+        el.classList.remove('ready','slash');
+        return false;
+      }
+      const s = st || b;
+      const every = fx.bladeEvery || 3;
+      const count = s.bladeCount || 0;
+      const ready = count >= every - 1 && count > 0 ? 1 : 0;
+      const opts = { fill: Math.min(1, count / every), count, every, ready };
+      if (!holder._bladeGaugeUi) {
+        holder._bladeGaugeUi = window.MT.vfx?.mountUi?.(el.querySelector('.bbg-canvas'), 'ace/sakura-gauge', { ...opts, flash: 0 });
+      }
+      const ui = holder._bladeGaugeUi;
       if (ui) {
         Object.assign(ui.opts, opts);
         if (flashed) ui.opts.flash = 1;
         ui.start();
       }
-      const num = el.querySelector('.bbg-num');
-      if (num) num.textContent = label;
-      el.classList.toggle('ready', isReady);
+      el.querySelector('.bbg-num').textContent = Math.round(s.bladePower || 0).toLocaleString();
+      el.classList.toggle('ready', Boolean(ready));
       if (flashed) { el.classList.remove('slash'); void el.offsetWidth; el.classList.add('slash'); }
       return true;
     }
 
-    _syncHiganGauge(st, flashed = false) {
-      return this._syncHeroGauge(st, flashed);
-    }
-
-    // 剑势槽（露西娅·剑舞连段）及其他 11 位主将专属挂件入口
     _setBladeGauge(power, count, slashed = false) {
       const hp = this.battle && this.battle.heroPassive;
       if (hp && hp.id === 'hero_01') {
@@ -5888,7 +6109,7 @@
     syncBattleHudOnly(overrideState = null) {
       const b = overrideState || this.battle;
       if (!b) return;
-      if (b.heroPassive && b.heroPassive.id !== 'hero_01') this._syncHeroGauge(b, false);
+      if ((b.heroPassive || this.battle?.heroPassive)?.id !== 'hero_01') this._syncHeroGauge(b, false);
       else if (!overrideState) this._setBladeGauge(b.bladePower || 0, b.bladeCount || 0); // 播放中用快照同步时，剑势槽由出手事件逐段刷新
       const heroLabel = (this.run && this.run.hero && this.run.hero.name)
         ? this._shortHeroLabel(this.run.hero.name)
@@ -5896,13 +6117,13 @@
       // 献祭流：显示本场退场人数（魂火），收益卡都按它算
       const soulN = b.waveExhaustCount || 0;
       const showSoul = soulN > 0 || (this.run && (this.run.activeThemes || []).includes('summon'));
-      const soulTag = showSoul ? `<span class="v15-hud-tag soul" style="color:#e288ff;border-color:#e288ff88" title="本场已献祭（退场）的队员数，下一场全部回到牌组">🕯 献祭 ${soulN}</span>` : '';
+      const soulTag = showSoul ? `<span class="v15-hud-tag soul" style="color:#e288ff;border-color:#e288ff88" title="本场已献祭（退场）的队员数，下一场全部回到牌组">献祭 ${soulN}</span>` : '';
       // 奇运流：厄运（抛输 +1，满阈值下一次必中）
       const luckN = b.waveBadLuck || 0;
       const showLuck = luckN > 0 || (this.run && (this.run.activeThemes || []).includes('dice'));
       const luckMax = (E.badLuckThresholdOf && this.battle) ? E.badLuckThresholdOf(this.battle) : 3;
       const luckFull = luckN >= luckMax;
-      const luckTag = showLuck ? `<span class="v15-hud-tag luck" style="color:${luckFull ? '#fff3a0' : '#ffe066'};border-color:#ffe06688${luckFull ? ';box-shadow:0 0 6px #ffe066' : ''}" title="每次抛币/掷骰输了 +1；满 ${luckMax} 层时下一次判定必定正面">🎲 厄运 ${Math.min(luckN, luckMax)}/${luckMax}${luckFull ? ' · 必中' : ''}</span>` : '';
+      const luckTag = showLuck ? `<span class="v15-hud-tag luck" style="color:${luckFull ? '#fff3a0' : '#ffe066'};border-color:#ffe06688${luckFull ? ';box-shadow:0 0 6px #ffe066' : ''}" title="每次抛币/掷骰输了 +1；满 ${luckMax} 层时下一次判定必定正面">厄运 ${Math.min(luckN, luckMax)}/${luckMax}${luckFull ? ' · 必中' : ''}</span>` : '';
       // 残血破绽：血量 ≤25% 时护盾只能挡一半
       const breach = b.squadHp > 0 && b.squadHp <= (b.squadMaxHp || 100) * (((D.TRAIT_NUM || {}).breachHpPct) || 0.25);
       $('bt-title').innerHTML = `<span class="v15-hud-tag squad-hero-lbl">${esc(heroLabel)}</span><span class="v15-hud-tag gold">${pxIcon('gold')}${b.gold}G</span>${soulTag}${luckTag}`;
@@ -5912,7 +6133,7 @@
       const maxWaves = (this.run && this.run.maxWaves) || 8;
       if (waveEl) waveEl.textContent = `第 ${b.wave} / ${maxWaves} 章 · ${b.isOutpost ? '前哨' : '首领'}`;
       if (roundEl) {
-        { // 核心循环 v2：没有回合上限；显示 Boss 节奏（○ 不攻击 / ● 出伤，方框 = 本回合）、已出伤次数和速胜线
+        { // 核心循环 v2：接近安全上限时提示剩余回合，平时显示 Boss 节奏（○ 招式（含反击） / ● 攻击，方框 = 本回合）、已出伤次数和速胜线
           const need = (b.bossCfg && b.bossCfg.speedHits) || 2;
           const landed = b.hitsLanded || 0;
           const hitSet = new Set(D.HIT_ACTIONS || ['heavy']);
@@ -5920,9 +6141,15 @@
           const pips = kinds.map((k, i) => `<i class="bwb-cyc ${hitSet.has(k) ? 'hit' : 'quiet'} ${i === b.cyclePos ? 'now' : ''}" title="${esc(((D.BOSS_ACTIONS || {})[k] || {}).name || k)}">${hitSet.has(k) ? '●' : '○'}</i>`).join('');
           const isHitNow = Boolean(b.intent && b.intent.cat === 'hit');
           const nextHit = !isHitNow && hitSet.has(b.nextIntentKind);
-          const warn = isHitNow ? `<b class="bwb-warn">⚠ 本回合出伤 ${b.intent.dmg}</b> · ` : (nextHit ? '<b class="bwb-next">下回合出伤</b> · ' : '');
-          roundEl.innerHTML = `${warn}第 ${b.round} 回合 <span class="bwb-cycle">${pips}</span>`;
-          roundEl.title = `Boss 节奏：○ 不攻击 / ● 出伤，方框是本回合。已出伤 ${landed} 次${landed < need ? `；在第 ${need} 次出伤前击杀＝速胜金` : ''}`;
+          const danger = b.intent?.kind === 'weak' ? '回合末反击' : b.intent?.kind === 'thorns' ? '每段反伤'
+            : b.intent?.kind === 'mark' ? `点名 ${b.intent.markIdx + 1} 号位` : isHitNow ? b.intent.skillName : '';
+          const warn = danger ? `<b class="bwb-warn">⚠ ${esc(danger)}</b> · `
+            : nextHit ? `<b class="bwb-next">下回合${esc(D.BOSS_ACTIONS[b.nextIntentKind].name)}</b> · ` : '';
+          const left = D.HARD_ROUND_CAP - b.round + 1;
+          const rhythm = left <= 3 ? `<b class="bwb-warn">${left === 1 ? '最后一回合' : '还剩 ' + left + ' 回合'}</b>`
+            : `第 ${b.round} 回合 <span class="bwb-cycle">${pips}</span>`;
+          roundEl.innerHTML = warn + rhythm;
+          roundEl.title = `Boss 节奏：○ 招式（含反击） / ● 攻击，方框是本回合。已出伤 ${landed} 次${landed < need ? `；在第 ${need} 次出伤前击杀＝速胜金` : ''}`;
           roundEl.classList.toggle('final-round', isHitNow);
         }
       }
@@ -5990,15 +6217,65 @@
       this.battleStage.syncBossState(b, b.intent);
     }
 
+    _forecastResponse(b, f) {
+      const k = b.intent?.kind;
+      const carry = f.retainedShield > 0 && f.survivesHit && !f.willPoisonKill ? `留盾 ${f.retainedShield}` : '';
+      const row = (text, warn = false) => `<span class="v14-fc-pill shield ${warn ? 'is-leak' : ''}">${[text, carry].filter(Boolean).join(' · ')}</span>`;
+      if (f.willDirectKill) return '';
+      if (k === 'thorns') return row(`反刺 · 护盾挡 ${f.thornBlocked} · ${f.thornLost ? '掉 ' + f.thornLost : '无伤'}`, f.thornLost > 0);
+      if (f.enemySkip) return row('敌人跳过行动');
+      if (b.intent?.cat === 'hit' || k === 'weak') {
+        const breach = f.shieldTotal > 0 && f.beforeHitHp <= b.squadMaxHp * (D.TRAIT_NUM.breachHpPct || 0.25);
+        const danger = !f.survivesHit ? ' · 致命' : f.incomingLost >= f.beforeHitHp ? ' · 锁血' : '';
+        const outcome = f.incomingLost ? `掉 ${f.incomingLost}${danger}` : f.incomingDmg ? '全挡' : '无伤';
+        const recovery = f.incomingHealed && f.survivesHit ? ` · 回 ${f.incomingHealed}` : '';
+        const shield = breach ? `残血 · 挡下 ${f.incomingBlocked}` : `${f.shieldTotal} 盾`;
+        return row(`${pxIcon('shield')} ${shield} / ${k === 'weak' ? '反击' : '来袭'} ${f.incomingDmg} · ${outcome}${recovery}`, f.incomingLost > 0);
+      }
+      if (f.chargeLeft != null) return row(f.chargeLeft > 0 ? `再打 ${f.chargeLeft} 可清空蓄力` : '已清空蓄力');
+      if (k === 'channel' && b.intent.channelEnd) return row(f.channelHeal > 0 ? `首领先回 ${f.channelHeal} 血` : '已阻止回复', f.channelHeal > 0);
+      if (k === 'siege') {
+        const empty = f.emptySlots;
+        return row(empty ? `空 ${empty} 格 · 下次来袭 +${Math.round(100 * D.RHYTHM.siegePct * empty)}%` : '满员 · 围堵无效', !!empty);
+      }
+      if (k === 'mirror') return row('扰阵 · 3 号位先出手');
+      return carry ? row(`${f.shieldTotal} 盾`) : '';
+    }
+
+    layoutBattleHand(row, totalCards) {
+      // 固定卡面比例。空间不足时仅调整牌间距，选中的牌独占一张牌宽。
+      const shadowVisible = $('btn-shadow-box') && !$('btn-shadow-box').classList.contains('hidden');
+      const safeDockL = window.MT.SHOGUN_UI ? (parseFloat(this.stage.style.getPropertyValue('--stage-safe-l')) || 0) : 0;
+      const safeDockR = window.MT.SHOGUN_UI ? (parseFloat(this.stage.style.getPropertyValue('--stage-safe-r')) || 0) : 0;
+      const handAvailW = window.MT.SHOGUN_UI
+        ? Math.max(540, (shadowVisible ? 800 : 920) - safeDockL - safeDockR)
+        : (shadowVisible ? 820 : 940);
+      const cardWidth = 150;
+      const intervals = Math.max(1, totalCards - 1);
+      const gap = Math.min(4, (handAvailW - totalCards * cardWidth) / intervals);
+      const focusGap = gap < 0 ? gap * intervals / Math.max(1, intervals - 1) : gap;
+      row.style.setProperty('--hand-width', `${cardWidth}px`);
+      row.style.setProperty('--hand-gap', `${gap}px`);
+      row.style.setProperty('--hand-focus-gap', `${focusGap}px`);
+      row.classList.toggle('fanned-hand', gap < 0);
+      row.classList.toggle('dense-hand', cardWidth + gap < 140);
+      row.classList.toggle('tight-hand', cardWidth + gap < 118);
+    }
+
     syncBattleUI() {
       const b = this.battle;
       this.syncBattleHudOnly();
       this.battleStage.syncSlots(b.slots, { slot3Locked: b.slot3Locked });
 
-      const drawIco = `<svg class="v15-pile-ico" viewBox="0 0 10 12" shape-rendering="crispEdges"><rect x="2" y="0" width="7" height="9" fill="#5e78a8"/><rect x="1" y="1" width="7" height="9" fill="#223054"/><rect x="2" y="2" width="5" height="7" fill="#8fd4ff"/><rect x="3" y="4" width="3" height="3" fill="#ffe89e"/></svg>`;
-      const discIco = `<svg class="v15-pile-ico" viewBox="0 0 10 12" shape-rendering="crispEdges"><rect x="2" y="1" width="7" height="9" fill="#524668"/><rect x="1" y="2" width="7" height="9" fill="#1e182e"/><rect x="2" y="3" width="5" height="7" fill="#8b7fa6"/><rect x="3" y="5" width="3" height="1" fill="#ffd966"/></svg>`;
-      $('btn-draw-pile').innerHTML = `${drawIco}<span>抽</span><b>${b.drawPile.length}</b>`;
-      $('btn-discard-pile').innerHTML = `${discIco}<span>弃</span><b>${b.discardPile.length}</b>${(b.exhaustPile || []).length ? `<span class="v15-pile-exile">离</span><b>${b.exhaustPile.length}</b>` : ''}`;
+      const draw = b.drawPile.length;
+      const discard = b.discardPile.length;
+      const exile = b.exhaustPile?.length || 0;
+      $('pile-draw-count').textContent = draw;
+      $('pile-discard-count').textContent = discard;
+      $('pile-exile-count').hidden = !exile;
+      $('pile-exile-count').textContent = exile ? `离场 ${exile}` : '';
+      $('btn-draw-pile').setAttribute('aria-label', `查看抽牌堆，${draw} 张`);
+      $('btn-discard-pile').setAttribute('aria-label', `查看弃牌堆，${discard} 张` + (exile ? `，离场区 ${exile} 张` : ''));
 
       const rBar = $('bt-relic-chain');
       rBar.className = 'steel-panel v14-relic-bar';
@@ -6006,12 +6283,15 @@
       const ownedHtml = this.run.relics.map((r) => {
         const iconUrl = this.getIconUrlSafe(r.icon);
         const rTier = r.tier || 'S';
+        // 战场窄栏优先展示实时计数。固定效果显示名称，点开可查看完整机制。
+        const live = window.MT.V14_FX?.statusText(r, this.battle);
+        const label = live ? live.replace(/^(当前|本场)/, '').replace(/\s+/g, '') : r.shortName || this._plainName(r.name);
         return `
           <div class="v14-relic-chip v15-relic-tier-${rTier}" data-ruid="${r.uid}" title="${esc(r.desc)}">
             ${iconUrl ? `<img class="v14-relic-mini-icon" src="${iconUrl}" alt="" />` : ''}
             <div class="v14-relic-chip-text">
               <div class="v14-relic-chip-title">${esc(r.name)}</div>
-              <div class="v14-relic-chip-sub">${esc(this.formatRelicLiveStat(r))}</div>
+              <div class="v14-relic-chip-sub">${esc(label)}</div>
             </div>
           </div>
         `;
@@ -6025,20 +6305,17 @@
           const r = this.run.relics.find((x) => x.uid === chip.dataset.ruid);
           const tip = $('v14-card-tip');
           if (r && tip) {
-            if (this.inspectedRelicUid === r.uid && !tip.classList.contains('hidden')) {
+            if (this.inspectedRelicUid === r.uid && tip.dataset.info === 'relic' && !tip.classList.contains('hidden')) {
               this.inspectedRelicUid = null;
               tip.classList.add('hidden');
               return;
             }
-            this.inspectedBoss = false;
+            this._clearBattleDetails();
             this.inspectedRelicUid = r.uid;
-            if (this.battleStage) this.battleStage.inspectedBoss = false;
-            this.inspectedSlotIdx = -1;
-            this.inspectedCardUid = null;
-            if (this.battleStage.setInspectedSlot) this.battleStage.setInspectedSlot(-1, []);
             if (window.MT.SHOGUN_UI) {
               const th = D.THEMES[r.theme || 'core'] || D.THEMES.core;
               tip.innerHTML = `
+                ${this._frostVignette(r, 'inspect')}
                 <div class="shg-bubble-head">
                   <div class="shg-bubble-title-row">
                     <i class="shg-bubble-rule" aria-hidden="true"></i>
@@ -6051,6 +6328,8 @@
                 ${this._shogunBubbleTailSvg()}
               `;
               tip.classList.remove('hidden');
+              tip.dataset.info = 'relic';
+              window.MT.FrostArt?.mount(tip);
               this._placeShogunBubble(tip, chip, 'below');
             } else {
               tip.innerHTML = `<b style="color:#ffe266">${esc(this._plainName(r.name))}</b><br/>${richText(r.desc)}${renderKeywordNotes(r.desc)}`;
@@ -6061,7 +6340,7 @@
         };
       });
 
-      const slotCenters = [225, 405, 585];
+      const slotCenters = D.SLOT_X;
       const slotsEl = $('v14-slots-bar');
       // Zero overhead buttons — drag bridge units directly to swap slots or pull down to hand to recall!
       slotsEl.innerHTML = b.slots.map((h, idx) => {
@@ -6120,7 +6399,7 @@
                 let bestD = 9999;
                 for (let i = 0; i < maxS; i++) {
                   const d = Math.abs(sx - slotCenters[i]);
-                  if (d < bestD && d < 140) { bestD = d; targetSlot = i; }
+                  if (sy >= 180 && d < bestD && d < 110) { bestD = d; targetSlot = i; }
                 }
               }
               this.battleStage.setUnitDragPos(fromIdx, sx, Math.max(180, Math.min(680, sy + 32)), targetSlot, isRecallZone);
@@ -6135,6 +6414,7 @@
               // Tap on bridge unit -> inspect unit (yellow outline + aura + synergy arrows + info card; drag down to recall!)
               if (b.slots[fromIdx]) {
                 this.inspectedBoss = false;
+                this.inspectedRelicUid = null;
                 // 已选中的队员再点一下：有选择的卡切换选择（小恶魔换祭品、殉爆死士选不退场）
                 if (this.inspectedSlotIdx === fromIdx && this._cycleSlotChoice(b.slots[fromIdx])) { this.syncBattleUI(); return; }
                 if (this.inspectedSlotIdx !== fromIdx) this._hintSlotChoice(b.slots[fromIdx]);
@@ -6159,12 +6439,12 @@
               let bestD = 9999;
               for (let i = 0; i < maxS; i++) {
                 const d = Math.abs(sx - slotCenters[i]);
-                if (d < bestD && d < 150) { bestD = d; targetSlot = i; }
+                if (sy >= 180 && d < bestD && d < 110) { bestD = d; targetSlot = i; }
               }
               if (targetSlot !== fromIdx) {
                 if (this.inspectedSlotIdx === fromIdx) this.inspectedSlotIdx = targetSlot;
                 this.swapSlots(fromIdx, targetSlot);
-              }
+              } else this.syncBattleUI();
             }
           };
 
@@ -6178,52 +6458,51 @@
 
       const remainingHand = this.getRemainingHand();
       const fc = E.forecast(b, b.slots, remainingHand);
-      // 奇运：预估默认按反面算；有判定时再按正面算一遍，显示「反面 ~ 正面」区间
+      // 奇运分别计算全反面、全正面。正反混合时伤害可能不同。
       const fcWin = fc.hasGamble ? E.forecast(b, b.slots, remainingHand, { luck: 'win' }) : null;
-      this.renderHeroBurstButton(b);
+      this.renderHeroBurstButton(b, fc);
       if (this.battleStage.syncSynergyLinks) this.battleStage.syncSynergyLinks(fc.links);
       const fcCore = $('fc-core-content');
       const hasAnyActive = b.slots.some(Boolean);
+      // 头顶的数字随玩家选牌变化，原始意图留给结算与详情。
+      if (hasAnyActive && b.intent?.cat === 'hit') {
+        this.battleStage.bossIntent = { ...b.intent, dmg: fc.incomingDmg ?? b.intent.dmg, projected: true };
+      }
       const prevDmg = this._lastForecastDmg || 0;
       const prevHits = this._lastForecastHits || 0;
       if (this._fcRollRaf) { cancelAnimationFrame(this._fcRollRaf); this._fcRollRaf = 0; }
       if (hasAnyActive) {
-        const isWinLower = Boolean(fcWin && fcWin.directDmg < fc.directDmg);
-        const fcMin = isWinLower ? fcWin : fc;
-        const fcMax = fcWin && fcWin.directDmg > fc.directDmg ? fcWin : fc;
         const hasLuckRange = Boolean(fcWin && fcWin.directDmg !== fc.directDmg);
-        const luckRangeText = isWinLower
-          ? `正面 ${fcMin.directDmg} ~ 反面 ${fcMax.directDmg}`
-          : `反面 ${fcMin.directDmg} ~ 正面 ${fcMax.directDmg}`;
-        const luckRangeTitle = isWinLower
-          ? '有奇运判定：左侧按保底低值（全正面）算，这里按厄运/反面触发的高值算'
-          : '有奇运判定：左侧按保底低值（全反面）算，这里按全正面算';
-        const isLethalFc = Boolean(fcMin.willDirectKill || fc.willPoisonKill || fc.willBreak);
-        const poisonWarnBeforeTick = !fcMin.willDirectKill && !fc.willPoisonKill && fc.poisonEndDmg >= b.bossHp;
-        const dmgDelta = fcMin.directDmg - prevDmg;
+        const luckPoison = fc.catalyzed && fcWin && fcWin.catalyzeGain !== fc.catalyzeGain;
+        // 各项数值来自同一套推演。奇运有多次判定时，也可能正反面混合。
+        const isLethalFc = Boolean(fc.willDirectKill || fc.willPoisonKill || fc.willBreak);
+        const response = this._forecastResponse(b, fc);
+        const dmgDelta = fc.directDmg - prevDmg;
         const hitsDelta = fc.hits - prevHits;
         const bumpCls = dmgDelta > 0 ? 'fc-bump-up' : (dmgDelta < 0 ? 'fc-bump-down' : '');
         const hitBumpCls = hitsDelta > 0 ? 'fc-hit-bump' : '';
         fcCore.innerHTML = `
           <div class="v14-fc-metrics ${isLethalFc ? 'is-lethal' : ''}">
-            <span class="v14-fc-pill direct ${fcMin.willDirectKill || fc.willBreak ? 'is-lethal' : ''} ${bumpCls}">
-              <span class="fc-blade-ico">${pxIcon('atk', 'lg')}</span>
-              <span class="fc-dmg-num">${prevDmg > 0 && dmgDelta !== 0 ? prevDmg : fcMin.directDmg}</span>${fcMin.willDirectKill ? '<span class="fc-kill-tag"> 斩杀!</span>' : ''}
-            </span>
-            ${fc.poisonEndDmg > 0 ? `<span class="v14-fc-pill poison ${fc.willPoisonKill ? 'is-lethal' : ''}">${pxIcon('poison')} ${fc.poisonEndDmg}${fc.willPoisonKill ? '<span class="fc-kill-tag"> 毒杀!</span>' : (poisonWarnBeforeTick ? '<span class="fc-warn-tag" style="color:#ff8a8a;font-size:11px;margin-left:3px;">(先受击!)</span>' : '')}</span>` : ''}
-            ${(b.intent && b.intent.cat === 'hit')
-              ? `<span class="v14-fc-pill shield ${fc.incomingLost > 0 ? 'is-leak' : ''}" title="护盾（守值合计等）/ 本回合来袭">${pxIcon('shield')} ${fc.shieldTotal} / 来袭 ${fc.incomingDmg || 0}${fc.incomingLost > 0 ? ` · 掉 ${fc.incomingLost}` : ' · 全挡'}</span>`
-              : (fc.shieldTotal > 0 ? `<span class="v14-fc-pill shield" title="本回合 Boss 不攻击">${pxIcon('shield')} ${fc.shieldTotal}</span>` : '')}
-            ${hasLuckRange ? `<span class="v14-fc-pill luck" title="${luckRangeTitle}">🎲 ${luckRangeText}${fcMax.willDirectKill && !fcMin.willDirectKill ? ' 可斩杀' : ''}</span>` : ''}
-            <span class="v14-fc-pill hits ${hitBumpCls}"><span class="fc-bolt-ico">${pxIcon('hit')}</span> ${fc.hits}段</span>
-            ${fc.willBreak ? `<span class="v14-fc-pill break">可破招</span>` : ''}
+            <div class="fc-outgoing">
+              ${fcWin ? '<span class="fc-coin-case">全反面</span>' : ''}
+              <span class="v14-fc-pill direct ${fc.willDirectKill || fc.willBreak ? 'is-lethal' : ''} ${bumpCls}">
+                <span class="fc-blade-ico">${pxIcon('atk', 'lg')}</span>
+                <span class="fc-dmg-num">${prevDmg > 0 && dmgDelta !== 0 ? prevDmg : fc.directDmg}</span>${fc.willDirectKill ? '<span class="fc-kill-tag">斩杀!</span>' : ''}
+              </span>
+              <span class="v14-fc-pill hits ${hitBumpCls}"><span class="fc-bolt-ico">${pxIcon('hit')}</span> ${fc.hits}段</span>
+              ${fc.catalyzed ? `<span class="v14-fc-pill poison">${pxIcon('poison')} 催化 +${fc.catalyzeGain} 层 · 暂停毒伤</span>` : ''}
+              ${fc.survivesHit && fc.poisonEndDmg > 0 ? `<span class="v14-fc-pill poison ${fc.willPoisonKill ? 'is-lethal' : ''}">${pxIcon('poison')} ${fc.poisonEndDmg}${fc.willPoisonKill ? '<span class="fc-kill-tag">毒杀!</span>' : ''}</span>` : ''}
+              ${luckPoison ? `<span class="v14-fc-pill luck">全正面 +${fcWin.catalyzeGain} 层</span>` : ''}
+              ${hasLuckRange ? `<span class="v14-fc-pill luck" title="主预估按全反面计算，正面数字仅计直接伤害">全正面 ${fcWin.directDmg}</span>` : ''}
+            </div>
+            ${response}
           </div>
         `;
         // Smooth elastic number roll when forecast damage changes
         const numEl = fcCore.querySelector('.fc-dmg-num');
         if (numEl && prevDmg > 0 && dmgDelta !== 0) {
           const fromVal = prevDmg;
-          const toVal = fcMin.directDmg;
+          const toVal = fc.directDmg;
           const startTs = performance.now();
           const dur = 190;
           const stepRoll = (now) => {
@@ -6235,7 +6514,7 @@
           };
           this._fcRollRaf = requestAnimationFrame(stepRoll);
         }
-        this._lastForecastDmg = fcMin.directDmg;
+        this._lastForecastDmg = fc.directDmg;
         this._lastForecastHits = fc.hits;
       } else {
         fcCore.innerHTML = '';
@@ -6250,21 +6529,9 @@
       let firstUnslottedMarked = false;
       const totalCards = b.hand.length;
       const midIdx = (totalCards - 1) / 2;
-      // Dynamically tighten card overlap when hand has >=7 cards (or when cutout safe-insets narrow the dock) so wing buttons never overlap cards!
-      const shadowVisible = $('btn-shadow-box') && !$('btn-shadow-box').classList.contains('hidden');
-      const safeDockL = window.MT.SHOGUN_UI ? (parseFloat(this.stage.style.getPropertyValue('--stage-safe-l')) || 0) : 0;
-      const safeDockR = window.MT.SHOGUN_UI ? (parseFloat(this.stage.style.getPropertyValue('--stage-safe-r')) || 0) : 0;
-      const handAvailW = window.MT.SHOGUN_UI
-        ? Math.max(540, (shadowVisible ? 800 : 920) - safeDockL - safeDockR)
-        : (shadowVisible ? 820 : 940);
-      let handMx = -4;
-      if (totalCards > 1) {
-        const maxStep = (handAvailW - 156) / (totalCards - 1);
-        handMx = Math.min(-4, Math.max(-54, Math.floor((maxStep - 158) / 2)));
-      }
-      row.style.setProperty('--hand-mx', `${handMx}px`);
-      const discardLimit = this.pureFilterMode ? 3 : 4;
-      const isPickCapped = (b.discardsLeft > 0 || this.pureFilterMode) && this.discardPicks.size >= discardLimit;
+      this.layoutBattleHand(row, totalCards);
+      const discardLimit = 4;
+      const isPickCapped = !b.discardSealed && b.discardsLeft > 0 && this.discardPicks.size >= discardLimit;
       row.innerHTML = b.hand.map((h, idx) => {
         const inSlot = slottedUids.has(h.uid);
         const isPick = this.discardPicks.has(h.uid);
@@ -6278,14 +6545,15 @@
         const offset = idx - midIdx;
         // Zero diagonal rotation on pixel cards so CJK bitmap text & sprites stay 100% razor-sharp!
         const fanRot = '0';
-        const fanY = Math.round(Math.abs(offset) * 2.2);
+        const fanY = totalCards > 6 ? Math.round(20 * (offset / midIdx) ** 2 - 11) : Math.round(Math.abs(offset) * 2.2);
         const hasHolo = h.tier === 'A' || h.tier === 'S' || h.tier === 'SSS';
         const isSelected = this.inspectedCardUid === h.uid && (!isPickCapped || isPick || inSlot);
         const isSwapHidden = Boolean(this._swapHiddenUids && this._swapHiddenUids.has(h.uid));
         const isShadowCard = Boolean(h.isShadow || h.isPhantom);
         return `
-          <div class="v14-card v14-card-tier-${D.unitTierCls(h.tier)} ${inSlot ? 'in-slot' : ''} ${isPick ? 'discard-pick' : ''} ${isCappedOut ? 'pick-capped' : ''} ${isSelected ? 'selected-card' : ''} ${isSwapHidden ? 'swap-fx-hidden' : ''} ${b.disarmedUid === h.uid ? 'is-disarmed' : ''} ${h.isCurse ? 'is-curse' : ''} ${isShadowCard ? 'is-shadow-card' : ''}" data-uid="${h.uid}" style="--fan-rot:${fanRot}deg;--fan-y:${fanY}px;--card-glow:${theme.bg};z-index:${10 + idx}">
-            ${this._unitCardInner(h, leftmostBadge)}
+          <div class="v14-card v14-card-tier-${D.unitTierCls(h.tier)} ${inSlot ? 'in-slot' : ''} ${isPick ? 'discard-pick' : ''} ${isCappedOut ? 'pick-capped' : ''} ${isSelected ? 'selected-card' : ''} ${isSwapHidden ? 'swap-fx-hidden' : ''} ${b.disarmedUid === h.uid ? 'is-disarmed' : ''} ${h.isCurse ? 'is-curse' : ''} ${isShadowCard ? 'is-shadow-card' : ''}" data-uid="${h.uid}" style="--fan-rot:${fanRot}deg;--fan-y:${fanY}px;--card-glow:${theme.bg};--hand-layer:${10 + idx};z-index:var(--hand-layer)">
+            ${isPick ? '<span class="hand-pick-mark" aria-hidden="true"></span>' : ''}
+            ${this._unitCardInner(h, leftmostBadge, { artLook: 'hand' })}
             ${isShadowCard ? `<span class="v14-shadow-veil" aria-hidden="true"></span><span class="v14-shadow-tag">${h.isPhantom ? '残影' : '影'}</span>` : ''}
             ${b.disarmedUid === h.uid ? '<span class="v14-disarm-tag">缴械</span>' : ''}
             ${h.fortune && this._hasFortune(h) ? `<span class="v14-fortune-tag f${h.fortune}">运势 ${h.fortune}</span>` : ''}
@@ -6299,6 +6567,7 @@
           sp.appendChild(this.sprites.createDomSprite(sp.dataset.unit, 'idle', 68));
         }
       });
+      window.MT.FrostArt?.mount(row);
       const tiltCards = row.querySelectorAll('.v14-card-tier-B, .v14-card-tier-A, .v14-card-tier-S, .v14-card-tier-SSS');
       tiltCards.forEach((card) => {
         const isB = card.classList.contains('v14-card-tier-B');
@@ -6357,6 +6626,7 @@
       const inspectedHero = (!inspectedUnit && this.inspectedCardUid) ? b.hand.find((x) => x.uid === this.inspectedCardUid) : null;
       if (tipEl) {
         if (this.inspectedBoss && b && b.bossCfg) {
+          tipEl.dataset.info = 'boss';
           tipEl.innerHTML = this._buildBossInspectHtml(b);
           tipEl.classList.remove('hidden');
           if (window.MT.SHOGUN_UI) {
@@ -6381,24 +6651,28 @@
             const combinedText = [target.desc || '', ...insList.map((x) => x.desc || ''), target.isShadow ? '影子牌' : ''].join(' ');
             const tempTag = target.isShadow ? ' · <span style="color:#8ef4ff">影子牌</span>' : (target.isTemporary ? ' · 临时' : '');
             tipEl.innerHTML = `
+              ${this._frostVignette(target, 'inspect')}
               <div class="shg-bubble-head">
                 <div class="shg-bubble-title-row">
                   <i class="shg-bubble-rule" aria-hidden="true"></i>
                   <span class="shg-bubble-title">${esc(target.shortName || this._plainName(target.name))}</span>
                   <i class="shg-bubble-rule is-r" aria-hidden="true"></i>
                 </div>
-                <div class="shg-bubble-sub"><span style="color:${th.color}">${esc(th.short)}</span> · ${esc(target.tier)}阶 · 攻 ${target.atk}${tempTag}${bStr}</div>
+                <div class="shg-bubble-sub"><span style="color:${th.color}">${esc(th.short)}</span> · ${target.kind === 'starter' ? 'Lv' + esc(target.baseLv || 1) : esc(D.unitTierLabel(target.tier))} · 攻 ${target.atk} · 守 ${D.unitDefOf(target, b)}${tempTag}${bStr}</div>
               </div>
-              <div class="shg-bubble-desc">${richText(target.desc || '无特殊效果。')}${insNotesHtml}${renderKeywordNotes(combinedText)}</div>
+              <div class="shg-bubble-desc">${target.desc ? this._unitDescHtml(target) : '无特殊效果。'}${insNotesHtml}${renderKeywordNotes(combinedText)}</div>
               ${this._shogunBubbleTailSvg()}
             `;
             tipEl.classList.remove('hidden');
+            tipEl.dataset.info = inspectedUnit ? 'unit' : 'hand';
+            window.MT.FrostArt?.mount(tipEl);
             if (inspectedUnit) {
-              // 桥面出战单位悬浮框向下展开（紧贴 1/2/3 号位铭牌下方），彻底避开上方连携箭头与单位头顶数值
-              this._placeShogunBubble(tipEl, { x: slotCenters[this.inspectedSlotIdx] || 405, top: 300, bottom: 446 }, 'below', { lockDir: true, gap: 12 });
+              const sub = tipEl.querySelector('.shg-bubble-sub');
+              sub.insertAdjacentHTML('afterbegin', `<b>${this.inspectedSlotIdx+1} 号位 · 下拖撤回</b>`);
+              this._placeShogunBubble(tipEl, { x: 915, top: 478 }, 'above', { lockDir:true });
             } else {
               const cardEl = row.querySelector(`.v14-card[data-uid="${target.uid}"]`);
-              this._placeShogunBubble(tipEl, cardEl || { x: 640, top: 472, bottom: 700 }, 'above');
+              this._placeShogunBubble(tipEl, cardEl || { x: 640, top: 472, bottom: 700 }, 'above', { lockDir:true, gap:24 });
             }
           } else {
             tipEl.classList.add('hidden');
@@ -6424,7 +6698,8 @@
         const uid = card.dataset.uid;
         card.onpointerdown = (ev) => {
           if (this.busy || (ev.button !== undefined && ev.button !== 0)) return;
-          if (this.inspectedSlotIdx >= 0 || this.inspectedBoss) {
+          if (this.inspectedSlotIdx >= 0 || this.inspectedBoss || this.inspectedRelicUid) {
+            this.inspectedRelicUid = null;
             this.inspectedSlotIdx = -1;
             this.inspectedBoss = false;
             if (this.battleStage) this.battleStage.inspectedBoss = false;
@@ -6433,7 +6708,7 @@
           }
           const startX = ev.clientX;
           const startY = ev.clientY;
-          const canDrag = !this.pureFilterMode && !slottedUids.has(uid) && !card.classList.contains('tut-nodrag') && !(this.tutorial && this.tutorial.blocksDrag());
+          const canDrag = !slottedUids.has(uid) && !card.classList.contains('tut-nodrag') && !(this.tutorial && this.tutorial.blocksDrag());
           let dragging = false;
 
           const getStagePos = (clientX, clientY) => {
@@ -6443,17 +6718,14 @@
             const sy = ((clientY - cRect.top) / cRect.height) * 720;
             let slotIdx = -1;
             if (sy < 485) {
-              const centers = [225, 405, 585];
+              const centers = D.SLOT_X;
               let bestD = 9999;
               const maxS = b.slot3Locked ? 2 : 3;
               for (let i = 0; i < maxS; i++) {
                 const d = Math.abs(sx - centers[i]);
-                if (d < bestD && d < 165) { bestD = d; slotIdx = i; }
+                if (d < bestD && d < 110) { bestD = d; slotIdx = i; }
               }
-              // Even if pointing anywhere on the upper battlefield, default to first empty slot!
-              if (slotIdx === -1) {
-                for (let i = 0; i < maxS; i++) { if (!b.slots[i]) { slotIdx = i; break; } }
-              }
+              if (sy < 180) slotIdx = -1;
             }
             return { sx, sy, slotIdx };
           };
@@ -6515,12 +6787,14 @@
           };
 
           const onUp = (uev) => {
-            const { sy, slotIdx } = getStagePos(uev.clientX, uev.clientY);
+            const { sx, sy, slotIdx } = getStagePos(uev.clientX, uev.clientY);
             const wasDragging = dragging;
             cleanup();
             if (wasDragging) {
-              if (sy < 485) {
-                this.deployCardToSlot(uid, slotIdx);
+              if (slotIdx >= 0) this.deployCardToSlot(uid, slotIdx);
+              else {
+                if (sy < 485) this.toast(b.slot3Locked && Math.abs(sx - D.SLOT_X[2]) < 120 ? '3 号位已封锁，请换一个站位' : '请拖到桥上的 1、2、3 号位');
+                this.syncBattleUI();
               }
             } else {
               this.toggleCardInHand(uid);
@@ -6539,9 +6813,9 @@
       const pickCount = this.discardPicks.size;
       const hasPicks = pickCount > 0;
       const isFullPick = pickCount >= discardLimit;
-      const canActDisc = (hasPicks && (b.discardsLeft > 0 || this.pureFilterMode)) || (b.discardsLeft <= 0 && this.run.adFilterLeft > 0);
+      const canActDisc = hasPicks && b.discardsLeft > 0;
       discBtn.classList.remove('active-mode');
-      discBtn.classList.toggle('no-discards', b.discardsLeft <= 0 && !this.pureFilterMode && this.run.adFilterLeft <= 0);
+      discBtn.classList.toggle('no-discards', b.discardsLeft <= 0);
       discBtn.classList.toggle('ready-discard', canActDisc);
       let discTitle = '换牌';
       let discSub = '';
@@ -6553,16 +6827,7 @@
         discTitle = '禁换';
         discSub = '本回合不能换牌';
         discSubCls = 'v15-disc-quota empty';
-        discBadge = '🚫';
-      } else if (this.pureFilterMode) {
-        discTitle = hasPicks ? '确认调度' : '纯调度';
-        discSub = isFullPick ? `已满 ${pickCount}/${discardLimit} 张` : (hasPicks ? `已选 ${pickCount}/${discardLimit} 张` : `可选 0/${discardLimit} 张`);
-        discSubCls = isFullPick ? 'v15-disc-quota full' : (hasPicks ? 'v15-disc-quota active' : 'v15-disc-quota');
-        discBadge = `${pickCount}/${discardLimit}张`;
-      } else if (b.discardsLeft <= 0 && this.run.adFilterLeft > 0) {
-        discTitle = '▶ 绝境调度';
-        discSub = '可选 3 张';
-        discBadge = 'AD';
+        discBadge = '—';
       } else if (b.discardsLeft <= 0) {
         discTitle = '换牌';
         discSub = '次数已尽';
@@ -6574,20 +6839,29 @@
         discSubCls = isFullPick ? 'v15-disc-quota full' : 'v15-disc-quota active';
       } else {
         discTitle = '换牌';
-        discSub = `可选 0/${discardLimit} 张`;
+        const spare = this._sparePicks(b);
+        if (spare.length) {
+          discTitle = '预选换牌';
+          const benefit = !fc.willDirectKill && !fc.willPoisonKill
+            ? this._discardHint(b, new Set(spare.map(h => h.uid)), true) : '';
+          discSub = benefit ? `换${spare.length}张 · ${benefit}` : `留住上阵 · 选${spare.length}张`;
+          if (benefit) discSubCls += ' active';
+        } else if (remainingHand.some(h => h.isCurse && !h.unpurifiable)) {
+          discSub = '弃诅咒可净化';
+        } else {
+          discSub = this.run.isTutorial ? `可选 0/${discardLimit} 张` : '点牌选1~4张';
+        }
       }
 
       // Live Hand-Top Discard Quota Bar (shows exact picks / limit with diamond pips!)
       const counterEl = $('bt-discard-counter');
       if (counterEl) {
-        if ((hasPicks && (b.discardsLeft > 0 || this.pureFilterMode)) || this.pureFilterMode) {
+        if (canActDisc) {
           const pipsHtml = Array.from({ length: discardLimit }, (_, i) =>
             `<span class="bdc-pip ${i < pickCount ? 'filled' : ''}" aria-hidden="true"></span>`
           ).join('');
-          const modeLabel = this.pureFilterMode ? '绝境纯调度' : '换牌选牌';
-          const hintText = isFullPick
-            ? `已达上限 · 点左侧【${discTitle}】或再点取消`
-            : `再点已选牌取消`;
+          const modeLabel = '换牌预估';
+          const hintText = this.run.isTutorial ? '再点已选牌取消' : this._discardHint(b);
           counterEl.classList.remove('hidden');
           counterEl.classList.toggle('is-full', isFullPick);
           counterEl.classList.toggle('below-forecast', b.slots.some(Boolean));
@@ -6596,7 +6870,7 @@
             <span class="bdc-pips">${pipsHtml}</span>
             <strong class="bdc-count">${pickCount} / ${discardLimit} 张</strong>
             <span class="bdc-sep" aria-hidden="true">·</span>
-            <span class="bdc-hint">${hintText}</span>
+            <span class="bdc-hint">${esc(hintText)}</span>
           `;
         } else {
           counterEl.classList.add('hidden');
@@ -6604,34 +6878,9 @@
         }
       }
 
-      const discRim = canActDisc ? '#7ef2ff' : '#ffd966';
-      const discInnerRim = canActDisc ? '#0d3f54' : '#122244';
-      const discCore = canActDisc ? '#145a78' : '#1a325e';
       discBtn.innerHTML = `
         <div class="v15-crest-wrap">
-          <svg class="v15-crest-svg" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
-            <!-- Matching Twin Diamond Crest (Sapphire & Gold Mirror of Strike Crest) -->
-            <polygon points="16,0 32,16 16,32 0,16" fill="#0d0714"/>
-            <polygon points="16,1.5 30.5,16 16,30.5 1.5,16" fill="${discRim}"/>
-            <polygon points="16,3.5 28.5,16 16,28.5 3.5,16" fill="${discInnerRim}"/>
-            <polygon points="16,5 27,16 16,27 5,16" fill="${discCore}"/>
-            <!-- Four Gold Corner Filigree Sparks -->
-            <rect x="15" y="2" width="2" height="3" fill="#fff6cc"/>
-            <rect x="15" y="27" width="2" height="3" fill="#fff6cc"/>
-            <rect x="2" y="15" width="3" height="2" fill="#fff6cc"/>
-            <rect x="27" y="15" width="3" height="2" fill="#fff6cc"/>
-            <!-- Crisp Pixel Arcane Hourglass / Fate Rewind Emblem -->
-            <rect x="11" y="9" width="10" height="2" fill="#ffe89e"/>
-            <rect x="11" y="21" width="10" height="2" fill="#ffe89e"/>
-            <rect x="12" y="11" width="8" height="2" fill="#7be8ff"/>
-            <rect x="13" y="13" width="6" height="2" fill="#c4f7ff"/>
-            <rect x="15" y="15" width="2" height="2" fill="#ffffff"/>
-            <rect x="13" y="17" width="6" height="2" fill="#7be8ff"/>
-            <rect x="12" y="19" width="8" height="2" fill="#4cc4f0"/>
-            <!-- Gold Side Pillars -->
-            <rect x="11" y="11" width="1" height="10" fill="#d4a038"/>
-            <rect x="20" y="11" width="1" height="10" fill="#d4a038"/>
-          </svg>
+          <span class="v15-crest-svg" aria-hidden="true"></span>
           <span class="v15-crest-count">${discBadge}</span>
         </div>
         <div class="v15-crest-ribbon">
@@ -6642,46 +6891,38 @@
 
       const activeN = b.slots.filter(Boolean).length;
       const strikeBtn = $('btn-bt-strike');
-      const isLethal = Boolean(fc.willDirectKill || fc.willPoisonKill || fc.willBreak);
+      const isLethal = Boolean((fc.willDirectKill || fc.willPoisonKill || fc.willBreak)
+        && (!fcWin || fcWin.willDirectKill || fcWin.willPoisonKill || fcWin.willBreak));
       strikeBtn.classList.toggle('ready-glow', activeN > 0 && !isLethal);
       strikeBtn.classList.toggle('lethal-glow', isLethal);
-      const strikeRim = isLethal ? '#fff2a8' : '#ffd966';
-      const strikeBg = activeN === 0 ? '#3a1a28' : (isLethal ? '#b81d38' : '#8c142a');
       strikeBtn.innerHTML = `
         <div class="v15-crest-wrap">
-          <svg class="v15-crest-svg" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
-            <polygon points="16,0 32,16 16,32 0,16" fill="#0d0714"/>
-            <polygon points="16,1.5 30.5,16 16,30.5 1.5,16" fill="${strikeRim}"/>
-            <polygon points="16,3.5 28.5,16 16,28.5 3.5,16" fill="#4a0918"/>
-            <polygon points="16,5 27,16 16,27 5,16" fill="${strikeBg}"/>
-            <!-- Four Gold Corner Filigree Sparks -->
-            <rect x="15" y="2" width="2" height="3" fill="#fff6cc"/>
-            <rect x="15" y="27" width="2" height="3" fill="#fff6cc"/>
-            <rect x="2" y="15" width="3" height="2" fill="#fff6cc"/>
-            <rect x="27" y="15" width="3" height="2" fill="#fff6cc"/>
-            <!-- Crisp Pixel Diagonal Glowing Blade -->
-            <rect x="21" y="8" width="3" height="3" fill="#fff9e0"/>
-            <rect x="19" y="10" width="3" height="3" fill="#fff9e0"/>
-            <rect x="17" y="12" width="3" height="3" fill="#ffe699"/>
-            <rect x="15" y="14" width="3" height="3" fill="#ffe699"/>
-            <rect x="13" y="16" width="3" height="3" fill="#ffd966"/>
-            <!-- Crossguard & Pommel -->
-            <rect x="10" y="15" width="2" height="2" fill="#ffd966"/>
-            <rect x="15" y="20" width="2" height="2" fill="#ffd966"/>
-            <rect x="11" y="17" width="4" height="4" fill="#d48c1d"/>
-            <rect x="9" y="21" width="3" height="3" fill="#5c2818"/>
-            <rect x="8" y="22" width="2" height="2" fill="#ffd966"/>
-          </svg>
+          <span class="v15-crest-svg" aria-hidden="true"></span>
           <span class="v15-crest-count crimson">${activeN}/3</span>
         </div>
         <div class="v15-crest-ribbon">
-          <b>${fc.willDirectKill ? '斩杀' : '出击'}</b>
+          <b>${fc.willDirectKill && !fcWin ? '斩杀' : '出击'}</b>
         </div>
       `;
     }
 
+    _clearBattleDetails() {
+      this.inspectedSlotIdx = -1;
+      this.inspectedBoss = false;
+      this.inspectedCardUid = null;
+      this.inspectedRelicUid = null;
+      if (this.battleStage) {
+        this.battleStage.inspectedBoss = false;
+        this.battleStage.setInspectedSlot?.(-1, []);
+      }
+      $('v14-card-tip').classList.add('hidden');
+      $('bt-hero-tip').classList.add('hidden');
+      $('bt-cards-row').querySelector('.selected-card')?.classList.remove('selected-card');
+    }
+
     toggleInspectBoss() {
       if (this.busy || !this.battle || !this.battle.bossCfg) return;
+      this.inspectedRelicUid = null;
       this.inspectedBoss = !this.inspectedBoss;
       if (this.inspectedBoss) {
         this.inspectedSlotIdx = -1;
@@ -6705,11 +6946,10 @@
         const act = (D.BOSS_ACTIONS || {})[intent.kind];
         const nextAct = (D.BOSS_ACTIONS || {})[b.nextIntentKind];
         if (act) {
-          intentTitle = intent.label || act.name;
-          intentDesc = act.cat === 'hit'
-            ? `${act.desc} 本回合结束造成 ${intent.dmg || 0} 点伤害（第 ${intent.hitNo || 1} 次出伤）；上场队员的守值合计就是护盾，挡不住的部分扣血。`
-            : `${act.desc} 本回合 Boss 不攻击。`;
-          if (nextAct) intentDesc += ` 下回合：${nextAct.name}。`;
+          intentTitle = act.name + (intent.kind === 'mark' ? ` · 点名 ${intent.markIdx + 1} 号位` : '');
+          intentDesc = act.desc;
+          if (act.cat === 'hit') intentDesc += ` 本次基础伤害 ${intent.dmg || 0}。选牌后看上方预估的实际掉血。`;
+          if (nextAct) intentDesc += ` 下回合使用${nextAct.name}。`;
         }
       }
 
@@ -6781,7 +7021,7 @@
       const u = b && b.slots[slotIdx];
       const meta = { slots: new Set(), slotColors: {}, handUids: new Set(), relicUids: new Set(), boss: false, bossColor: null };
       if (!u) return { arrows: [], meta };
-      const centers = [225, 405, 585];
+      const centers = D.SLOT_X;
       const ux = centers[slotIdx];
       // High overhead anchor cleanly ABOVE unit speech-bubble plaques (y = 220 / 202 when slot upgraded — zero overlap with unit stats!)
       const slotTopOy = (k) => (((b.slotLevels && b.slotLevels['slot' + (k + 1)]) || 1) > 1 ? -214 : -196);
@@ -6942,13 +7182,18 @@
     // =========================================================================
     // BEAT 2: MIDNIGHT TAVERN INTERIOR BLACK-MARKET SHOP (v15.2)
     // =========================================================================
-    _rollPackContents(packId, extraChoices = 0) {
+    _rollPackContents(packId, extraChoices = 0, previous = null) {
+      const oldIds = new Set((previous?.instances || previous?.picks || []).map(x => x.tplId || x.id));
       const pack = (D.PACKS || []).find((p) => p.id === packId);
       if (!pack) return null;
       const pickCount = (pack.count || 2) + extraChoices;
       if (pack.kind === 'hero' || packId === 'pack_hero' || packId === 'pack_hero_deluxe') {
         const heroPool = D.getActiveShopHeroes(this.run.activeThemes);
-        const picks = D.weightedPick(heroPool, pickCount);
+        const fresh = heroPool.filter(h => !oldIds.has(h.id));
+        const picks = D.rollRecruits(fresh, pickCount, this.run);
+        if (picks.length < pickCount) {
+          picks.push(...D.weightedPick(heroPool, pickCount - picks.length, new Set(picks.map(h => h.id))));
+        }
         const inscripRate = this.run.hero.bonusHeroInscripRate || 0.24;
         const instances = picks.map((tpl) => {
           const inst = D.makeHeroInstance(tpl);
@@ -6962,13 +7207,13 @@
       }
       if (pack.kind === 'upgrade' || packId === 'pack_upgrade') {
         const upPool = D.UNIT_UPGRADES || [];
-        const picks = shuffle(upPool).slice(0, Math.min(upPool.length, pickCount));
+        const picks = shuffle(upPool).sort((a, b) => Number(oldIds.has(a.id)) - Number(oldIds.has(b.id))).slice(0, pickCount);
         return { type: 'upgrade', pickIds: picks.map((u) => u.id) };
       }
       const isBig = pack.size === 'big' || packId === 'pack_inscription_big';
       const insBonus = (this.run.hero && this.run.hero.evoFx && this.run.hero.evoFx.bonusInscripOption) || 0; // 塞拉 Ⅱ：铭文匣多 1 个选项
       const pickIds = D.rollInscriptionPackIds
-        ? D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, pickCount + insBonus, isBig)
+        ? D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, pickCount + insBonus, isBig, [], this.run, oldIds)
         : shuffle(D.INSCRIPTIONS).slice(0, Math.min(D.INSCRIPTIONS.length, pickCount)).map((x) => x.id);
       return { type: 'inscription', pickIds };
     }
@@ -7115,6 +7360,8 @@
     }
 
     openShop() {
+      if (!this.run.isTutorial) this.transition.warm('battle');
+      window.MT.tips?.clear?.();
       // 基础卡升级提示（每打赢一个首领全部升 1 级；5 级有里程碑）
       if (this.run && this.run.pendingBaseLevelUp) {
         const lu = this.run.pendingBaseLevelUp;
@@ -7225,7 +7472,7 @@
       if (engraveFx && engraveFx.bossEngravePack && this.run.lastClearedStage === 'boss' && packOffers.length > 0) {
         const pi = packOffers[0].free && packOffers.length > 1 ? 1 : 0;
         const scrollIds = D.INSCRIPTIONS.filter((x) => x.slot === 'scroll').map((x) => x.id);
-        const pickIds = D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, 3 + extraPackChoices, false, scrollIds);
+        const pickIds = D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, 3 + extraPackChoices, false, scrollIds, this.run);
         packOffers[pi] = { idx: pi, packId: 'pack_inscription', sold: false, free: true, contents: { type: 'inscription', pickIds } };
       }
 
@@ -7247,8 +7494,8 @@
       }
 
       // Ensure a preview skip tag is ready whenever the next battle is an outpost
-      if (this.run.stage === 'outpost' && !this.run.isTutorial && !this.run.nextSkipTagId && D.rollSkipTag) {
-        this.run.nextSkipTagId = D.rollSkipTag().id;
+      if (this.run.stage === 'outpost' && !this.run.isTutorial) {
+        this.run.nextSkipTagId = D.resolveSkipTag(this.run).id;
       }
 
       this.shop = {
@@ -7275,7 +7522,7 @@
           packId: 'pack_hero',
           sold: false,
           free: false,
-          contents: this._rollPackContents('pack_hero', extraPackChoices)
+          contents: this.tutorial.trainingPack()
         };
         this.run.gold = Math.max(this.run.gold, 10);
       }
@@ -7286,27 +7533,19 @@
       this.renderShop();
     }
 
-    _rollSingleGoodsOffer(usedRelicIds, usedSlotIds, forceRelic = false, guaranteeHigh = false) {
+    _rollSingleGoodsOffer(usedRelicIds, usedSlotIds, forceRelic = false, previousSlot = null) {
       const pool = D.getActiveRelics(this.run.activeThemes, this.run);
-      const availSlots = (D.SLOT_UPGRADES || []).filter((u) => !usedSlotIds.has(u.id));
+      const availSlots = (D.SLOT_UPGRADES || []).filter((u) => !usedSlotIds.has(u.id) && u.id !== previousSlot);
       const seenSlots = (this.run && this.run.slotUpgradesSeen) || 0;
       const slotChance = seenSlots >= 5 ? 0.04 : 0.10;
       // At most 1 slot upgrade per shop roll, low rate (~5 per full 8-chapter run)
-      const wantSlot = !forceRelic && !guaranteeHigh && usedSlotIds.size === 0 && availSlots.length > 0 && Math.random() < slotChance;
+      const wantSlot = !forceRelic && usedSlotIds.size === 0 && availSlots.length > 0 && Math.random() < slotChance;
       if (wantSlot) {
         const u = availSlots[Math.floor(Math.random() * availSlots.length)];
         const mod = D.rollSlotMod ? D.rollSlotMod(u.id) : null;
         usedSlotIds.add(u.id);
         if (this.run) this.run.slotUpgradesSeen = seenSlots + 1;
         return { kind: 'slot', slotId: u.id, modId: mod ? mod.id : null, tpl: u, sold: false };
-      }
-      if (guaranteeHigh) {
-        const highAvail = pool.filter((r) => !usedRelicIds.has(r.id) && (r.tier === 'S' || r.tier === 'SSS'));
-        if (highAvail.length > 0) {
-          const picked = highAvail[Math.floor(Math.random() * highAvail.length)];
-          usedRelicIds.add(picked.id);
-          return { kind: 'relic', tpl: picked, sold: false, halfPrice: false };
-        }
       }
       const pickedArr = D.weightedPick(pool, 1, usedRelicIds);
       if (pickedArr.length > 0) {
@@ -7322,19 +7561,27 @@
       return null;
     }
 
-    rollShopOffers(guaranteeHigh = false, applyHalfRelic = false) {
+    rollShopOffers(excludePrevious = false, applyHalfRelic = false) {
       const slotCount = 3 + (this.hasContract('c_extra_shelf') ? 1 : 0);
       const dupOk = Boolean(this.run.hero && this.run.hero.evoFx && this.run.hero.evoFx.allowDupRelics); // 艾达 Ⅲ·典藏
       const usedRelicIds = new Set(dupOk ? [] : this.run.relics.map((r) => r.id));
       const usedSlotIds = new Set();
       const offers = [];
+      const previous = excludePrevious ? this.shop.goodsOffers || [] : [];
+      const previousSlot = previous.find(o => o.kind === 'slot')?.slotId;
+      const oldIds = new Set(previous.filter(o => o.kind === 'relic').map(o => o.tpl.id));
+      const fresh = oldIds.size && D.getActiveRelics(this.run.activeThemes, this.run)
+        .filter(r => !usedRelicIds.has(r.id) && !oldIds.has(r.id)).length;
+      const exclude = new Set([...usedRelicIds, ...oldIds]);
       for (let i = 0; i < slotCount; i++) {
-        const item = this._rollSingleGoodsOffer(usedRelicIds, usedSlotIds, false, guaranteeHigh && i === 0);
+        const ids = i < fresh ? exclude : usedRelicIds;
+        const item = this._rollSingleGoodsOffer(ids, usedSlotIds, false, previousSlot);
+        if (item?.kind === 'relic') usedRelicIds.add(item.tpl.id);
         if (item) offers.push(item);
       }
       // Guarantee at least 1 relic on the shelf
       if (offers.length > 0 && !offers.some((o) => o.kind === 'relic')) {
-        const forced = this._rollSingleGoodsOffer(usedRelicIds, usedSlotIds, true, guaranteeHigh);
+        const forced = this._rollSingleGoodsOffer(usedRelicIds, usedSlotIds, true);
         if (forced) offers[0] = forced;
       }
       if (applyHalfRelic) {
@@ -7387,14 +7634,16 @@
       this.renderShop();
     }
 
+    canRerollShop() {
+      return this.run?.phase === 'shop' && !this.run.isTutorial && this.run.adRerollLeft > 0;
+    }
+
     handleShopAdReroll() {
-      if (this.run.adShopRerollLeft <= 0) {
-        this.toast('本阶段免费必出 S/SSS 刷新次数已用完（第 5 章会补充 1 次）');
-        return;
-      }
+      if (!this.canRerollShop() || this.activePackState) return;
+      const shop = this.shop;
       this.closeShopInspector();
-      this.playRewardedAd('免费刷新货架 · 必出 1 件 S/SSS 秘宝', () => {
-        this.run.adShopRerollLeft -= 1;
+      this.playRewardedAd('刷新货架 · 与卡包重抽共用本局 1 次机会', () => {
+        this.run.adRerollLeft = 0;
         this.rollShopOffers(true, false);
         if (L) L.onAdReward(this.run, 'ad_shop_reroll', { phase: 'shop', wave: this.run.wave, round: null, detail: { offers: (this.shop.goodsOffers || []).map((o) => o.kind === 'slot' ? `slot:${o.slotId}` : o.tpl.id) } });
         if (L) L.onShopAction(this.run, {
@@ -7405,10 +7654,10 @@
           offers: (this.shop.goodsOffers || []).map((o) => o.kind === 'slot' ? `slot:${o.slotId}` : o.tpl.id)
         });
         if (this.tavernShopStage) this.tavernShopStage.triggerCelebrate('#ff9ee8');
-        this.toast('已刷新货架（含保底 S/SSS 秘宝）！');
+        this.toast('货架已刷新，本局重抽机会已用完');
         this._saveShopState();
         this.renderShop();
-      });
+      }, () => this.canRerollShop() && this.shop === shop && !this.activePackState);
     }
 
     spendGold(amount) {
@@ -7525,7 +7774,7 @@
             if (avail.length > 0) po.contents.pickIds.push(avail[Math.floor(Math.random() * avail.length)].id);
           } else if (po.contents.type === 'inscription' && Array.isArray(po.contents.pickIds)) {
             const extraIds = D.rollInscriptionPackIds
-              ? D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, 1, false, po.contents.pickIds)
+              ? D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, 1, false, po.contents.pickIds, this.run)
               : [];
             if (extraIds[0]) po.contents.pickIds.push(extraIds[0]);
           }
@@ -7538,7 +7787,7 @@
         const usedSlotIds = new Set(
           (this.shop.goodsOffers || []).filter((o) => o.kind === 'slot').map((o) => o.slotId)
         );
-        const extra = this._rollSingleGoodsOffer(usedRelicIds, usedSlotIds, false, false);
+        const extra = this._rollSingleGoodsOffer(usedRelicIds, usedSlotIds);
         if (extra) this.shop.goodsOffers.push(extra);
       }
 
@@ -7614,7 +7863,7 @@
       // Use pre-rolled contents determined when the shop appeared (only Ad Reroll rolls fresh contents!)
       const rolled = (!isAdReroll && offer && offer.contents)
         ? offer.contents
-        : this._rollPackContents(packId, extraChoices);
+        : this._rollPackContents(packId, extraChoices, isAdReroll ? this.activePackState : null);
 
       if (rolled && rolled.type === 'hero') {
         const instances = (rolled.instances || []).map((h) => {
@@ -7635,12 +7884,12 @@
         const validIds = [];
         for (const id of rawIds) {
           const ins = D.getInscription ? D.getInscription(id) : (D.INSCRIPTIONS || []).find((x) => x.id === id);
-          if (ins && (!D.isInscriptionUsable || D.isInscriptionUsable(ins, this.run.roster, this.run.activeThemes)) && !validIds.includes(ins.id)) {
+          if (ins && (!D.isInscriptionUsable || D.isInscriptionUsable(ins, this.run.roster, this.run.activeThemes, this.run)) && !validIds.includes(ins.id)) {
             validIds.push(ins.id);
           }
         }
         if (validIds.length < rawIds.length && D.rollInscriptionPackIds) {
-          const refill = D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, rawIds.length - validIds.length, false, validIds);
+          const refill = D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, rawIds.length - validIds.length, false, validIds, this.run);
           validIds.push(...refill);
         }
         const picks = validIds.map((id) => (D.getInscription ? D.getInscription(id) : (D.INSCRIPTIONS || []).find((x) => x.id === id))).filter(Boolean);
@@ -7660,8 +7909,8 @@
       $('pack-ceremony-sub').textContent = pack.desc;
 
       const adBtn = $('btn-pack-ad-reroll');
-      adBtn.disabled = this.run.adPackRerollLeft <= 0;
-      adBtn.textContent = this.run.adPackRerollLeft > 0 ? `▶ 看广告重抽本包 (${this.run.adPackRerollLeft}/1)` : '重抽次数已用完';
+      adBtn.classList.add('hidden');
+      adBtn.textContent = '看广告重抽 · 与货架共用 1 次';
 
       this.renderShop();
       if (this.audio && this.audio.setAmbience) this.audio.setAmbience('ceremony');
@@ -7781,6 +8030,7 @@
       if (!st) return;
       const modal = $('pack-ceremony-modal');
       const grid = $('pack-cards-grid');
+      $('btn-pack-ad-reroll').classList.toggle('hidden', !this.canRerollShop());
 
       if (st.type === 'hero') {
         const instances = st.instances;
@@ -7903,6 +8153,10 @@
       return richText(txt).replace(/\uE000/g, '<b class="v14-gold-num">').replace(/\uE001/g, '</b>');
     }
 
+    _frostVignette(h, look) {
+      return window.MT.FrostArt?.portrait(h.tplId || h.id, look, h.tier) || '';
+    }
+
     _unitCardInner(h, extraTop = '', opts = {}) {
       const theme = D.themeOf(h.theme);
       const grown = D.heroHasGrown(h);
@@ -7910,8 +8164,10 @@
       const shortPerk = this.getShortPerk(h);
       const isPlain = !isPack && shortPerk === '无特殊效果';
       const perkText = isPack ? (h.desc || shortPerk) : shortPerk;
+      // Target pickers also use packMode but keep their compact identity row.
+      const scene = opts.artLook && this._frostVignette(h, opts.artLook);
       return `
-            ${renderCardTierOrnament(h.tier)}
+            ${scene ? '' : renderCardTierOrnament(h.tier)}
             ${extraTop}
             <div class="v14-card-top">
               ${h.kind === 'starter' ? `<span class="v14-tier tier-base" title="基础卡：每打赢一个首领升 1 级">Lv${h.baseLv || 1}</span>` : `<span class="v14-tier tier-${D.unitTierCls(h.tier)}">${D.unitTierLabel(h.tier)}</span>`}
@@ -7919,8 +8175,8 @@
               <span class="v14-card-atk ${grown ? 'grown' : ''}">${pxIcon('atk')}${h.atk}</span>
             </div>
             <div class="v14-card-hero-stage">
-              <div class="v14-card-sprite" data-unit="${h.unitId}"></div>
-              ${h.isCurse ? '' : `<span class="v14-card-def" title="守值：上场时加进本回合护盾，Boss 出伤时先扣护盾再扣血">${pxIcon('shield')}${D.unitDefOf ? D.unitDefOf(h, this.battle || { chapter: (this.run && (this.run.chapter || this.run.wave)) || 1 }) : (h.def || 0)}</span>`}
+              ${scene || `<div class="v14-card-sprite" data-unit="${h.unitId}"></div>`}
+              ${h.isCurse ? '' : `<span class="v14-card-def" title="守值：上场时加进本回合护盾，Boss 出伤时先扣护盾再扣血">${pxIcon('shield')}${D.unitDefOf ? D.unitDefOf(h, isPack ? { chapter: this.run?.wave || 1 } : this.battle || { chapter: (this.run && (this.run.chapter || this.run.wave)) || 1 }) : (h.def || 0)}</span>`}
               <div class="v14-card-name">${esc(h.shortName || this._plainName(h.name))}</div>
             </div>
             <div class="v14-card-perk ${isPack ? 'is-full-desc' : ''} ${isPlain ? 'is-plain' : ''}"><span class="v14-perk-flow">${isPack && (h.desc || h.descTpl) ? this._unitDescHtml(h, opts.previewIns || null) : (perkText ? richText(perkText) : '')}</span></div>
@@ -7957,8 +8213,8 @@
       const next = this.meta.nextUnlock ? this.meta.nextUnlock() : null;
       if (next) {
         rows.push(next.ready
-          ? { label: '可以解锁了', sub: `${next.kind === 'hero' ? '英雄' : '流派'} · ${this._plainName(next.name)} · ${next.cost} 宝珠`, val: '可解锁', cls: 'gold' }
-          : { label: '下一个解锁', sub: `${next.kind === 'hero' ? '英雄' : '流派'} · ${this._plainName(next.name)} · ${next.cost} 宝珠`, val: `还差 ${next.missing} 宝珠`, cls: 'dim' });
+          ? { unlock: true, label: '可以解锁了', sub: `${next.kind === 'hero' ? '英雄' : '流派'} · ${this._plainName(next.name)} · ${next.cost} 宝珠`, val: '可解锁', cls: 'gold' }
+          : { unlock: true, label: '下一个解锁', sub: `${next.kind === 'hero' ? '英雄' : '流派'} · ${this._plainName(next.name)} · ${next.cost} 宝珠`, val: `还差 ${next.missing} 宝珠`, cls: 'dim' });
       }
       return rows;
     }
@@ -7968,9 +8224,91 @@
       return ins.id === 'm_clone' ? 'SSS' : (ins.id === 'm_red_seal' || ins.id === 'm_glass' ? 'S' : 'A');
     }
 
+    // 只引用本局实际在队的队员和效果。展示使用条件，保留玩家的选牌空间。
+    _recruitNote(h) {
+      const roster = (this.run?.roster || []).filter(c => c && !c.isCurse);
+      const effects = c => window.MT.V14_FX.effectsOf(c) || [];
+      const own = effects(h);
+      const has = action => own.some(e => e.action === action);
+      const partner = action => roster.find(c => effects(c).some(e => e.action === action));
+      const same = roster.filter(c => c.tplId === h.tplId).length;
+      const kin = roster.filter(c => c.theme === h.theme).length;
+      const label = same ? `队中已有 ${same} 张同名牌` : h.theme !== 'core'
+        ? `${D.themeOf(h.theme).short} · 队中已有 ${kin} 人` : '通用 · 可跨流派';
+      let usage = '';
+      const routes = {
+        u_frz_warden: '换掉叠冰，再让冻结牌出手',
+        u_frz_chisel: '先叠冰，再派它冻结敌人',
+        u_frz_wisp: '留手，让多段队友叠冰',
+        u_poi_plaguerat: '换掉挂毒，留出上阵位',
+        u_poi_apothecary: '留手叠毒，上阵补直伤',
+        u_disc_recycler: '先换掉高攻牌，再取回来',
+        u_disc_maelstrom: '抽牌堆将空时换牌洗牌',
+        u_disc_mirror: '把最高攻队友留在手里',
+        u_sac_imp: '上阵后连点它更换祭品',
+        u_sac_bomber: '上阵后连点切换是否退场',
+        u_sac_necro: '先腾空位，再让队友退场',
+        u_bld_medic: '留手慢回，急救就上阵',
+        u_bld_pact: '把主力放它左边吃双倍',
+        u_hnd_bard: '留在手里，试试少派一人',
+        u_hnd_ambusher: '留在手里，让主力站1号位',
+        u_dic_astro: '把主力放在它左边',
+        u_dic_rebound: '抛出反面越多，后劲越足'
+      };
+      if (routes[h.tplId]) usage = routes[h.tplId];
+      else if (own.some(e => e.cond === 'slot==3 && vuln')) {
+        const p = partner('易伤');
+        usage = p ? `让${p.shortName}先挂易伤` : '先挂易伤，左侧 3 号位收尾';
+      } else if (has('毒爆')) {
+        const p = partner('挂毒');
+        usage = p ? `先让${p.shortName}挂毒` : '先叠毒，再引爆';
+      } else if (has('清冰')) usage = '清冰会让敌人恢复行动';
+      else if (has('吞噬') && own.some(e => e.action === '吞噬' && e.cond === 'has_left')) usage = '右边放愿意牺牲的队员';
+      else if (own.some(e => e.trigger === '被弃')) usage = '换掉这张牌能触发效果';
+      else if (own.some(e => e.cond === 'in_hand')) usage = '留在手里也能生效';
+      else if (own.some(e => e.cond === 'slot==2')) usage = '优先放在中间的 2 号位';
+      else if (own.some(e => e.cond === 'slot==3')) usage = '放左侧 3 号位收尾';
+      else if (own.some(e => e.cond === 'slot==1')) usage = '放右侧 1 号位先手';
+      else if (has('挂毒') && partner('毒爆')) usage = `给${partner('毒爆').shortName}叠毒`;
+      else if (has('叠冰') && partner('冻结')) usage = `帮${partner('冻结').shortName}攒冰霜`;
+      else if (has('护盾')) usage = '留意首领来袭回合';
+      else if (has('挂毒') && roster.some(c => c.tplId === 'st_app_poison')) usage = '先叠毒，再让沼泽婆添毒';
+      else if (has('扣血') && partner('回血')) usage = `配${partner('回血').shortName}补血`;
+      else if (has('扣血')) usage = '留意扣血后能否扛住来袭';
+      else if (has('回血') && partner('扣血')) usage = `配${partner('扣血').shortName}补血`;
+      else if (has('抛币') || has('掷骰')) usage = '看反面预估，留够护盾';
+      else if (own.some(e => e.trigger === '自身退场')) usage = partner('吞噬') ? `让${partner('吞噬').shortName}吞掉它` : '找献祭或吞噬队友';
+      // 金色行优先解释这名主将与新人的具体配合，第二行仍写队员的操作。
+      const hero = this.run?.hero;
+      const repeat = has('再动') || has('额外出手');
+      let link = '';
+      if (!same && !this.run?.isTutorial) switch (hero?.id) {
+        case 'hero_01': if (repeat) link = '多次出手攒剑势'; break;
+        case 'hero_02': if (has('护盾')) link = '敌人休整时攒盾'; break;
+        case 'hero_03': if (own.some(e => e.trigger === '被弃')) link = '多两次换牌机会'; break;
+        case 'hero_04': if (has('金币')) link = '为金币雨攒钱'; break;
+        case 'hero_05': if (own.some(e => /empty/.test(e.cond))) link = '空位也能让琳恩出手'; break;
+        case 'hero_06': if (h.tplId === 'u_core_recruit' && !hero.evoFx?.echoPick) link = '3号出手让2号再动'; break;
+        case 'hero_07': if (has('毒爆') || has('吞毒')) link = has('毒爆') ? '开局就有毒可引爆' : '开局就有毒可吞'; break;
+        case 'hero_08': if (repeat && !h.weaponRune) link = '多次触发战位兵纹'; break;
+        case 'hero_09':
+        case 'hero_10': {
+          const item = this.run.relics.find(r => {
+            const need = this._relicNeed(r);
+            return need && own.some(need[1]);
+          });
+          if (item) link = `配合${item.shortName || this._plainName(item.name)}`;
+          break;
+        }
+        case 'hero_11': if (has('扣血')) link = '红叶强化扣血一击'; break;
+        case 'hero_12': if (has('掷运势')) link = '低点可用星骰重掷'; break;
+      }
+      return `<div class="pr-build-note"><b>${esc(link || label)}</b>${usage ? `<span>${esc(usage)}</span>` : ''}</div>`;
+    }
+
     _prHeroFront(h) {
       const theme = D.themeOf(h.theme);
-      return `<div class="v14-card v14-card-tier-${D.unitTierCls(h.tier)} pr-hero-card" style="--card-glow:${theme.bg}">${this._unitCardInner(h, '', { packMode: true })}</div>`;
+      return `<div class="v14-card v14-card-tier-${D.unitTierCls(h.tier)} pr-hero-card" style="--card-glow:${theme.bg}">${this._unitCardInner(h, '', { packMode: true, artLook: 'pack' })}</div>${this.run ? this._recruitNote(h) : ''}`;
     }
 
     _prInsFront(ins) {
@@ -7987,7 +8325,7 @@
     _prUpgradeFront(u) {
       return this._itemCardHtml({
         tier: u.tier || 'A', pill: '队员强化', pillColor: u.color || '#7ef28a',
-        iconHtml: `<div class="pr-slot-emblem" style="color:${u.color || '#7ef28a'};font-size:34px;display:flex;align-items:center;justify-content:center;">${esc(u.glyph || '▲')}</div>`,
+        iconHtml: `<div class="pr-slot-emblem"><img class="ace-upgrade" width="68" height="68" alt="" src="${MT.AceArt.upgrade(u.id)}"></div>`,
         name: u.name, nameColor: u.color || '#7ef28a',
         perk: u.desc
       });
@@ -8023,7 +8361,7 @@
         pickHint: isHero ? '选择 1 名加入小队' : isUpgrade ? '选择 1 个强化词条，再选队员注入' : '选择 1 个铭文',
         cards,
         skipSeal: isAdReroll,
-        reroll: { left: this.run.adPackRerollLeft, onClick: () => this.handlePackAdReroll() },
+        reroll: this.canRerollShop() ? { onClick: () => this.handlePackAdReroll() } : null,
         abandonLabel: '放弃本包 · 返还 2G',
         onAbandon: () => {
           if (!this.activePackState) return;
@@ -8081,7 +8419,7 @@
             return true;
           }
           const ins = st.picks[i];
-          if (D.isInscriptionUsable && !D.isInscriptionUsable(ins, this.run.roster, this.run.activeThemes)) {
+          if (D.isInscriptionUsable && !D.isInscriptionUsable(ins, this.run.roster, this.run.activeThemes, this.run)) {
             this.toast('当前小队不满足该秘卷施展条件');
             return false;
           }
@@ -8103,13 +8441,14 @@
     }
 
     handlePackAdReroll() {
-      if (!this.activePackState || this.run.adPackRerollLeft <= 0) return;
-      const pid = this.activePackState.packId;
-      this.playRewardedAd('免费重抽当前卡包', () => {
-        this.run.adPackRerollLeft -= 1;
-        if (L) L.onAdReward(this.run, 'ad_pack_reroll', { phase: 'shop', wave: this.run.wave, round: null, detail: { packId: pid } });
-        this.openPack(pid, true);
-      });
+      const pack = this.activePackState;
+      if (!pack || !this.canRerollShop()) return;
+      if (this.packReveal && (this.packReveal.phase !== 'pick' || this.packReveal.busy)) return;
+      this.playRewardedAd('重抽本包 · 与货架刷新共用本局 1 次机会', () => {
+        this.run.adRerollLeft = 0;
+        if (L) L.onAdReward(this.run, 'ad_pack_reroll', { phase: 'shop', wave: this.run.wave, round: null, detail: { packId: pack.packId } });
+        this.openPack(pack.packId, true);
+      }, () => this.canRerollShop() && this.activePackState === pack);
     }
 
     _finishInscriptionApply(ins, toastMsg, targetHeroId = null) {
@@ -8142,6 +8481,20 @@
       this.renderShop();
     }
 
+    _updatePackTargetCount(grid) {
+      let label = $('pack-target-count');
+      if (!label) {
+        label = document.createElement('span');
+        label.id = 'pack-target-count';
+        $('btn-pack-target-back').parentElement.appendChild(label);
+      }
+      const slots = grid.querySelectorAll('[data-slotidx]').length;
+      const total = grid.querySelectorAll('[data-hidx]').length;
+      label.textContent = grid.querySelector('button:enabled')
+        ? `${total} 名队员${slots ? ` · ${slots} 个出战位` : ''}${grid.scrollHeight > grid.clientHeight ? ' · 上下滑动查看' : ''}`
+        : '暂无可选目标，请返回重选';
+    }
+
     selectUnitUpgradeTarget(mod) {
       if (!mod) return;
       if (this.activePackState) this.activePackState.chosenUpgrade = mod;
@@ -8159,26 +8512,39 @@
       const tGrid = $('pack-target-grid');
       tGrid.className = 'pack-target-cards';
       tTitle.innerHTML = `
-        <div class="pack-target-head-row"><span style="font-size:20px;color:${mod.color}">${esc(mod.glyph || '▲')}</span><span>选择 1 名队员永久注入 <b style="color:${mod.color}">【${esc(mod.name)} · ${esc(mod.short)}】</b></span></div>
+        <div class="pack-target-head-row"><img class="ace-upgrade" alt="" width="32" height="32" src="${MT.AceArt.upgrade(mod.id)}"><span>选择 1 名队员永久注入 <b style="color:${mod.color}">【${esc(mod.name)} · ${esc(mod.short)}】</b></span></div>
         <div class="pack-target-sub">${esc(mod.desc)}</div>
       `;
+      // 目标卡展示这次强化的前后数值，仅在临时副本上调用实际强化函数。
+      const showUpgrade = h => {
+        const fx = D.aggregateHeroUnitMods(h);
+        if (mod.fx.atk) return `${h.atk}攻`;
+        if (mod.fx.bloodCost) return `扣${fx.bloodCost}血 +${Math.round(fx.bloodPct * 100)}%`;
+        if (mod.fx.mult) return `+${Number(fx.mult.toFixed(2))}×伤`;
+        if (mod.fx.shield) return `+${fx.shield}盾`;
+        if (mod.fx.knife) return `+${fx.knife}飞刀`;
+        if (mod.fx.handSelfAtk) return `留手+${fx.handSelfAtk}攻`;
+        if (mod.fx.poison) return `+${fx.poison}毒`;
+        if (mod.fx.frost) return `+${fx.frost}冰`;
+        return mod.short;
+      };
       tGrid.innerHTML = roster.map((h, i) => {
         const theme = D.themeOf(h.theme);
-        const existing = D.formatHeroUnitMods ? D.formatHeroUnitMods(h) : '';
-        const tag = existing
-          ? `<span class="pack-slot-tag is-selected" title="${esc(existing)}">已强化×${(h.unitMods || []).length} · 可叠加</span>`
-          : `<span class="pack-slot-tag is-open">点选注入</span>`;
+        const copy = { ...h, unitMods:[...(h.unitMods || [])] };
+        D.applyUnitUpgradeToHero(copy, mod.id);
+        const tag = `<span class="pack-slot-tag upgrade-delta" title="${esc(D.formatHeroUnitMods(h))}">
+          ${h.unitMods?.length ? `<small>已强化×${h.unitMods.length}</small>` : ''}
+          ${esc(showUpgrade(h))} → <b>${esc(showUpgrade(copy))}</b>
+        </span>`;
         return `
           <button type="button" class="v14-card v14-card-tier-${D.unitTierCls(h.tier)} pr-hero-card pack-target-card" data-hidx="${i}" style="--card-glow:${theme.bg}">
-            ${this._unitCardInner(h, tag, { packMode: true })}
+            ${this._unitCardInner(h, tag, { artLook: 'mini', packMode: true })}
           </button>
         `;
       }).join('');
-      tGrid.querySelectorAll('.pack-target-card [data-unit]').forEach((sp) => {
-        if (this.sprites && this.sprites.createDomSprite) {
-          sp.appendChild(this.sprites.createDomSprite(sp.dataset.unit, 'idle', 56));
-        }
-      });
+      tGrid.scrollTop = 0;
+      this._updatePackTargetCount(tGrid);
+      this._mountPackTargetSprites(tGrid);
       tGrid.querySelectorAll('[data-hidx]').forEach((el) => {
         el.onclick = () => {
           const hero = roster[Number(el.dataset.hidx)];
@@ -8206,7 +8572,7 @@
     }
 
     selectInscriptionTarget(ins) {
-      if (D.isInscriptionUsable && !D.isInscriptionUsable(ins, this.run.roster, this.run.activeThemes)) {
+      if (D.isInscriptionUsable && !D.isInscriptionUsable(ins, this.run.roster, this.run.activeThemes, this.run)) {
         this.toast('当前小队不满足该铭文条件');
         return;
       }
@@ -8234,12 +8600,10 @@
         : ['discard', 'shield', 'poison'];
       let convertTheme = activeThemes.find((th) => roster.some((h) => h.theme !== th)) || activeThemes[0];
 
+      $('pack-target-grid').scrollTop = 0;
       const mountSprites = (container) => {
-        container.querySelectorAll('.pack-target-card [data-unit]').forEach((sp) => {
-          if (this.sprites && this.sprites.createDomSprite) {
-            sp.appendChild(this.sprites.createDomSprite(sp.dataset.unit, 'idle', 56));
-          }
-        });
+        this._updatePackTargetCount(container);
+        this._mountPackTargetSprites(container);
       };
 
       const renderView = () => {
@@ -8264,7 +8628,7 @@
               : `<span class="pack-slot-tag is-open">${isDismiss ? '点选遣散' : '点选操练'}</span>`;
             return `
               <button type="button" class="v14-card v14-card-tier-${D.unitTierCls(h.tier)} pr-hero-card pack-target-card ${isSel ? 'is-picked' : ''}" data-hidx="${i}" style="--card-glow:${theme.bg}">
-                ${this._unitCardInner(h, tag, { packMode: true })}
+                ${this._unitCardInner(h, tag, { artLook: 'mini', packMode: true })}
               </button>
             `;
           }).join('');
@@ -8336,7 +8700,7 @@
               : `<span class="pack-slot-tag is-same">已是${esc(destTh.short)}</span>`;
             return `
               <button type="button" class="v14-card v14-card-tier-${D.unitTierCls(h.tier)} pr-hero-card pack-target-card ${ok ? '' : 'is-disabled'}" data-hidx="${i}" ${ok ? '' : 'disabled'} style="--card-glow:${theme.bg}">
-                ${this._unitCardInner(h, tag, { packMode: true })}
+                ${this._unitCardInner(h, tag, { artLook: 'mini', packMode: true })}
               </button>
             `;
           }).join('');
@@ -8359,6 +8723,7 @@
         // 3) Two-Step Pair Scrolls: sc_inherit (sacrifice -> recipient) & sc_rubbing (source -> empty-slot recipient)
         if (ins.id === 'sc_inherit' || ins.id === 'sc_rubbing') {
           const isInherit = ins.id === 'sc_inherit';
+          tGrid.scrollTop = 0;
           if (stepSrcIdx === null) {
             if (backBtn) backBtn.textContent = '← 返回重选铭文';
             this._packTargetStepBack = null;
@@ -8377,7 +8742,7 @@
                 : `<span class="pack-slot-tag is-same">无可拓印空槽目标</span>`;
               return `
                 <button type="button" class="v14-card v14-card-tier-${D.unitTierCls(h.tier)} pr-hero-card pack-target-card ${ok ? '' : 'is-disabled'}" data-hidx="${i}" ${ok ? '' : 'disabled'} style="--card-glow:${theme.bg}">
-                  ${this._unitCardInner(h, tag, { packMode: true })}
+                  ${this._unitCardInner(h, tag, { artLook: 'mini', packMode: true })}
                 </button>
               `;
             }).join('');
@@ -8396,7 +8761,7 @@
             this._packTargetStepBack = () => { stepSrcIdx = null; renderView(); return true; };
             const gain = Math.ceil((src.atk || 0) * D.INS_NUM.inheritPct);
             tTitle.innerHTML = `
-              <div class="pack-target-head-row">${icoHtml}<span>第 2/2 步：${isInherit ? `选择接收 +${gain} 永久攻击的队员` : `选择接收【${esc(src.shortName || src.name)}】铭文空槽的队员`}</span></div>
+              <div class="pack-target-head-row">${icoHtml}<span>第 2/2 步：${isInherit ? `销毁【${esc(src.shortName || src.name)}】，选择接收 +${gain} 永久攻击的队员` : `选择有空槽的队员，拓印【${esc(src.shortName || src.name)}】的铭文`}</span></div>
               <div class="pack-target-sub">点下方按钮可重选第 1 步队员</div>
             `;
             tGrid.innerHTML = roster.map((h, i) => {
@@ -8418,7 +8783,7 @@
               }
               return `
                 <button type="button" class="v14-card v14-card-tier-${D.unitTierCls(h.tier)} pr-hero-card pack-target-card ${isSrc ? 'is-picked' : ''} ${ok ? '' : 'is-disabled'}" data-hidx="${i}" ${ok ? '' : 'disabled'} style="--card-glow:${theme.bg}">
-                  ${this._unitCardInner(h, tag, { packMode: true })}
+                  ${this._unitCardInner(h, tag, { artLook: 'mini', packMode: true })}
                 </button>
               `;
             }).join('');
@@ -8461,24 +8826,16 @@
         `;
         tGrid.innerHTML = roster.map((h, i) => {
           const theme = D.themeOf(h.theme);
-          const isNoAtk = Boolean(window.MT.V14_FX && window.MT.V14_FX.unitHasMod(h, '不攻击'));
           let disabled = false;
           let tag = '';
-          if (ins.slot === 'weapon') {
-            const cur = h.weaponRune ? D.getInscription(h.weaponRune) : null;
-            if (isNoAtk) { disabled = true; tag = `<span class="pack-slot-tag is-same">辅助不攻击</span>`; }
-            else if (cur && cur.id === ins.id) { disabled = true; tag = `<span class="pack-slot-tag is-same">已刻此兵纹</span>`; }
-            else if (cur) { tag = `<span class="pack-slot-tag is-replace">覆盖：${esc(cur.short)}</span>`; }
-            else { tag = `<span class="pack-slot-tag is-open">空兵纹槽</span>`; }
-            if (!disabled && D.unitInsUsable && !D.unitInsUsable(h, ins.id)) tag += `<span class="pack-slot-tag is-same">用不上</span>`;
-          } else if (ins.slot === 'soul') {
-            const cur = h.soulSeal ? D.getInscription(h.soulSeal) : null;
-            const noAtkBlocked = isNoAtk && ['s_vanguard', 's_bounty', 's_frenzy', 's_double', 's_solar'].includes(ins.id);
-            if (noAtkBlocked) { disabled = true; tag = `<span class="pack-slot-tag is-same">辅助不攻击</span>`; }
-            else if (cur && cur.id === ins.id) { disabled = true; tag = `<span class="pack-slot-tag is-same">已刻此魂印</span>`; }
-            else if (cur) { tag = `<span class="pack-slot-tag is-replace">覆盖：${esc(cur.short)}</span>`; }
-            else { tag = `<span class="pack-slot-tag is-open">空魂印槽</span>`; }
-            if (!disabled && D.unitInsUsable && !D.unitInsUsable(h, ins.id)) tag += `<span class="pack-slot-tag is-same">用不上</span>`;
+          if (ins.slot === 'weapon' || ins.slot === 'soul') {
+            const weapon = ins.slot === 'weapon';
+            const reason = D.inscriptionBlockReason(h, ins);
+            const cur = D.getInscription(weapon ? h.weaponRune : h.soulSeal);
+            disabled = Boolean(reason);
+            if (reason) tag = `<span class="pack-slot-tag is-same">${esc(reason)}</span>`;
+            else if (cur) tag = `<span class="pack-slot-tag is-replace">覆盖：${esc(cur.short)}</span>`;
+            else tag = `<span class="pack-slot-tag is-open">${weapon ? '空兵纹槽' : '空魂印槽'}</span>`;
           } else if (ins.id === 'sc_promote') {
             if (D.canPromoteHero && D.canPromoteHero(h)) {
               tag = `<span class="pack-slot-tag is-open">${D.unitTierLabel(h.tier)} → ${D.unitTierLabel(D.PROMOTE_NEXT_TIER[h.tier])} (${esc(theme.short)})</span>`;
@@ -8497,7 +8854,7 @@
           }
           return `
             <button type="button" class="v14-card v14-card-tier-${D.unitTierCls(h.tier)} pr-hero-card pack-target-card ${disabled ? 'is-disabled' : ''}" data-hidx="${i}" ${disabled ? 'disabled' : ''} style="--card-glow:${theme.bg}">
-              ${this._unitCardInner(h, tag, { packMode: true, previewIns: (ins.id === 'w_solar' || ins.id === 's_resonance') ? ins.id : null })}
+              ${this._unitCardInner(h, tag, { artLook: 'mini', packMode: true, previewIns: (ins.id === 'w_solar' || ins.id === 's_resonance') ? ins.id : null })}
             </button>
           `;
         }).join('') + this._slotEngraveTargetsHtml(ins);
@@ -8551,6 +8908,14 @@
       renderView();
     }
 
+    _mountPackTargetSprites(container) {
+      window.MT.FrostArt?.mount(container);
+      if (!this.sprites?.createDomSprite) return;
+      container.querySelectorAll('.pack-target-card [data-unit]').forEach((sp) => {
+        sp.appendChild(this.sprites.createDomSprite(sp.dataset.unit, 'idle', 56));
+      });
+    }
+
     // 莱拉 Ⅱ·挑牌：新摸到的牌里选 1 张烧进离场区
     _openPickDrawOverlay(cands) {
       return new Promise((resolve) => {
@@ -8558,26 +8923,29 @@
         if (!b || !cands || cands.length < 2) { resolve(); return; }
         const ov = document.createElement('div');
         ov.className = 'v14-pickdraw-overlay';
-        ov.innerHTML = `<div class="v14-pickdraw-box"><div class="v14-pickdraw-title">挑牌 · 选 1 张烧进离场区</div>
-          <div class="v14-pickdraw-sub">烧掉的牌这一手打不出去，但会算进洗牌高潮的离场攻击</div>
+        ov.innerHTML = `<div class="v14-pickdraw-box"><div class="v14-pickdraw-title">挑牌 · 选 1 张移出手牌</div>
+          <div class="v14-pickdraw-sub">选中的队员进入离场区，攻击力计入洗牌高潮。其余牌留在手里。</div>
           <div class="v14-pickdraw-grid">${cands.map((h, i) => {
             const th = D.themeOf(h.theme);
-            return `<button type="button" class="v14-card v14-card-tier-${D.unitTierCls(h.tier)} pr-hero-card pack-target-card" data-pick="${i}" style="--card-glow:${th.bg}">${this._unitCardInner(h, `<span class="pack-slot-tag is-replace">烧掉</span>`, { packMode: true })}</button>`;
+            return `<button type="button" class="v14-card v14-card-tier-${D.unitTierCls(h.tier)} pr-hero-card pack-target-card" data-pick="${i}" style="--card-glow:${th.bg}">${this._unitCardInner(h, `<span class="pack-slot-tag is-replace">${h.isCurse ? (h.unpurifiable ? '移入弃牌堆' : '净化') : '放入离场区'}</span>`, { artLook: 'mini', packMode: true })}</button>`;
           }).join('')}</div></div>`;
-        document.body.appendChild(ov);
-        mountSprites(ov);
+        ov.setAttribute('role', 'dialog');
+        ov.setAttribute('aria-modal', 'true');
+        ov.setAttribute('aria-label', '挑牌');
+        this.stage.appendChild(ov);
+        this._mountPackTargetSprites(ov);
         ov.querySelectorAll('[data-pick]').forEach((el) => {
-          el.onclick = () => {
-            const card = cands[Number(el.dataset.pick)];
-            const evs = E.resolvePickDraw(b, card, this.run.roster) || [];
-            evs.filter((e) => e.type === 'toast').forEach((e) => this.toast(e.text));
-            const stageEvs = evs.filter((e) => e && e.type !== 'toast');
-            if (stageEvs.length && this.battleStage && this.battleStage.playEvents) {
-              this.battleStage.playEvents(stageEvs, this.makePlayEventHooks(this.snapshotBattleHud())).catch(() => {});
-            }
+          el.onclick = async () => {
             ov.remove();
-            this.syncBattleUI();
-            resolve();
+            const snap = this.snapshotBattleHud();
+            try {
+              const card = cands[Number(el.dataset.pick)];
+              const evs = E.resolvePickDraw(b, card, this.run.roster) || [];
+              if (this.battleStage && evs.length) await this.battleStage.playEvents(evs, this.makePlayEventHooks(snap));
+            } finally {
+              if (this.battle === b) this.syncBattleUI();
+              resolve();
+            }
           };
         });
       });
@@ -8631,7 +8999,7 @@
       if (!cap || !ins || (ins.slot !== 'weapon' && ins.slot !== 'soul')) return '';
       const runes = (this.run && this.run.slotRunes) || [{}, {}, {}];
       const key = ins.slot === 'weapon' ? 'w' : 's';
-      return [0, 1, 2].map((si) => {
+      return [2, 1, 0].map((si) => {
         const r = runes[si] || {};
         const cur = r[key] ? D.getInscription(r[key]) : null;
         const other = cap <= 1 ? (r.w || r.s) : null;
@@ -8733,6 +9101,14 @@
       tipEl.classList.toggle('shg-dir-below', preferredDir === 'below');
       tipEl.classList.toggle('shg-dir-left', preferredDir === 'left');
 
+      if (tipEl.id === 'v14-card-tip') {
+        const desc = tipEl.querySelector('.shg-bubble-desc');
+        tipEl.classList.remove('has-scroll');
+        if (desc) {
+          desc.scrollTop = 0;
+          tipEl.classList.toggle('has-scroll', desc.scrollHeight > desc.clientHeight + 1);
+        }
+      }
       const w = tipEl.offsetWidth || 340;
       const h = tipEl.offsetHeight || 168;
       const gap = (opts && typeof opts.gap === 'number') ? opts.gap : 14;
@@ -8798,6 +9174,31 @@
       }
     }
 
+    // 商店看当前队员，招募看已装备秘宝。只对队员自身技能作匹配。
+    _relicNeed(tpl) {
+      return {
+        r_duo_venomknife: ['飞刀', e => e.action === '飞刀'],
+        r_duo_iceknife: ['飞刀', e => e.action === '飞刀'],
+        r_retrig_scale: ['再动', e => ['再动', '额外出手'].includes(e.action)],
+        r_duo_echodice: ['再动', e => ['再动', '额外出手'].includes(e.action)],
+        r_disc_double: ['被弃技', e => e.trigger === '被弃'],
+        r_duo_oldnew: ['被弃技', e => e.trigger === '被弃'],
+        r_vuln_mult: ['易伤', e => e.action === '易伤'],
+        r_l2_requiem: ['退场技', e => e.trigger === '自身退场'],
+        r_l2_bulwark: ['额外护盾', e => e.action === '护盾']
+      }[tpl.id];
+    }
+
+    _relicPartners(tpl, run) {
+      const need = this._relicNeed(tpl);
+      if (!need) return '';
+      const [label, matches] = need;
+      const names = [...new Set(run.roster.filter(c => c && window.MT.V14_FX.effectsOf(c).some(matches)).map(c => c.shortName))];
+      return names.length
+        ? `<div class="sdp-note ok">队员${label} · ${esc(names.slice(0, 2).join('、'))}${names.length > 2 ? '等' : ''}</div>`
+        : `<div class="sdp-note warn">当前队员的技能里没有${label}，留意其他来源。</div>`;
+    }
+
     inspectShopItem(key, anchorEl, spec) {
       // Tap #2 on the same selected card: fast-confirm if allowed
       if (this.inspectedShopKey === key) {
@@ -8817,6 +9218,14 @@
         document.querySelectorAll('#top-relic-rack .pulse').forEach((el) => el.classList.remove('pulse'));
       }
 
+      if (spec.canConfirm && spec.cost > 0 && !this.run.isTutorial) {
+        const left = this.run.gold - spec.cost;
+        const ledger = this.hasContract('c_compound_ledger');
+        const interest = (gold, book) => D.interestOf(gold, this.run.hero, book).amount;
+        const amount = interest(left, ledger || (key === 'contract' && this.shop.contractOffer?.tpl.id === 'c_compound_ledger'));
+        const delta = amount - interest(this.run.gold, ledger);
+        spec.extraHtml = (spec.extraHtml || '') + `<div class="sdp-note budget-note">买后余 ${left}G · 按此余额利息 ${amount}G${delta ? '（' + (delta > 0 ? '+' : '') + delta + 'G）' : ''}</div>`;
+      }
       this.inspectedShopKey = key;
       document.querySelectorAll('#market-main-stage .is-inspected').forEach((el) => {
         el.classList.remove('is-inspected');
@@ -8829,6 +9238,7 @@
       if (window.MT.SHOGUN_UI) {
         pop.innerHTML = `
           <div class="shg-bubble-head">
+            ${spec.relicArt || ''}
             <div class="shg-bubble-title-row">
               <i class="shg-bubble-rule" aria-hidden="true"></i>
               <span class="shg-bubble-title">${esc(spec.title)}</span>
@@ -8847,7 +9257,8 @@
           ${this._shogunBubbleTailSvg()}
         `;
         pop.classList.remove('hidden');
-        this._placeShogunBubble(pop, anchorEl, 'above');
+        if (spec.relicArt) window.MT.FrostArt?.mount(pop);
+        this._placeShogunBubble(pop, anchorEl, 'above', { lockDir: true });
       } else {
         pop.innerHTML = `
           <div class="sdp-head">
@@ -8964,10 +9375,10 @@
             </div>
             <div class="chp-sec">主将初始被动</div>
             <div class="chp-desc">${richText(baseHero.desc || '')}</div>
-            ${evos.length > 0 ? `<div class="chp-sec">已觉醒进化</div>${evos.map((ev, idx) => `
+            ${evos.length > 0 ? `<div class="chp-sec">已觉醒进化</div>${this._evolutionRows(evos).map(ev => `
               <div class="chp-evo-row">
-                <span class="chp-evo-tag">${ev.kind === 'exclusive' ? '专属' : '通用'}·${idx === 0 ? 'Ⅱ' : 'Ⅲ'}</span>
-                <div><b>${esc(ev.name)}</b><p>${richText(ev.desc)}</p></div>
+                <span class="chp-evo-tag">${ev.label}</span>
+                <div><b>${esc(ev.name)}</b><p>${ev.detail}</p></div>
               </div>
             `).join('')}` : `<div class="chp-hint">击败第 2 / 5 章首领后可触发主将进化</div>`}
           </div>
@@ -9043,6 +9454,7 @@
           ].filter(Boolean).join('');
           pop.innerHTML = `
             <div class="shg-bubble-head">
+              ${window.MT.FrostArt?.portrait(r.id, 'mini') || ''}
               <div class="shg-bubble-title-row">
                 <i class="shg-bubble-rule" aria-hidden="true"></i>
                 <span class="shg-bubble-title">${esc(this._plainName(r.name))}</span>
@@ -9059,6 +9471,7 @@
             ${this._shogunBubbleTailSvg()}
           `;
           pop.classList.remove('hidden');
+          window.MT.FrostArt?.mount(pop);
           this._placeShogunBubble(pop, anchorEl, 'below');
 
           if ($('btn-r-left')) $('btn-r-left').onclick = (ev) => {
@@ -9103,7 +9516,9 @@
       const isNextOutpost = Boolean(nextBoss.isOutpost);
       const asc = this.meta.getAscension(run.ascension || 0);
       const nextBossHp = Math.round(nextBoss.maxHp * asc.hpMult);
-      const nextBossAtk = Math.round((nextBoss.heavyDmg || 12) * asc.dmgMult);
+      const nextBossAtk = D.enemyHitBase({ ...nextBoss, heavyDmg: Math.round(nextBoss.heavyDmg * asc.dmgMult) }, run.wave);
+      const training = run.isTutorial && run.wave === 1;
+      const traits = training ? [] : nextBoss.traits || [];
       const bountyGold = Math.max(1, nextBoss.reward + (run.hero.rewardDelta || 0));
 
       let bossTier = isNextOutpost ? 1 : (run.wave >= 7 ? 4 : run.wave >= 5 ? 3 : run.wave >= 3 ? 2 : 1);
@@ -9118,50 +9533,43 @@
       const humanTraitDesc = (tid) => {
         if (tid === 'fragile') return '低血高攻（面板已折算）';
         if (tid === 'thick') return '高血低攻（面板已折算）';
-        return D.traitText(tid, nextBoss);
+        return D.traitText(tid, { ...nextBoss, armor: Math.round((nextBoss.armor || 0) * asc.hpMult) });
       };
-      const traitLines = (nextBoss.traits || []).map((t) => {
+      const traitLines = traits.map((t) => {
         const tt = (D.ENEMY_TRAITS || {})[t];
         const isAffix = (nextBoss.affixes || []).includes(t) && !(nextBoss.baseTraits || []).includes(t);
         return tt ? `<div class="camp-boss-trait${isAffix ? ' is-affix' : ''}" style="--tc:${tt.color}"><b>${esc(tt.name)}</b>${isAffix ? '<em>词缀</em>' : ''}<span>${esc(humanTraitDesc(t))}</span></div>` : '';
       }).join('');
-      const MOVE_LABELS = {
-        shield: '加盾', lock3: '封3号位', thorns: '反伤', pierce: '无视护盾',
-        cleanse: '清毒冰', drain: '吸血', burn: '烧手牌', seal: '禁换牌', disarm: '缴械', curse: '塞诅咒'
-      };
-      const specialMoves = [];
-      if (!isNextOutpost && Array.isArray(nextBoss.pattern)) {
-        for (const k of nextBoss.pattern) {
-          if (MOVE_LABELS[k] && !specialMoves.includes(MOVE_LABELS[k])) specialMoves.push(MOVE_LABELS[k]);
-        }
-      }
-      const moveLine = specialMoves.length
-        ? `<div class="camp-boss-trait is-move" style="--tc:#f2c97d"><b>招式</b><span>会使用：${esc(specialMoves.join(' · '))}</span></div>`
-        : '';
-      const chapterBoss = isNextOutpost && D.getStageEncounter && !run.isTutorial ? D.getStageEncounter(run.wave, 'boss', run.encounterSeq) : null;
-      const chapterBossTraits = chapterBoss
-        ? (chapterBoss.traits || []).map((t) => (D.ENEMY_TRAITS && D.ENEMY_TRAITS[t] ? D.ENEMY_TRAITS[t].name : '')).filter(Boolean).join(' · ')
-        : '';
+      const moves = training ? ['prep', 'heavy'] : nextBoss.cycle || nextBoss.pattern || ['prep', 'heavy'];
+      const moveNames = moves.map(k => D.BOSS_ACTIONS[k]?.name || '重击').join(' → ');
+      const advice = [
+        [traits.includes('dodge'), '低攻先破闪避'],
+        [traits.includes('execute'), '先回血防处决'],
+        [traits.includes('armor'), '单次重击破铁皮'],
+        [traits.includes('siege') || moves.includes('siege'), '尽量上满三人'],
+        [moves.includes('weak'), '留盾防反击'],
+        [moves.includes('thorns'), '少打多段防反刺'],
+        [moves.includes('mark'), '高守站点名位'],
+        [moves.includes('channel'), '读条时集中打'],
+        [moves.includes('charge'), '蓄力时集中打'],
+        [moves.includes('mirror'), '扰阵时反着排'],
+        [moves.includes('multi'), '多带高守挡连斩'],
+        [moves.includes('sweep'), '少留手防横扫'],
+        [moves.includes('shield'), '魔盾出现先破盾'],
+        [moves.includes('drain'), '护盾能防吸血']
+      ].find(([matches]) => matches)?.[1] || '查看出招顺序';
+      const moveLine = `<div class="camp-boss-trait is-move" style="--tc:#f2c97d"><b>循环</b><span>${esc(moveNames)}</span></div>`;
       // 仅在首领商店（当前场上站的就是首领本人）展示换首领按钮，点完文字与像素立绘同步切换！
-      const canRerollBoss = !isNextOutpost && !run.isTutorial && run.encounterSeq && (run.adBossRerollLeft || 0) > 0;
-      const stageRuleTxt = isNextOutpost ? '3 回合 · 不回血' : '4 回合 · 过关回血';
+
       // 中间板子精简为低密度行动卡；特性、招式与本章首领详情改为点击右侧敌人后弹出查看
       bossEl.innerHTML = `
         <div class="camp-boss-head-row">
           <span class="camp-boss-stage-tag">第 ${run.wave} 章 · ${isNextOutpost ? '前哨' : '首领'}${asc.lv > 0 ? ` · 进阶${asc.lv}` : ''}</span>
           <span class="camp-boss-bounty-tag">赏金 <b>+${bountyGold}G</b></span>
         </div>
-        <div class="camp-boss-name"><b>${esc(nextBoss.name)}</b><span class="camp-boss-peek-hint">点右侧敌人看详情</span></div>
-        <div class="camp-boss-hp"><i></i><span class="cbh-l"><b>${nextBossHp.toLocaleString()}</b><small>HP</small></span><span class="cbh-r"><small>普攻</small><b>${nextBossAtk}</b></span></div>
-        ${canRerollBoss ? `<button class="camp-boss-reroll" id="btn-boss-reroll" type="button">▶ 看广告 · 换个首领</button>` : ''}
+        <div class="camp-boss-name"><b>${esc(nextBoss.name)}</b><span class="camp-boss-peek-hint">${advice} ›</span></div>
+        <div class="camp-boss-hp"><i></i><span class="cbh-l"><b>${nextBossHp.toLocaleString()}</b><small>HP</small></span><span class="cbh-r"><small>首击基数</small><b>${nextBossAtk}</b></span></div>
       `;
-      const rerollBtn = $('btn-boss-reroll');
-      if (rerollBtn) {
-        rerollBtn.onclick = (ev) => {
-          ev.stopPropagation();
-          this.rerollChapterBoss();
-        };
-      }
       const toggleCampBossDetail = (ev) => {
         if (ev) ev.stopPropagation();
         if (this.tavernShopStage) this.tavernShopStage.triggerBossRoar();
@@ -9188,7 +9596,7 @@
             <div class="camp-boss-pop-stats">
               <span class="cbp-role ${isNextOutpost ? 'is-outpost' : 'is-boss'}">${isNextOutpost ? '前哨' : '首领'}</span>
               <span class="cbp-stat"><small>生命</small><b>${nextBossHp.toLocaleString()}</b></span>
-              <span class="cbp-stat"><small>普攻</small><b>${nextBossAtk}</b></span>
+              <span class="cbp-stat"><small>首击基数</small><b>${nextBossAtk}</b></span>
             </div>
           </div>
           <div class="shg-bubble-desc camp-boss-pop-body">${detailBlocks.join('')}</div>
@@ -9227,7 +9635,8 @@
       const skipBtn = $('btn-shop-skip');
       if (skipBtn) {
         if (isNextOutpost && !run.isTutorial) {
-          const skipTag = (D.SKIP_TAGS || []).find((t) => t.id === run.nextSkipTagId) || (D.SKIP_TAGS && D.SKIP_TAGS[0]);
+          const skipTag = D.resolveSkipTag(run);
+          run.nextSkipTagId = skipTag.id;
           if (window.MT.tips) {
             window.MT.tips.show('skip_outpost_intro', '每章先打<b>前哨</b>再战<b>首领</b>：打前哨可多逛一次商店；跳过前哨则直接领奖励挑战首领。');
           }
@@ -9267,9 +9676,10 @@
         const h = run.roster[i];
         const buffed = h.atk > (h.baseAtk || h.atk);
         return `<div class="camp-hit tier-${D.unitTierCls(h.tier)} ${sp.back ? 'back' : ''}" style="left:${sp.x}px;top:${sp.y}px">
-          <span class="camp-hit-tag"><i class="camp-tier tier-${D.unitTierCls(h.tier)}">${D.unitTierLabel(h.tier)}</i>${esc(h.shortName || this._plainName(h.name))}<b class="${buffed ? 'up' : ''}">${h.atk}</b></span>
+          <span class="camp-hit-tag">${this._frostVignette(h, 'mini')}<i class="camp-tier tier-${D.unitTierCls(h.tier)}">${D.unitTierLabel(h.tier)}</i>${esc(h.shortName || this._plainName(h.name))}<b class="${buffed ? 'up' : ''}">${h.atk}</b></span>
         </div>`;
       }).join('') + (run.roster.length > 10 ? `<div class="camp-more">+${run.roster.length - 10}</div>` : '');
+      window.MT.FrostArt?.mount($('squad-roam-zone'));
       $('squad-roam-zone').querySelectorAll('.camp-hit').forEach((hit) => {
         hit.onclick = (e) => {
           e.stopPropagation();
@@ -9283,8 +9693,8 @@
 
       // 4. Shop header controls
       const adRerollBtn = $('btn-shop-ad-reroll');
-      adRerollBtn.disabled = run.adShopRerollLeft <= 0;
-      adRerollBtn.innerHTML = run.adShopRerollLeft > 0 ? `${pxIcon('play')} 保底刷新 (${run.adShopRerollLeft})` : '已用';
+      adRerollBtn.classList.toggle('hidden', !this.canRerollShop());
+      adRerollBtn.textContent = '看广告刷新 · 与卡包共用 1 次';
       $('btn-shop-reroll').innerHTML = (this.shop && this.shop.freeRerollLeft > 0)
         ? `免费刷新 (${this.shop.freeRerollLeft}) <b>0G</b>`
         : `刷新 <b>${pxIcon('gold')}${this.shop.rerollCost}</b>`;
@@ -9346,7 +9756,7 @@
         if (o.tpl.requiresSource) {
           const cnt = E.countThemeSources(run.roster, run.hero, o.tpl.requiresSource);
           const srcLabel = o.tpl.requiresSource === 'poison' ? '挂毒' : (o.tpl.requiresSource === 'frost' ? '挂冰' : th.short);
-          src = `<span class="relic-src ${cnt === 0 ? 'warn' : 'ok'}">${cnt === 0 ? `缺${srcLabel}卡` : `${srcLabel}卡 ${cnt}`}</span>`;
+          src = `<span class="relic-src ${cnt === 0 ? 'warn' : 'ok'}">${cnt === 0 ? `缺${srcLabel}` : `${srcLabel}源 ${cnt}`}</span>`;
         }
         const halfBadge = o.halfPrice ? `<span class="relic-half-pill">半价</span>` : '';
         const priceHtml = o.sold
@@ -9357,8 +9767,7 @@
         return `
           <button type="button" class="camp-relic tier-${o.tpl.tier} ${o.sold ? 'sold' : ''} ${!o.sold && !canAfford ? 'poor' : ''}" data-buyg="${idx}" data-buyr="${idx}" data-shop-inspect="goods:${idx}" data-pressable ${o.sold ? 'disabled' : ''}>
             <span class="relic-altar">
-              <canvas class="lv-fx" data-painter="relic" data-theme="${thKey}" data-tier="${o.tpl.tier}" width="90" height="76" aria-hidden="true"></canvas>
-              <span class="relic-icon">${this.renderSafeIconImg(o.tpl.icon, thKey, 'relic-icon-img')}</span>
+              ${window.MT.FrostArt?.portrait(o.tpl.id, 'mini') || `<span class="relic-icon">${this.renderSafeIconImg(o.tpl.icon, thKey, 'relic-icon-img')}</span>`}
               ${halfBadge}
             </span>
             <span class="relic-plate">
@@ -9375,6 +9784,7 @@
           </button>
         `;
       }).join('');
+      window.MT.FrostArt?.mount(rRow);
       if (window.MT.livingUI) window.MT.livingUI.rescan();
 
       rRow.querySelectorAll('[data-buyg]').forEach((el) => {
@@ -9411,19 +9821,20 @@
           }
           const th = D.themeOf(offer.tpl.theme);
           const rackFull = run.relics.length >= run.maxRelicSlots;
-          let extraHtml = '';
+          let extraHtml = this._relicPartners(offer.tpl, run);
           if (offer.halfPrice) {
             extraHtml += `<div class="sdp-note ok">✦ 半价券生效：原价 ${offer.tpl.cost}G → <b>${cost}G</b></div>`;
           }
           if (offer.tpl.requiresSource) {
             const cnt = E.countThemeSources(run.roster, run.hero, offer.tpl.requiresSource);
             const srcLabel = offer.tpl.requiresSource === 'poison' ? '挂毒' : (offer.tpl.requiresSource === 'frost' ? '挂冰' : th.short);
-            extraHtml += `<div class="sdp-note ${cnt === 0 ? 'warn' : 'ok'}">当前牌组${srcLabel}手段：<b>${cnt} 张</b>${cnt === 0 ? `（需搭配${srcLabel}队员才能生效）` : '（已就绪，购入即可生效）'}</div>`;
+            extraHtml += `<div class="sdp-note ${cnt === 0 ? 'warn' : 'ok'}">队员、兵纹与主将的${srcLabel}来源 · <b>${cnt} 个</b></div>`;
           }
           if (rackFull) {
             extraHtml += `<div class="sdp-note warn">秘宝栏已满（${run.relics.length}/${run.maxRelicSlots}），可以先点顶部已装备的秘宝出售腾位。</div>`;
           }
           this.inspectShopItem(`goods:${idx}`, el, {
+            relicArt: window.MT.FrostArt?.portrait(offer.tpl.id, 'mini'),
             iconHtml: this.renderSafeIconImg(offer.tpl.icon, offer.tpl.theme || 'core', 'sdp-icon-img'),
             badgesHtml: `<span class="v14-tier tier-${offer.tpl.tier}">${offer.tpl.tier}</span><span class="v152-theme-chip" style="color:${th.color};border-color:${th.color}66;background:${th.bg}">${th.short}</span>`,
             title: this._plainName(offer.tpl.name),
@@ -9486,7 +9897,9 @@
              </defs>
            </svg>`;
 
-      const extraPick = this.hasContract('c_thick_pack') ? 1 : 0;
+      // 商品已预抽。标价区和详情统一按本包实际选项数展示，包含主将与契约加成。
+      const packChoiceCount = (po, p) => po.contents?.instances?.length || po.contents?.pickIds?.length
+        || (p.count || 3) + (this.hasContract('c_thick_pack') ? 1 : 0);
       const packOffers = this.shop.packOffers || [];
       const contractOffer = this.shop.contractOffer;
       const ownedContracts = (run.contracts || []).map((cid) => (D.CONTRACTS || []).find((c) => c.id === cid)).filter(Boolean);
@@ -9509,7 +9922,7 @@
               </span>
               <span class="camp-contract-name">${esc(c.name)}</span>
               <span class="camp-contract-short">${esc(c.short)}</span>
-              <span class="camp-contract-desc">${esc(c.desc)}</span>
+
               <span class="camp-contract-foot">
                 <span class="camp-slot-cta ${sold ? 'sold' : canAfford ? '' : 'short'}">${sold ? '已签订' : `${pxIcon('gold')}<b>${c.cost}</b>`}</span>
               </span>
@@ -9542,8 +9955,8 @@
                 <span class="camp-ci-owned">
                   ${ownedContracts.map((oc) => `<span class="camp-ci-chip" style="border-color:${oc.color}77;color:${oc.color}">${esc(oc.name)}</span>`).join('')}
                 </span>
-              ` : `<span class="camp-contract-desc">每章击败首领后刷新 1 份整局经济加成，暂不购买也会保留到下一章。</span>`}
-              ${allDone ? '' : `<span class="camp-contract-foot"><span class="camp-slot-cta sold">击败首领后刷新</span></span>`}
+              ` : `<span class="camp-contract-desc">每章一份，整局生效<br>未购买可留到下章</span>`}
+              <span class="camp-contract-foot"><span class="camp-slot-cta sold">${allDone ? '已签满' : '击败首领后刷新'}</span></span>
             </span>
           </div>
         `;
@@ -9558,27 +9971,22 @@
               const sold = Boolean(po.sold);
               const canAfford = run.gold >= c;
               const kind = p.kind === 'upgrade' ? 'upgrade' : p.kind === 'inscription' ? 'ins' : 'hero';
-              const shownCount = Math.min(
-                p.kind === 'inscription' ? D.INSCRIPTIONS.length : p.kind === 'upgrade' ? (D.UNIT_UPGRADES || []).length : 99,
-                (p.count || 3) + extraPick
-              );
+              const shownCount = packChoiceCount(po, p);
               return `
                 <button type="button" class="camp-pack ${kind} ${p.size === 'big' ? 'is-big' : ''} ${po.free ? 'is-free' : ''} ${sold ? 'sold' : ''} ${!sold && !canAfford ? 'poor' : ''}" data-pack-idx="${pIdx}" data-pack="${p.id}" data-shop-inspect="pack:${pIdx}" data-pressable ${sold ? 'disabled' : ''}>
                   <span class="camp-pack-foil" aria-hidden="true">
                     <i class="camp-pack-crimp top"></i>
                     <span class="camp-pack-face">
-                      <i class="camp-pack-corners"></i>
-                      <span class="camp-pack-count">${po.free ? '免费 · ' : ''}${shownCount} 选 1</span>
                       <span class="camp-pack-emblem">${packEmblemSvg(kind)}</span>
-                      <span class="camp-pack-banner">
-                        <span class="camp-pack-name">${esc(p.name)}</span>
-                        <span class="camp-pack-sub">${kind === 'hero' ? '招募新队员' : kind === 'upgrade' ? '队员强化' : '强化队员铭文'}</span>
-                      </span>
                     </span>
                     <i class="camp-pack-sheen"></i>
                     <i class="camp-pack-crimp bottom"></i>
                   </span>
-                  <span class="camp-price ${sold ? 'sold' : canAfford ? '' : 'short'}">${sold ? '已购' : po.free ? '<b>免费</b>' : `${pxIcon('gold')}<b>${c}</b>`}</span>
+                  <span class="camp-pack-banner">
+                    <span class="camp-pack-name">${esc(p.name)}</span>
+                    <span class="camp-pack-count">${shownCount} 选 1</span>
+                    <span class="camp-price ${sold ? 'sold' : canAfford ? '' : 'short'}">${sold ? '已购' : po.free ? '<b>免费</b>' : `${pxIcon('gold')}<b>${c}</b>`}</span>
+                  </span>
                 </button>
               `;
             }).join('')}
@@ -9601,23 +10009,24 @@
           const afford = run.gold >= cost;
           const isHeroPack = p.kind === 'hero';
           const isUpgradePack = p.kind === 'upgrade';
-          const shownCount = Math.min(
-            p.kind === 'inscription' ? D.INSCRIPTIONS.length : p.kind === 'upgrade' ? D.SLOT_UPGRADES.length : 99,
-            (p.count || 3) + extraPick
-          );
+          const shownCount = packChoiceCount(po, p);
+          const opening = isHeroPack && !run.isTutorial && run.wave === 1 && run.lastClearedStage === 'outpost'
+            && run.activeThemes.every(k => po.contents?.instances?.some(h => h.theme === k));
           const extraHtml = po.free
-            ? `<div class="sdp-note ok">✦ 大包券生效：本卡包 <b>免费开启</b>！</div>`
+            ? `<div class="sdp-note ok">✦ 本包可 <b>免费开启</b>，不会消耗金币。</div>`
             : isHeroPack
-            ? `<div class="sdp-note ok">当前可抽取的流派：<b>${run.activeThemes.map((k) => (D.THEMES[k] && D.THEMES[k].short) || k).join(' / ')}</b></div>`
+            ? `<div class="sdp-note ok">${opening ? '本包每派至少 1 名' : '本局流派'} · <b>${run.activeThemes.map((k) => (D.THEMES[k] && D.THEMES[k].short) || k).join(' / ')}</b></div>`
             : isUpgradePack
-            ? `<div class="sdp-note ok">随机展示 ${shownCount} 个站位，选择 1 个立即升级（不涨价）。</div>`
-            : `<div class="sdp-note ok">${run.hero.inscriptionDiscount ? `英雄铭文折扣：原价 ${p.cost}G → ${cost}G` : `先 ${shownCount} 选 1 铭文，再指定 1 名队员施加。`}</div>`;
+            ? `<div class="sdp-note ok">先选 1 个强化，再选 1 名队员。强化可叠加，不占铭文槽。</div>`
+            : `<div class="sdp-note ok">${run.hero.inscriptionDiscount ? `英雄铭文折扣：原价 ${p.cost}G → ${cost}G` : `先选铭文或秘卷，再按提示选择目标。`}</div>`;
           this.inspectShopItem(`pack:${pIdx}`, el, {
             iconHtml: `<div class="sdp-vfx-badge ${isHeroPack ? 'hero-fan' : 'coffer-seal'}" aria-hidden="true"><span>${isHeroPack ? '✦' : isUpgradePack ? '▲' : '◆'}</span></div>`,
             badgesHtml: `<span class="v152-theme-chip" style="color:${p.accent};border-color:${p.accent}66;background:rgba(16,14,12,0.85)">${shownCount} 选 1</span>`,
             title: p.name,
             cost,
-            desc: p.desc,
+            desc: isHeroPack ? '招募 1 名队员加入牌组，有机会自带兵纹或魂印。'
+              : isUpgradePack ? '永久强化 1 名队员。'
+              : p.size === 'big' ? '用兵纹、魂印或秘卷强化小队，首张保底 S 或 SSS 阶。' : '通过铭文强化队员或调整牌组。',
             extraHtml,
             canConfirm: afford,
             confirmLabel: po.free ? '免费开启' : '开包',
@@ -9653,36 +10062,20 @@
     }
 
     startNextWaveBattle() {
+      // 教程在同一练习队伍中继续第二战，保留刚买的秘宝和队员。
       if (this.run && this.run.isTutorial && this.tutorial) {
         this.tutorial.onSortie();
         return;
       }
-      this.startWaveBattle(this.run.wave, this.run.stage || 'boss');
-    }
-
-    // 广告位：每局一次，同段重抽本章首领（换考题，文字与桥面立绘同步切换）
-    rerollChapterBoss() {
-      const run = this.run;
-      if (!run || run.isTutorial || !run.encounterSeq || (run.adBossRerollLeft || 0) <= 0) return;
-      const before = D.getStageEncounter(run.wave, 'boss', run.encounterSeq);
-      this.playRewardedAd(`换掉首领【${before.name}】`, () => {
-        const pick = D.rerollSeqBoss(run.encounterSeq, run.wave);
-        if (!pick) { this.toast('这一段没有其他首领可换了'); return; }
-        run.adBossRerollLeft -= 1;
-        if (L) L.onAdReward(run, 'ad_boss_reroll', { phase: 'shop', wave: run.wave, round: null, detail: { from: before.id, to: pick.id } });
-        this.meta.saveActiveRun(run);
-        this.renderShop();
-        if (this.tavernShopStage && this.tavernShopStage.triggerBossRoar) {
-          this.tavernShopStage.triggerBossRoar();
-        }
-        if (this.audio && this.audio.playSlash) this.audio.playSlash();
-        this.toast(`首领已切换为：${pick.name}`);
-      });
+      if (!this.run || this.run.phase !== 'shop') return;
+      const { wave, stage = 'boss', encounterSeq } = this.run;
+      const boss = stage === 'boss' ? D.getStageEncounter(wave, stage, encounterSeq) : null;
+      this.transition.play(boss ? 'boss' : 'battle', () => this.startWaveBattle(wave, stage), boss);
     }
 
     skipOutpost() {
       if (!this.run || this.run.phase !== 'shop' || this.run.stage !== 'outpost' || this.run.isTutorial) return;
-      const tag = (D.SKIP_TAGS || []).find((t) => t.id === this.run.nextSkipTagId) || (D.rollSkipTag ? D.rollSkipTag() : null);
+      const tag = D.resolveSkipTag(this.run);
       this.run.nextSkipTagId = null;
       this.closeShopInspector();
       const stayInShop = Boolean(tag && tag.id === 'tag_cash');
@@ -9707,7 +10100,7 @@
       this.run.savedShop = null;
       this.run.savedPack = null;
       this.meta.saveActiveRun(this.run);
-      this.startWaveBattle(this.run.wave, 'boss');
+      this.startNextWaveBattle();
     }
 
     // ─── tutorial level ────────────────────────────────────────────────
@@ -9718,7 +10111,7 @@
       this.tutorial.begin();
     }
 
-    // Wave-1 hand script: round 1 剑客 剑客 盾卫 (+斥候 鼓手 小二 kept for round 2).
+    // 第一场练习固定斥候、剑客、鼓手、盾卫与换牌学徒。
     _tutorialDrawPile(roster) {
       const take = (id) => {
         const i = roster.findIndex((h) => h.id === id && !used.has(h.uid));
@@ -9776,16 +10169,22 @@
       const entry = (this._livePortraitEntries || []).find((e) => e.canvas === canvas)
         || (this._modalPortraitEntries || []).find((e) => e.canvas === canvas);
       if (!entry) return;
-      entry.anim = 'attack';
-      entry.animT = 0;
-      // Lazy preload attack sheet if needed
-      const kit = this.sprites && this.sprites.initKit ? this.sprites.initKit() : null;
+      const sprites = this.sprites;
+      const kit = sprites && sprites.initKit && sprites.initKit();
       const clip = kit && kit.unit(entry.unitId, 'attack');
-      if (clip && (!this.sprites.duelystImages || !this.sprites.duelystImages.has(`${entry.unitId}:attack`))) {
-        kit.image(clip).then((img) => {
-          if (this.sprites.duelystImages) this.sprites.duelystImages.set(`${entry.unitId}:attack`, img);
-        }).catch(() => {});
-      }
+      if (!clip) return;
+      const play = () => {
+        if (!canvas.isConnected) return;
+        entry.anim = 'attack';
+        entry.animT = 0;
+        this._drawLivePortraitEntry(entry, performance.now() / 1000);
+      };
+      const key = entry.unitId + ':attack';
+      if (sprites.duelystImages.has(key)) return play();
+      kit.image(clip).then(img => {
+        sprites.duelystImages.set(key, img);
+        play();
+      }).catch(() => {});
     }
 
     _drawLivePortraitEntry(entry, nowSec) {
@@ -9799,7 +10198,7 @@
         const atkDc = this.sprites.getDuelystClip(unitId, 'attack');
         if (atkDc && atkDc.clip && atkDc.img) {
           const frameCount = atkDc.clip.count || (atkDc.clip.frames && atkDc.clip.frames.length) || 8;
-          const durSec = Math.max(0.45, frameCount / (atkDc.clip.fps || 12));
+          const durSec = frameCount * (atkDc.clip.ms || 1000 / (atkDc.clip.fps || 12)) / 1000;
           if (entry.animT < durSec) {
             dc = atkDc;
             cell = atkDc.kit.frame(atkDc.clip, entry.animT * 1000, { loop: false });
@@ -9820,6 +10219,11 @@
       }
       if (dc && dc.img && cell) {
         ctx.clearRect(0, 0, cw, ch);
+        if (canvas.classList.contains('v18-live-canvas')) {
+          const idle = entry.anim === 'attack' ? this.sprites.getDuelystClip(unitId, 'idle') : null;
+          MT.AceArt.drawUnit(ctx, dc, cell, cw/2, ch-4, cw-6, ch-20, flipX, idle?.img ? idle : null);
+          return true;
+        }
         const fit = Math.min((cw - 8) / cell.width, (ch - 6) / cell.height);
         const dw = Math.max(1, Math.round(cell.width * fit));
         const dh = Math.max(1, Math.round(cell.height * fit));
@@ -10026,64 +10430,32 @@
       </svg>`;
     }
 
-    _achMedalSvg(achId, done) {
-      const dim = !done;
-      const hi = dim ? '#8da0bf' : '#fff2b2';
-      const mid = dim ? '#586884' : '#f0b840';
-      const acc = (() => {
-        if (dim) return '#6a7c9c';
-        if (achId.includes('shield')) return '#6be5ff';
-        if (achId.includes('poison')) return '#7ef28a';
-        if (achId.includes('freeze')) return '#9cf4ff';
-        if (achId.includes('sac')) return '#d48cff';
-        if (achId.includes('hit')) return '#ff7a52';
-        if (achId.includes('clear_w8')) return '#ff5c8a';
-        return '#ffd966';
-      })();
-      if (achId.includes('shield')) {
-        return `<svg class="v16-medal-svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
-          <rect x="3" y="2" width="10" height="7" fill="${mid}"/><rect x="4" y="3" width="8" height="6" fill="${acc}"/>
-          <rect x="4" y="9" width="8" height="3" fill="${mid}"/><rect x="6" y="12" width="4" height="2" fill="${mid}"/>
-          <rect x="5" y="4" width="2" height="4" fill="${hi}"/>
-        </svg>`;
-      }
-      if (achId.includes('poison')) {
-        return `<svg class="v16-medal-svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
-          <rect x="6" y="2" width="4" height="2" fill="${hi}"/><rect x="7" y="4" width="2" height="2" fill="${mid}"/>
-          <rect x="4" y="6" width="8" height="7" fill="${acc}"/><rect x="5" y="13" width="6" height="1" fill="${mid}"/>
-          <rect x="5" y="7" width="2" height="3" fill="${hi}"/>
-        </svg>`;
-      }
-      if (achId.includes('freeze')) {
-        return `<svg class="v16-medal-svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
-          <rect x="7" y="2" width="2" height="12" fill="${acc}"/><rect x="2" y="7" width="12" height="2" fill="${acc}"/>
-          <rect x="4" y="4" width="2" height="2" fill="${hi}"/><rect x="10" y="4" width="2" height="2" fill="${hi}"/>
-          <rect x="4" y="10" width="2" height="2" fill="${hi}"/><rect x="10" y="10" width="2" height="2" fill="${hi}"/>
-          <rect x="6" y="6" width="4" height="4" fill="${hi}"/>
-        </svg>`;
-      }
-      if (achId.includes('hit')) {
-        return `<svg class="v16-medal-svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
-          <rect x="11" y="2" width="3" height="3" fill="${hi}"/><rect x="9" y="4" width="3" height="3" fill="${acc}"/>
-          <rect x="7" y="6" width="3" height="3" fill="${acc}"/><rect x="5" y="8" width="3" height="3" fill="${mid}"/>
-          <rect x="3" y="10" width="4" height="2" fill="${hi}"/><rect x="2" y="12" width="3" height="2" fill="${mid}"/>
-        </svg>`;
-      }
-      if (achId.includes('hero') || achId.includes('pack') || achId.includes('sac')) {
-        return `<svg class="v16-medal-svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
-          <rect x="6" y="2" width="4" height="2" fill="${hi}"/><rect x="4" y="4" width="8" height="8" fill="${acc}"/>
-          <rect x="6" y="12" width="4" height="2" fill="${mid}"/><rect x="6" y="5" width="3" height="3" fill="${hi}"/>
-        </svg>`;
-      }
-      // Boss / Clear Crown
-      return `<svg class="v16-medal-svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
-        <rect x="2" y="5" width="2" height="6" fill="${mid}"/><rect x="7" y="3" width="2" height="8" fill="${hi}"/>
-        <rect x="12" y="5" width="2" height="6" fill="${mid}"/><rect x="4" y="7" width="8" height="4" fill="${mid}"/>
-        <rect x="2" y="11" width="12" height="2" fill="${hi}"/><rect x="7" y="8" width="2" height="2" fill="${acc}"/>
+    // 16 像素勋章。保留各自的剪影，未解锁版本由面板降低饱和度。
+    _achMedalSvg(achId) {
+      const art = {
+        ach_first_w1: ['#ff7465', 'M3 2h2v1h6v1h4v2h-2v2h2v2h-5V9H5v6H3z', 'M5 4h5v4H5zM11 5h2v1h-1v2h-1z', 'M3 1h2v2H3zM2 14h5v1H2zM7 5h1v1h1v1H7z'],
+        ach_clear_w4: ['#76bbff', 'M1 3h2v2h1V3h2v5h1V5h2v3h1V3h2v2h1V3h2v6h-1v5h1v1H1v-1h1V9H1z', 'M2 6h3v3H2zM11 6h3v3h-3zM3 10h10v4H3z', 'M1 3h2v1H1zM10 3h2v1h-2zM3 10h2v3H3zM7 9h2v1H7z', 'M7 11h2v1h1v3H6v-3h1z'],
+        ach_clear_w8: ['#ff6652', 'M1 4h2v1h1v2h2V5h1V2h2v3h1v2h2V5h1V4h2v5h-1v5H2V9H1z', 'M2 7h1v1h2v2H3V9H2zM13 7h1v2h-1v1h-2V8h2zM7 8h2v3H7z', 'M1 3h2v2H1zM7 1h2v2H7zM13 3h2v2h-2zM3 12h10v1H3zM7 8h1v1H7z'],
+        ach_hit_1k: ['#91eaff', 'M11 2h4v4h-1v1h-1v1h-1v1h-1v1h-1v1H9v1h1v2H8v-1H7v-1H6v1H5v1H4v1H1v-3h1v-1h1v-1h1V9H3V8H2V6h2v1h1V6h1V5h1V4h2V3h2z', 'M12 3h2v2h-1v1h-1v1h-1v1h-1v1H9v1H8V9H7V8H6V7h1V6h1V5h2V4h2zM2 13h1v1H2z','M11 3h3v1h-3zM9 4h2v1H9zM8 5h1v1H8zM7 6h1v1H7zM6 7h1v1H6zM4 8h2v1H4z'],
+        ach_hit_5k: ['#a682ff', 'M9 1h5v1h-1v1h-1v1h-1v1h-1v1h4v2h-1v1h-2v1H9v1H8v1H7v1H6v1H5v1H3v-2h1v-2h1V9H2V7h1V6h1V5h1V4h1V3h1V2h2z', 'M9 2h2v1h-1v1H9v2H8v1h4v1h-2v1H9v1H8v1H7v1H6v-2h1V8H4V7h2V5h1V4h1V3h1zM2 2h1v2H2zM12 12h2v2h-2z', 'M9 2h1v1H9zM7 4h1v1H7zM4 7h4v1H4zM12 11h1v4h-1zM11 12h3v1h-3z'],
+        ach_hit_20k: ['#ff513c', 'M7 1h2v3h2V3h2V2h1v3h-1v2h2v2h-3v2h1v1h1v2h-2v-1h-2v-1H9v3H7v-3H5v1H4v1H2v-2h1v-2h1V9H1V7h3V5H3V4H2V2h2v1h2v1h1z', 'M7 3h2v3h1V5h2v2h-1v2h1v2h-2v-1H9v3H7v-3H6v1H4V9h1V7H4V5h2v1h1z', 'M7 5h2v2h2v2H9v2H7V9H5V7h2z'],
+        ach_shield_100: ['#65cafb', 'M6 1h4v1h3v1h2v6h-1v2h-1v1h-1v1h-2v1H9v1H7v-1H6v-1H4v-1H3v-1H2V9H1V3h2V2h3z', 'M6 3h4v1h3v5h-1v1h-1v1h-1v1H9v1H7v-1H6v-1H5v-1H4V9H3V4h3z', 'M6 2h3v1H6zM2 4h1v5H2zM7 5h2v2h2v1H9v3H7V8H5V7h2z'],
+        ach_poison_kill: ['#94e943', 'M5 1h6v2h-1v3h2v1h1v1h1v5h-1v1h-2v1H5v-1H3v-1H2V8h1V7h1V6h2V3H5z', 'M5 7h6v1h1v1h1v3h-1v1h-1v1H5v-1H4v-1H3V9h1V8h1zM7 4h2v2H7zM13 3h2v2h-2zM1 4h1v1H1z', 'M5 1h6v1H5zM6 7h3v1H6zM4 9h1v2H4zM7 9h2v2H7z', 'M6 9h1v2H6zM9 9h1v2H9zM7 12h2v1H7z'],
+        ach_freeze_boss: ['#6be1ff', 'M7 1h2v14H7zM2 4h2v1h2v1h4V5h2V4h2v2h-2v1h-2v2h2v1h2v2h-2v-1h-2v-1H6v1H4v1H2v-2h2V9h2V7H4V6H2z', 'M5 2h1v1h4V2h1v2h-1v1H6V4H5zM5 12h1v-1h4v1h1v2h-1v-1H6v1H5zM1 6h3v2H2V7H1zM12 8h2v1h1v1h-3zM1 9h1V8h2v2H1zM12 6h3v1h-1v1h-2zM5 6h6v4H5z','M7 5h2v6H7zM5 7h6v2H5z'],
+        ach_sac_eat: ['#d68aff', 'M1 2h1v2h2v1h2V4h4v1h2V4h2V2h1v5h-1v3h-1v3h-2v1H5v-1H3v-3H2V7H1z','M3 7h2v1h2v2H5V9H3zM13 7h-2v1H9v2h2V9h2zM7 5h2v2H7z','M4 10h2v3H5v-1H4zM10 10h2v2h-1v1h-1z','M6 11h4v3H6z'],
+        ach_hero_3: ['#f59c57','M6 1h4v1h1v4h-1v1H6V6H5V2h1zM5 8h6v1h1v2h1v4H3v-4h1V9h1z','M1 4h3v4H1zM12 4h3v4h-3zM0 10h1V9h2v2H2v2H0zM13 9h2v1h1v3h-2v-2h-1zM6 9h4v5H6z','M6 2h3v1H7v2H6zM7 9h2v2H7zM4 11h1v2H4z'],
+        ach_pack_unlock: ['#83dac3','M1 4h3V2h3V1h8v11h-3v2H9v1H1z','M2 5h6v9H2zM5 3h5v1H5zM11 3h1v10h-1zM8 2h6v1H8zM13 4h1v7h-1z','M2 5h6v1H2zM4 8h2v1h1v1H6v1H4v-1H3V9h1zM13 2h1v1h-1z','M9 4h1v9H9z']
+      };
+      const [color, gold, tint, light, shade] = art[achId] || art.ach_clear_w8;
+      return `<svg class="v16-medal-svg" viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
+        <path fill="#e6b162" d="${gold}"/><path fill="${color}" d="${tint}"/>
+        <path fill="#fff8df" d="${light}"/>${shade ? `<path fill="#23152e" d="${shade}"/>` : ''}
       </svg>`;
     }
 
     _setVaultHeader(mode, title = '', subtitle = '', emblem = 'book') {
+      this._stopModalLivePortraits();
+      $('rm-body').scrollTop = 0;
       const tabsWrap = $('rm-tabs-wrap');
       const modeTitle = $('rm-mode-title');
       if (mode === 'codex') {
@@ -10150,7 +10522,7 @@
               ${this._vaultEmblemSvg('crown')}
               <div class="v16-be-title">荣耀碑尚未铭刻战绩</div>
               <div class="v16-be-desc">完成任意一局讨伐（或挑战至更高章节），你的主将阵容、流派构筑与单手峰值直伤将自动镌刻于此。</div>
-              <button type="button" class="v16-be-cta" id="btn-board-go-play">返回点将台 · 开启首局出征 →</button>
+              <button type="button" class="v16-be-cta" id="btn-board-go-play">返回</button>
             </div>
           `
           : `<div class="v16-board-list">${list.map((item, idx) => {
@@ -10182,7 +10554,12 @@
         this._paintDomPortraits($('rm-body'));
         this._startModalLivePortraits($('rm-body'));
         if ($('btn-board-go-play')) {
-          $('btn-board-go-play').onclick = () => $('roster-modal').classList.add('hidden');
+          const fromHome = !$('title-screen-view').classList.contains('hidden');
+          $('btn-board-go-play').textContent = fromHome ? '开始游戏' : this.prepTab === 'themes' ? '返回主题包' : '返回点将台';
+          $('btn-board-go-play').onclick = () => {
+            $('rm-close-btn').click();
+            if (fromHome) $('btn-title-enter').click();
+          };
         }
       };
       if (this.tap) {
@@ -10222,7 +10599,7 @@
         return `
           <article class="v16-ach-card ${done ? 'is-done' : 'is-locked'}">
             <div class="v16-ach-medal-box">
-              ${this._achMedalSvg(a.id, done)}
+              ${this._achMedalSvg(a.id)}
             </div>
             <div class="v16-ach-content">
               <div class="v16-ach-top">
@@ -10259,7 +10636,7 @@
       this._setVaultHeader('ach', '制作鸣谢与开源许可', 'CREDITS & LICENSES', 'crown');
       $('rm-summary').innerHTML = `
         <div class="v16-ach-banner">
-          <div class="v16-ach-hint">《王牌小队》由阿芙工作室制作 · 感谢以下开源项目与创作者授权支持</div>
+          <div class="v16-ach-hint">《王女远征队》由阿芙工作室制作 · 感谢以下开源项目与创作者授权支持</div>
         </div>
       `;
       $('rm-body').innerHTML = `
@@ -10309,11 +10686,12 @@
       const meta = activeKind === 'draw'
         ? { title: '抽牌堆', sub: 'DRAW PILE', note: '按阶位与攻击排序（不展示洗牌顺序）', empty: '抽牌堆已空，下次抽牌时将自动洗回弃牌堆与离场区。' }
         : activeKind === 'exile'
-          ? { title: '离场区', sub: 'EXILE PILE', note: '本场换牌或退场的队员；下次洗牌时非临时牌会洗回', empty: '当前没有进入离场区的队员。' }
+          ? { title: '离场区', sub: 'EXILE PILE', note: '退场的非临时队员下次洗牌时会回来。普通换牌进入弃牌堆。', empty: '当前没有进入离场区的队员。' }
           : { title: '弃牌堆', sub: 'DISCARD PILE', note: '已上阵、已弃置或被烧毁的牌（最近在最前）', empty: '弃牌堆目前为空。' };
 
       this._setVaultHeader('pile', meta.title, meta.sub, 'book');
       const body = $('rm-body');
+      body.scrollTop = 0;
       const sum = $('rm-summary');
       sum.innerHTML = `
         <div class="v16-pile-bar">
@@ -10353,25 +10731,30 @@
               <span class="v16-cc-stat ${grown ? 'grown' : ''}">${pxIcon('atk')}${h.atk}</span>
             </div>
             <div class="v16-cc-stage">
-              <canvas class="v16-portrait-canvas" width="84" height="84" data-portrait-unit="${esc(h.unitId)}"></canvas>
+              ${this._frostVignette(h, 'mini') || `<canvas class="v16-portrait-canvas" width="84" height="84" data-portrait-unit="${esc(h.unitId)}"></canvas>`}
             </div>
             <div class="v16-cc-name">${esc(h.shortName || h.name)}</div>
             ${insList.length ? `<div class="v16-cc-ins-row">${insList.map((ins) => `<span class="v16-cc-inscrip" style="color:${ins.color};border-color:${ins.color}66">${D.renderInscriptionSvg ? D.renderInscriptionSvg(ins, 'v16-cc-ins-mini') : ''}${esc(ins.short)}</span>`).join('')}</div>` : ''}
-            <p class="v16-cc-desc">${richText(h.desc)}</p>
+            <p class="v16-cc-desc">${this._unitDescHtml(h)}</p>
           </article>
         `;
       }).join('')}</div>`;
+      window.MT.FrostArt?.mount(body);
       this._paintDomPortraits(body);
     }
 
     openCodexModal(tab = 'roster') {
+      // Clear the tip queue at the modal boundary. Hidden battle hints must
+      // remain unseen so the player has another chance to read them.
+      window.MT.tips?.clear?.();
       $('roster-modal').classList.remove('hidden');
       this.renderCodexModal(tab);
     }
 
     renderCodexModal(tab) {
       this._setVaultHeader('codex');
-      const hasRun = Boolean(this.run && this.run.roster && this.run.roster.length > 0);
+      const inGame = $('title-screen-view').classList.contains('hidden') && $('deck-select-modal').classList.contains('hidden');
+      const hasRun = Boolean(inGame && this.run?.roster?.length);
       const effectiveTab = (tab === 'roster' && !hasRun) ? 'codex' : tab;
       $('rm-tab-roster').classList.toggle('active', effectiveTab === 'roster');
       $('rm-tab-hands').classList.toggle('active', effectiveTab === 'codex');
@@ -10388,11 +10771,12 @@
             id: 'rules',
             title: '基础规则',
             items: [
-              { term: '出战位', badge: '1号位 2号位 3号位', desc: '每回合最多派 3 名队员上阵，按 1 号位 → 2 号位 → 3 号位依次出手。1 号位承受 Boss 攻击；留空出战位可触发空位类效果。' },
-              { term: '换牌', badge: '换牌', desc: '点选手牌再点【换牌】可弃掉并补抽新牌。换牌次数每场一共 5 次，自己分配到各回合；弃掉的牌进弃牌堆，抽牌堆空了会照常洗牌。' },
-              { term: '洗牌高潮', badge: '高潮', desc: '通过【换牌】恰好把抽牌堆换空时，本回合进入「洗牌高潮」，激活对应主将与秘宝的爆发加成。' },
-              { term: '破招与蓄力', badge: '破招', desc: 'Boss 蓄力准备高伤技能时，本回合伤害达到破招线即可打断蓄力并削弱攻势。' },
-              { term: '基础卡升级', badge: 'Lv1→Lv5', desc: '带 Lv 标记的基础卡与学徒卡，每击败 1 名首领自动升 1 级（Lv5 解锁质变）。战斗手牌直接显示当前等级的实际数值。' },
+              { term: '出战位', badge: '1号位 2号位 3号位', desc: '右侧靠近 Boss 的是 1 号位。每回合最多派 3 人，从右向左按 1、2、3 号出手。留空可触发空位效果。' },
+              { term: '换牌', badge: '换牌', desc: '先派出主力，点【预选换牌】勾选备用牌，点牌可增减，再确认。也可手选 1~4 张。每场默认 5 次，抽牌堆空了会洗回弃牌。' },
+              { term: '守值与护盾', badge: '来袭', desc: '上阵队员的守值加进护盾。小队生命降到四分之一或更低时，每段最多挡约一半。' },
+              { term: '洗牌高潮', badge: '高潮', desc: '换牌补抽时，若需要把弃牌洗回抽牌堆，本回合就触发洗牌高潮。刚好抽走最后一张时还没洗牌。' },
+              { term: '破招与蓄力', badge: '破招', desc: '本回合造成伤害会按比例削弱下回合的蓄力斩。蓄力清空时，这一斩造成 0 伤害。' },
+              { term: '基础卡升级', badge: 'Lv1→Lv8', desc: '带 Lv 标记的基础卡与学徒卡，每击败 1 名首领自动升 1 级。战斗手牌直接显示当前等级的实际数值。' },
               { term: '章节与利息', badge: '8章 · 利息', desc: '一局共 8 章，每章「前哨战 → 首领战」，战后进商店买秘宝、拆卡包与铭文匣。每持有 5G 结算 +1G 利息（默认上限 5G）。' }
             ]
           },
@@ -10400,15 +10784,15 @@
             id: 'keywords',
             title: '状态与词条',
             items: [
-              { term: '易伤', badge: '易伤', desc: '本回合 Boss 后续受到的所有伤害 ×1.4。' },
+              { term: '易伤', badge: '易伤', desc: '本回合 Boss 后续受到的直伤 ×1.4。' },
               { term: '剧毒', badge: '剧毒', desc: '回合末每层扣 10 血（无视护盾），结算后保留 60% 层数。' },
-              { term: '冰霜与冻结', badge: '冰霜 冻结', desc: '每层冰霜降低 Boss 攻击 5%（回合末保留 50%）。叠满 8 层触发冻结：Boss 跳过本回合行动、打断蓄力且受伤 ×1.3；回合末碎冰清零，下次冻结所需层数 +4。' },
+              { term: '冰霜与冻结', badge: '冰霜 冻结', desc: '每层冰霜降低 Boss 攻击 5%，通常最多降低 45%，回合末保留 80% 的层数。达到所需层数后，派有冻结能力的队员消耗冰霜，Boss 跳过本回合行动。冰封持续到下一手结束。' },
               { term: '厄运', badge: '厄运', desc: '抛币或掷骰每输 1 次 +1 层；满 3 层时下一次判定必定正面，随后清零。' },
               { term: '运势', badge: '运势 1–6', desc: '回合开始或抽到时掷出 1–6 点，用于按点数加攻或触发高点连携。' },
               { term: '退场', badge: '退场', desc: '本回合结束后进入离场区，直到下一次洗牌才回到牌堆；离场瞬间会触发「退场」效果。' },
-              { term: '护盾', badge: '护盾', desc: '优先抵挡 Boss 攻击，回合末默认清零；部分主将、队员或秘宝可按比例跨回合保留。' },
+              { term: '护盾', badge: '护盾', desc: '优先抵挡 Boss 攻击，Boss 出伤回合结束时清空。其余回合默认清零，保留护盾的能力可将部分护盾留到下回合。' },
               { term: '再动与追打', badge: '再动', desc: '同一回合内让指定队员额外再出手 1 次，可触发连段计数与再动类加成。' },
-              { term: '飞刀', badge: '飞刀', desc: '换牌流派蓄积的额外投射物，随本回合出手自动齐射造成额外伤害。' },
+              { term: '飞刀', badge: '飞刀', desc: '队员出手后发射已蓄的飞刀，手末新蓄的飞刀在首领行动前发射。' },
               { term: '影子牌', badge: '影子牌', desc: '仅本场战斗有效的临时幻影牌：携带【换牌】流派开战时，会按低阶优先权重（绝不复制 SSS）往抽牌堆随机混入 2 张【影子牌】（不继承铭文与永久成长）；部分换牌队员也能在战斗中复制影子。影子牌可正常上阵或被换牌弃置（照常触发被弃效果），进入离场区后在下次洗牌时消散。' },
               { term: '剑灵与残魂', badge: '临时卡', desc: '献祭流派召唤或生成的临时单位，仅本场战斗有效，离场即消失。' }
             ]
@@ -10435,11 +10819,10 @@
           },
           {
             id: 'themes',
-            title: '八大流派速览',
+            title: '流派速览',
             isThemes: true,
             items: [
               { id: 'discard', term: '换牌流', desc: '靠频繁换牌触发「被弃」收益、蓄飞刀与洗牌高潮爆发。' },
-              { id: 'shield', term: '盾反流', desc: '叠高额护盾硬抗 Boss，再把护盾转化为反伤或巨额加攻。' },
               { id: 'poison', term: '剧毒流', desc: '快速叠高剧毒层数，靠回合末穿盾结算或主动毒爆收割。' },
               { id: 'frost', term: '极寒流', desc: '叠冰霜削弱 Boss 攻击并触发冻结控场，趁冻结打出高倍碎冰。' },
               { id: 'hand', term: '留手流', desc: '核心牌留在手里吃光环、养身材或借攻，配合空位爆发。' },
@@ -10502,6 +10885,9 @@
           };
         });
         body.querySelectorAll('[data-wiki-jump-theme]').forEach((card) => {
+          card.onkeydown = e => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); card.click(); }
+          };
           card.onclick = () => {
             this.codexFilterKind = 'all';
             this.codexFilterTheme = card.dataset.wikiJumpTheme;
@@ -10523,26 +10909,31 @@
             <span>战位强化：1号 Lv.${sl.slot1} / 2号 Lv.${sl.slot2} / 3号 Lv.${sl.slot3} / 手牌 Lv.${sl.hand}</span>
           </div>
         `;
+        body.scrollTop = 0;
         body.innerHTML = `<div class="v16-codex-grid is-unit-grid">${this.run.roster.map((h) => {
           const th = D.themeOf(h.theme);
-          const grown = h.atk > h.baseAtk;
+          const grown = D.heroHasGrown(h);
+          const mods = D.formatHeroUnitMods?.(h);
           const insList = D.getHeroInscriptions ? D.getHeroInscriptions(h) : [];
           return `
             <article class="v16-codex-card is-unit tier-${D.unitTierCls(h.tier)}" style="--th-col:${th.color};--th-bg:${th.bg};">
               <div class="v16-cc-top">
-                <span class="v14-tier tier-${D.unitTierCls(h.tier)}">${D.unitTierLabel(h.tier)}</span>
+                <span class="v14-tier tier-${D.unitTierCls(h.tier)}">${h.kind === 'starter' ? `Lv${h.baseLv || 1}` : D.unitTierLabel(h.tier)}</span>
                 <span class="v16-cc-theme" style="color:${th.color}">${th.short}</span>
+                <span class="v16-cc-stat" title="守值">${pxIcon('shield')}${D.unitDefOf(h, { chapter: this.run.wave })}</span>
                 <span class="v16-cc-stat ${grown ? 'grown' : ''}">${pxIcon('atk')}${h.atk}</span>
               </div>
               <div class="v16-cc-stage">
-                <canvas class="v16-portrait-canvas" width="84" height="84" data-portrait-unit="${esc(h.unitId)}"></canvas>
+                ${this._frostVignette(h, 'mini') || `<canvas class="v16-portrait-canvas" width="84" height="84" data-portrait-unit="${esc(h.unitId)}"></canvas>`}
               </div>
               <div class="v16-cc-name">${esc(h.shortName || h.name)}</div>
               ${insList.length ? `<div class="v16-cc-ins-row">${insList.map((ins) => `<span class="v16-cc-inscrip" style="color:${ins.color};border-color:${ins.color}66">${D.renderInscriptionSvg ? D.renderInscriptionSvg(ins, 'v16-cc-ins-mini') : ''}${esc(ins.short)}</span>`).join('')}</div>` : ''}
-              <p class="v16-cc-desc">${richText(h.desc)}</p>
+              ${mods ? `<div class="camp-unit-mods">强化 · ${esc(mods)}</div>` : ''}
+              <p class="v16-cc-desc">${this._unitDescHtml(h)}</p>
             </article>
           `;
         }).join('')}</div>`;
+        window.MT.FrostArt?.mount(body);
         this._paintDomPortraits(body);
         return;
       }
@@ -10553,17 +10944,17 @@
       const allInscriptions = (D.INSCRIPTIONS || []);
       const allContracts = (D.CONTRACTS || []);
       const pvThemes = this.meta.previewRunThemes ? this.meta.previewRunThemes().themes : ['discard', 'shield', 'poison'];
-      const activeThemes = new Set(['core', ...(this.run && this.run.activeThemes ? this.run.activeThemes : pvThemes)]);
-      const themeOrder = ['all', 'core', 'discard', 'shield', 'poison', 'frost', 'hand', 'summon', 'blood', 'dice'];
+      const activeThemes = new Set(['core', ...(hasRun && this.run.activeThemes ? this.run.activeThemes : pvThemes)]);
+      const themeOrder = ['all', ...Object.keys(D.THEMES)];
 
-      const filterTheme = this.codexFilterTheme || 'all';
+      const filterTheme = themeOrder.includes(this.codexFilterTheme) ? this.codexFilterTheme : 'all';
       const filterKind = this.codexFilterKind || 'all';
 
       const shownHeroes = (filterKind === 'all' || filterKind === 'heroes')
         ? allHeroes.filter((h) => filterTheme === 'all' || h.theme === filterTheme)
         : [];
       const shownRelics = (filterKind === 'all' || filterKind === 'relics')
-        ? allRelics.filter((r) => filterTheme === 'all' || r.theme === filterTheme)
+        ? allRelics.filter((r) => filterTheme === 'all' || (r.theme || 'core').split('+').includes(filterTheme))
         : [];
       const shownInscriptions = (filterKind === 'all' || filterKind === 'inscriptions') && (filterTheme === 'all' || filterTheme === 'core')
         ? allInscriptions
@@ -10683,11 +11074,13 @@
       ` : '';
 
       body.innerHTML = heroSectionHtml + relicSectionHtml + inscripSectionHtml + contractSectionHtml;
+      MT.FrostCatalog?.render(this, body, sum, [...shownHeroes, ...shownRelics]);
       this._paintDomPortraits(body);
 
       sum.querySelectorAll('[data-codex-kind]').forEach((btn) => {
         btn.onclick = () => {
           this.codexFilterKind = btn.dataset.codexKind;
+          if (['inscriptions', 'contracts'].includes(this.codexFilterKind)) this.codexFilterTheme = 'all';
           this.renderCodexModal('codex');
         };
       });

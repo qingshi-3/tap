@@ -159,6 +159,9 @@ function buildDist() {
     'assets/fonts/fusion-pixel-12px-proportional-zh_hans.ttf.woff2',
     'assets/fonts/OFL.txt',
     'assets/vfx/PIXELFX-LICENSE.txt',
+    'assets/vfx/transitions/iris.webp',
+    'assets/vfx/transitions/diamond-wipe.webp',
+    'assets/vfx/transitions/slash-wipe.webp',
     'assets/duelyst/UPSTREAM-CC0.txt',
     'assets/duelyst/assets/manifest.json',
     'assets/audio/ATTRIBUTION.md'
@@ -166,8 +169,9 @@ function buildDist() {
     trackCopy(rel);
   }
 
-  // 5. Copy Hero Portraits & Cutouts ONLY for playable + kept preview heroes
+  // 5. Copy portraits for retained heroes and optional cast sheets for playable heroes.
   for (const h of keptHeroMeta) {
+    if (!h.previewOnly) trackCopy(`assets/heroes/cast/${h.id}.png`);
     for (const field of ['portrait', 'cutout', 'portraitBg', 'portraitChar']) {
       if (!h[field]) continue;
       const cleanRel = h[field].replace(/^\.\//, '').split('?')[0];
@@ -175,6 +179,15 @@ function buildDist() {
     }
   }
 
+  // 铭文 PNG 路径在运行时由 ID 拼接，扫描源文件里的字面量会漏掉整批图标。
+  // 同时处理旧存档铭文，内联 SVG 无需复制文件。
+  for (const ins of D.INSCRIPTIONS) {
+    const icon = D.renderInscriptionSvg(ins);
+    const rel = icon.match(/src="\.\/(assets\/icons\/[^"?]+)(?:\?[^"]*)?"/)?.[1];
+    if (!rel) continue;
+    if (!fs.existsSync(path.join(ROOT, rel))) throw new Error(`缺少铭文图标 ${rel}`);
+    activeCode += '\n' + icon;
+  }
   // 6. Copy referenced assets in battle, tavern, vfx, gear, icons, ui, audio
   for (const dir of ['assets/battle', 'assets/tavern', 'assets/vfx', 'assets/gear', 'assets/icons', 'assets/ui', 'assets/audio']) {
     const absDir = path.join(ROOT, dir);

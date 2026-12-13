@@ -11,10 +11,10 @@
     { id: 'hero_01', code: '01', codename: 'CRIMSON BLADE', group: '主力主将', accent: '#ffd966', accent2: '#ff5c8a', uiAccent: '#b8323f', portrait: './assets/heroes/hero_01.webp?v=252', cutout: './assets/heroes/cutout/hero_01.webp?v=278', slicePos: '50% 20%', artScale: 0.98, artY: -30, avatarPos: '50% 22%', title: '绯红之刃', name: '露西娅', cost: 0,  unitId: 'f1_spellbladeadept', skillType: '被动', skillName: '剑舞连段', desc: '每 3 次出手，露西娅亲自冲上场追斩一刀：伤害 = 剑势（每一段出手把实际伤害的 30% 存进剑里）；同一手里第 2 刀 ×1.5、第 3 刀 ×2，依次递增。', baseFx: { bladeDance: true, bladePct: 0.3, bladeEvery: 3, bladeEscStep: 0.5 } },
     { id: 'hero_02', code: '02', codename: 'AEGIS MAIDEN',  group: '主力主将', coreTheme: 'frost', accent: '#6be5ff', accent2: '#3a88ff', uiAccent: '#5fb6d6', portrait: './assets/heroes/hero_02.webp?v=263', cutout: './assets/heroes/cutout/hero_02.webp?v=281', slicePos: '50% 22%', artScale: 0.99, artY: -34, avatarPos: '50% 22%', title: '霜晶壁垒', name: '克莱尔', cost: 0,  unlockMilestone: { ascLv: 1, label: '通关进阶 1 免费解锁', shortLabel: '阶1' }, unitId: 'f1_3rdgeneral',      skillType: '主动', skillName: '壁垒', desc: 'Boss 不攻击的回合，回合末保留 50% 护盾（Boss 出伤后清空）。【壁垒】出手前按下：本回合上场队员的守值翻倍（每场 1 次）。纯防御，不加伤害。', baseFx: { mods: { '护盾保留': 0.5 }, skill: 'shieldBash', bashCharges: 1 } },
     { id: 'hero_05', code: '04', codename: 'LONE ECLIPSE',  group: '主力主将', accent: '#ff7a52', accent2: '#ffd24c', uiAccent: '#d0782a', portrait: './assets/heroes/hero_05.webp?v=252', cutout: './assets/heroes/cutout/hero_05.webp?v=278', slicePos: '52% 20%', artScale: 0.98, artY: -18, avatarPos: '55% 26%', title: '孤狼日蚀', name: '琳恩',   cost: 0,  unlockMilestone: { ascLv: 3, label: '通关进阶 3 免费解锁', shortLabel: '阶3' }, unitId: 'f5_rancour',         skillType: '被动', skillName: '补位', desc: '每个空出战位，由琳恩本人从场下出手 1 次（攻击 40，每章 +24）。', baseFx: { lynn: true, lynnBase: 40, lynnPerWave: 24 } },
-    { id: 'hero_04', code: '09', codename: 'GILDED QUEEN',  group: '主力主将', accent: '#f5b841', accent2: '#fff2a6', uiAccent: '#b07a3a', portrait: './assets/heroes/hero_04.webp?v=263', cutout: './assets/heroes/cutout/hero_04.webp?v=281', slicePos: '50% 22%', artScale: 0.99, artY: -36, avatarPos: '48% 24%', title: '鎏金女王', name: '维奥拉', cost: 30, unitId: 'f3_allomancer',      skillType: '主动', skillName: '金币雨', desc: '开局自带 8G，每场胜利赏金 +2G。【金币雨】出手前按下：花掉最多 8G，每 1G 对 Boss 造成它最大血量 4% 的伤害（每回合 1 次；无视护盾，算本回合伤害，可以削弱 Boss 的蓄力 / 读条 / 蓄怒）。本场花掉的金币，胜利后返还一半。', startGold: 8, rewardDelta: 2, baseFx: { skill: 'goldRain', rainMax: 8, rainPct: 0.04 } },
+    { id: 'hero_04', code: '09', codename: 'GILDED QUEEN',  group: '主力主将', accent: '#f5b841', accent2: '#fff2a6', uiAccent: '#b07a3a', portrait: './assets/heroes/hero_04.webp?v=263', cutout: './assets/heroes/cutout/hero_04.webp?v=281', slicePos: '50% 22%', artScale: 0.99, artY: -36, avatarPos: '48% 24%', title: '鎏金女王', name: '维奥拉', cost: 30, unitId: 'f3_allomancer',      skillType: '主动', skillName: '金币雨', desc: '开局自带 8G，每场胜利赏金 +2G。【金币雨】出手前按下：花掉最多 8G，每 1G 对 Boss 造成它最大血量 4% 的伤害（每回合 1 次；无视护盾，可削弱读条和蓄怒，Ⅱ 阶起还能削弱蓄力斩）。本场花掉的金币，胜利后返还一半。', startGold: 8, rewardDelta: 2, baseFx: { skill: 'goldRain', rainMax: 8, rainPct: 0.04 } },
     { id: 'hero_06', code: '10', codename: 'ECHO DANCER',   group: '主力主将', accent: '#ff8c42', accent2: '#ff5286', uiAccent: '#c9577f', portrait: './assets/heroes/hero_06.jpg?v=260',  cutout: './assets/heroes/cutout/hero_06.webp?v=278', slicePos: '50% 20%', artScale: 0.96, artY: -8,  avatarPos: '36% 28%', title: '绯日舞者', name: '尤莉',   cost: 42, unitId: 'f2_grandmasterzendo',skillType: '被动', skillName: '回声', desc: '每回合 3 号位首次出手后，2 号位再出手 1 次。', slot3TriggersSlot2: true },
     { id: 'hero_07', code: '05', codename: 'VENOM ROSE',    group: '主力主将', coreTheme: 'poison', accent: '#7ef28a', accent2: '#a855f0', uiAccent: '#7a4fc2', portrait: './assets/heroes/hero_07.jpg?v=262',  cutout: './assets/heroes/cutout/hero_07.webp?v=280', slicePos: '50% 24%', artScale: 0.99, artY: -44, avatarPos: '52% 24%', title: '暗夜蔷薇', name: '薇洛',   cost: 48, unitId: 'f4_blacksolus',      skillType: '主动', skillName: '催化', desc: '开局给 Boss 挂 8 层剧毒。【催化】出手前按下：本回合出手的直接伤害全部转化为剧毒（每 15 点伤害 1 层，不吃负面翻倍）；注意：开启催化的回合末暂停毒伤结算（闷炉蓄毒留待下回合爆发），不限次数。', startBossPoison: 8, baseFx: { skill: 'catalyze', catalyzeDiv: 15 } },
-    { id: 'hero_03', code: '03', codename: 'PHANTOM DEAL',  group: '主力主将', coreTheme: 'discard', accent: '#4ef0c4', accent2: '#38a6e8', uiAccent: '#2f8a64', portrait: './assets/heroes/hero_03.webp?v=263', cutout: './assets/heroes/cutout/hero_03.webp?v=281', slicePos: '50% 22%', artScale: 0.98, artY: -34, avatarPos: '50% 24%', title: '诡影牌师', name: '莱拉',   cost: 52, unitId: 'f2_altgeneral',      skillType: '被动', skillName: '灵手', desc: '每场换牌次数 +2。洗牌高潮（换牌把抽牌堆换空）的回合：全队每次出手 + 本回合离场牌攻击总和的 25%。', extraDiscards: 2, baseFx: { climaxPct: 0.25 } },
+    { id: 'hero_03', code: '03', codename: 'PHANTOM DEAL',  group: '主力主将', coreTheme: 'discard', accent: '#4ef0c4', accent2: '#38a6e8', uiAccent: '#2f8a64', portrait: './assets/heroes/hero_03.webp?v=263', cutout: './assets/heroes/cutout/hero_03.webp?v=281', slicePos: '50% 22%', artScale: 0.98, artY: -34, avatarPos: '50% 24%', title: '诡影牌师', name: '莱拉',   cost: 52, unitId: 'f2_altgeneral',      skillType: '被动', skillName: '灵手', desc: '每场换牌次数 +2。换牌触发洗牌后，本回合每次出手加攻，数值为本回合换掉和挑牌移除的队员攻击总和的 25%。', extraDiscards: 2, baseFx: { climaxPct: 0.25 } },
     { id: 'hero_08', code: '06', codename: 'RUNE WEAVER',   group: '主力主将', accent: '#c97dff', accent2: '#ff7aa8', uiAccent: '#9b7fd4', portrait: './assets/heroes/hero_08.webp?v=285', cutout: './assets/heroes/cutout/hero_08.webp?v=285', slicePos: '50% 24%', artScale: 0.95, artY: -4,  avatarPos: '50% 26%', title: '星纹织者', name: '塞拉',   cost: 68, unitId: 'f3_grandmasternoshrak',skillType: '被动', skillName: '刻位', desc: '兵纹和魂印可以刻在出战位上：谁站这个位置谁享受（自身同类槽空着时生效）。每个出战位可刻 2 条（兵纹、魂印各 1）。每次首领战胜利后，商店里的一个卡包换成免费的兵纹 / 魂印 3 选 1。', baseFx: { slotEngrave: 2, bossEngravePack: 1 } },
     { id: 'hero_09', code: '07', codename: 'VAULT KEEPER',  group: '主力主将', accent: '#ffe066', accent2: '#6be5ff', uiAccent: '#2f7fb8', portrait: './assets/heroes/hero_09.webp?v=263', cutout: './assets/heroes/cutout/hero_09.webp?v=281', slicePos: '50% 22%', artScale: 0.94, artY: 2,   avatarPos: '50% 24%', title: '星穹司库', name: '艾达',   cost: 90, unitId: 'f1_altgeneral',      skillType: '主动', skillName: '轮值', desc: '秘宝槽 +1（共 6 槽）。【轮值】出手前点按钮选一件秘宝：它本回合效果翻倍（每回合可以换）。', extraRelicSlots: 1, baseFx: { skill: 'rotation', rotationK: 2 } },
     { id: 'hero_10', code: '08', codename: 'ABYSS CROWN',   group: '主力主将', accent: '#ff5286', accent2: '#c97dff', uiAccent: '#8e2f5a', portrait: './assets/heroes/hero_10.webp?v=252', cutout: './assets/heroes/cutout/hero_10.webp?v=278', slicePos: '50% 20%', artScale: 0.99, artY: -30, avatarPos: '52% 24%', title: '深渊王冠', name: '卡米拉', cost: 100, unitId: 'f4_reaperninemoons', skillType: '契约', skillName: '深渊契约', desc: '开局从 3 件 S/SSS 秘宝里选 1 件签约（自带 1 格秘宝槽），每件附带一份整局有效的代价；之后每次首领战胜利，可以再签一份或拒绝（之后的契约秘宝占普通秘宝槽）。第 5 章后选择深渊或赎罪。不走标准进化。', baseFx: { contracts: true } },
@@ -155,17 +155,20 @@
       orbs: 10,
       shards: 0,
       unlockedHeroes: ['hero_01'],
-      trialedHeroes: [],
+      trialedHeroes: [],           // 历史试用记录，首位主将免费试用一次
+      dailyTrialHeroes: [],
+      dailyAdTrials: 0,
       unlockedThemes: ['discard', 'poison', 'frost'],
       bannedThemeId: null,          // 解锁 >=5 个流派后可屏蔽 1 个不进随机池
       guaranteedNextThemes: [],     // 新购流派包下一局必进池（打完至少 1 场战斗后消除）
       pendingThemeOrder: [],        // 当前待出征酒馆流派队列（切英雄/0战秒退不刷新）
-      prepAdRerollCount: 0,         // 当前准备阶段累计看广告换池次数（满 2 次解锁自选 1 包）
-      prepWishTheme: null,          // 满 2 次广告后本局手动指定的 1 个流派
+      prepWishUnlocked: false,     // 只对下一次正式出征生效，准备期间允许改选
+      prepWishTheme: null,
       dailyFreeThemeRerollUsed: false,
       unlockedAchievements: [],
       maxAscensionUnlocked: 0,
       clearedAscensions: [],
+      reviewGuide: { clears: 0, lastRunId: '', invites: 0, lastAt: 0, lastClear: 0 },
       selectedAscension: 0,
       dailyDate: todayKey(),
       dailyCheckedIn: false,
@@ -213,6 +216,13 @@
     _sanitizePlayableHeroes(data) {
       if (!data) return defaultSave();
       const playableIds = new Set(HEROES_META.map((h) => h.id));
+      // 兼容旧版已取得的自选资格。历史试用不占用新版当日次数。
+      if (data.prepAdRerollCount >= 2) data.prepWishUnlocked = true;
+      delete data.prepAdRerollCount;
+      if (!data.prepWishUnlocked) data.prepWishTheme = null;
+      if (!Array.isArray(data.trialedHeroes)) data.trialedHeroes = [];
+      if (!Array.isArray(data.dailyTrialHeroes)) data.dailyTrialHeroes = [];
+      if (!Number.isInteger(data.dailyAdTrials) || data.dailyAdTrials < 0) data.dailyAdTrials = 0;
       data.unlockedHeroes = Array.isArray(data.unlockedHeroes)
         ? data.unlockedHeroes.filter((id) => playableIds.has(id))
         : ['hero_01'];
@@ -295,12 +305,23 @@
     checkDailyReset() {
       const k = todayKey();
       if (this.data.dailyDate !== k) {
+        // Remember recent check-in receipts across local date changes, including time-zone travel.
+        // Older saves already contain today's receipt in the three daily fields.
+        const d = this.data;
+        const receipts = Array.isArray(d.checkinReceipts) ? d.checkinReceipts : [];
+        if (d.dailyCheckedIn) {
+          receipts.unshift({ date: d.dailyDate, base: d.dailyCheckinBase, doubled: d.dailyCheckinDoubled });
+        }
+        const previous = receipts.find(r => r?.date === k);
+        d.checkinReceipts = receipts.filter(r => r && r.date !== k).slice(0, 7);
         this.data.dailyDate = k;
-        this.data.dailyCheckedIn = false;
-        this.data.dailyCheckinBase = 0;
-        this.data.dailyCheckinDoubled = false;
+        this.data.dailyCheckedIn = !!previous;
+        this.data.dailyCheckinBase = previous?.base || 0;
+        this.data.dailyCheckinDoubled = !!previous?.doubled;
         this.data.dailyFirstRunDone = false;
         this.data.dailyFreeThemeRerollUsed = false;
+        this.data.dailyTrialHeroes = [];
+        this.data.dailyAdTrials = 0;
         this.save(true);
       }
     }
@@ -350,9 +371,17 @@
       return this.data.unlockedHeroes.includes(id);
     }
 
+    heroTrialStatus(id) {
+      this.checkDailyReset();
+      if (!HEROES_META.some((h) => h.id === id) || this.isHeroUnlocked(id)) return 'unavailable';
+      if (this.data.dailyTrialHeroes.includes(id)) return 'used';
+      if (!this.data.trialedHeroes.length) return 'free';
+      return this.data.dailyAdTrials < 2 ? 'ad' : 'limit';
+    }
+
     canTrialHero(id) {
-      if (this.isPreviewHero(id)) return false;
-      return !this.isHeroUnlocked(id) && !this.data.trialedHeroes.includes(id);
+      const status = this.heroTrialStatus(id);
+      return status === 'free' || status === 'ad';
     }
 
     buyHero(id) {
@@ -377,13 +406,16 @@
     }
 
     markHeroTrialed(id) {
-      if (!this.data.trialedHeroes.includes(id)) {
-        this.data.trialedHeroes.push(id);
-      }
+      const status = this.heroTrialStatus(id);
+      if (status !== 'free' && status !== 'ad') return false;
+      if (status === 'ad') this.data.dailyAdTrials++;
+      this.data.dailyTrialHeroes.push(id);
+      if (!this.data.trialedHeroes.includes(id)) this.data.trialedHeroes.push(id);
       this.save();
+      return true;
     }
 
-    // ─── 酒馆流派池：常驻 core + 3 个流派槽（核心保底 + 桥接加权抽取 + 4A 重摇/保底自选 + 1 屏蔽位）───
+    // ─── 酒馆流派池：常驻 core + 3 个流派槽（核心保底 + 桥接加权抽取 + 每局自选 + 1 屏蔽位）───
     isThemeUnlocked(id) {
       return this.data.unlockedThemes.includes(id);
     }
@@ -479,7 +511,7 @@
       const unlocked = this.getLiveUnlockedThemes();
       const order = this.ensurePendingThemeOrder(coreTheme);
       const ban = this.canBanTheme() ? (this.data.bannedThemeId || null) : null;
-      const wish = ((this.data.prepAdRerollCount || 0) >= 2 && this.data.prepWishTheme && unlocked.includes(this.data.prepWishTheme))
+      const wish = (this.data.prepWishUnlocked && unlocked.includes(this.data.prepWishTheme))
         ? this.data.prepWishTheme
         : null;
       const guaranteed = (this.data.guaranteedNextThemes || []).filter((id) => unlocked.includes(id) && id !== ban);
@@ -490,7 +522,7 @@
       };
       // 1. 专属主将核心槽（即使该包暂被屏蔽或处于免费试用未解锁，本局也强制带入）
       if (coreTheme) pushUnique(coreTheme);
-      // 2. 满 2 次广告解锁的本局自选流派
+      // 2. 本局自选流派
       if (wish && wish !== coreTheme) pushUnique(wish);
       // 3. 刚购买的新流派包（首局必见）
       for (const gid of guaranteed) pushUnique(gid);
@@ -513,61 +545,52 @@
         bannedThemeId: ban,
         canReroll,
         freeRerollAvailable: canReroll && !this.data.dailyFreeThemeRerollUsed,
-        adRerollCount: this.data.prepAdRerollCount || 0,
-        canPickWish: unlocked.length >= 4 && (this.data.prepAdRerollCount || 0) >= 2
+        canUnlockWish: canReroll && !this.data.prepWishUnlocked,
+        canPickWish: unlocked.length >= 4 && this.data.prepWishUnlocked
       };
     }
 
-    // 方案 4A：换一批流派（每日首免，之后激励广告不限次；保证随机槽变化，绝不原样返回）
-    rerollPrepThemes(heroOrId = null, isAd = false) {
+    // 每日一次免费换池。保留主将和自选，尽量保留新购流派，至少换进一个新流派。
+    rerollPrepThemes(heroOrId = null) {
       const before = this.previewRunThemes(heroOrId);
-      if (!before.canReroll) return before;
-      const core = before.coreTheme;
-      const prevRand = before.themes.filter((t) => t !== core);
-      // 玩家主动点换一批时，释放新包锁定与旧自选，保证真正换新（若已满2次广告仍可随时点自选重锁）
-      this.data.guaranteedNextThemes = [];
-      this.data.prepWishTheme = null;
-      if (isAd) {
-        this.data.prepAdRerollCount = (this.data.prepAdRerollCount || 0) + 1;
-      } else {
-        this.data.dailyFreeThemeRerollUsed = true;
-      }
-      const unlocked = this.getLiveUnlockedThemes();
-      const ban = this.canBanTheme() ? (this.data.bannedThemeId || null) : null;
-      const avail = unlocked.filter((id) => id !== ban && id !== core);
-      const maxDiffPossible = Math.min(prevRand.length, Math.max(1, avail.length - prevRand.length));
-      const targetDiff = Math.min(maxDiffPossible, Math.max(1, Math.ceil(prevRand.length / 2)));
-
-      let bestOrder = null;
-      let bestDiff = -1;
-      for (let attempt = 0; attempt < 24; attempt++) {
-        const candActive = this._rollWeightedThemeOrder(unlocked.filter((id) => id !== ban), core);
-        const candFull = ban && unlocked.includes(ban) ? [...candActive, ban] : candActive;
-        const simRand = candFull.filter((id) => id !== ban && id !== core).slice(0, 3 - (core ? 1 : 0));
-        const diff = simRand.filter((id) => !prevRand.includes(id)).length;
-        if (diff > bestDiff) {
-          bestDiff = diff;
-          bestOrder = candFull;
-        }
-        if (diff >= targetDiff) break;
-      }
-      if (bestOrder) this.data.pendingThemeOrder = bestOrder;
-      this.save(true);
+      if (!before.freeRerollAvailable) return before;
+      const { coreTheme, wishTheme, bannedThemeId, guaranteedThemes } = before;
+      const pinned = new Set([coreTheme, wishTheme].filter(Boolean));
+      const guaranteed = guaranteedThemes.filter(id => !pinned.has(id));
+      const keep = guaranteed.slice(0, 2 - pinned.size);
+      const active = this.getLiveUnlockedThemes().filter(id => id !== bannedThemeId);
+      const order = this._rollWeightedThemeOrder(active, coreTheme);
+      const slots = 3 - pinned.size - keep.length;
+      const fresh = order.filter(id => !before.themes.includes(id)).slice(0, Math.ceil(slots / 2));
+      if (!fresh.length) return before;
+      this.data.pendingThemeOrder = [...fresh, ...order.filter(id => !fresh.includes(id))];
+      this.data.guaranteedNextThemes = guaranteedThemes.filter(id => pinned.has(id) || keep.includes(id));
+      this.data.dailyFreeThemeRerollUsed = true;
+      this.save();
       return this.previewRunThemes(heroOrId);
     }
 
-    setPrepWishTheme(themeId) {
-      if ((this.data.prepAdRerollCount || 0) < 2) return false;
-      if (!themeId || this.data.prepWishTheme === themeId) {
-        this.data.prepWishTheme = null;
-        this.save(true);
-        return true;
-      }
-      if (!this.isThemeUnlocked(themeId)) return false;
-      if (this.data.bannedThemeId === themeId) this.data.bannedThemeId = null;
-      this.data.prepWishTheme = themeId;
-      this.save(true);
+    grantPrepWish(heroOrId = null) {
+      if (!this.previewRunThemes(heroOrId).canUnlockWish) return false;
+      this.data.prepWishUnlocked = true;
+      this.save();
       return true;
+    }
+
+    setPrepWishTheme(themeId) {
+      if (!this.data.prepWishUnlocked) return false;
+      if (themeId && !this.getLiveUnlockedThemes().includes(themeId)) return false;
+      const wish = themeId && this.data.prepWishTheme !== themeId ? themeId : null;
+      if (wish && this.data.bannedThemeId === wish) this.data.bannedThemeId = null;
+      this.data.prepWishTheme = wish;
+      this.save();
+      return true;
+    }
+
+    // 出征时与新局快照一起保存。继续、放弃或结束旧局不消耗为下一局准备的资格。
+    consumePrepWish() {
+      this.data.prepWishUnlocked = false;
+      this.data.prepWishTheme = null;
     }
 
     // 真正打完至少 1 场战斗（过第 1 章前哨或结算战败/通关）后刷新下一局待发流派队列
@@ -579,9 +602,9 @@
       const active = unlocked.filter((id) => id !== ban);
       const rolled = this._rollWeightedThemeOrder(active, core);
       this.data.pendingThemeOrder = ban && unlocked.includes(ban) ? [...rolled, ban] : rolled;
-      this.data.guaranteedNextThemes = [];
-      this.data.prepAdRerollCount = 0;
-      this.data.prepWishTheme = null;
+      // 继续旧局时保留尚未进入该局的新购流派。
+      const played = this.data.activeRun?.activeThemes || [];
+      this.data.guaranteedNextThemes = this.data.guaranteedNextThemes.filter(id => !played.includes(id));
       this.save(true);
     }
 
@@ -623,13 +646,15 @@
       return { mergedOrbs, shards: this.data.shards };
     }
 
-    claimDailyCheckin() {
+    claimDailyCheckin(doubled = false) {
       this.checkDailyReset();
       if (this.data.dailyCheckedIn) return { base: 0, mergedOrbs: 0 };
       const base = RNG().rollInt(ECONOMY.CHECKIN_MIN, ECONOMY.CHECKIN_MAX);
       this.data.dailyCheckedIn = true;
       this.data.dailyCheckinBase = base;
-      const res = this.addShards(base);
+      // A completed video can grant both copies in a single save, with one roll.
+      this.data.dailyCheckinDoubled = doubled === true;
+      const res = this.addShards(this.data.dailyCheckinDoubled ? base * 2 : base);
       return { base, mergedOrbs: res.mergedOrbs };
     }
 
@@ -728,6 +753,34 @@
       return true;
     }
 
+    // 同一进阶重复通关也计数。跟随结算保存，关闭结算页前不发起邀评。
+    recordReviewClear(run) {
+      const guide = this.data.reviewGuide;
+      if (!guide || !run.runId || run.isTutorial || run.chaptersCleared !== 8 ||
+          guide.done || guide.invites >= 2 || guide.lastRunId === run.runId) return;
+      guide.lastRunId = run.runId;
+      guide.clears++;
+    }
+
+    inviteAfterClear(runId, bridge) {
+      const guide = this.data.reviewGuide;
+      if (!runId || guide?.lastRunId !== runId || guide.done || guide.invites >= 2) return;
+      const now = Date.now();
+      if (guide.invites > 0 && (guide.clears - guide.lastClear < 3 ||
+          now - guide.lastAt < 30 * 86400000)) return;
+      if (!bridge?.canRequestReview()) return;
+
+      // 打开原生界面可能切后台，先保留名额。明确未展示时才退回，保留期间新增的通关。
+      const { invites, lastAt, lastClear } = guide;
+      Object.assign(guide, { invites: invites + 1, lastAt: now, lastClear: guide.clears });
+      this.save();
+      bridge.requestReview(alreadyReviewed => {
+        if (this.data.reviewGuide !== guide || guide.lastAt !== now) return;
+        Object.assign(guide, { invites, lastAt, lastClear, done: alreadyReviewed });
+        this.save();
+      });
+    }
+
     recordAscensionClear(lv) {
       let bonusOrbs = 0;
       const asc = this.getAscension(lv);
@@ -763,10 +816,13 @@
       this.save();
     }
 
-    saveActiveRunDefeatPending(bossHpLeft) {
-      if (!this.data.activeRun || this.data.activeRun.isTutorial) return;
-      this.data.activeRun.pendingDefeatBossHp = Math.max(0, Math.round(bossHpLeft || 0));
-      this.save();
+    saveActiveRunDefeatPending(run, battle) {
+      if (!run || run.isTutorial) return;
+      // 金币、最高伤害、永久成长都以败局时为准。仅存复盘文字，渲染时统一转义。
+      this.saveActiveRun({ ...run,
+        pendingDefeatBossHp: Math.max(0, Math.round(battle.bossHp || 0)),
+        pendingDefeat: { squadHp: battle.squadHp, round: battle.round, review: battle.lossReview }
+      });
     }
 
     clearActiveRun(opts = {}) {
@@ -817,7 +873,7 @@
       quoteW3: '「会花钱，更要会让钱自己生钱。」',
       quoteW6: '「金币堆到这个份上，本身就是最锋利的武器。」',
       excludeGen: ['gen_wave_bounty'],
-      w3: { id: 'evo_h04_w3', kind: 'exclusive', tier: 2, name: '金雨破阵', shortTag: '金雨·Ⅱ', desc: '金币雨的伤害算作本回合伤害，可以破招。', fx: { rainBreak: true } },
+      w3: { id: 'evo_h04_w3', kind: 'exclusive', tier: 2, name: '金雨破阵', shortTag: '金雨·Ⅱ', desc: '金币雨也能按伤害削弱下一次蓄力斩。蓄力清空时，这一斩造成 0 伤害。', fx: { rainBreak: true } },
       w6: [
         { id: 'evo_h04_w6', kind: 'exclusive', tier: 3, route: 'A', name: '复利', shortTag: '复利·Ⅲ', desc: '路线 A：去掉利息上限。', fx: { noInterestCap: true } },
         { id: 'evo_h04_w6b', kind: 'exclusive', tier: 3, route: 'B', name: '借贷', shortTag: '借贷·Ⅲ', desc: '路线 B：金币雨可以透支最多 10G（金币变成负数，从之后的赏金里扣回）。', fx: { rainDebt: 10 } }
@@ -860,10 +916,10 @@
       quoteW3: '「好牌不是等来的，是亲手洗出来的。」',
       quoteW6: '「每一次换牌，都在为致命一击蓄力。」',
       excludeGen: ['gen_extra_discard'],
-      w3: { id: 'evo_h03_w3', kind: 'exclusive', tier: 2, name: '挑牌', shortTag: '挑牌·Ⅱ', desc: '每次换牌多摸 1 张，然后从新摸到的牌里选 1 张放进离场区（烧牌更快，高潮更容易打出来）。', fx: { pickDraw: true } },
+      w3: { id: 'evo_h03_w3', kind: 'exclusive', tier: 2, name: '挑牌', shortTag: '挑牌·Ⅱ', desc: '换牌补抽后，若抽牌堆还有牌，多摸 1 张，再从新牌中选 1 张放进离场区。', fx: { pickDraw: true } },
       w6: [
-        { id: 'evo_h03_w6', kind: 'exclusive', tier: 3, route: 'A', name: '千术', shortTag: '千术·Ⅲ', desc: '路线 A：换牌次数无限（仍受「抽牌堆换空就不能再换」限制）。', fx: { extraDiscards: 99 } },
-        { id: 'evo_h03_w6b', kind: 'exclusive', tier: 3, route: 'B', name: '满堂彩', shortTag: '满堂彩·Ⅲ', desc: '路线 B：洗牌高潮时，本回合离场牌的「被弃时」效果再触发 1 次。', fx: { climaxReplay: true } }
+        { id: 'evo_h03_w6', kind: 'exclusive', tier: 3, route: 'A', name: '千术', shortTag: '千术·Ⅲ', desc: '路线 A：每场额外获得 99 次换牌。', fx: { extraDiscards: 99 } },
+        { id: 'evo_h03_w6b', kind: 'exclusive', tier: 3, route: 'B', name: '满堂彩', shortTag: '满堂彩·Ⅲ', desc: '路线 B：每回合首次触发洗牌高潮时，本回合换掉和挑牌移除的队员再触发 1 次被弃效果。', fx: { climaxReplay: true } }
       ]
     },
     hero_08: {
@@ -872,7 +928,7 @@
       excludeGen: ['gen3_engrave'],
       w3: { id: 'evo_h08_w3', kind: 'exclusive', tier: 2, name: '博纹', shortTag: '博纹·Ⅱ', desc: '铭文匣多 1 个选项。', fx: { bonusInscripOption: 1 } }, // 2026-12-09：双刻并入基础刻位（reports/2026-12-08-hero-weak-check.md）
       w6: [
-        { id: 'evo_h08_w6', kind: 'exclusive', tier: 3, route: 'A', name: '神装', shortTag: '神装·Ⅲ', desc: '路线 A：所有铭文（含刻位）的数值效果 ×1.5。', fx: { mods: { '铭文增幅': 1 } } },
+        { id: 'evo_h08_w6', kind: 'exclusive', tier: 3, route: 'A', name: '神装', shortTag: '神装·Ⅲ', desc: '路线 A：铁壁、淬毒、凝霜纹的盾、毒、冰量及破绽、幸运、血刃纹的增伤 ×1.5。', fx: { mods: { '铭文增幅': 1 } } },
         { id: 'evo_h08_w6b', kind: 'exclusive', tier: 3, route: 'B', name: '阵纹', shortTag: '阵纹·Ⅲ', desc: '路线 B：三个出战位都刻了铭文时，全队 +40%。', fx: { fullEngravePct: 0.4 } }
       ]
     },
@@ -943,7 +999,7 @@
   const CONTRACT_DECLINE = { id: 'contract_decline', kind: 'contract', tier: 2, name: '拒绝', shortTag: '拒绝', desc: '这次不签约。', fx: {} };
   const CONTRACT_FINALE = [
     { id: 'evo_h10_abyss', kind: 'exclusive', tier: 3, route: 'A', name: '深渊', shortTag: '深渊·Ⅲ', desc: '每背着一份契约代价，全队 +15%。', fx: { abyssPct: 0.15 } },
-    { id: 'evo_h10_atone', kind: 'exclusive', tier: 3, route: 'B', name: '赎罪', shortTag: '赎罪·Ⅲ', desc: '立刻解除全部契约代价（秘宝保留），每解除一份 +6G。', fx: { atonement: true } }
+    { id: 'evo_h10_atone', kind: 'exclusive', tier: 3, route: 'B', name: '赎罪', shortTag: '赎罪·Ⅲ', desc: '解除已签契约的代价，保留秘宝，每份 +6G。新签契约仍有代价。', fx: { atonement: true } }
   ];
 
   // 这一章首领战打完后要不要进化：返回 2（Ⅱ 阶）/ 3（Ⅲ 阶）/ 0
@@ -975,9 +1031,9 @@
     { id: 'gen3_deep',     kind: 'general', tier3: true, cat: 'Boss负面', name: '深寒剧毒', shortTag: '深寒', desc: '给 Boss 施加的剧毒、冰霜翻倍；Boss 易伤时额外 +20%。', fx: { mods: { '负面翻倍': 1 } } },
     { id: 'gen3_bulwark',  kind: 'general', tier3: true, cat: '护盾',    name: '坚壁', shortTag: '坚壁', desc: '获得的护盾翻倍。', fx: { mods: { '护盾翻倍': 1 } } },
     { id: 'gen3_oath',     kind: 'general', tier3: true, cat: '自扣血',  name: '血誓', shortTag: '血誓', desc: '自扣血的效果：扣血翻倍，那次出手的伤害也翻倍。', fx: { mods: { '血誓': 1 } } },
-    { id: 'gen3_destiny',  kind: 'general', tier3: true, cat: '判定',    name: '天命', shortTag: '天命', desc: '所有判定的正面概率翻倍（上限不变）。', fx: { mods: { '概率翻倍': 1 } } },
+    { id: 'gen3_destiny',  kind: 'general', tier3: true, cat: '判定',    name: '天命', shortTag: '天命', desc: '抛币正面概率翻倍，最高 90%。掷骰两次，取较高点数。', fx: { mods: { '概率翻倍': 1 } } },
     { id: 'gen3_chain',    kind: 'general', tier3: true, cat: '额外出手', name: '连环', shortTag: '连环', desc: '每回合首次额外出手之后，再追加 1 次同样的额外出手。', fx: { mods: { '连环': 1 } } },
-    { id: 'gen3_engrave',  kind: 'general', tier3: true, cat: '铭文',    name: '刻骨', shortTag: '刻骨', desc: '所有铭文的数值效果 ×1.5。', fx: { mods: { '铭文增幅': 1 } } }
+    { id: 'gen3_engrave',  kind: 'general', tier3: true, cat: '铭文',    name: '刻骨', shortTag: '刻骨', desc: '铁壁、淬毒、凝霜纹的盾、毒、冰量及破绽、幸运、血刃纹的增伤 ×1.5。', fx: { mods: { '铭文增幅': 1 } } }
   ];
   // 同一类别的第 2 层秘宝已经拿了，就不再给同效果的进化（第 2 层不叠第二次）
   const LAYER2_RELIC_OF = { '开打时': 'r_l2_chime', '被弃时': 'r_disc_double', '回合末': 'r_l2_night', '退场时': 'r_l2_requiem', 'Boss负面': 'r_l2_deepchill',
@@ -1027,6 +1083,13 @@
   }
 
   // 进化选完后的一次性效果（主游戏和模拟器共用）。返回要提示的文字
+  // 确认框和结算共用同一笔出售，等价时依次取最左侧的一件。
+  function contractSale(run) {
+    if (!run.relics?.length || run.relics.length < (run.maxRelicSlots || 5)) return null;
+    const relic = run.relics.reduce((a,b) => (b.cost || 0) < (a.cost || 0) ? b : a);
+    return { relic, gold: Math.max(2, Math.floor((relic.cost || 0) / 2)) };
+  }
+
   function applyEvolutionGrants(run, chosen, D) {
     const msgs = [];
     const f = (chosen && chosen.fx) || {};
@@ -1039,15 +1102,11 @@
     if (f.grantRelicId) {
       const tpl = (D.RELICS || []).find((r) => r.id === f.grantRelicId);
       if (tpl) {
-        // 之后的契约秘宝占普通槽：秘宝栏满时，自动按出售价卖掉最便宜的一件（不挡签约，只是要取舍）
-        const cap = run.maxRelicSlots || 5;
-        if (Array.isArray(run.relics) && run.relics.length >= cap && run.relics.length > 0) {
-          let cheap = null;
-          for (const r of run.relics) if (!cheap || (r.cost || 0) < (cheap.cost || 0)) cheap = r;
-          const val = Math.max(2, Math.floor((cheap.cost || 0) / 2));
-          run.relics = run.relics.filter((r) => r !== cheap);
-          run.gold = (run.gold || 0) + val;
-          msgs.push(`秘宝栏已满：自动出售【${cheap.shortName || cheap.name}】+${val}G`);
+        const sale = contractSale(run);
+        if (sale) {
+          run.relics.splice(run.relics.indexOf(sale.relic),1);
+          run.gold = (run.gold || 0) + sale.gold;
+          msgs.push(`已出售【${sale.relic.shortName || sale.relic.name}】+${sale.gold}G`);
         }
         run.relics.push(D.makeRelicInstance(tpl));
         msgs.push(`契约生效：获得【${tpl.shortName || tpl.name}】`);
@@ -1065,7 +1124,10 @@
     const evos = Array.isArray(evolutions) ? evolutions : [];
     // 英雄自带的被动效果（baseFx）与进化效果走同一套字段
     const fx = { ...(baseHero.baseFx || {}) };
-    for (const evo of evos) {
+    // 赎罪只解除当时已签的契约。按进化顺序重建，旧存档和后来新签的契约同样适用。
+    const atoneAt = evos.findIndex(e => e?.fx?.atonement);
+    for (const [index,evo] of evos.entries()) {
+      if (index < atoneAt && evo?.kind === 'contract') continue;
       const f = (evo && evo.fx) || {};
       if (f.extraDrawPerPlay) fx.extraDrawPerPlay = (fx.extraDrawPerPlay || 0) + f.extraDrawPerPlay;
       if (f.handLimitBonus) fx.handLimitBonus = (fx.handLimitBonus || 0) + f.handLimitBonus;
@@ -1096,19 +1158,6 @@
       // Ⅲ 阶通用（第 2 层）：修正键并入 evoFx.mods，由 queryMod 读取
       if (f.mods) { fx.mods = { ...(fx.mods || {}) }; for (const [k, v] of Object.entries(f.mods)) fx.mods[k] = (fx.mods[k] || 0) + v; }
     }
-    // 赎罪：契约代价全部解除（秘宝保留）
-    if (fx.atonement) {
-      for (const evo of evos) {
-        if (!evo || evo.kind !== 'contract' || !evo.fx) continue;
-        const c = evo.fx;
-        if (c.handLimitBonus) fx.handLimitBonus = (fx.handLimitBonus || 0) - c.handLimitBonus;
-        if (c.extraDiscards) h.extraDiscards = (h.extraDiscards || 0) - c.extraDiscards;
-        if (c.maxHpBonus) h.maxHpBonus = (h.maxHpBonus || 0) - c.maxHpBonus;
-        if (c.rewardDeltaBonus) h.rewardDelta = (h.rewardDelta || 0) - c.rewardDeltaBonus;
-        if (c.curseCards) fx.curseCards = (fx.curseCards || 0) - c.curseCards;
-        if (c.bossDmgPct) fx.bossDmgPct = (fx.bossDmgPct || 0) - c.bossDmgPct;
-      }
-    }
     if (fx.abyssPct) {
       const n = fx.atonement ? 0 : evos.filter((e) => e && e.kind === 'contract' && e.fx && e.fx.contractCost).length;
       fx.teamDmgPctAdd = (fx.teamDmgPctAdd || 0) + n * fx.abyssPct;
@@ -1120,7 +1169,7 @@
     // 主动技能每场次数
     if (fx.skill === 'shieldBash') fx.bashCharges = (fx.bashCharges || 1) + (fx.bashChargesBonus || 0);
     if (fx.slotEngrave) fx.slotEngrave += (fx.slotEngraveBonus || 0);
-    h.evoTier = 1 + evos.filter((e) => e && e.kind !== 'contract').length;
+    h.evoTier = evos.some(e => e?.tier === 3 && e.kind !== 'contract') ? 3 : 1 + evos.filter(e => e && e.kind !== 'contract').length;
     h.evoFx = fx;
     h.evoList = evos;
     return h;
@@ -1137,6 +1186,7 @@
     GENERAL_EVOLUTIONS,
     LAYER2_EVOLUTIONS,
     CONTRACT_COSTS,
+    contractSale,
     heroEvoStageAfter,
     applyEvolutionGrants,
     HERO_EVO_AFTER_WAVE,

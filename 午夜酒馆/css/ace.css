@@ -1,0 +1,167 @@
+:root {
+  --ace-ink: #10121d;
+  --ace-gold: #efc87a;
+  --ace-rim: #766044;
+  --ace-paper: #f8edd5;
+  --ace-ruby: #96293b;
+  --ace-mist: #a4afc2;
+}
+.ace-upgrade { display:block; image-rendering:pixelated; filter:drop-shadow(0 4px 1px #08071399); }
+#hero-evo-modal { background:radial-gradient(ellipse at 43% 46%,#241622bc,#060710ed 82%); }
+#hero-evo-modal .v20-evo-shell {
+  width:1192px; height:660px; padding:16px 23px 16px 16px; gap:25px;
+  grid-template-columns:350px minmax(0,1fr); border:1px solid var(--ace-rim);
+  background:radial-gradient(ellipse 50% 120% at 2% 50%,rgba(var(--evo-acc-rgb),.16),transparent),linear-gradient(120deg,#151420,#0f1019 60%,#1c191f);
+  box-shadow:0 14px 54px #030307db,inset 0 0 0 5px #090b13;
+}
+#hero-evo-modal .v20-evo-left { gap:10px; }
+#hero-evo-modal .v20-evo-portrait-frame { border:0; box-shadow:none; }
+#hero-evo-modal .v20-evo-portrait { object-fit:cover; }
+#hero-evo-modal .v20-evo-nameplate { padding:36px 20px 14px; }
+#hero-evo-modal #v20-evo-hero-name { font-size:32px; }
+#hero-evo-modal .v20-evo-quote { margin:0; padding:5px 8px; border:0; background:none; color:var(--ace-paper); text-align:center; }
+#hero-evo-modal .v20-evo-current-traits { background:#0c0b1380; padding:12px; border:0; border-top:1px solid #c79b5150; }
+#hero-evo-modal .v20-evo-head { gap:5px; padding-bottom:16px; flex-shrink:0; }
+#hero-evo-modal .v20-evo-title { color:var(--ace-paper); letter-spacing:3px; font-size:32px; }
+#hero-evo-modal .v20-evo-stage-badge { border:0; padding:0; background:none; color:var(--ace-gold); letter-spacing:1px; }
+#hero-evo-modal .v20-evo-sub { color:#babac8; }
+#hero-evo-modal .v20-evo-right { gap:20px; padding:10px 5px; }
+#hero-evo-modal .v20-evo-cards { flex:none; padding:4px 0; gap:14px; }
+#hero-evo-modal .v20-evo-card {
+  --tone:#8bbddd;
+  align-items:center; gap:10px; min-width:0; padding:16px 14px; min-height:412px;
+  border:1px solid color-mix(in srgb,var(--tone) 46%,#16131b);
+  background:radial-gradient(ellipse 110% 45% at 50% 24%,color-mix(in srgb,var(--tone) 18%,transparent),transparent),linear-gradient(#191e30,#10121f 75%);
+  box-shadow:0 6px 10px #05071155,inset 0 2px color-mix(in srgb,var(--tone) 50%,transparent);
+}
+#hero-evo-modal .v20-evo-card.is-exclusive {
+  --tone:var(--ace-gold);
+  background:radial-gradient(ellipse 120% 55% at 50% 23%,rgba(var(--evo-acc-rgb),.22),transparent),linear-gradient(#2d2025,#17151d 75%);
+}
+#hero-evo-modal .v20-evo-card:is(:focus-visible,:hover) {
+  border-color:var(--tone); box-shadow:0 4px 22px color-mix(in srgb,var(--tone) 15%,transparent),inset 0 3px var(--tone); transform:translateY(-4px);
+}
+#hero-evo-modal .v20-ec-top { width:100%; justify-content:center; }
+#hero-evo-modal .v20-ec-badge { display:flex;align-items:center; gap:10px; color:var(--tone); background:none; border:none; padding:0; letter-spacing:1px; }
+#hero-evo-modal .v20-ec-badge::before,#hero-evo-modal .v20-ec-badge::after {
+  content:'';width:5px;height:5px;background:var(--tone);transform:rotate(45deg);opacity:.7;
+}
+.ace-sigil {
+  position:relative; display:grid; place-items:center; width:100%;height:110px;
+  background:radial-gradient(ellipse closest-side,color-mix(in srgb,var(--tone) 20%,transparent),transparent);
+}
+.ace-sigil::before,.ace-sigil::after {
+  content:''; position:absolute; left:50%;top:50%; width:76px; height:76px;
+  transform:translate(-50%,-50%) rotate(45deg); border:1px solid color-mix(in srgb,var(--tone) 30%,transparent);
+}
+.ace-sigil::after { width:104px; height:104px; border-radius:50%; border-style:dashed; opacity:.5; }
+.ace-sigil img { width:84px;height:84px;object-fit:contain;image-rendering:pixelated;z-index:1;filter:drop-shadow(0 5px 3px #08070cc7);transition: transform .18s; }
+.v20-evo-card:is(:hover,:focus-visible) .ace-sigil img { transform:translateY(-3px) scale(1.09); }
+#hero-evo-modal .v20-ec-name { font-size:25px; text-align:center; letter-spacing:1px; line-height:1.25; color:var(--ace-paper); }
+#hero-evo-modal .v20-ec-desc { width:100%; padding-top:10px; border-top:1px solid #e4c6972b; color:#e7e1d9; font-size:18px; line-height:1.4; }
+#hero-evo-modal .v20-ec-desc .ace-change { color:#ffda7c; font-size:20px; }
+#hero-evo-modal .v20-ec-cta {
+  display:block; width:100%; text-align:center; padding:10px 0; line-height:1.25; font-size:18px;
+  background:color-mix(in srgb,var(--tone) 11%,transparent); border:1px solid color-mix(in srgb,var(--tone) 42%,transparent); color:var(--tone);
+}
+#hero-evo-modal .v20-evo-card:is(:hover,:focus-visible) .v20-ec-cta { color:#1b1321; background:var(--tone); }
+#hero-evo-modal.is-contract .ace-sigil { height:84px; }
+#hero-evo-modal.is-contract .ace-sigil::before { width:60px;height:60px; }
+#hero-evo-modal.is-contract .ace-sigil::after { width:84px;height:84px; }
+#hero-evo-modal.is-contract .v20-ec-desc { font-size:17px; line-height:1.35; }
+#hero-evo-modal.is-contract .v20-evo-card { gap:8px; }
+#hero-evo-modal .ace-price { display:block; margin-top:8px; color:#ffab9a; }
+#hero-evo-modal .ace-price .rt-note { color:#d7a7a9; }
+/* 流派 · 展示台 */
+#v18-sanctum-root .v18-ts-dais-ring {display:none}
+#v18-sanctum-root .v18-live-hero::before {
+  content:''; position:absolute; left:15%; width:70%; height:9px; bottom:28px;
+  background:radial-gradient(ellipse,#05050ddd 10%,#08091755 60%,transparent 72%);
+}
+#v18-sanctum-root .v18-live-hero:not(.is-inspected),
+#v18-sanctum-root .v18-ts-relic:not(.is-inspected) {background:linear-gradient(0deg,#0b0d1ac9,transparent 74%);border-bottom-color:#ddd8e623}
+#v18-sanctum-root .v18-rank-gem.sm {clip-path:none; background:none; color:#a6bed7; font-size:13px; padding:0 3px; top:0}
+#v18-sanctum-root .v18-rank-gem.sm.tier-A{color:#d1b1ff}
+#v18-sanctum-root .v18-rank-gem.sm.tier-S{color:#ffda85}
+#v18-sanctum-root .v18-rank-gem.sm.tier-SSS{color:#ff879b}
+#v18-sanctum-root .v18-lh-name,#v18-sanctum-root .v18-tr-name{color:#e2e5ec}
+#v18-sanctum-root .v18-live-hero.is-inspected .v18-lh-name,#v18-sanctum-root .v18-ts-relic.is-inspected .v18-tr-name{color:var(--th-col)}
+#v18-sanctum-root .v18-live-hero:hover .v18-live-canvas {transform:translateY(-2px)}
+#v18-sanctum-root .v18-live-canvas[data-live-id=u_dic_astro] {filter:drop-shadow(0 0 5px #f326588f)}
+#v18-sanctum-root .v18-live-canvas[data-live-id=u_dic_stargazer] {filter:drop-shadow(0 0 5px #ffc14595)}
+#v18-sanctum-root .v18-lb-kicker {color:var(--ace-paper)}
+#v18-sanctum-root .v18-ts-code {letter-spacing:1px}
+#v18-sanctum-root .v18-ts-slice:not(.is-focused) {border-color:#93877569}
+#v18-sanctum-root .v18-ts-slice.is-focused {border-color:var(--th-col,var(--ace-gold))}
+#stage:has(#hero-evo-modal:not(.hidden),#roster-modal:not(.hidden),#payout-modal:not(.hidden)) .tip-bubble { visibility:hidden }
+#stage:has(#roster-modal:not(.hidden)) #toast-banner {visibility:hidden}
+#hero-evo-modal .v20-ec-desc .ace-change { display:block; font-size:24px; line-height:1.4; margin:3px 0; }
+#payout-modal #po-card:not(.is-final) {
+  border-width:1px !important; border-color:#a98a56 !important;
+  background:linear-gradient(145deg,#1c1c2a,#10121d 60%) !important;
+}
+#payout-modal #po-card.is-lose {border-color:#ae5159 !important}
+#payout-modal #po-card:not(.is-final) .v16-po-head {background:linear-gradient(90deg,#a976321e,transparent);padding:22px 23px !important}
+#payout-modal #po-card.is-lose .v16-po-head {background:linear-gradient(90deg,#821f3e44,transparent)}
+#payout-modal #po-card:not(.is-final) #po-total-bar {border:0 !important;box-shadow:none !important;background:#05071066 !important}
+#payout-modal #po-card .v16-pt-cap { color:#d6c6a8;font-size:15px;letter-spacing:.5px }
+#payout-modal #po-card.is-win #po-next-btn { background:linear-gradient(#ac3846,#842535) !important; border:1px solid #dd9179 !important; }
+#payout-modal:has(.is-final) {background:#060913ee}
+#stage #payout-modal #po-card.is-final {
+  width:1190px !important; height:644px; max-height:644px;
+  display:grid; grid-template-columns:626px minmax(0,1fr);
+  grid-template-rows:80px 94px 42px minmax(0,1fr) 42px 52px 76px;
+  background:linear-gradient(148deg,#281b22,#14141e 55%,#12121a) !important;
+  border:1px solid #bd9054 !important;overflow:hidden;padding:0 !important;gap:0;
+}
+#po-card.is-final .v16-po-top-bar {display:none}
+#po-card.is-final .ace-tableau {
+  grid-area:1/1/-1/2;position:relative;overflow:hidden;isolation:isolate;
+  text-align:center;border-right:1px solid #967345;
+}
+.ace-tableau canvas {position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;z-index:-1}
+.ace-tableau.assembled::before {
+  content:''; position:absolute; left:0;right:0;top:34%;height:200px;
+  background:radial-gradient(ellipse closest-side,#fff7bd66,transparent);
+  animation:ace-sunrise 1.5s ease-out forwards;pointer-events:none;
+}
+@keyframes ace-sunrise {to{opacity:0;transform:scale(1.8)}}
+.ace-dawn-title,.ace-party { position:absolute;left:0;right:0;display:grid;justify-items:center;line-height:1.3;color:var(--ace-paper);text-shadow: 0 2px 0 #0a0917,0 0 8px #170d28 }
+.ace-dawn-title { top:31px; font-size:17px;letter-spacing:2px; }
+.ace-dawn-title strong {margin:7px 0 2px 10px;font-size:55px;color:#ffe2a2;letter-spacing:10px;text-shadow:0 3px #7c3835,0 0 24px #ff974a82;}
+.ace-stages { display:flex;gap:15px;align-items:center; }
+.ace-stages i {width:8px;height:8px;background:#ffde91;box-shadow:0 0 9px #ffbb4299;transform:rotate(45deg)}
+.ace-stages::before,.ace-stages::after { content:'';width:56px;height:1px;background:#977343; }
+.ace-party {bottom:36px; gap:7px; font-size:18px;color:#b4b8cc}
+.ace-party strong {font-size:29px;letter-spacing:3px;color:#ffdfa3}
+#stage #payout-modal #po-card.is-final .v16-po-head {grid-area:1/2; padding:10px 24px !important;background:transparent}
+#stage #payout-modal #po-card.is-final #po-title {font-size:23px !important}
+#stage #payout-modal #po-card.is-final #po-kicker {font-size:15px !important;letter-spacing:1px!important}
+#po-card.is-final .ace-reward {grid-area:2/2;margin:0 22px 8px;display:flex;gap:6px;}
+.ace-companion { position:relative;flex:1;overflow:hidden;background:linear-gradient(105deg,#4b3434,#26202a);border:1px solid #a47d47; }
+.ace-companion img {position:absolute;right:0;top:0;width:55%;height:100%;object-fit:cover;mask-image:linear-gradient(to right,transparent,#000 38%); }
+.ace-companion div {position:relative;margin:9px 18px;line-height:1.35}
+.ace-companion span {display:block;color:#ffe3a3;font-size:17px;letter-spacing:1px}
+.ace-companion strong {font-size:29px; color:#fff1da; margin-right:12px}
+.ace-companion small {font-size:16px;color:#dfc4aa}
+#stage #payout-modal #po-card.is-final #po-total-bar {
+ grid-area:3/2; align-items:center!important; padding:0 6px!important; border:0!important;
+ background:transparent!important;box-shadow:none!important;border-bottom:1px solid #a380565e!important
+}
+#po-card.is-final :is(.v16-pt-hero,.v16-pt-wallet) {display:flex;flex-direction:row;align-items:center;gap:8px}
+#stage #payout-modal #po-card.is-final :is(.v16-pt-earn,.v16-pt-val) {font-size:20px !important;}
+#stage #payout-modal #po-card.is-final #po-rows {grid-area:4/2; margin:4px 20px !important;max-height:none}
+#stage #payout-modal #po-card.is-final #po-rows .v16-po-row {min-height:29px; padding:3px 5px!important}
+#stage #payout-modal #po-card.is-final .v16-pr-left {flex-wrap:wrap;row-gap:0}
+#stage #payout-modal #po-card.is-final #po-boss-banner {grid-area:5/2;align-self:center}
+#stage #payout-modal #po-card.is-final #po-extra-actions {grid-area:6/2;align-self:center;margin:0}
+#stage #payout-modal #po-card.is-final #po-extra-actions button { background:#221d23;color:#f2cf87;border:1px solid #82613b;box-shadow:none; }
+#stage #payout-modal #po-card.is-final #po-next-btn {grid-area:7/2; margin:8px 22px 16px!important;background:linear-gradient(#ffdf92,#d69b4b)!important;color:#281708!important; text-shadow:none!important;border:1px solid #ffe9af!important}
+#stage #payout-modal #po-card.is-final button:hover {filter:brightness(1.18)}
+#stage:has(#po-card.is-final):has(#payout-modal:not(.hidden)) #toast-banner {top:8px!important; padding:5px 10px;}
+
+/* Two milestone rewards can arrive together when restoring an advanced run. */
+.ace-reward:has(.ace-companion + .ace-companion) .ace-companion div {margin:12px 8px}
+.ace-reward:has(.ace-companion + .ace-companion) .ace-companion span {font-size:14px;letter-spacing:0}
+.ace-reward:has(.ace-companion + .ace-companion) .ace-companion small {display:none}
+.ace-reward:has(.ace-companion + .ace-companion) .ace-companion img {width:42%}

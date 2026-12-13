@@ -1,0 +1,64 @@
+/* 货架沿用价签和点击区域，仅在秘宝位置摆放典藏小卡。 */
+#stage #shop-relics-row .relic-altar .vignette-mini {
+  width:min(102px,94%);
+  aspect-ratio:112/143;
+  margin:4px auto 0;
+  transform:rotate(-3deg);
+  box-shadow:0 4px 0 #080615b3,0 6px 11px #0504137d;
+}
+#stage #shop-relics-row .camp-relic:nth-child(even) .vignette-mini {transform:rotate(3deg)}
+#stage #shop-relics-row .camp-relic:is(.is-inspected,:focus-visible,:hover):enabled .vignette-mini {
+  transform:rotate(0);
+}
+@media (prefers-reduced-motion:no-preference) {
+  #stage #shop-relics-row .vignette-mini {transition:transform .18s ease-out}
+}
+
+/* 详情标题旁复用同一幅画。收起小队浮签时也暂停画布。 */
+#stage #shop-detail-popover .shg-bubble-head:has(.vignette-mini) {
+  position:relative;min-height:64px;padding-left:55px;justify-content:center;
+}
+#stage #shop-detail-popover .shg-bubble-head .vignette-mini {
+  position:absolute;left:0;top:50%;transform:translateY(-50%);width:49px;height:63px;
+}
+#stage #squad-roam-zone .camp-hit-tag .vignette-mini {display:none;width:43px;height:55px;}
+#stage #squad-roam-zone .camp-hit.show .vignette-mini {display:block}
+#stage #squad-roam-zone .camp-hit:first-child .camp-hit-tag {left:calc(50% + 30px)}
+#stage #squad-roam-zone .camp-hit:is(.show,:hover) {z-index:1}
+@media (hover:hover) {
+  #stage #squad-roam-zone .camp-hit:hover .vignette-mini {display:block}
+}
+
+/* 强化与铭文目标维持原有单行识别区，保留整段技能及效果对比。 */
+#stage #pack-target-grid .vignette-mini {width:44px;height:56px}
+
+/* 当前牌组保留四列密度，让等级、流派、攻守和名字排在竖画幅旁。 */
+#stage #roster-modal .v16-codex-card:has(.vignette-mini) {
+  display:grid;grid-template-columns:42% minmax(0,1fr);
+  grid-template-rows:auto auto;align-content:start;
+  column-gap:10px;row-gap:6px;padding:9px;
+  background:radial-gradient(ellipse at top left,color-mix(in srgb,var(--th-col) 20%,transparent),transparent 72%),
+    linear-gradient(#1a1a27,#0e0f19);
+}
+#stage #roster-modal .v16-codex-card:has(.vignette-mini) > * {grid-column:1/-1;min-width:0}
+#stage #roster-modal .v16-codex-card .v16-cc-stage:has(.vignette-mini) {
+  grid-area:1/1/3/2;align-self:center;
+  height:auto;background:none;
+}
+#stage #roster-modal .v16-cc-stage .vignette-mini {
+  width:min(100%,112px);aspect-ratio:112/143;
+  box-shadow:0 3px 0 #070917;
+}
+#stage #roster-modal .v16-cc-stage .vignette-mini canvas {filter:none}
+#stage #roster-modal .v16-codex-card:has(.vignette-mini) .v16-cc-top {
+  grid-area:2/2;align-self:start;display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));justify-items:center;
+  gap:10px 2px;padding:0;
+}
+#stage #roster-modal .v16-codex-card:has(.vignette-mini) .v16-cc-stat {margin:0}
+#stage #roster-modal .v16-codex-card:has(.vignette-mini) .v16-cc-name {
+  grid-area:1/2;align-self:end;
+  white-space:normal;overflow:visible;
+  font-size:var(--menu-type) !important;letter-spacing:0;
+  color:color-mix(in srgb,var(--tier-rim) 36%,white);
+}

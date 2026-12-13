@@ -1,21 +1,32 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+  <link rel="icon" href="data:,">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>王牌小队</title>
-  <meta name="description" content="王牌小队：选主将、配小队、叠秘宝倍率，连闯八章强敌。" />
-  <meta property="og:title" content="王牌小队" />
-  <meta property="og:description" content="王牌小队：选主将、配小队、叠秘宝倍率，连闯八章强敌。" />
+  <title>王女远征队</title>
+  <meta name="description" content="王女远征队：选主将、配小队、叠秘宝倍率，连闯八章强敌。" />
+  <meta property="og:title" content="王女远征队" />
+  <meta property="og:description" content="王女远征队：选主将、配小队、叠秘宝倍率，连闯八章强敌。" />
   <link rel="preload" href="./assets/fonts/fusion-pixel-12px-proportional-zh_hans.ttf.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="./css/v13.css?v=188" />
-  <link rel="stylesheet" href="./css/v14.css?v=324" />
-  <link rel="stylesheet" href="./css/muster-tone.css?v=3" />
+  <link rel="stylesheet" href="./css/v14.css?v=330" />
+  <link rel="stylesheet" href="./css/muster-tone.css?v=4" />
   <link rel="stylesheet" href="./css/camp.css?v=39" />
-  <link rel="stylesheet" href="./css/pack-reveal.css?v=15" />
+  <link rel="stylesheet" href="./css/pack-reveal.css?v=19" />
   <link rel="stylesheet" href="./css/perf.css?v=2" />
-  <link rel="stylesheet" href="./css/tutorial.css?v=7" />
-  <link rel="stylesheet" href="./css/shogun-ui.css?v=49" />
+  <link rel="stylesheet" href="./css/tutorial.css?v=8" />
+  <link rel="stylesheet" href="./css/shogun-ui.css?v=50" />
+  <link rel="stylesheet" href="./css/player-menus.css?v=6" />
+  <link rel="stylesheet" href="./css/player-camp.css?v=3" />
+  <link rel="stylesheet" href="./css/player-battle.css?v=5" />
+  <link rel="stylesheet" href="./css/ace.css?v=1" />
+  <link rel="stylesheet" href="./css/frost-pack.css?v=3" />
+  <link rel="stylesheet" href="./css/frost-catalog.css?v=3" />
+  <link rel="stylesheet" href="./css/frost-gallery.css?v=3" />
+  <link rel="stylesheet" href="./css/collector.css?v=3" />
+  <link rel="stylesheet" href="./css/collector-pack.css?v=1" />
+  <link rel="stylesheet" href="./css/collector-camp.css?v=1" />
   <script>
     (function () {
       var classic = new URLSearchParams(window.location.search).get('ui') === 'classic';
@@ -31,7 +42,7 @@
     <div class="pg-card">
       <div class="pg-phone-icon" aria-hidden="true">↻</div>
       <div class="pg-title">请将手机横屏游玩</div>
-      <div class="pg-sub">《王牌小队》专为横屏单局构筑打造 · 旋转屏幕后自动进入</div>
+      <div class="pg-sub">《王女远征队》将在屏幕旋转后自动进入</div>
       <button id="btn-pg-dismiss" type="button" class="pg-dismiss">继续当前方向预览</button>
     </div>
   </div>
@@ -60,8 +71,8 @@
             </svg>
             <span class="boot-rule"></span>
           </div>
-          <div class="boot-title">王牌小队</div>
-          <div class="boot-sub">ACE SQUAD</div>
+          <div class="boot-title">王女远征队</div>
+          <div class="boot-sub">PRINCESS EXPEDITION</div>
           <div class="boot-bar-frame">
             <div id="boot-bar-fill" class="boot-bar-fill" style="width: 4%"></div>
           </div>
@@ -84,12 +95,67 @@
 
         <div class="title-top-utils">
           <button id="btn-title-age" class="title-util-btn age-badge-btn" title="适龄提示：12+">12+</button>
-          <button id="btn-title-preview" class="title-util-btn hidden">效果预览</button>
-          <button id="btn-title-hands" class="title-util-btn">卡池图鉴</button>
+          <button id="btn-title-wiki" class="title-util-btn">机制百科</button>
           <button id="btn-title-tutorial" class="title-util-btn hidden">教程</button>
           <button id="btn-title-credits" class="title-util-btn">鸣谢</button>
           <button id="btn-title-mute" class="title-util-btn">音效：开</button>
         </div>
+
+        <div class="title-purse" aria-label="当前持有">
+          <svg viewBox="0 0 12 14" aria-hidden="true" shape-rendering="crispEdges">
+            <path fill="#229edc" d="M4 0h4v2h2v3h2v4h-2v3H8v2H4v-2H2V9H0V5h2V2h2z"/>
+            <path fill="#67dcff" d="M4 0h4v2h2v3h2v2H0V5h2V2h2z"/><path fill="#edffff" d="M3 3h3v3H3z"/>
+          </svg>
+          宝珠 <b id="title-orbs">0</b><i></i>碎片 <b id="title-shards">0/10</b>
+        </div>
+        <nav class="title-launchers" aria-label="远征功能">
+          <button type="button" id="btn-title-daily" aria-haspopup="dialog" aria-controls="daily-modal">
+            <svg viewBox="0 0 20 20" shape-rendering="crispEdges" aria-hidden="true">
+              <path fill="#ad4d32" d="M2 7h16v11H2zM1 6h18v5H1z"/>
+              <path fill="#ff8056" d="M2 7h16v3H2zM3 12h14v4H3z"/>
+              <path fill="#ffce62" d="M1 6h18v2H1zM8 7h4v11H8zM2 16h16v2H2zM4 2h4v1h1v1h2V3h1V2h4v1h1v4H3V3h1z"/>
+              <path fill="#aa4b20" d="M5 4h2v1h1v1H5zM13 4h2v2h-3V5h1z"/>
+              <path fill="#fff3bb" d="M3 6h7v2H3zM8 8h2v8H8zM4 2h3v1H4zM13 2h3v1h-3z"/>
+            </svg>
+            <span id="title-daily-label">每日签到</span>
+          </button>
+          <button type="button" id="btn-title-themes">
+            <svg viewBox="0 0 20 20" shape-rendering="crispEdges" aria-hidden="true">
+              <path fill="#845fbf" d="M1 5h13v12H3v-4H2V9H1z"/><path fill="#e3b570" d="M6 2h12v15H6z"/>
+              <path fill="#69365c" d="M7 3h10v13H7z"/><path fill="#392747" d="M8 4h8v11H8z"/>
+              <path fill="#fe9db5" d="M11 5h2v2h1v1h1v3h-1v1h-1v2h-2v-2h-1v-1H9V8h1V7h1z"/>
+              <path fill="#fff1bc" d="M11 7h2v3h-2zM6 2h12v1H6zM1 5h4v1H1z"/>
+            </svg>
+            <span>主题包</span>
+          </button>
+          <button type="button" id="btn-title-hands">
+            <svg viewBox="0 0 20 20" shape-rendering="crispEdges" aria-hidden="true">
+              <path fill="#ad7945" d="M1 4h17v1h1v12h-7v1H8v-1H1z"/>
+              <path fill="#ffe2a0" d="M2 2h5v1h2v1h2V3h2V2h5v13h-6v1H8v-1H2z"/>
+              <path fill="#e1ab5f" d="M9 4h2v12H9zM3 6h4v1H3zM3 9h5v1H3zM3 12h4v1H3zM12 6h5v1h-5zM12 9h4v1h-4z"/>
+              <path fill="#d34d49" d="M13 11h3v7h-1v-1h-1v1h-1z"/>
+            </svg>
+            <span>卡池图鉴</span>
+          </button>
+          <button type="button" id="btn-title-ach">
+            <svg viewBox="0 0 20 20" shape-rendering="crispEdges" aria-hidden="true">
+              <path fill="#bf7627" d="M1 4h18v5h-2v2h-4v2h-2v3h4v2H5v-2h4v-3H7v-2H3V9H1z"/>
+              <path fill="#1c1420" d="M3 6h14v3H3z"/>
+              <path fill="#ffbb42" d="M5 2h10v7h-1v2h-2v1H8v-1H6V9H5zM6 15h8v2H6z"/>
+              <path fill="#ffee9f" d="M4 2h12v2H4zM6 5h2v4H6zM8 9h1v1H8zM5 16h6v1H5z"/>
+            </svg>
+            <span>荣耀成就</span>
+          </button>
+          <button type="button" id="btn-title-board">
+            <svg viewBox="0 0 20 20" shape-rendering="crispEdges" aria-hidden="true">
+              <path fill="#7a95ca" d="M1 10h5v7H1z"/><path fill="#efac63" d="M7 7h6v10H7z"/>
+              <path fill="#c27c60" d="M14 12h5v5h-5z"/><path fill="#c0e7ff" d="M1 10h5v2H1z"/>
+              <path fill="#ffe797" d="M7 7h6v2H7zM9 1h2v1h2v1h-1v2h-1V4H9v1H8V3H7V2h2z"/>
+              <path fill="#ffd2a1" d="M14 12h5v2h-5zM9 10h2v5H9z"/>
+            </svg>
+            <span>战绩榜</span>
+          </button>
+        </nav>
 
         <div class="title-hero-overlay">
           <div class="title-brand-block">
@@ -113,11 +179,11 @@
               <span class="te-rule"></span>
             </div>
             <h1 class="ts-main-title">
-              <span class="ts-title-shadow" aria-hidden="true">王牌小队</span>
-              <span class="ts-title-fill">王牌小队</span>
+              <span class="ts-title-shadow" aria-hidden="true">王女远征队</span>
+              <span class="ts-title-fill">王女远征队</span>
             </h1>
             <p class="ts-sub-line">
-              <span class="ts-en">ACE SQUAD</span>
+              <span class="ts-en">PRINCESS EXPEDITION</span>
             </p>
           </div>
 
@@ -152,6 +218,7 @@
               <span id="bt-hero-tier-badge" class="bhm-tier-badge">Ⅰ</span>
             </button>
             <div id="bt-hero-proc-toast" class="bhm-proc-toast hidden" aria-live="polite"></div>
+            <div id="bt-hero-note" class="bt-hero-note"></div>
             <div id="bt-blade-gauge" class="bt-blade-gauge hidden" aria-label="剑势">
               <canvas class="bbg-canvas" width="224" height="68"></canvas>
               <span class="bbg-num">0</span>
@@ -183,7 +250,6 @@
           <div class="bt-tools-box">
             <button id="btn-bt-roster" class="steel-btn hud-mini-btn">牌组</button>
             <button id="btn-bt-hands" class="steel-btn hud-mini-btn">图鉴</button>
-            <button id="btn-bt-preview" class="steel-btn hud-mini-btn hidden">预览</button>
             <button id="bt-speed-btn" class="steel-btn" aria-label="战斗速度 1 倍">1×</button>
             <button id="btn-bt-home" class="steel-btn hud-mini-btn bt-home-btn" title="返回游戏首页（保留本场开战前进度）">首页</button>
           </div>
@@ -201,8 +267,15 @@
 
         <div id="bt-forecast-bar" class="bt-forecast-bar v14-forecast">
           <div class="fc-piles">
-            <button id="btn-draw-pile" class="steel-btn pile-btn">抽牌 <b>2</b></button>
-            <button id="btn-discard-pile" class="steel-btn pile-btn">弃牌 <b>0</b></button>
+            <button id="btn-draw-pile" class="pile-btn" type="button" aria-controls="roster-modal">
+              <span class="pile-total"><i aria-hidden="true"></i><b id="pile-draw-count">0</b></span>
+              <span>抽牌堆</span>
+            </button>
+            <button id="btn-discard-pile" class="pile-btn" type="button" aria-controls="roster-modal">
+              <span class="pile-total"><i aria-hidden="true"></i><b id="pile-discard-count">0</b></span>
+              <span>弃牌堆</span>
+              <small id="pile-exile-count" hidden></small>
+            </button>
           </div>
           <div id="fc-core-content" style="display:flex;align-items:center;justify-content:space-between;flex:1;gap:10px;"></div>
           <button id="btn-hero-burst" class="hero-burst-btn hidden" type="button" aria-pressed="false"></button>
@@ -261,7 +334,6 @@
               <b id="hud-gold">0G</b>
             </div>
             <div class="camp-tools">
-              <button class="camp-tool hidden" id="btn-shop-preview">预览</button>
               <button class="camp-tool" id="btn-hands-open">图鉴</button>
               <button class="camp-tool" id="btn-mute">音效</button>
               <button class="camp-tool" id="btn-restart">重开</button>
@@ -312,11 +384,10 @@
           <div class="contracts-rail-title" style="display:flex;align-items:center;gap:12px;">
             <h2 class="crt-main">雨夜庭院 · 点将台</h2>
             <span id="meta-orbs-badge" class="v14-orbs-badge">宝珠 10</span>
-            <button id="btn-meta-daily-ad" class="v14-ad-btn">每日签到 (领 5~10 碎片)</button>
           </div>
           <div class="contracts-rail-tools" style="display:flex;gap:6px;align-items:center;">
             <span id="meta-sync-badge" class="v15-sync-pill">已保存</span>
-            <button id="btn-prep-themes-top" class="steel-btn tavern-btn hud-mini-btn">8大主题包</button>
+            <button id="btn-prep-themes-top" class="steel-btn tavern-btn hud-mini-btn">主题包</button>
             <button id="btn-meta-board" class="steel-btn tavern-btn hud-mini-btn">排行榜</button>
             <button id="btn-meta-ach" class="steel-btn tavern-btn hud-mini-btn">成就</button>
             <button id="btn-contracts-hands" class="steel-btn tavern-btn hud-mini-btn">卡池</button>
@@ -324,6 +395,43 @@
           </div>
         </header>
         <div id="deck-select-grid" class="v14-prep-body"></div>
+      </div>
+
+      <div id="daily-modal" class="hidden" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="daily-title" aria-describedby="daily-amount daily-detail">
+        <section class="daily-window">
+          <button type="button" id="btn-daily-close" aria-label="关闭签到">×</button>
+          <h2 id="daily-title">每日签到</h2>
+          <div class="daily-art" aria-hidden="true">
+            <svg viewBox="0 0 64 36" shape-rendering="crispEdges">
+              <path fill="#090912" opacity=".8" d="M11 31h42v2H11zM17 33h30v1H17z"/>
+              <path fill="#251320" d="M15 14h2v-2h2v-2h26v2h2v2h2v18H15z"/>
+              <path fill="#9d352a" d="M17 14h2v-2h26v2h2v15H17z"/>
+              <path fill="#dc5533" d="M18 14h28v3H18zM20 22h24v3H20z"/>
+              <path fill="#ff9652" d="M20 12h24v2H20zM19 15h25v1H19z"/>
+              <path fill="#682032" d="M20 23h24v1H20zM20 27h24v1H20zM15 18h34v3H15z"/>
+              <path fill="#b66b31" d="M16 16h32v3H16zM16 20h32v2H16zM17 28h30v3H17zM20 12h4v17h-4zM40 12h4v17h-4z"/>
+              <path fill="#ffd36a" d="M16 17h32v1H16zM16 20h32v1H16zM16 28h32v2H16zM19 12h4v5h-4zM41 12h4v5h-4zM20 22h2v6h-2zM42 22h2v6h-2z"/>
+              <path fill="#fff1b2" d="M19 11h26v1H19zM19 12h3v2h-3zM41 12h3v2h-3zM16 17h8v1h-8zM16 28h7v1h-7z"/>
+              <path fill="#1e182a" d="M27 16h10v8h-2v2h-6v-2h-2z"/><path fill="#ffcb5a" d="M28 17h8v6h-2v2h-4v-2h-2z"/>
+              <path fill="#136294" d="M30 18h4v5h-4zM29 19h6v2h-6z"/><path fill="#61f7ff" d="M30 18h4v3h-4z"/>
+              <g class="daily-spark">
+                <path fill="#ffe28a" d="M9 9h1v2h2v1h-2v2H9v-2H7v-1h2zM54 18h1v2h2v1h-2v2h-1v-2h-2v-1h2zM50 5h1v1h-1zM13 24h1v1h-1zM26 4h1v1h-1z"/>
+                <path fill="#41bde6" d="M31 1h2v2h2v4h-2v2h-2V7h-2V3h2zM20 5h3v4h-3zM41 4h3v4h-3z"/>
+                <path fill="#ecffff" d="M31 2h2v2h-2zM30 4h2v2h-2zM20 5h2v2h-2zM41 4h2v2h-2z"/>
+              </g>
+            </svg>
+          </div>
+          <div aria-live="polite" aria-atomic="true">
+            <strong id="daily-amount"></strong>
+            <p id="daily-detail"></p>
+          </div>
+          <div class="daily-choices">
+            <button type="button" id="btn-daily-free">免费领取</button>
+            <button type="button" id="btn-daily-double">看广告领双倍</button>
+            <button type="button" id="btn-daily-done" class="hidden">知道了</button>
+          </div>
+          <div class="daily-wallet" id="daily-wallet"></div>
+        </section>
       </div>
 
       <!-- ═══ SHOWSTOPPER: FULL-SCREEN BOOSTER PACK OPENING CEREMONY ═══ -->
@@ -472,7 +580,7 @@
 
           <section id="ps-pane-cards" class="ps-pane ps-cards-layout hidden">
             <div class="ps-seals-head">
-              <span class="ps-sec-label" style="margin:0;">五阶星蚀卡牌实景（点卡试放对应技能）</span>
+              <span class="ps-sec-label" style="margin:0;">卡面预览 · 点卡播放单位攻击</span>
               <div id="ps-seals-bar" class="ps-seals-bar"></div>
             </div>
             <div id="ps-cards-row" class="ps-cards-row"></div>
@@ -492,20 +600,12 @@
           <section id="ps-pane-skill" class="ps-pane ps-skill-layout">
             <div class="ps-skill-stage-col">
               <div id="ps-live-wrap" class="ps-live-wrap hidden"><div class="ps-live-scaler"></div></div>
-              <canvas id="ps-skill-canvas" width="860" height="380"></canvas>
-              <div class="ps-skill-gauge-row">
-                <span class="ps-sec-label" style="margin:0;">剑势槽（战斗左上角同款）</span>
-                <div class="ps-skill-gauge bt-blade-gauge">
-                  <canvas id="ps-skill-gauge-canvas" class="bbg-canvas" width="224" height="68"></canvas>
-                  <span id="ps-skill-gauge-num" class="bbg-num">0</span>
-                </div>
-              </div>
               <div id="ps-skill-status" class="ps-vfx-status"></div>
             </div>
             <aside class="ps-skill-ctrl-col">
               <div class="ps-sec-label" style="margin-top:0;">主将</div>
               <div id="ps-skill-heroes" class="ps-skill-heroes"></div>
-              <div class="ps-sec-label">点播（可连点叠放）</div>
+              <div class="ps-sec-label">技能演示</div>
               <div id="ps-skill-btns" class="ps-skill-btns"></div>
               <div class="ps-sec-label">播放速度</div>
               <div id="ps-skill-speed" class="ps-skill-speed"></div>
@@ -526,22 +626,11 @@
         </div>
       </div>
 
-      <div id="hero-sortie-veil" class="hero-sortie-veil hidden" aria-hidden="true">
-        <div class="hsv-blade hsv-blade-top"></div>
-        <div class="hsv-blade hsv-blade-bot"></div>
-        <div class="hsv-slash-beam"></div>
-        <div class="hsv-hero-stage">
-          <div class="hsv-halo"></div>
-          <img id="hsv-char-img" class="hsv-char" src="" alt="" />
-        </div>
-        <div class="hsv-banner">
-          <span id="hsv-code" class="hsv-code"></span>
-          <strong id="hsv-name" class="hsv-name"></strong>
-          <span id="hsv-sub" class="hsv-sub">出征</span>
-        </div>
-      </div>
+      <canvas id="scene-transition" width="320" height="180" aria-hidden="true">
+        <span id="transition-chapter"></span><span id="transition-boss-name"></span>
+      </canvas>
 
-      <div id="toast-banner"></div>
+      <div id="toast-banner" role="status" aria-live="polite"></div>
     </div>
   </div>
 
@@ -551,26 +640,40 @@
   <script src="./js/perf.js?v=3"></script>
   <script src="./js/pxFrame.js?v=1"></script>
   <script src="./js/livingUI.js?v=19"></script>
-  <script src="./js/pixelfxBundle.js?v=214"></script>
-  <script src="./js/audio.js?v=213"></script>
+  <script src="./js/pixelfxBundle.js?v=216"></script>
+  <script src="./js/audio.js?v=216"></script>
   <script src="./js/vfxPlayer.js?v=244"></script>
-  <script src="./js/sprites.js?v=243"></script>
+  <script src="./js/sprites.js?v=244"></script>
   <script src="./js/v13AltarBg.js?v=145"></script>
-  <script src="./js/v14TapBridge.js?v=252"></script>
-  <script src="./js/v14Analytics.js?v=2"></script>
+  <script src="./js/v14TapBridge.js?v=256"></script>
   <script src="./js/v14Rng.js?v=1"></script>
-  <script src="./js/v14Meta.js?v=283"></script>
-  <script src="./js/v14Effects.js?v=17"></script>
-  <script src="./js/content.gen.js?v=27"></script>
-  <script src="./js/v14Data.js?v=285"></script>
-  <script src="./js/v14Engine.js?v=280"></script>
-  <script src="./js/v14Battle.js?v=277"></script>
+  <script src="./js/v14Meta.js?v=290"></script>
+  <script src="./js/v14Effects.js?v=22"></script>
+  <script src="./js/content.gen.js?v=32"></script>
+  <script src="./js/v14Data.js?v=293"></script>
+  <script src="./js/v14Engine.js?v=291"></script>
+  <script src="./js/heroActors.js?v=5"></script>
+  <script src="./js/heroChoreography.js?v=7"></script>
+  <script src="./js/attackMotion.js?v=4"></script>
+  <script src="./js/aegis.js?v=5"></script>
+  <script src="./js/guardFx.js?v=3"></script>
+  <script src="./js/v14Battle.js?v=291"></script>
   <script src="./js/v15HeroMusterStage.js?v=244"></script>
   <script src="./js/v15TavernShopStage.js?v=209"></script>
   <script src="./js/v15PackCeremonyFX.js?v=210"></script>
-  <script src="./js/tutorial.js?v=12"></script>
-  <script src="./js/packReveal.js?v=10"></script>
-  <script src="./js/v16PreviewStudio.js?v=27"></script>
-  <script src="./js/v14Main.js?v=387"></script>
+  <script src="./js/tutorial.js?v=17"></script>
+  <script src="./js/packReveal.js?v=17"></script>
+  <script src="./js/v16PreviewStudio.js?v=41"></script>
+  <script src="./js/aceArt.js?v=2"></script>
+  <script src="./js/victoryArt.js?v=1"></script>
+  <script src="./js/frostScene.js?v=2"></script>
+  <script src="./js/atlasScene.js?v=1"></script>
+  <script src="./js/frostArt.js?v=8"></script>
+  <script src="./js/frostDemo.js?v=2"></script>
+  <script src="./js/atlasDemo.js?v=2"></script>
+  <script src="./js/frostGallery.js?v=6"></script>
+  <script src="./js/frostCatalog.js?v=3"></script>
+  <script src="./js/sceneTransition.js?v=1"></script>
+  <script src="./js/v14Main.js?v=416"></script>
 </body>
 </html>

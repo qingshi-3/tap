@@ -142,7 +142,9 @@
               .then((img) => { this.duelystImages.set(`${unitId}:${action}`, img); })
               .catch(() => {});
             if (action === 'idle') criticalTasks.push(task);
-            else deferredTasks.push(task);
+            // On phones, start() and syncSlots() already warm the actual
+            // boss and deployed units. Avoid decoding the entire roster.
+            else if (action !== 'attack' || !window.MT.perf?.low) deferredTasks.push(task);
           }
         }
       }

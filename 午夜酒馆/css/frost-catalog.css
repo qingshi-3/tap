@@ -1,0 +1,128 @@
+/* 全流派入口和详情使用相同的像素场景。 */
+#roster-modal .fc-volumes {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 12px;margin:0 0 18px;
+}
+#stage #roster-modal [data-atlas-collection] {
+  position:relative;isolation:isolate;overflow:hidden;cursor:pointer;
+  display:grid;align-content:center;gap:9px;height:106px;padding:0 0 0 16px;
+  text-align:left; color:#fff2d6;text-shadow:0 2px 2px #050815;
+  font:400 24px/1.15 var(--font-px);background:#0b0e19;
+  border:1px solid color-mix(in srgb,var(--ink) 54%,#171323);border-radius:0;
+}
+.fc-volumes button canvas,.fc-volumes button::after {
+  content:'';position:absolute;z-index:-2;inset:0;width:100%;height:100%;image-rendering:pixelated;
+}
+.fc-volumes button::after {
+  z-index:-1;background:linear-gradient(90deg,#060814f7 0%,#080b18cd 36%,#10132119 72%),
+    linear-gradient(0deg,#09071175,transparent 32%);
+}
+.fc-volumes strong {font-weight:400;letter-spacing:2px}
+.fc-volumes small {font-size:var(--menu-small);color:var(--ink)}
+#stage #roster-modal [data-atlas-collection]:is(:hover,:focus-visible) {
+  border-color:#ffe4a3;outline:1px solid #f7c772;outline-offset:-3px;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .fc-volumes button canvas {transition:transform .32s ease-out;transform-origin:75% 60%;}
+  .fc-volumes button:is(:hover,:focus-visible) canvas {transform:scale(1.09);}
+}
+
+/* Solid, dark copy areas retain the full effect descriptions. */
+#stage #roster-modal .fc-section {font-size:var(--menu-type);color:var(--ink);margin:0 0 9px}
+#stage #roster-modal .fc-section.relic:not(:first-child) {margin-top:21px}
+#stage #roster-modal .fc-section::after {background:linear-gradient(90deg,var(--ink),transparent)}
+#stage #roster-modal .frost-entry {
+  --fc-rim:color-mix(in srgb,var(--tier-rim) 70%,#e4edff);
+  position:relative;cursor:pointer;gap:0;touch-action:pan-y;
+  padding:0; border:1px solid color-mix(in srgb,var(--tier-rim) 68%,#202435);
+  background:linear-gradient(150deg,color-mix(in srgb,var(--ink) 15%,#0b1020),#101321 78%);
+  box-shadow:inset 0 0 0 2px #090e1c,0 3px #070914;
+}
+#stage #roster-modal .frost-entry:focus-visible {
+  outline:2px solid #fff5c6;outline-offset:-2px;
+}
+#stage #roster-modal .frost-entry:is(:hover,:focus-visible) {border-color:#dcfaff}
+#stage #roster-modal .frost-entry .v16-cc-top {
+  position:absolute;inset:9px 9px auto;z-index:1;pointer-events:none;
+  text-shadow:0 1px 2px #000;
+}
+#stage #roster-modal .frost-entry .v16-cc-top > * {
+  padding:1px 6px;background:#070e1dee;line-height:1.3;
+}
+#stage #roster-modal .frost-entry .v14-tier {
+  border:1px solid var(--fc-rim);font-size:var(--menu-small);
+  color:color-mix(in srgb,var(--fc-rim) 74%,white);
+}
+#stage #roster-modal .frost-entry .v16-cc-stat {
+  color:#ffdf8d;border:1px solid #a78a5180;
+}
+#stage #roster-modal .frost-entry .fc-landscape {
+  position:relative;isolation:isolate;overflow:hidden;height:auto;
+  margin:3px 3px 0; aspect-ratio:2; background:#0b2341;
+  border:0;border-bottom:1px solid var(--fc-rim);
+}
+#stage #roster-modal .fc-landscape canvas {
+  display:block; width:100%; height:auto; image-rendering:pixelated;filter:none;
+}
+#stage #roster-modal .fc-landscape::after {
+  content:'';position:absolute;inset:0;pointer-events:none;
+  box-shadow:inset 0 8px 18px #04112770;
+}
+#stage #roster-modal .frost-entry .v16-cc-name {
+  position:relative;display:flex;align-items:center;justify-content:space-between;
+  border-bottom:1px solid #c4d9f32b;margin:0 12px;padding:8px 0;
+  color:#fff0cd;letter-spacing:1px;line-height:1.35;
+  font-size:calc(var(--menu-type) + 2px) !important;
+}
+#stage #roster-modal .fc-view {font-size:var(--menu-small);color:var(--ink);letter-spacing:0}
+#stage #roster-modal .frost-entry:is(:hover,:focus-visible) .fc-view {color:#ffe394}
+#stage #roster-modal .frost-entry .v16-cc-desc {padding:8px 12px 14px;color:#dde5f0}
+#stage #roster-modal .frost-entry.tier-SSS {
+  --fc-rim:#f9d586;
+  background:linear-gradient(145deg,#62334b,#28162c 60%,#15111e);
+  border-color:#e1b35c;
+}
+#stage #roster-modal .frost-entry.tier-SSS .v14-tier {background:#702343}
+#stage #roster-modal .frost-entry.tier-SSS .v16-cc-name {color:#ffe398}
+#stage #roster-modal .frost-entry.tier-SSS .fc-landscape {box-shadow:inset 0 0 0 1px #f9d586}
+@media (prefers-reduced-motion:no-preference) {
+  #stage #roster-modal .frost-entry:is(:hover,:focus-visible) .fc-landscape::before {
+    content:'';position:absolute;inset:0;
+    background:linear-gradient(112deg,transparent 30%,#76ecff2b 44%,#fff6 48%,transparent 53%,#d9fdff36 57%,transparent 69%);
+    animation:fc-sheen .55s ease-out both;
+  }
+  @keyframes fc-sheen {from {transform:translateX(-100%)} to {transform:translateX(100%)}}
+}
+
+/* The ordinary collection remains a quick reference. The tier-colored facets
+   and stage lights are static and require no canvas or idle timer per entry. */
+#stage #roster-modal .fc-grid .v16-codex-card:not(.frost-entry) {
+  --fc-light:color-mix(in srgb,var(--tier-rim) 46%,#182549);
+  --fc-dim:color-mix(in srgb,var(--tier-rim) 14%,#111222);
+  background:linear-gradient(180deg,var(--fc-dim),#151823 44%,#0d101a);
+  border-color:color-mix(in srgb,var(--tier-rim) 47%,#171b2a);
+  border-top-color:color-mix(in srgb,var(--tier-rim) 74%,#e2d5b3);
+  box-shadow:inset 0 0 0 2px #0a0c16,0 3px #080914;
+}
+#stage #roster-modal .fc-grid .v16-codex-card:not(.frost-entry) :is(.v16-cc-stage,.v16-cc-icon-stage) {
+  isolation:isolate;position:relative;
+  background:
+    radial-gradient(ellipse 45% 5% at 50% 91%,var(--fc-light),transparent),
+    radial-gradient(ellipse 53% 30% at 50% 90%,var(--fc-light),transparent),
+    radial-gradient(ellipse 37% 65% at 50% 56%,var(--fc-light),transparent);
+}
+#stage #roster-modal .fc-grid .v16-codex-card:not(.frost-entry) :is(.v16-cc-stage,.v16-cc-icon-stage)::before {
+  content:'';position:absolute;z-index:-1;width:54px;height:54px;
+  transform:rotate(45deg);border:1px solid var(--fc-light);
+  outline:1px solid var(--fc-light);outline-offset:4px;
+  background:linear-gradient(135deg,var(--fc-light),transparent);opacity:.65;
+}
+#stage #roster-modal .fc-grid .v16-codex-card:not(.frost-entry) :is(.v16-cc-stage,.v16-cc-icon-stage)::after {
+  content:'';position:absolute;z-index:-1;width:3px;height:3px;color:var(--tier-rim);
+  box-shadow:-88px 5px,-68px 16px,-59px -15px,-31px -26px,57px 8px,91px -15px,76px 24px,41px -19px;
+  opacity:.8;
+}
+#stage #roster-modal .fc-grid .v16-cc-stage:not(.fc-landscape) canvas {transform:scale(1.1)}
+#stage #roster-modal .fc-landscape .v16-cc-theme {
+  position:absolute; left:4px;bottom:4px;z-index:1;
+  background:#060c1ee6;padding:0 6px;
+}

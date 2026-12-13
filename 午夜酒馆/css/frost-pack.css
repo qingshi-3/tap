@@ -1,0 +1,46 @@
+/* Shared collector scene. Keep the foil glint on the opening animation only. */
+.frost-vignette {
+  position:relative;
+  display:block;
+  overflow:hidden;
+  flex:none;
+  background:#10182c;
+}
+.frost-vignette canvas {display:block;image-rendering:pixelated}
+#ps-btn-frost {background:#142637;border-color:#62b8dc;color:#a9f4ff}
+#ps-btn-frost:is([aria-pressed=true],:hover,:focus-visible) {background:#a9f4ff;color:#091528}
+#ps-cards-row .v14-card-hero-stage:has(.vignette-pack) {min-height:0}
+@media(prefers-reduced-motion:no-preference) {
+  #pr-root .pr-card.tier-SSS.revealed:has(.vignette-pack) .pr-stamp {
+    animation:frost-stamp 1.22s ease-out both;
+  }
+  .vignette-pack::after {
+    content:''; position:absolute; inset:0; transform:translateX(-140%);
+    background:linear-gradient(112deg,transparent 20%,#befbff49 39%,#fff 48%,#a5c7ff4a 52%,transparent 53% 55%,#a3fffc9c 56%,transparent 62%);
+    mix-blend-mode:screen; opacity:0;
+  }
+  .pr-card.revealed .vignette-pack::after,
+  #ps-cards-row .v14-card:hover .vignette-pack::after { animation:frost-foil .72s steps(16) both; }
+  .pr-card.revealed.tier-SSS .vignette-pack::after { animation-duration:1.08s; }
+  .pr-card.revealed.tier-SSS .vignette-pack canvas[data-frost-id] {animation:frost-land .64s steps(10) both;}
+  .pr-card.revealed.reading .vignette-pack::after {animation:frost-reading 1s steps(21) both;}
+}
+@keyframes frost-stamp {
+  8% {opacity:0;transform:translateX(-50%) scale(1.8)}
+  24%,70% {opacity:1;transform:translateX(-50%) scale(1)}
+  100% {opacity:0;transform:translate(-50%,-8px) scale(.82)}
+}
+@keyframes frost-foil {
+  18% {transform:translateX(-100%);opacity:.8}
+  90% {transform:translateX(106%);opacity:.26}
+  100% {transform:translateX(140%);opacity:0}
+}
+@keyframes frost-reading {
+  15% {transform:translateX(-100%);opacity:.55}
+  95%,100% {transform:translateX(140%);opacity:0}
+}
+@keyframes frost-land {
+  0% {transform:scale(1.5);filter:brightness(2)}
+  55% {transform:scale(1.03);filter:brightness(1.1)}
+  100% {transform:scale(1)}
+}

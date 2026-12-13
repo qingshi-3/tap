@@ -12,7 +12,7 @@
   const BRIDGE_Y = BRIDGE_VY * 4;     // 416px
   const LAKE_Y = (BRIDGE_VY + 8) * 4; // 448px
 
-  const SLOT_X = [225, 405, 585];
+  const SLOT_X = window.MT.V14_DATA.SLOT_X;
   const BOSS_X = 955;
 
   // Nocturnal Low-Saturation Palettes (10-22% luminance max so HUD, intent, arrows & VFX pop with 100% clarity!)
@@ -852,8 +852,8 @@
       this.particles = [];
       this.shockwaves = [];
       this.bladeChargeOrbs = [];
-      this.bladeWaves = [];
-      this.heroSlashCue = null;
+      this.attackCue = null;
+      this.guardCues = [];
       this.afterimages = [];
       this.activeVfx = [];
       this.frozenLoop = null;
@@ -950,6 +950,9 @@
 
     start(bossCfg, biome = 'default', hero = null, scene = null) {
       this.stop();
+      this.sprites = window.MT.sprites;
+      this.choreo = hero && hero.id !== 'hero_02' ? new window.MT.HeroChoreography(this, hero.id, BOSS_X, BRIDGE_Y) : null;
+      this.aegis = hero && hero.id === 'hero_02' ? new window.MT.Aegis(this) : null;
       this.mapCfg = scene && scene.mapId ? getBattleMapConfig(scene.mapId) : BATTLE_MAPS[Math.floor(Math.random() * BATTLE_MAPS.length)];
       this.biome = (scene && scene.biome) || this.mapCfg.biome || biome;
       getBattleMapImage(this.mapCfg.id);
@@ -970,8 +973,8 @@
       this.particles = [];
       this.shockwaves = [];
       this.bladeChargeOrbs = [];
-      this.bladeWaves = [];
-      this.heroSlashCue = null;
+      this.attackCue = null;
+      this.guardCues = [];
       this.afterimages = [];
       this.activeVfx = [];
       this.frozenLoop = null;
@@ -1006,7 +1009,10 @@
         window.MT.audio.setAmbience('battle', ambMap[this.weather] || 'drizzle');
       }
 
+      // 优先取本场图集，复用 sprites 的异步缓存，不让首次出击等整批后台预载。
+      window.MT.sprites?.getDuelystClip?.(bossCfg.unitId, 'attack');
       this.boss = {
+        templateId: bossCfg.id,
         unitId: bossCfg.unitId,
         name: bossCfg.name,
         vfx: bossCfg.vfx || 'pfx_blunt_hit',
@@ -1050,6 +1056,7 @@
         const list = this._waiters.splice(0);
         for (const w of list) { try { w.resolve(); } catch (_) {} }
       }
+      for (const tween of this._tweens || []) tween.resolve();
       this._tweens = [];
     }
 
@@ -1081,9 +1088,9 @@
       if (sSeal === 's_vanguard') chips.push({ text: `先锋+${IN.vanguardAtk}`, color: '#79d2ff' });
       if (sSeal === 's_frenzy') chips.push({ text: `命中+${IN.frenzyAtk}`, color: '#ff785a' });
       if (wRune === 'w_lucky') chips.push({ text: '奇运', color: '#ffe066' });
-      if (ui.retrigLeft) chips.push({ text: '再动←', color: '#ffe89e' });
-      if (ui.ampRight) chips.push({ text: `→×${ui.ampRight}`, color: '#ff9666' });
-      if (ui.devour) chips.push({ text: '吞噬←', color: '#d896ff' });
+      if (ui.retrigLeft) chips.push({ text: '再动→', color: '#ffe89e' });
+      if (ui.ampRight) chips.push({ text: `←×${ui.ampRight}`, color: '#ff9666' });
+      if (ui.devour) chips.push({ text: '吞噬→', color: '#d896ff' });
       if (ui.follow) chips.push({ text: '补刀', color: '#7be8ff' });
       if (ui.emptyScale) chips.push({ text: '孤狼', color: '#ff8a5c' });
       if (ui.handScale) chips.push({ text: '留手×', color: '#7ef28a' });
@@ -1109,8 +1116,10 @@
             prev.glassBlade = h.glassBlade;
             prev.effectChips = effectChips;
           } else {
+            window.MT.sprites?.getDuelystClip?.(h.unitId, 'attack');
             this.slotUnits[i] = {
               uid: h.uid,
+              templateId: h.tplId || h.id, vfx: h.vfx,
               unitId: h.unitId,
               name: h.shortName || h.name,
               tier: h.tier || 'C',
@@ -1303,65 +1312,38 @@
     // （完全独立于 1~3 号出战队员，绝不让场下/场上队员动一下充当触发者）
     async playSakuraSlash(idx = 1, slotIdx = 1, audio = window.MT.audio) {
       const lv = Math.min(3, Math.max(1, idx));
-      const heroX = 96;
-      const heroY = BRIDGE_Y - 4;
-      const sc = 2.28;
-
-      // 1) 主将露西娅在左端主将位显形拔刀，脚下爆开绯红剑阵 + 轻微压暗背景突出剑光
-      this.heroSlashCue = {
-        unitId: 'f1_spellbladeadept',
-        x: heroX,
-        y: heroY,
-        scale: sc + 0.14,
-        t: 0,
-        dur: 0.58 + lv * 0.1,
-        lv
-      };
-      this.spawnShockwave(heroX + 12, heroY - 56, '#ff4d6a', 96 + lv * 18, 0.24, 5);
+      // 以同一个战斗时钟为准，避免倍速下五次等待分别多走一帧。
+      const start = this.time, cutAt = .41;
+      const until = sec => this.waitSec(sec - (this.time - start) - 1e-8);
+      this.choreo?.cue({ type: 'hero_slash', idx, slotIdx }, .82);
       const med = this._hud('bt-hero-medallion');
       if (med) {
         med.classList.remove('hero-skill-pulse');
         requestAnimationFrame(() => { if (med.isConnected) med.classList.add('hero-skill-pulse'); });
       }
       if (audio) audio.tone(523 + lv * 60, 0.08, 'triangle', 0.065, 0, 1280 + lv * 120);
-      await this.waitSec(0.09);
+      await until(.23);
       if (!this.running) return;
 
-      // 2) 从主将挥刀处劈出巨型横贯战场的绯红樱花月牙剑气波（lv 级连劈 1~3 道）
-      const waveDur = 0.21;
-      const waveGap = 0.09;
-      for (let w = 0; w < lv; w++) {
-        this.bladeWaves.push({
-          fromX: heroX + 42,
-          toX: BOSS_X - 6,
-          y: BRIDGE_Y - 92 + (w - (lv - 1) * 0.5) * 26,
-          t: -w * waveGap,
-          dur: waveDur,
-          height: 204 + lv * 26,
-          thickness: 38 + lv * 7,
-          lv,
-          angle: (w % 2 === 0 ? -0.16 : 0.16)
-        });
-      }
+      // 露西娅的拔刀拖尾跟随角色，交给同一段舞台动作采样。
       if (audio) {
         audio.tone(720 + lv * 90, 0.14, 'sawtooth', 0.055, 0, 220);
         audio.tone(360 + lv * 45, 0.16, 'triangle', 0.05, 0.02, 140);
       }
-      await this.waitSec(waveDur);
+      await until(cutAt);
       if (!this.running) return;
 
-      // 3) 剑光命中 Boss：放大像素樱花刀光 + 绯红冲击波 + 飞溅火花 + 逐刀顿帧震屏
-      this.spawnVfx('pfx_ace_sakura_slash', BOSS_X - 6, BRIDGE_Y - 88, 2.2 + lv * 0.12, { fx: { level: lv } });
-      this.spawnShockwave(BOSS_X - 6, BRIDGE_Y - 88, lv >= 3 ? '#ffe28a' : '#ff6b96', 120 + lv * 24, 0.28, 6);
+      // 命中演出与顿帧共用相同的落刀时间。
       const hitTimes = [0.04, 0.15, 0.26].slice(0, lv);
-      let prev = 0;
+      const slash = this.spawnVfx('pfx_ace_sakura_slash', BOSS_X - 6, BRIDGE_Y - 88, 2.2 + lv * 0.12, { fx: { level: lv, hitTimes } });
+      const late = this.time - start - cutAt;
+      if (slash && late > 0) window.MT.vfx.update(slash, late);
       for (let h = 0; h < hitTimes.length; h++) {
-        await this.waitSec(hitTimes[h] - prev);
-        prev = hitTimes[h];
+        await until(cutAt + hitTimes[h]);
         if (!this.running) return;
         const last = h === hitTimes.length - 1;
         // 每次斩中溅射绯红/白金像素火花
-        const sparkN = last ? 18 + lv * 4 : 10;
+        const sparkN = last ? 6 + lv * 2 : 4;
         for (let s = 0; s < sparkN; s++) {
           const ang = -Math.PI * 0.85 + Math.random() * Math.PI * 1.7;
           const spd = 190 + Math.random() * 340;
@@ -2025,10 +2007,115 @@
       };
     }
 
+    // 以动画的命中帧为分界，顿帧、暂停、倍速跟随舞台时间。
+    _impactDelay(form, duration) {
+      return Math.max(.16, duration * (form.ranged ? .73 : .56));
+    }
+
+    _guardCue(kind, x) {
+      const dur = kind === 'gain' ? .38 : .34;
+      // 同一战位连续触发加盾只刷新星屑，数值照常结算。
+      const cue = this.guardCues.find(c => c.kind === kind && c.x === x);
+      if (cue) { cue.at = this.time; cue.end = this.time + dur; }
+      else this.guardCues.push({kind, x, at:this.time, end:this.time + dur});
+    }
+
+    _attackTrack(actor, form, atk, tx, ty, enemy = false) {
+      atk.impactAt = this._impactDelay(form, atk.dur);
+      const impact = this.time + atk.impactAt;
+      // 灰烬女皇图集后段自带原地爆白。用前 29 帧完成抬手、放火与收势，让爆点只落在目标上。
+      const cindera = enemy && actor.unitId === 'boss_cindera';
+      if (cindera) actor.animSpeedMult *= .725;
+      const at = Math.max(this.time, impact - (cindera ? .13 : form.ranged ? .19 : .22));
+      this.attackCue = { form, at, impact, end: impact + .22,
+        x: actor.x, y: BRIDGE_Y - (enemy ? 83 : 56), tx, ty };
+    }
+
+    // 独立施法只在关键动作出现。强化过的普通攻击保留原有节奏。
+    async _playHeroCue(ev, hooks, audio) {
+      const idx = ev.slotIdx ?? 1;
+      const x = SLOT_X[idx] ?? SLOT_X[1];
+      const name = ev.kind || ev.type;
+      const relics = ev.relicNames?.join('、') || (ev.pair ? '相邻两件' : '选中秘宝');
+      const echo = ev.trio && ev.otherIdx >= 0 ? `${idx+1}、${ev.otherIdx+1} 号再动` : `${idx+1} 号再动`;
+      const dice = ev.reroll ? (ev.chosen ? '重掷 · 正面' : '重掷 · 反面') :
+        ev.value ? `${idx < 0 && ev.targetName ? ev.targetName + ' · ' : ''}运势 ${ev.prevValue} → ${ev.value}` : '下次反面重掷';
+      const pact = ev.atone ? '赎罪 · 旧约代价已解除' : ev.abyssPct ? `深渊 · 全队 +${Math.round(ev.abyssPct*100)}%` : `契约 ×${ev.pacts || 1}`;
+      // 时长、提示、色调、音高、落点。常规点击尽快让出操作权。
+      const cue = {
+        goldRain: [.98, `${ev.debt ? '透支' : '金币雨'} · ${ev.gold}G`, '#ffe590', 988, BOSS_X],
+        gilded_mint: [.69, ev.debt ? '负债' : '', '#ffe590', 784, 280],
+        catalyze: [.94, '伤害转毒 · 暂停毒伤', '#b7ff72', 392, BOSS_X],
+        climax: [.86, `${ev.encore ? '满堂彩' : '洗牌高潮'}${ev.bonusAtk ? ' · 每击 +'+ev.bonusAtk+' 攻' : ''}`, '#93ffe4', 880, 316],
+        deal_shuffle: [.54, '', '#93ffe4', 523, 300],
+        eclipse_howl: [.58, '头狼 · 邻位再动', '#ffd087', 220, x],
+        echo_pick: [.49, `回声位 · ${idx+1} 号`, '#ffdb99', 880, x],
+        echo_ribbon: [.70, echo, '#ffdc90', 659, x],
+        vault_rotate: [.68, `${relics} ×${ev.count || 2}`, '#9ff7ff', 740, 319],
+        abyss_seal: [1.07, pact, ev.atone ? '#ffe596' : '#ffa6da', 147, 608],
+        dice_roll: [.68, dice, '#ffcaeb', 880, x],
+        dice_chosen: [.61, '天命所归 · 再动', '#ffe598', 1175, x],
+        higan_pact: [.59, ev.shield ? `血盾 +${ev.cost}` : ev.mult > 1 ? `燃血 ×${ev.mult}` : `消耗 ${ev.cost} 生命`, '#ff9baf', 392, x],
+        higan_extra_act: [.55, '残血再动', '#ffdca5', 466, x]
+      }[name];
+      if (!cue) return;
+      const [duration, text, tint, pitch, target] = cue;
+      const quick = ['vault_rotate','echo_pick','deal_shuffle','gilded_mint','abyss_seal'].includes(name);
+      // 开局契约可能早于图集解码。短暂等候，超时仍能用备用画法。
+      const stageCast = this.choreo;
+      if (stageCast?.ready && stageCast.sheet === undefined) {
+        let timer;
+        try {
+          await Promise.race([stageCast.ready,new Promise(resolve=>{timer=setTimeout(resolve,400);})]);
+        } finally { clearTimeout(timer); }
+        if (!this.running || this.choreo !== stageCast) return;
+      }
+      stageCast?.cue(ev,duration);
+      hooks.onHeroGaugeFlash?.();
+      const med = this._hud('bt-hero-medallion');
+      if (med) { med.classList.remove('is-triggered'); void med.offsetWidth; med.classList.add('is-triggered'); }
+      audio?.tone(pitch*.67, .14, 'triangle', .051, 0, pitch);
+      if (name === 'echo_ribbon' || name === 'echo_pick') {
+        audio?.tone(pitch, .22, 'sine', .06, .12, pitch);
+        audio?.tone(pitch*1.5, .25, 'sine', .042, .25, pitch*1.5);
+      }
+      if (ev.type === 'hero_skill') hooks.onHeroSkill?.(ev);
+      const seal = name === 'abyss_seal';
+      // 契约在链鞭绷直时响，结算提示避开抡链的上半弧。
+      if (seal) await this.waitSec(duration*.53);
+      else if (!quick) await this.waitSec(duration*.46);
+      if (!this.running) return;
+      if (ev.type === 'higan_pact') hooks.onBloodCost?.(ev.cost);
+      // 首领头顶留给意图和状态，技能说明放在两军中间的空中。
+      if (text) this.spawnPopup(target === BOSS_X ? 718 : target, BRIDGE_Y - 226,
+        text, tint, text.length > 12 ? 19 : 23);
+      if (seal && ev.atone) audio?.tone(784,.28,'sine',.06,0,1175);
+      else audio?.tone(pitch,.16,'triangle',.052,0,pitch*(seal ? .48 : 1.5));
+      if (name === 'goldRain') {
+        // 金雨实际扣血由紧随其后的 fx_damage 事件统一处理。
+        await this.waitSec(.17);
+      } else if (quick) {
+        await this.waitSec(duration*(seal ? .17 : .70));
+      } else {
+        await this.waitSec(duration*.34);
+      }
+    }
+
     async playEvents(events, hooks = {}) {
       const audio = window.MT.audio;
       let pitchStep = 0;
       let lastHeroSlotIdx = 0;
+      let assisted = false;
+      const impact = ev => {
+        if (ev.dodged) {
+          if (this.boss) this.boss.squashX = .9;
+          this.spawnPopup(BOSS_X,BRIDGE_Y-144,'闪避','#b8e7ff',25);
+        } else if (ev.dmg === 0 && !ev.catalyzed) {
+          this.spawnPopup(BOSS_X, BRIDGE_Y-144, '壁垒', '#b8e7ff', 23);
+        }
+        if (ev.bladeAfter !== undefined) hooks.onBladeCharge?.(ev);
+        if (ev.catalyzed && ev.poisonGain > 0) this.spawnPopup(BOSS_X, BRIDGE_Y - 150, `蓄毒 +${ev.poisonGain}`, '#a6ff75', 24);
+      };
 
       const tierTrail = (tier) => (
         tier === 'SSS' ? '#ff5e8e'
@@ -2044,19 +2131,18 @@
         if (hooks.onBeforeBossDamage && ev.dmg > 0 && (
           ev.type === 'strike' ||
           ev.type === 'hero_slash' ||
+          ev.type === 'fx_damage' ||
           ev.type === 'crown_bash' ||
           ev.type === 'poison_detonate' ||
           ev.type === 'poison_tick' ||
           ev.type === 'revenge_hit'
         )) {
-          const ignoreShield = ev.type === 'poison_detonate' || ev.type === 'poison_tick';
+          const ignoreShield = Boolean(ev.ignoreShield) || ev.type === 'poison_detonate' || ev.type === 'poison_tick';
           await hooks.onBeforeBossDamage(ev, ev.dmg, ignoreShield);
           if (!this.running) break;
         }
 
         if (ev.type === 'strike') {
-          // 薇洛·催化：这一段的伤害化成剧毒
-          if (ev.catalyzed && ev.poisonGain > 0) this.spawnPopup(BOSS_X, BRIDGE_Y - 150, `☣ +${ev.poisonGain} 毒`, '#8cff7a', 24);
           pitchStep += 1;
           const actor = (ev.slotIdx >= 0 && ev.slotIdx < 3) ? this.slotUnits[ev.slotIdx] : null;
           if (actor) lastHeroSlotIdx = ev.slotIdx;
@@ -2115,6 +2201,7 @@
             await this.waitSec(flightDur);
             if (!this.running) break;
 
+            if (ev.dodged) { impact(ev); continue; }
             if (this.boss) {
               this.boss.knockX = Math.max(this.boss.knockX, 13);
               this.boss.flash = 0.13;
@@ -2128,25 +2215,26 @@
               dirX: 1,
               target: 'boss'
             });
-            this.spawnVfx(ev.vfx || 'pfx_hit_spark', toX + 12, toY, 1.35, { speedMult: 1.15 });
+            impact(ev);
             this.spawnShockwave(toX + 12, toY, '#7be8ff', 42, 0.18, 3);
             this.spawnParticles(toX + 10, toY, '#7be8ff', 10, 1);
             if (audio) {
               if (audio.playDaggerHit) audio.playDaggerHit(pitchStep);
               else audio.tone(240 + Math.min(260, pitchStep * 22), 0.07, 'square', 0.08, 0, 110);
             }
-            this.spawnPopup(BOSS_X, BRIDGE_Y - 132, `-${ev.dmg}`, '#7be8ff', ev.dmg >= 140 ? 30 : 24);
+            if (ev.dmg > 0 && !ev.dodged) this.spawnPopup(BOSS_X, BRIDGE_Y - 132, `-${ev.dmg}`, '#7be8ff', ev.dmg >= 140 ? 30 : 24);
             this._addScoringDamage(ev.dmg, hooks);
-            if (hooks.onBossDamage) hooks.onBossDamage(ev.dmg, false);
+            if (hooks.onBossDamage && ev.dmg > 0) hooks.onBossDamage(ev.dmg, false);
             else if (hooks.onSyncHud) hooks.onSyncHud();
             await this.waitSec(0.06);
-          } else if (ev.isGhost) {
+          } else if (ev.isGhost || !actor) {
             // ── Phantom Shadow / Lynn Lone-Eclipse Follow-Up Striker ──
             const isLynnHero = Boolean(ev.isHeroUnit);
-            const ghostStartX = isLynnHero ? SLOT_X[Math.max(0, Math.min(2, ev.slotIdx || 0))] : (SLOT_X[2] - 40);
-            const ghostStrikeX = BOSS_X - 150;
+            const ghostStartX = isLynnHero ? SLOT_X[Math.max(0, Math.min(2, ev.slotIdx || 0))] : (Math.max(...SLOT_X) - 40);
+            const motion = window.MT.AttackMotion.profile(ev.unitId, ev.vfx, false, ev.templateId);
+            const ghostStrikeX = !isLynnHero && motion.ranged ? ghostStartX+26 : BOSS_X - 150;
             const ghostAccent = isLynnHero ? '#ff9a2e' : '#d48cff';
-            this.ghostUnit = {
+            this.ghostUnit = isLynnHero ? null : {
               unitId: ev.unitId || 'sword_w',
               x: ghostStartX,
               homeX: ghostStartX,
@@ -2165,24 +2253,28 @@
               phase: 0
             };
             if (isLynnHero) {
-              this.spawnShockwave(ghostStartX, BRIDGE_Y - 46, '#ff8a3d', 62, 0.22, 3.5);
-              this.spawnParticles(ghostStartX, BRIDGE_Y - 46, '#ffd24c', 12, 1);
-              if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
+              this.choreo?.cue(ev,.68);
+              hooks.onHeroGaugeFlash?.();
+              this.spawnPopup(ghostStartX,BRIDGE_Y-191,'琳恩 · 补位','#ffd24c',20);
+              audio?.tone(260,.18,'triangle',.065,0,530);
+              await this.waitSec(.34);
             } else {
               this.spawnVfx('pfx_spawn_portal', ghostStartX, BRIDGE_Y - 56, 1.25, { speedMult: 1.35 });
+              this.spawnPopup(ghostStartX, BRIDGE_Y - 126, `影袭 · ${ev.heroName}`, '#d48cff', 20);
+              audio?.playGhostAppear?.();
+              await this.tweenUnitX(this.ghostUnit, ghostStrikeX, .12, { ease:'outCubic', trailColor:ghostAccent });
+              if (!this.running) break;
+              const atk = this.startUnitAttack(this.ghostUnit, .46);
+              this._attackTrack(this.ghostUnit, ev.dodged ? {...motion, muted:true} : motion, atk, BOSS_X, BRIDGE_Y - 82);
+              await this.waitSec(atk.impactAt);
             }
-            this.spawnPopup(ghostStartX, BRIDGE_Y - 126, `${isLynnHero ? '🐺 孤狼补位' : '影袭'} · ${ev.heroName}`, isLynnHero ? '#ffd24c' : '#d48cff', 20);
-            if (audio) {
-              if (audio.playGhostAppear) audio.playGhostAppear();
-              else audio.tone(isLynnHero ? 420 : 360, 0.09, 'sine', 0.09, 0, isLynnHero ? 680 : 560);
+            if (!this.running) break;
+            impact(ev);
+            if (ev.dodged) {
+              await this.waitSec(.14);
+              this.ghostUnit = null;
+              continue;
             }
-            await this.tweenUnitX(this.ghostUnit, ghostStrikeX, 0.12, { ease: 'outCubic', trailColor: ghostAccent });
-            if (!this.running) break;
-
-            const atk = this.startUnitAttack(this.ghostUnit, 0.46);
-            await this.waitSec(atk.impactAt);
-            if (!this.running) break;
-
             if (this.boss) {
               this.boss.knockX = 24;
               this.boss.flash = 0.17;
@@ -2199,40 +2291,33 @@
               flashAlpha: 0.14
             });
             if (isHeavy) this.triggerZoomPunch(isMega ? 1.046 : 1.028, BOSS_X, BRIDGE_Y - 82, 0.22);
-            if (isLynnHero) {
-              this.spawnVfx('pfx_ace_eclipse_pounce', BOSS_X, BRIDGE_Y, isHeavy ? 1.92 : 1.78, { fx: { mode: Math.max(0, ev.lynnMode || 0) } });
-            } else {
-              this.spawnVfx(ev.vfx || 'pfx_void_scythe', BOSS_X - 8, BRIDGE_Y - 82, isHeavy ? 1.85 : 1.55);
-            }
-            this.spawnShockwave(BOSS_X - 8, BRIDGE_Y - 82, ghostAccent, 66, 0.24, 4);
-            this.spawnParticles(BOSS_X - 6, BRIDGE_Y - 82, isLynnHero ? '#ffd24c' : '#d48cff', 18, 1);
+            if (isLynnHero) this.spawnParticles(BOSS_X - 6, BRIDGE_Y - 82, '#ffd24c', 12, 1);
             if (audio) {
               if (audio.playBattleHit) audio.playBattleHit({ step: pitchStep, isHeavy, isMega, isGhost: true, heatLevel: this.scoring ? this.scoring.heatLevel : 0 });
               else audio.tone(180, 0.12, 'sawtooth', 0.10, 0, 88);
             }
-            this.spawnPopup(BOSS_X, BRIDGE_Y - 140, `-${ev.dmg}`, isLynnHero ? '#ffd978' : '#e5a8ff', isHeavy ? 34 : 28, { big: isHeavy });
+            if (ev.dmg > 0 && !ev.dodged) this.spawnPopup(BOSS_X, BRIDGE_Y - 140, `-${ev.dmg}`, isLynnHero ? '#ffd978' : '#e5a8ff', isHeavy ? 34 : 28, { big: isHeavy });
             this._addScoringDamage(ev.dmg, hooks);
-            if (hooks.onBossDamage) hooks.onBossDamage(ev.dmg, false);
+            if (hooks.onBossDamage && ev.dmg > 0) hooks.onBossDamage(ev.dmg, false);
             else if (hooks.onSyncHud) hooks.onSyncHud();
 
-            await this.waitSec(Math.max(0.14, atk.dur - atk.impactAt));
-            if (isLynnHero) {
-              this.spawnParticles(this.ghostUnit.x, BRIDGE_Y - 48, '#ff8a3d', 10, -1);
-            } else {
-              this.spawnVfx('pfx_spawn_portal', this.ghostUnit.x, BRIDGE_Y - 56, 1.15, { speedMult: 1.5 });
-            }
+            await this.waitSec(isLynnHero ? .29 : .24);
+            if (!this.running) break;
+            if (this.ghostUnit) this.spawnVfx('pfx_spawn_portal', this.ghostUnit.x, BRIDGE_Y - 56, 1.15, { speedMult: 1.5 });
             this.ghostUnit = null;
             await this.waitSec(0.05);
           } else if (actor) {
             // ── Full Choreographed Hero Dash -> Full Attack Clip -> Hit-Stop & Shake -> Retreat ──
             const trailCol = tierTrail(actor.tier);
-            const strikeX = Math.max(actor.homeX + 120, BOSS_X - 160 - (2 - ev.slotIdx) * 14);
+            const form = window.MT.AttackMotion.profile(actor.unitId, ev.vfx || actor.vfx, false, ev.templateId || actor.templateId);
+            const strikeX = form.ranged ? actor.homeX + 12 : BOSS_X - 141 - ev.slotIdx * 7;
             // 1) Crisp anticipation crouch + dash dust
             actor.squashX = 1.14;
             actor.squashY = 0.88;
             this.spawnParticles(actor.homeX - 10, BRIDGE_Y - 6, trailCol, 6, -1);
             if (audio) {
-              if (audio.playDashWhoosh) audio.playDashWhoosh(pitchStep);
+              if (form.ranged) audio.tone(410,.12,'triangle',.04,0,680);
+              else if (audio.playDashWhoosh) audio.playDashWhoosh(pitchStep);
               else {
                 const whoosh = Math.min(820, 290 + pitchStep * 36);
                 audio.tone(whoosh, 0.08, 'triangle', 0.08, 0, whoosh * 1.32);
@@ -2245,188 +2330,124 @@
             actor.squashX = 1.16;
             actor.squashY = 0.90;
             const dashDist = Math.abs(strikeX - actor.x);
-            const dashDur = Math.max(0.10, Math.min(0.16, 0.085 + dashDist / 6500));
-            await this.tweenUnitX(actor, strikeX, dashDur, { ease: 'outCubic', trailColor: trailCol, trailEvery: 0.036 });
+            const dashDur = form.ranged ? .068 : Math.max(0.10, Math.min(0.16, 0.085 + dashDist / 6500));
+            await this.tweenUnitX(actor, strikeX, dashDur, { ease: 'outCubic', trailColor: form.ranged ? null : trailCol, trailEvery: 0.036 });
             if (!this.running) break;
 
             // 3) Play FULL Duelyst attack clip starting from elapsed = 0
             actor.squashX = 0.94;
             actor.squashY = 1.07;
-            const atk = this.startUnitAttack(actor);
+            const atk = this.startUnitAttack(actor, form.ranged ? .56 : null);
+            const special = ev.higanSlashLv || ev.catalyzed || ev.echoStrike || ev.climaxStrike || (ev.slotRuneTriggered && !ev.runeGuard) || ev.vaultStrike || ev.abyssStrike || ev.jackpotStrike;
+            this._attackTrack(actor, special || ev.dodged ? {...form, muted:true} : form, atk, BOSS_X, BRIDGE_Y - 82);
+            if (special && !ev.dodged) {
+              const linked = ev.slotRuneTriggered || ev.abyssStrike || ev.vaultStrike || ev.higanSlashLv;
+              this.choreo?.cue(ev, atk.impactAt * 2, {accent: assisted || !linked});
+              if (linked) assisted = true;
+            }
             await this.waitSec(atk.impactAt);
             if (!this.running) break;
 
-            // 4) EXACT IMPACT FRAME: Hit-stop + Subtle Directional Screen Shake + Boss Recoil + VFX + Progressive HP Drain!
-            const hitstopDur = isMega ? 0.092 : isHeavy ? 0.072 : 0.052;
-            const shakeAmp = isMega ? 9.5 : isHeavy ? 7.2 : 5.0;
-            const shakeDur = isMega ? 0.21 : isHeavy ? 0.17 : 0.13;
-            if (this.boss) {
-              this.boss.knockX = isMega ? 34 : isHeavy ? 26 : 19;
-              this.boss.flash = isHeavy ? 0.19 : 0.14;
-              this.boss.squashX = isHeavy ? 0.82 : 0.88;
-              this.boss.squashY = isHeavy ? 1.18 : 1.12;
-            }
-            actor.squashX = 1.10;
-            actor.squashY = 0.93;
-            this.triggerHitImpact({
-              hitstop: hitstopDur,
-              shakeAmp,
-              shakeDur,
-              dirX: 1,
-              target: 'boss',
-              flashColor: isMega ? '#fff4cc' : isHeavy ? '#ffd966' : null,
-              flashAlpha: isMega ? 0.22 : 0.12
-            });
-            if (isMega) {
-              this.triggerZoomPunch(1.046, BOSS_X - 10, BRIDGE_Y - 84, 0.28);
-            } else if (isHeavy) {
-              this.triggerZoomPunch(1.024, BOSS_X - 10, BRIDGE_Y - 84, 0.20);
-            }
-
-            if (ev.higanSlashLv > 0) {
-              const hLv = ev.higanSlashLv >= 2 ? 2 : 1;
-              if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
-              this.spawnVfx('pfx_ace_higan_slash', BOSS_X - 6, BRIDGE_Y - 86, hLv >= 2 ? 2.02 : 1.82, { fx: { level: hLv } });
-              this.spawnShockwave(BOSS_X - 6, BRIDGE_Y - 84, hLv >= 2 ? '#ffd078' : '#ef3230', hLv >= 2 ? 98 : 76, 0.24, hLv >= 2 ? 4.8 : 3.6);
-              this.spawnParticles(BOSS_X - 10, BRIDGE_Y - 84, hLv >= 2 ? '#ffd078' : '#ff4757', hLv >= 2 ? 26 : 18, 1);
-              if (hLv >= 2) {
-                this.heroSlashCue = {
-                  unitId: 'f2_onnabugeisha',
-                  x: 96,
-                  y: BRIDGE_Y - 4,
-                  scale: 2.38,
-                  t: 0,
-                  dur: 0.68,
-                  lv: 3,
-                  auraTop: 'rgba(239, 50, 48, 0.32)',
-                  auraMid: 'rgba(255, 208, 120, 0.52)',
-                  outline: '#ffd078'
-                };
-                this.triggerZoomPunch(1.045, BOSS_X - 10, BRIDGE_Y - 84, 0.28);
-                this.spawnPopup(BOSS_X - 16, BRIDGE_Y - 178, '刀尖起舞 ×2!', '#ffd078', 28, { stroke: '#4a0b12' });
+            impact(ev);
+            if (!ev.dodged) {
+              // 4) EXACT IMPACT FRAME: Hit-stop + Subtle Directional Screen Shake + Boss Recoil + VFX + Progressive HP Drain!
+              const hitstopDur = isMega ? 0.092 : isHeavy ? 0.072 : 0.052;
+              const shakeAmp = isMega ? 9.5 : isHeavy ? 7.2 : 5.0;
+              const shakeDur = isMega ? 0.21 : isHeavy ? 0.17 : 0.13;
+              if (this.boss) {
+                this.boss.knockX = isMega ? 34 : isHeavy ? 26 : 19;
+                this.boss.flash = isHeavy ? 0.19 : 0.14;
+                this.boss.squashX = isHeavy ? 0.82 : 0.88;
+                this.boss.squashY = isHeavy ? 1.18 : 1.12;
               }
-            } else {
-              if (ev.catalyzed) {
-                this.spawnVfx('pfx_ace_venom_catalyze', BOSS_X, BRIDGE_Y, 1.56);
-              } else {
-                const vfxKey = ev.vfx || (isMega ? 'pfx_spin_slash' : 'pfx_sword_slash');
-                this.spawnVfx(vfxKey, BOSS_X - 8, BRIDGE_Y - 84, isMega ? 1.95 : isHeavy ? 1.75 : 1.58);
-              }
-              if (ev.echoStrike) {
-                this.spawnVfx('pfx_ace_echo_crescendo', BOSS_X - 6, BRIDGE_Y - 84, 1.82, { fx: { trio: ev.echoTrio ? 1 : 0 } });
-                if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
-              }
-              if (ev.climaxStrike) {
-                this.spawnVfx('pfx_ace_deal_strike', BOSS_X - 6, BRIDGE_Y - 84, 1.82);
-                if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
-              }
-              if (ev.slotRuneTriggered) {
-                this.spawnVfx('pfx_ace_rune_leyline', actor.homeX, BRIDGE_Y, 1.66, { fx: { dual: ev.runeDual ? 1 : 0, formation: ev.runeFormation ? 1 : 0, amp: ev.runeAmp ? 1 : 0 } });
-                this.spawnVfx('pfx_ace_rune_strike', BOSS_X - 6, BRIDGE_Y - 84, 1.82, { fx: { amp: ev.runeAmp ? 1 : 0 } });
-                if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
-              }
-              if (ev.vaultStrike) {
-                this.spawnVfx('pfx_ace_vault_beam', BOSS_X - 6, BRIDGE_Y - 84, 1.80);
-                if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
-              }
-              if (ev.abyssStrike) {
-                this.spawnVfx('pfx_ace_abyss_reap', BOSS_X - 6, BRIDGE_Y - 84, 1.86);
-                if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
-              }
-              if (ev.jackpotStrike) {
-                this.spawnVfx('pfx_ace_dice_jackpot', BOSS_X - 6, BRIDGE_Y - 84, 1.90);
-                if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
-              }
+              actor.squashX = 1.10;
+              actor.squashY = 0.93;
+              this.triggerHitImpact({
+                hitstop: hitstopDur,
+                shakeAmp,
+                shakeDur,
+                dirX: 1,
+                target: 'boss',
+                flashColor: isMega ? '#fff4cc' : isHeavy ? '#ffd966' : null,
+                flashAlpha: isMega ? 0.22 : 0.12
+              });
               if (isMega) {
-                this.spawnVfx('pfx_crit_hit', BOSS_X + 4, BRIDGE_Y - 82, 1.55, { speedMult: 1.1 });
+                this.triggerZoomPunch(1.046, BOSS_X - 10, BRIDGE_Y - 84, 0.28);
+              } else if (isHeavy) {
+                this.triggerZoomPunch(1.024, BOSS_X - 10, BRIDGE_Y - 84, 0.20);
               }
-              this.spawnShockwave(BOSS_X - 6, BRIDGE_Y - 82, ev.catalyzed ? '#8cff7a' : ev.isRetrigger ? '#ff9a2e' : '#ffd966', isMega ? 92 : isHeavy ? 72 : 54, 0.22, isHeavy ? 4.5 : 3);
-              this.spawnParticles(BOSS_X - 10, BRIDGE_Y - 82, ev.catalyzed ? '#8cff7a' : ev.isRetrigger ? '#ff9a2e' : '#ffd966', isMega ? 26 : isHeavy ? 18 : 12, 1);
-            }
 
-            if (audio) {
-              if (audio.playBattleHit) {
-                audio.playBattleHit({ step: pitchStep, isHeavy, isMega, isRetrigger: Boolean(ev.isRetrigger), heatLevel: this.scoring ? this.scoring.heatLevel : 0 });
-              } else {
-                const hitPitch = Math.min(360, 155 + pitchStep * 18);
-                audio.tone(hitPitch, isHeavy ? 0.13 : 0.09, 'sawtooth', isHeavy ? 0.13 : 0.10, 0, hitPitch * 0.45);
-                audio.tone(Math.min(920, 420 + pitchStep * 45), 0.06, 'triangle', 0.08, 0, 240);
+              if (special) hooks.onHeroGaugeFlash?.();
+              if (isMega && !ev.catalyzed) this.spawnParticles(BOSS_X, BRIDGE_Y-84, '#ffe789', 12, 1);
+
+              if (audio) {
+                if (audio.playBattleHit) {
+                  audio.playBattleHit({ step: pitchStep, isHeavy, isMega, isRetrigger: Boolean(ev.isRetrigger), heatLevel: this.scoring ? this.scoring.heatLevel : 0 });
+                } else {
+                  const hitPitch = Math.min(360, 155 + pitchStep * 18);
+                  audio.tone(hitPitch, isHeavy ? 0.13 : 0.09, 'sawtooth', isHeavy ? 0.13 : 0.10, 0, hitPitch * 0.45);
+                  audio.tone(Math.min(920, 420 + pitchStep * 45), 0.06, 'triangle', 0.08, 0, 240);
+                }
               }
-            }
 
-            this.spawnPopup(
-              BOSS_X,
-              BRIDGE_Y - 138,
-              `-${ev.dmg}`,
-              ev.isRetrigger ? '#ff9a2e' : (isMega ? '#fff29e' : '#ffd966'),
-              isMega ? 40 : isHeavy ? 34 : 28,
-              { big: isHeavy || isMega }
-            );
-            this._addScoringDamage(ev.dmg, hooks);
-            if (hooks.onBossDamage) hooks.onBossDamage(ev.dmg, false);
-            else if (hooks.onSyncHud) hooks.onSyncHud();
+              if (ev.dmg > 0 && !ev.dodged) this.spawnPopup(
+                BOSS_X,
+                BRIDGE_Y - 138,
+                `-${ev.dmg}`,
+                ev.isRetrigger ? '#ff9a2e' : (isMega ? '#fff29e' : '#ffd966'),
+                isMega ? 40 : isHeavy ? 34 : 28,
+                { big: isHeavy || isMega }
+              );
+              this._addScoringDamage(ev.dmg, hooks);
+              if (hooks.onBossDamage && ev.dmg > 0) hooks.onBossDamage(ev.dmg, false);
+              else if (hooks.onSyncHud) hooks.onSyncHud();
+            }
 
             // 5) Let follow-through frames play cleanly, then smoothly spring-retreat home
             const followDur = Math.max(0.14, Math.min(0.24, atk.dur - atk.impactAt));
             await this.waitSec(followDur);
             if (!this.running) break;
 
-            const retDur = Math.max(0.10, Math.min(0.15, 0.08 + dashDist / 6800));
+            const retDur = form.ranged ? .075 : Math.max(0.10, Math.min(0.15, 0.08 + dashDist / 6800));
             await this.tweenUnitX(actor, actor.homeX, retDur, { ease: 'outQuad', trailColor: null });
             actor.squashX = 1.07;
             actor.squashY = 0.94;
             actor.anim = 'idle';
             actor.animTimer = 0;
             await this.waitSec(0.035);
-          } else {
-            // Fallback strike with no slot actor
-            if (this.boss) { this.boss.knockX = 18; this.boss.flash = 0.15; }
-            this.triggerHitImpact({ hitstop: 0.048, shakeAmp: 5.5, shakeDur: 0.13, dirX: 1, target: 'boss' });
-            if (ev.higanSlashLv > 0) {
-              const hLv = ev.higanSlashLv >= 2 ? 2 : 1;
-              this.spawnVfx('pfx_ace_higan_slash', BOSS_X - 6, BRIDGE_Y - 86, hLv >= 2 ? 2.02 : 1.82, { fx: { level: hLv } });
-              this.spawnParticles(BOSS_X, BRIDGE_Y - 80, hLv >= 2 ? '#ffd078' : '#ff4757', 18, 1);
-            } else {
-              this.spawnVfx(ev.vfx || 'pfx_sword_slash', BOSS_X, BRIDGE_Y - 84, 1.6);
-              this.spawnParticles(BOSS_X, BRIDGE_Y - 80, '#ffd966', 14, 1);
-            }
-            this.spawnPopup(BOSS_X, BRIDGE_Y - 136, `-${ev.dmg}`, '#ffd966', 28);
-            if (hooks.onBossDamage) hooks.onBossDamage(ev.dmg, false);
-            else if (hooks.onSyncHud) hooks.onSyncHud();
-            await this.waitSec(0.14);
           }
         } else if (ev.type === 'amp_cast') {
           const actor = this.slotUnits[ev.slotIdx];
-          const target = this.slotUnits[ev.slotIdx + 1];
-          if (actor) {
-            actor.flash = 0.16;
-            actor.squashX = 0.92;
-            actor.squashY = 1.12;
-            const castAtk = this.startUnitAttack(actor, 0.36);
-            this.spawnVfx('pfx_holy_pillar', actor.x, BRIDGE_Y - 62, 1.35, { speedMult: 1.25 });
-            if (target) {
-              const dur = this.spawnProjectile(actor.x + 14, BRIDGE_Y - 68, target.x, BRIDGE_Y - 68, '#ffd966', { dur: 0.15, arc: 36, kind: 'amp' });
-              if (audio) {
-                if (audio.playAmpCast) audio.playAmpCast();
-                else audio.tone(520, 0.12, 'sine', 0.10, 0, 820);
-              }
-              await this.waitSec(dur);
-              target.flash = 0.18;
-              target.squashX = 0.92;
-              target.squashY = 1.10;
-              this.spawnVfx('pfx_collect_burst', target.x, BRIDGE_Y - 62, 1.45, { speedMult: 1.2 });
-              this.spawnShockwave(target.x, BRIDGE_Y - 58, '#ffd966', 54, 0.22, 3);
-              this.spawnPopup(target.x, BRIDGE_Y - 122, `✦ ${ev.label}`, '#ffd966', 24);
-            } else {
-              if (audio) {
-                if (audio.playAmpCast) audio.playAmpCast();
-                else audio.tone(520, 0.12, 'sine', 0.10, 0, 820);
-              }
-              this.spawnPopup(actor.homeX, BRIDGE_Y - 118, `✦ ${ev.label}`, '#ffd966', 24);
-            }
-            await this.waitSec(Math.max(0.12, castAtk.dur - 0.15));
-            actor.anim = 'idle';
+          if (!actor) continue;
+          const targets = (ev.targets || [ev.slotIdx+1]).map(i => this.slotUnits[i]).filter(Boolean);
+          actor.flash = .16;
+          actor.squashX = .92;
+          actor.squashY = 1.12;
+          const cast = this.startUnitAttack(actor, .36);
+          if (audio?.playAmpCast) audio.playAmpCast();
+          else audio?.tone(520, .12, 'sine', .10, 0, 820);
+          const drum = Boolean(ev.targets);
+          const tint = drum ? '#ffa966' : '#a4eaff';
+          if (drum) {
+            this.spawnShockwave(actor.x, BRIDGE_Y-58, tint, 98, .26, 4);
+            this.spawnShockwave(actor.x, BRIDGE_Y-58, '#fff4b8', 60, .22, 2);
+          } else this.spawnVfx('pfx_holy_pillar', actor.x, BRIDGE_Y-62, 1.35, {speedMult:1.25});
+          for (const t of targets) {
+            this.spawnProjectile(actor.x+Math.sign(t.x-actor.x)*14, BRIDGE_Y-68, t.x, BRIDGE_Y-68, tint, {dur:.15, arc:36, kind:'amp'});
           }
+          await this.waitSec(.15);
+          if (!this.running) break;
+          for (const t of targets) {
+            t.flash = .18;
+            t.squashX = .92;
+            t.squashY = 1.10;
+            this.spawnVfx('pfx_collect_burst', t.x, BRIDGE_Y-62, 1.2, {speedMult:1.2});
+            this.spawnShockwave(t.x, BRIDGE_Y-58, tint, 54, .22, 3);
+          }
+          const x = targets.length === 1 ? targets[0].x : actor.homeX;
+          this.spawnPopup(x, BRIDGE_Y-213, targets.length || drum ? ev.label : '左侧空位', tint, 24);
+          await this.waitSec(Math.max(.12, cast.dur-.15));
+          actor.anim = 'idle';
         } else if (ev.type === 'crown_bash') {
           const dur = this.spawnProjectile(380, BRIDGE_Y - 72, BOSS_X - 32, BRIDGE_Y - 84, '#78b7ff', { dur: 0.15, arc: 20, kind: 'shield' });
           if (audio) {
@@ -2466,6 +2487,11 @@
           else if (hooks.onSyncHud) hooks.onSyncHud();
           await this.waitSec(0.075);
         } else if (ev.type === 'poison_detonate' || ev.type === 'poison_tick') {
+          if (ev.isWillow) {
+            this.choreo?.cue(ev,.81);
+            await this.waitSec(.39);
+            if (!this.running) break;
+          }
           if (this.boss) {
             this.boss.knockX = 16;
             this.boss.flash = 0.16;
@@ -2483,14 +2509,15 @@
           });
           this.triggerZoomPunch(1.032, BOSS_X, BRIDGE_Y - 88, 0.24);
           if (ev.isWillow) {
-            this.spawnVfx('pfx_ace_venom_bloom', BOSS_X, BRIDGE_Y, 1.90, { fx: { root: ev.hasRoot ? 1 : 0, temper: ev.hasTemper ? 1 : 0 } });
+            if (ev.temperAtk) this.spawnPopup(350,BRIDGE_Y-218,`淬炼 · 全队 +${ev.temperAtk} 攻`,'#dfacff',21);
+            else if (ev.rootStacks) this.spawnPopup(350,BRIDGE_Y-218,`毒根 · 留 ${ev.rootStacks} 层`,'#b7ff72',21);
             if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
           } else {
             this.spawnVfx('pfx_spore_burst', BOSS_X, BRIDGE_Y - 88, 1.85);
           }
           this.spawnShockwave(BOSS_X, BRIDGE_Y - 88, ev.isWillow ? '#b86bff' : '#7ef28a', 78, 0.24, 4);
           this.spawnParticles(BOSS_X, BRIDGE_Y - 88, '#7ef28a', 24);
-          this.spawnPopup(BOSS_X, BRIDGE_Y - 150, `${ev.isWillow ? '蔷薇毒爆' : '毒爆'} -${ev.dmg}`, '#7ef28a', 34, { big: true });
+          this.spawnPopup(BOSS_X, BRIDGE_Y - 150, ev.dmg ? `${ev.isWillow ? '蔷薇毒爆' : '毒爆'} -${ev.dmg}` : '壁垒', '#7ef28a', 34, { big: true });
           if (audio) {
             if (audio.playPoisonDetonate) audio.playPoisonDetonate();
             else audio.tone(175, 0.16, 'sawtooth', 0.11, 0, 88);
@@ -2498,6 +2525,7 @@
           this._addScoringDamage(ev.dmg, hooks);
           if (hooks.onBossDamage) hooks.onBossDamage(ev.dmg, true);
           else if (hooks.onSyncHud) hooks.onSyncHud();
+          if (ev.poisonAfter != null) hooks.onBossStatus?.({poison:ev.poisonAfter});
           await this.waitSec(0.22);
         } else if (ev.type === 'furnace_proc') {
           this.spawnVfx('pfx_flame_pillar', 405, BRIDGE_Y - 86, 1.45);
@@ -2538,12 +2566,12 @@
           this.spawnVfx('pfx_holy_smite', BOSS_X, BRIDGE_Y - 84, 1.85);
           this.spawnShockwave(BOSS_X, BRIDGE_Y - 84, '#ffd966', 105, 0.28, 5);
           this.spawnParticles(BOSS_X, BRIDGE_Y - 84, '#ffd966', 26);
-          this.spawnPopup(BOSS_X, BRIDGE_Y - 190, '破招眩晕! ×1.5', '#ffd966', 34, { big: true });
+          this.spawnPopup(712, BRIDGE_Y - 225, ev.chargeOnly ? '蓄力已清空' : '破招眩晕! ×1.5', '#ffd966', 34, { big: true });
           if (audio) {
             if (audio.playBreakStun) audio.playBreakStun();
             else audio.tone(440, 0.14, 'square', 0.12, 0, 880);
           }
-          if (hooks.onBossStatus) hooks.onBossStatus({ stunned: true });
+          if (!ev.chargeOnly && hooks.onBossStatus) hooks.onBossStatus({ stunned: true });
           else if (hooks.onSyncHud) hooks.onSyncHud();
           await this.waitSec(0.24);
         } else if (ev.type === 'boss_shield') {
@@ -2557,10 +2585,19 @@
           else if (hooks.onSyncHud) hooks.onSyncHud();
           await this.waitSec(0.16);
         } else if (ev.type === 'shield_gain') {
-          const sx = (this.slotUnits[lastHeroSlotIdx] ? this.slotUnits[lastHeroSlotIdx].homeX : SLOT_X[0]);
-          this.spawnVfx('pfx_shield_block', sx, BRIDGE_Y - 58, 1.35, { speedMult: 1.25 });
-          this.spawnParticles(sx, BRIDGE_Y - 58, '#7be8ff', 8);
-          this.spawnPopup(sx, BRIDGE_Y - 114, `+${ev.amount} 蓝盾`, '#78b7ff', 22);
+          // 壁垒有自己的加盾演出，基础守值只刷新盾量，避免起盾时两层音画相叠。
+          if (ev.label === '守值' && this.aegis && events.some(e => e.kind === 'aegis_wall')) {
+            hooks.onShieldGain?.(ev.amount);
+            continue;
+          }
+          const sx = this.slotUnits[ev.slotIdx ?? lastHeroSlotIdx]?.homeX ?? SLOT_X[ev.slotIdx] ?? this.slotUnits.find(Boolean)?.homeX ?? SLOT_X[0];
+          if (ev.runeGuard && this.choreo?.id === 'hero_08') {
+            this.choreo.cue(ev,.91,{accent:assisted});
+            assisted = true;
+          } else {
+            this._guardCue('gain', sx);
+          }
+          this.spawnPopup(sx, BRIDGE_Y - (ev.runeGuard ? 260 : 186), `+${ev.amount} 蓝盾`, '#78b7ff', 22);
           if (audio) {
             if (audio.playShieldGain) audio.playShieldGain();
             else audio.tone(460, 0.07, 'sine', 0.07, 0, 640);
@@ -2606,7 +2643,7 @@
           if (u) { u.knockX = -12; u.flash = 0.12; }
           this.triggerHitImpact({ hitstop: 0.032, shakeAmp: 3.4, shakeDur: 0.09, dirX: -1, target: 'squad' });
           this.spawnParticles(tx, BRIDGE_Y - 64, '#a8ff78', 8, -1);
-          this.spawnPopup(tx, BRIDGE_Y - 122, `反伤 -${ev.dmg}`, '#a8ff78', 22);
+          this.spawnPopup(tx, BRIDGE_Y - 122, ev.lost ? `反刺 -${ev.lost}` : ev.blocked === ev.dmg ? '护盾挡下' : '保留 1 血', '#a8ff78', 22);
           if (audio) {
             if (audio.playThornsHit) audio.playThornsHit();
             else audio.tone(210, 0.07, 'square', 0.07, 0, 130);
@@ -2636,64 +2673,59 @@
             await this.waitSec(0.06);
             if (!this.running) break;
 
-            const lungeX = SLOT_X[2] + 150;
-            await this.tweenUnitX(this.boss, lungeX, 0.15, { ease: 'outCubic', trailColor: '#ff477e', trailEvery: 0.04 });
+            const guarding = this.aegis && ev.blocked > 0 && !ev.higanLock;
+            if (guarding) this.aegis.start('guard', ev);
+            const form = window.MT.AttackMotion.profile(this.boss.unitId,this.boss.vfx,true,ev.templateId || this.boss.templateId);
+            const front = this.slotUnits.find(Boolean);
+            const hitCenter = guarding ? 709 : ev.higanLock ? 694 : (front?.homeX || SLOT_X[0]);
+            // 普通挡伤在最前方队员身前交锋。保留主将专属演出的落点。
+            const shieldHit = ev.blocked > 0 && !guarding && !ev.higanLock;
+            const contactX = shieldHit ? hitCenter + 62 : hitCenter;
+            const lungeX = form.ranged ? BOSS_X-14 : Math.min(BOSS_X-76,hitCenter+(guarding?105:148));
+            const approach = form.ranged ? .09 : .15, attackDur = isUlt ? .68 : .56;
+            // 首领迈步时起手，伞面展开的第 48% 对应首领的命中帧。
+            if (ev.higanLock) this.choreo?.cue(ev,(approach + this._impactDelay(form,attackDur))/.48,{targetX:hitCenter});
+            await this.tweenUnitX(this.boss, lungeX, approach, { ease: 'outCubic', trailColor: form.ranged ? null : '#ff477e', trailEvery: .04 });
             if (!this.running) break;
-
-            // 2) Play Boss's FULL Duelyst attack animation starting from 0!
-            const bAtk = this.startUnitAttack(this.boss, isUlt ? 0.68 : 0.56);
+            const bAtk = this.startUnitAttack(this.boss, attackDur);
+            this._attackTrack(this.boss, guarding || ev.higanLock || ev.hpLost<=0 ? {...form, muted:true} : form,
+              bAtk, contactX, BRIDGE_Y - (guarding ? 105 : 64), true);
             await this.waitSec(bAtk.impactAt);
             if (!this.running) break;
 
-            // 3) EXACT IMPACT: Hit-stop + directional shake + squad recoil / hex shield block VFX!
-            const hitCenter = 405;
+            // 3) 命中时同步顿帧、受击和挡伤反馈。
             const fullBlocked = ev.hpLost <= 0;
             const isHiganLock = Boolean(ev.higanLock);
             if (isHiganLock) {
-              this.heroSlashCue = {
-                unitId: 'f2_onnabugeisha',
-                x: 256,
-                y: BRIDGE_Y - 4,
-                scale: 2.38,
-                t: 0,
-                dur: 1.08,
-                lv: 3,
-                auraTop: 'rgba(239, 50, 48, 0.34)',
-                auraMid: 'rgba(255, 208, 120, 0.56)',
-                outline: '#ffd078'
-              };
               const med = this._hud('bt-hero-medallion');
               if (med) { med.classList.remove('is-triggered'); void med.offsetWidth; med.classList.add('is-triggered'); }
               if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
-              this.triggerCutIn('☂ 彼岸红伞 ☂', '绝境庇护 · 锁住最后 1 血！', '#ff5268');
             }
             this.triggerHitImpact({
               hitstop: isHiganLock ? 0.105 : isUlt ? 0.095 : fullBlocked ? 0.056 : 0.072,
-              shakeAmp: isHiganLock ? 9.2 : isUlt ? 11 : fullBlocked ? 5.2 : 8.5,
+              shakeAmp: isHiganLock ? 3.6 : isUlt ? 11 : fullBlocked ? 5.2 : 8.5,
               shakeDur: isHiganLock ? 0.22 : isUlt ? 0.24 : 0.18,
               dirX: -1,
               target: 'squad',
-              flashColor: isHiganLock ? '#ffd078' : fullBlocked ? '#78b7ff' : '#ff4757',
-              flashAlpha: isHiganLock ? 0.26 : isUlt ? 0.30 : 0.20,
+              flashColor: isHiganLock ? '#ff6c79' : fullBlocked ? '#78b7ff' : '#ff4757',
+              flashAlpha: isHiganLock ? 0.11 : isUlt ? 0.30 : 0.20,
               flashDur: isHiganLock ? 0.18 : 0.16
             });
             if (isHiganLock || isUlt || !fullBlocked) {
-              this.triggerZoomPunch(isHiganLock ? 1.046 : isUlt ? 1.05 : 1.028, hitCenter, BRIDGE_Y - 76, isHiganLock ? 0.32 : isUlt ? 0.30 : 0.22);
+              this.triggerZoomPunch(isHiganLock ? 1.022 : isUlt ? 1.05 : 1.028, hitCenter, BRIDGE_Y - 76, isHiganLock ? 0.32 : isUlt ? 0.30 : 0.22);
             }
 
             if (isHiganLock) {
-              this.spawnVfx('pfx_ace_higan_parasol', hitCenter, BRIDGE_Y, 1.92);
-              this.spawnShockwave(hitCenter, BRIDGE_Y - 76, '#ffd078', 98, 0.28, 4.5);
-              this.spawnParticles(hitCenter, BRIDGE_Y - 76, '#ff5268', 22, -1);
-            } else if (fullBlocked) {
-              this.spawnVfx('pfx_shield_block', hitCenter, BRIDGE_Y - 72, 1.9);
-              this.spawnShockwave(hitCenter, BRIDGE_Y - 72, '#78b7ff', 82, 0.24, 4);
-              this.spawnParticles(hitCenter, BRIDGE_Y - 72, '#7be8ff', 18, -1);
+              audio?.tone(784,.26,'sine',.067,0,1175);
+            } else if (guarding) {
+              this.aegis.start('hit', ev);
+              if (audio) audio.tone(fullBlocked ? 988 : 493, .17, 'triangle', .08, 0, fullBlocked ? 1319 : 164);
+              if (ev.healed > 0) this.spawnPopup(255, BRIDGE_Y - 106, `回春 +${ev.healed}`, '#88ffd9', 24);
+            } else if (shieldHit) {
+              // 破绽、连斩可能穿盾但保留盾量，恰好挡完也按全挡展示。
+              this._guardCue(ev.shieldAfter === 0 && !fullBlocked ? 'break' : 'block', contactX);
             } else {
-              const bossAtkVfx = isUlt ? 'pfx_ground_slam' : ((this.boss && this.boss.vfx) || 'pfx_blunt_hit');
-              this.spawnVfx(bossAtkVfx, hitCenter, BRIDGE_Y - 76, isUlt ? 1.95 : 1.75, { flipX: true });
-              this.spawnShockwave(hitCenter, BRIDGE_Y - 76, '#ff4757', isUlt ? 105 : 78, 0.24, 4.5);
-              this.spawnParticles(hitCenter, BRIDGE_Y - 76, '#ff5c72', isUlt ? 26 : 18, -1);
+              if (isUlt) this.spawnParticles(hitCenter, BRIDGE_Y - 76, '#ff5c72', 18, -1);
             }
             if (audio) {
               if (isHiganLock) {
@@ -2712,24 +2744,25 @@
             for (const u of this.slotUnits) {
               if (!u) continue;
               u.knockX = isHiganLock ? -8 : fullBlocked ? -10 : (isUlt ? -26 : -18);
-              u.flash = isHiganLock ? 0.12 : fullBlocked ? 0.10 : 0.18;
+              // 普通全挡的闪光留在弧面上，保留队员轮廓和衣服颜色。
+              u.flash = isHiganLock ? 0.12 : fullBlocked ? (shieldHit ? 0.032 : 0.10) : 0.18;
               u.squashX = isHiganLock ? 0.95 : fullBlocked ? 0.94 : 0.85;
               u.squashY = isHiganLock ? 1.05 : fullBlocked ? 1.06 : 1.15;
             }
 
             const msg = isHiganLock
-              ? '☂ 彼岸红伞 · 锁住 1 血!'
-              : ev.hpLost > 0
+              ? '红伞 · 锁住 1 血'
+              : ev.saved ? '不灭 · 锁住 1 血' : ev.hpLost > 0
                 ? `${sName} -${ev.hpLost} HP${ev.blocked > 0 ? ` (挡${ev.blocked})` : ''}`
                 : `完美格挡 ${ev.blocked} 伤!`;
-            this.spawnPopup(hitCenter, BRIDGE_Y - 134, msg, isHiganLock ? '#ffd078' : ev.hpLost > 0 ? '#ff5c72' : '#78b7ff', (isHiganLock || isUlt) ? 32 : 28, { big: isHiganLock || isUlt, stroke: isHiganLock ? '#420912' : undefined });
+            this.spawnPopup(guarding || isHiganLock ? 353 : hitCenter, BRIDGE_Y - 220, msg, isHiganLock ? '#ffd078' : ev.hpLost > 0 ? '#ff5c72' : '#78b7ff', (isHiganLock || isUlt) ? 32 : 28, { big: isHiganLock || isUlt, stroke: isHiganLock ? '#420912' : undefined });
             if (hooks.onSquadDamage) hooks.onSquadDamage(ev);
             else if (hooks.onSyncHud) hooks.onSyncHud();
 
             // 4) Follow-through + smooth Boss retreat back to BOSS_X
             await this.waitSec(Math.max(0.16, bAtk.dur - bAtk.impactAt));
             if (!this.running) break;
-            await this.tweenUnitX(this.boss, BOSS_X, 0.18, { ease: 'outQuad' });
+            await this.tweenUnitX(this.boss, BOSS_X, form.ranged ? .08 : .18, { ease: 'outQuad' });
             this.boss.anim = 'idle';
             this.boss.animTimer = 0;
             await this.waitSec(0.06);
@@ -2767,7 +2800,8 @@
           else if (hooks.onSyncHud) hooks.onSyncHud();
           await this.waitSec(0.22);
         } else if (ev.type === 'fx_damage') {
-          const dur = this.spawnProjectile(520, BRIDGE_Y + 10, BOSS_X - 24, BRIDGE_Y - 82, '#ffb84d', { dur: 0.13, arc: 22, kind: 'knife' });
+          const rain = ev.source === 'goldRain';
+          const dur = rain ? 0 : this.spawnProjectile(520, BRIDGE_Y + 10, BOSS_X - 24, BRIDGE_Y - 82, '#ffb84d', { dur: 0.13, arc: 22, kind: 'knife' });
           await this.waitSec(dur);
           if (!this.running) break;
           if (this.boss) {
@@ -2780,22 +2814,19 @@
           this.spawnParticles(BOSS_X, BRIDGE_Y - 84, '#ffd966', 12, 1);
           this.spawnPopup(BOSS_X, BRIDGE_Y - 152, `${ev.label || '追击'} -${ev.dmg}!`, '#ffd966', 24);
           if (audio) {
-            if (audio.playSlash) audio.playSlash();
+            if (rain) audio.playCoin?.();
+            else if (audio.playSlash) audio.playSlash();
             else audio.tone(360, 0.08, 'triangle', 0.08, 0, 520);
           }
           this._addScoringDamage(ev.dmg, hooks);
-          if (hooks.onBossDamage) hooks.onBossDamage(ev.dmg, false);
+          if (hooks.onBossDamage) hooks.onBossDamage(ev.dmg, Boolean(ev.ignoreShield));
           else if (hooks.onSyncHud) hooks.onSyncHud();
-          await this.waitSec(0.10);
+          await this.waitSec(rain ? .30 : .10);
         } else if (ev.type === 'boss_heal') {
           this.spawnPopup(BOSS_X, BRIDGE_Y - 150, `+${ev.amount} ${ev.label || '回复'}`, '#7ef28a', 22);
           this.spawnParticles(BOSS_X, BRIDGE_Y - 70, '#7ef28a', 10, 1);
           if (hooks.onSyncHud) hooks.onSyncHud();
           await this.waitSec(0.18);
-        } else if (ev.type === 'boss_dodge') {
-          this.spawnPopup(BOSS_X, BRIDGE_Y - 150, '闪避', '#9cf4ff', 22);
-          if (this.boss) this.boss.squashX = 0.9;
-          await this.waitSec(0.12);
         } else if (ev.type === 'freeze') {
           // 冻结：寒气收拢 → 冰壳封住 Boss → 闪白，之后接冻住循环
           this.spawnVfx('pfx_ace_freeze', BOSS_X, BRIDGE_Y, 1.65);
@@ -2830,10 +2861,10 @@
           }
           await this.waitSec(0.3);
         } else if (ev.type === 'pity') {
-          const u = this.slotUnits[lastHeroSlotIdx] || this.slotUnits.find(Boolean);
+          const u = this.slotUnits[ev.slotIdx ?? lastHeroSlotIdx] || this.slotUnits.find(Boolean);
           const px = u ? u.homeX : SLOT_X[1];
           if (ev.lottieJackpot) {
-            this.spawnVfx('pfx_ace_dice_roll', px, BRIDGE_Y, 1.78, { fx: { chosen: 1 } });
+            this.choreo?.cue(ev,.65,{ targetX:px });
             if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
           } else {
             this.spawnVfx('pfx_ace_pity', px, BRIDGE_Y - 175, 1.65);
@@ -2875,81 +2906,12 @@
           if (audio) { audio.tone(392, 0.18, 'sine', 0.06, 0, 196); audio.tone(784, 0.25, 'triangle', 0.04, 0.08, 1568); }
           if (hooks.onSyncHud) hooks.onSyncHud();
           await this.waitSec(0.3);
-        } else if (ev.type === 'hero_skill') {
-          // 主将专属技能演出（克莱尔盾击 / 维奥拉金币雨 / 薇洛催化 / 莱拉洗牌高潮）：100% 独立定制 PixelFX，0 复用
-          if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
-          if (ev.kind === 'shieldBash') {
-            this.spawnVfx('pfx_ace_aegis_bash', BOSS_X, BRIDGE_Y, 1.90, { fx: { mode: ev.bashMode || 0 } });
-            this.spawnShockwave(BOSS_X - 10, BRIDGE_Y - 76, '#6be5ff', 94, 0.25, 4.5);
-            this.triggerHitImpact({ hitstop: 0.072, shakeAmp: 7.6, shakeDur: 0.18, dirX: 1, target: 'boss', flashColor: '#9ef2ff', flashAlpha: 0.18 });
-            this.spawnPopup(BOSS_X, BRIDGE_Y - 190, `🛡 盾击 -${ev.dmg}`, '#6be5ff', 34, { big: true });
-          } else if (ev.kind === 'goldRain') {
-            this.spawnVfx('pfx_ace_gilded_rain', BOSS_X, BRIDGE_Y, 1.92, { fx: { coins: ev.gold || 6, canBreak: ev.canBreak ? 1 : 0, debt: ev.debt ? 1 : 0 } });
-            this.spawnShockwave(BOSS_X, BRIDGE_Y - 76, ev.debt ? '#ff5268' : '#ffd966', 92, 0.25, 4);
-            this.triggerHitImpact({ hitstop: 0.068, shakeAmp: 6.8, shakeDur: 0.17, dirX: 1, target: 'boss', flashColor: '#ffe89c', flashAlpha: 0.16 });
-            this.spawnPopup(BOSS_X, BRIDGE_Y - 190, `${ev.debt ? '👑 透支金雨' : '👑 金币雨'} · ${ev.gold}G`, '#ffd966', 34, { big: true });
-          } else if (ev.kind === 'catalyze') {
-            this.spawnVfx('pfx_ace_venom_catalyze', BOSS_X, BRIDGE_Y, 1.88);
-            this.spawnShockwave(BOSS_X, BRIDGE_Y - 76, '#8cff7a', 82, 0.24, 3.8);
-            this.spawnPopup(BOSS_X, BRIDGE_Y - 190, '☣ 暗夜催化 · 伤害转毒', '#8cff7a', 32, { big: true });
-          } else if (ev.kind === 'climax') {
-            this.spawnVfx('pfx_ace_deal_shuffle', 405, BRIDGE_Y, 1.88, { fx: { encore: ev.encore ? 1 : 0 } });
-            this.spawnShockwave(405, BRIDGE_Y - 66, '#4ef0c4', 96, 0.26, 4);
-            this.spawnPopup(405, BRIDGE_Y - 168, ev.encore ? '🎴 洗牌高潮 · 满堂彩!' : '🃏 洗牌高潮!', '#4ef0c4', 32, { big: true });
-          }
-          if (hooks.onHeroSkill) await hooks.onHeroSkill(ev);
-          await this.waitSec(0.28);
-        } else if (ev.type === 'hero_fx') {
-          const slotX = SLOT_X[Math.max(0, Math.min(2, ev.slotIdx == null ? 1 : ev.slotIdx))];
-          const med = this._hud('bt-hero-medallion');
-          if (med) { med.classList.remove('is-triggered'); void med.offsetWidth; med.classList.add('is-triggered'); }
-          if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
-          if (ev.kind === 'aegis_ward') {
-            this.spawnVfx('pfx_ace_aegis_ward', 405, BRIDGE_Y, 1.78, { fx: { keepAll: ev.keepAll ? 1 : 0 } });
-            this.spawnPopup(405, BRIDGE_Y - 148, ev.keepAll ? `🛡 盾山永固 (${ev.shield})` : `🛡 霜晶留盾 (${ev.shield})`, '#7be8ff', 22);
-            if (audio) audio.tone(520, 0.10, 'triangle', 0.06, 0, 760);
-            await this.waitSec(0.18);
-          } else if (ev.kind === 'gilded_mint') {
-            this.spawnVfx('pfx_ace_gilded_mint', 405, BRIDGE_Y, 1.78, { fx: { debt: ev.debt ? 1 : 0 } });
-            this.spawnPopup(405, BRIDGE_Y - 148, ev.debt ? '👑 皇室借贷契印' : '👑 鎏金国库', '#ffd966', 22);
-            if (audio && audio.playCoin) audio.playCoin();
-            await this.waitSec(0.16);
-          } else if (ev.kind === 'eclipse_howl') {
-            this.spawnVfx('pfx_ace_eclipse_howl', slotX, BRIDGE_Y, 1.76);
-            this.spawnPopup(slotX, BRIDGE_Y - 150, '🐺 头狼号令 +1动!', '#ffd24c', 22);
-            if (audio) audio.tone(440, 0.10, 'sawtooth', 0.06, 0, 660);
-            await this.waitSec(0.16);
-          } else if (ev.kind === 'echo_ribbon' || ev.kind === 'echo_pick') {
-            const spanPx = Math.max(48, Math.round((SLOT_X[2] - slotX) / 2.05));
-            this.spawnVfx('pfx_ace_echo_ribbon', slotX, BRIDGE_Y, 1.76, { fx: { spanX: spanPx, trio: ev.trio ? 1 : 0 } });
-            if (ev.otherIdx >= 0) {
-              const ox = SLOT_X[Math.max(0, Math.min(2, ev.otherIdx))];
-              this.spawnVfx('pfx_ace_echo_ribbon', ox, BRIDGE_Y, 1.72, { fx: { spanX: Math.max(48, Math.round((SLOT_X[2] - ox) / 2.05)), trio: 1 } });
-            }
-            this.spawnPopup(slotX, BRIDGE_Y - 150, ev.kind === 'echo_pick' ? `🎵 定音 → ${ev.slotIdx + 1}号位` : (ev.trio ? '🎵 三重奏共鸣!' : '🎵 绯日回声 +1动'), '#ff9e66', 22);
-            if (audio) audio.tone(587, 0.10, 'triangle', 0.06, 0, 880);
-            await this.waitSec(0.16);
-          } else if (ev.kind === 'deal_shuffle') {
-            this.spawnVfx('pfx_ace_deal_shuffle', 405, BRIDGE_Y, 1.76, { fx: { encore: ev.encore ? 1 : 0 } });
-            if (audio) audio.tone(640, 0.08, 'triangle', 0.06, 0, 960);
-            await this.waitSec(0.14);
-          } else if (ev.kind === 'vault_rotate') {
-            this.spawnVfx('pfx_ace_vault_rotate', 405, BRIDGE_Y, 1.78, { fx: { count: ev.count || 2, pair: ev.pair ? 1 : 0 } });
-            this.spawnPopup(405, BRIDGE_Y - 150, ev.pair ? `⚙ 双轮值 ×${ev.count || 2}` : `⚙ 星盘轮值 ×${ev.count || 2}`, '#6be5ff', 22);
-            if (audio) audio.tone(660, 0.09, 'sine', 0.06, 0, 990);
-            await this.waitSec(0.14);
-          } else if (ev.kind === 'abyss_seal') {
-            this.spawnVfx('pfx_ace_abyss_seal', 405, BRIDGE_Y, 1.82, { fx: { atone: ev.atone ? 1 : 0 } });
-            this.spawnPopup(405, BRIDGE_Y - 152, ev.atone ? '👑 赎罪圣冠!' : '⛓ 深渊罪契激活', ev.atone ? '#ffe066' : '#ff5286', 22);
-            if (audio) audio.tone(ev.atone ? 660 : 294, 0.12, 'triangle', 0.06, 0, ev.atone ? 990 : 196);
-            await this.waitSec(0.16);
-          } else if (ev.kind === 'dice_roll' || ev.kind === 'dice_chosen') {
-            const chosen = ev.kind === 'dice_chosen' || Boolean(ev.chosen);
-            this.spawnVfx('pfx_ace_dice_roll', slotX, BRIDGE_Y, 1.78, { fx: { chosen: chosen ? 1 : 0 } });
-            this.spawnPopup(slotX, BRIDGE_Y - 150, ev.kind === 'dice_chosen' ? '🎲 天命所归 +1动!' : '🎲 星骰流转!', '#ffd166', 22);
-            if (audio) audio.tone(740, 0.09, 'triangle', 0.06, 0, 1108);
-            await this.waitSec(0.15);
-          }
+        } else if (ev.type === 'hero_skill' || ev.type === 'hero_fx') {
+          if (ev.kind === 'aegis_wall' && this.aegis) await this.aegis.cast(ev, hooks, audio);
+          else if (ev.kind === 'aegis_ward') {
+            if (this.aegis) await this.aegis.retain(ev,hooks,audio);
+            else hooks.onRetain?.(ev);
+          } else await this._playHeroCue(ev,hooks,audio);
         } else if (ev.type === 'hero_slash') {
           // 露西娅·剑舞连段：樱花风冲刺（3 道绯红残影）→ 像素樱花刀光（一斩单刀 / 二斩交叉 / 三斩再补横向居合）→「一斩 / 二斩 / 三斩」金字
           const idx = Math.max(1, ev.idx || 1);
@@ -2957,7 +2919,9 @@
           if (!this.running) break;
           const nums = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
           this.spawnPopup(BOSS_X - 20, BRIDGE_Y - 182, `${nums[idx - 1] || idx}斩`, '#ffd966', 30 + Math.min(4, idx) * 6, { stroke: '#5a0f1a' });
-          this.spawnPopup(BOSS_X + 10, BRIDGE_Y - 136, `-${ev.dmg}`, '#ff8aa0', ev.dmg >= 300 ? 30 : 24);
+          this.spawnPopup(BOSS_X + 10, BRIDGE_Y - 136, ev.dmg ? `-${ev.dmg}` : '壁垒', '#ff8aa0', ev.dmg >= 300 ? 30 : 24);
+          this._addScoringDamage(ev.dmg, hooks);
+          hooks.onBossDamage?.(ev.dmg, Boolean(ev.ignoreShield));
           if (hooks.onHeroSlash) await hooks.onHeroSlash(ev);
           if (hooks.onSyncHud) hooks.onSyncHud();
           await this.waitSec(0.26 + Math.min(3, idx) * 0.04);
@@ -2968,27 +2932,8 @@
           this.spawnPopup(sx, BRIDGE_Y - 150, '剑灵', '#c684ff', 20);
           if (audio) audio.tone(660, 0.1, 'triangle', 0.05, 0, 990);
           await this.waitSec(0.35);
-        } else if (ev.type === 'higan_pact') {
-          const u = (ev.slotIdx >= 0 && this.slotUnits[ev.slotIdx]) || this.slotUnits.find((x) => x && x.uid === ev.heroUid);
-          const sx = u ? u.x : SLOT_X[Math.max(0, Math.min(2, ev.slotIdx >= 0 ? ev.slotIdx : 1))];
-          this.spawnVfx('pfx_ace_higan_pact', sx, BRIDGE_Y, ev.shield ? 1.82 : 1.72, { fx: { shield: ev.shield ? 1 : 0 } });
-          this.spawnPopup(sx, BRIDGE_Y - 148, ev.shield ? `☂ 血盾 +${ev.cost}` : '✦ 燃血凝刃 ×1.5', ev.shield ? '#ffd078' : '#ff5c72', 22, { stroke: '#3d0810' });
-          const med = this._hud('bt-hero-medallion');
-          if (med) { med.classList.remove('is-triggered'); void med.offsetWidth; med.classList.add('is-triggered'); }
-          if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
-          if (audio) audio.tone(ev.shield ? 520 : 392, 0.10, 'triangle', 0.07, 0, ev.shield ? 780 : 587);
-          if (hooks.onSyncHud) hooks.onSyncHud();
-          await this.waitSec(0.16);
-        } else if (ev.type === 'higan_extra_act') {
-          const u = (ev.slotIdx >= 0 && this.slotUnits[ev.slotIdx]) || this.slotUnits.find((x) => x && x.uid === ev.heroUid);
-          const sx = u ? u.x : SLOT_X[Math.max(0, Math.min(2, ev.slotIdx >= 0 ? ev.slotIdx : 0))];
-          this.spawnVfx('pfx_ace_higan_retrigger', sx, BRIDGE_Y, 1.78);
-          this.spawnPopup(sx, BRIDGE_Y - 154, '残血再动 +1动', '#ffd078', 22, { stroke: '#3d0810' });
-          const med = this._hud('bt-hero-medallion');
-          if (med) { med.classList.remove('is-triggered'); void med.offsetWidth; med.classList.add('is-triggered'); }
-          if (hooks.onHeroGaugeFlash) hooks.onHeroGaugeFlash();
-          if (audio) audio.tone(466, 0.09, 'triangle', 0.07, 0, 698);
-          await this.waitSec(0.16);
+        } else if (ev.type === 'higan_pact' || ev.type === 'higan_extra_act') {
+          await this._playHeroCue(ev,hooks,audio);
         } else if (ev.type === 'toast' && hooks.onToast) {
           hooks.onToast(ev.text);
         }
@@ -3231,8 +3176,8 @@
         && (!this.vfxAnims || this.vfxAnims.length === 0)
         && (!this.projectiles || this.projectiles.length === 0)
         && (!this.bladeChargeOrbs || this.bladeChargeOrbs.length === 0)
-        && (!this.bladeWaves || this.bladeWaves.length === 0)
-        && !this.heroSlashCue
+        && !this.guardCues.length && !this.attackCue && !this.choreo?.active
+        && !(this.aegis && this.time - this.aegis.at < this.aegis.duration)
         && !(this.scoring && this.scoring.active)
         && !(this.units || []).some((u) => u && (u.anim !== 'idle' || Math.abs(u.x - u.homeX) > 1))
         && !(this.boss && (this.boss.anim !== 'idle' || Math.abs(this.boss.x - this.boss.homeX) > 1))
@@ -3296,15 +3241,10 @@
         sw.t += dt;
         if (sw.t >= sw.dur) this.shockwaves.splice(i, 1);
       }
-      if (this.heroSlashCue) {
-        this.heroSlashCue.t += dt;
-        if (this.heroSlashCue.t >= this.heroSlashCue.dur) this.heroSlashCue = null;
+      for (let i = this.guardCues.length-1; i >= 0; i--) {
+        if (this.time >= this.guardCues[i].end) this.guardCues.splice(i,1);
       }
-      for (let i = this.bladeWaves.length - 1; i >= 0; i--) {
-        const bw = this.bladeWaves[i];
-        bw.t += dt;
-        if (bw.t >= bw.dur + 0.08) this.bladeWaves.splice(i, 1);
-      }
+      if (this.attackCue && this.time >= this.attackCue.end) this.attackCue = null;
       for (let i = this.bladeChargeOrbs.length - 1; i >= 0; i--) {
         const orb = this.bladeChargeOrbs[i];
         orb.t += dt;
@@ -3574,6 +3514,11 @@
 
       // 4. Pixelfx-Style Dynamic Weather Layer (4 Everyday + 4 Extreme Fantasy Boss-Room Weathers!)
       renderPixelWeather(ctx, this.weather, this.idleTime, BW, BRIDGE_Y, { biome: this.biome, intensity: 1.0 });
+
+      this.aegis?.draw(ctx, true);
+      for (const cue of this.guardCues) {
+        if (cue.kind === 'gain') window.MT.GuardFx.draw(ctx, cue, this.time, BRIDGE_Y);
+      }
 
       // 5-Tier Unit Visual Signatures (Outline + Persistent Ambient Aura/Motes) + Dedicated Selection Indicator!
       const TIER_VFX = {
@@ -3852,103 +3797,18 @@
         ctx.restore();
       }
 
-      // 露西娅主将左端显形拔刀（独立于 1~3 号出战队员）+ 轻微绯红暗幕衬托巨型剑光
-      if (this.heroSlashCue && this.sprites) {
-        const hc = this.heroSlashCue;
-        const p = Math.max(0, Math.min(1, hc.t / hc.dur));
-        const alpha = p < 0.12 ? (p / 0.12) : (p > 0.74 ? Math.max(0, (1 - p) / 0.26) : 1);
-        const slideX = p < 0.12 ? -42 * (1 - p / 0.12) : 0;
-        ctx.save();
-        // 轻微酒红暗幕，让绯红白金剑气波成为全场视觉中心
-        ctx.globalAlpha = alpha * (hc.lv >= 3 ? 0.26 : 0.18);
-        ctx.fillStyle = '#180510';
-        ctx.fillRect(0, 0, BW, BRIDGE_Y + 24);
-        ctx.restore();
-
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        // 主将脚下双层绯红樱花阵 + 上升剑气柱
-        ctx.globalCompositeOperation = 'lighter';
-        const auraH = Math.round(145 * Math.sin(Math.min(1, p * 1.4) * Math.PI * 0.5));
-        ctx.fillStyle = hc.auraTop || 'rgba(255, 58, 108, 0.28)';
-        ctx.fillRect(Math.round(hc.x + slideX - 46), Math.round(hc.y - auraH), 92, auraH);
-        ctx.fillStyle = hc.auraMid || 'rgba(255, 132, 168, 0.48)';
-        ctx.fillRect(Math.round(hc.x + slideX - 58), Math.round(hc.y - 8), 116, 12);
-        ctx.fillStyle = 'rgba(255, 232, 158, 0.78)';
-        ctx.fillRect(Math.round(hc.x + slideX - 34), Math.round(hc.y - 5), 68, 5);
-        ctx.globalCompositeOperation = 'source-over';
-        this.sprites.drawUnit(ctx, hc.unitId, 'attack', hc.t * 1.5, hc.x + slideX, hc.y, {
-          scale: hc.scale,
-          flipX: false,
-          outlineColor: hc.outline || (hc.lv >= 3 ? '#ffe28a' : '#ff6b96')
-        });
-        ctx.restore();
+      const attack = this.attackCue;
+      if (attack) {
+        const { form, at, impact, end, x, y, tx, ty } = attack;
+        const p = this.time < impact ? .5 * (this.time-at)/(impact-at) : .5 + .5 * (this.time-impact)/(end-impact);
+        if (p >= 0 && p < 1) window.MT.AttackMotion.draw(ctx, form, p, x, y, tx, ty);
+      }
+      this.aegis?.draw(ctx, false);
+      for (const cue of this.guardCues) {
+        if (cue.kind !== 'gain') window.MT.GuardFx.draw(ctx, cue, this.time, BRIDGE_Y);
       }
 
-      // 横贯战场的巨型像素绯红樱花月牙剑气波（从主将处劈向 Boss）
-      for (const bw of this.bladeWaves) {
-        if (bw.t < 0) continue;
-        const u = Math.max(0, Math.min(1, bw.t / bw.dur));
-        const ease = 1 - Math.pow(1 - u, 2.1);
-        const cx = bw.fromX + (bw.toX - bw.fromX) * ease;
-        const cy = bw.y;
-        const fade = bw.t > bw.dur ? Math.max(0, 1 - (bw.t - bw.dur) / 0.08) : (u < 0.1 ? u / 0.1 : 1);
-        const halfH = bw.height * 0.5;
-        const px = 4;
-        ctx.save();
-        ctx.translate(Math.round(cx), Math.round(cy));
-        ctx.rotate(bw.angle || 0);
-        ctx.globalCompositeOperation = 'lighter';
-        // 外层大面积柔光气场（让巨型剑气在任何背景上都极其醒目）
-        const wg = ctx.createRadialGradient(-18, 0, 12, -18, 0, halfH * 1.15);
-        wg.addColorStop(0, `rgba(255, 110, 150, ${0.46 * fade})`);
-        wg.addColorStop(0.55, `rgba(210, 26, 78, ${0.26 * fade})`);
-        wg.addColorStop(1, 'rgba(210, 26, 78, 0)');
-        ctx.fillStyle = wg;
-        ctx.fillRect(-halfH * 1.4, -halfH * 1.15, halfH * 2.2, halfH * 2.3);
-
-        // 四层高对比像素月牙主体 + 长尾焰
-        for (let y = -halfH; y <= halfH; y += px) {
-          const ny = y / halfH; // -1..1
-          const arch = 1 - ny * ny;
-          const leadX = Math.round((arch * 56) / px) * px;
-          const tailW = Math.max(px, Math.round((arch * (bw.thickness + 88)) / px) * px);
-          // 1) 深绯红气浪长尾
-          ctx.globalAlpha = fade * 0.52 * arch;
-          ctx.fillStyle = '#b81444';
-          ctx.fillRect(leadX - tailW - 44, y, tailW + 38, px);
-          // 2) 高饱和樱红剑气主体
-          ctx.globalAlpha = fade * 0.92;
-          ctx.fillStyle = '#ff3b74';
-          ctx.fillRect(leadX - Math.round(tailW * 0.68), y, Math.round(tailW * 0.68), px);
-          // 3) 炽亮樱粉内弧
-          ctx.globalAlpha = fade * 0.96;
-          ctx.fillStyle = '#ffb3cc';
-          ctx.fillRect(leadX - Math.round(tailW * 0.34), y, Math.round(tailW * 0.36), px);
-          // 4) 耀眼白金刃锋
-          ctx.globalAlpha = fade;
-          ctx.fillStyle = '#fff9e0';
-          ctx.fillRect(leadX - px * 3, y, px * 3, px);
-        }
-        // 横向破空速度光丝
-        ctx.globalAlpha = fade * 0.85;
-        for (let s = 0; s < 5; s++) {
-          const sy = Math.round(((s - 2) * halfH * 0.42) / px) * px;
-          const slen = 64 + (s % 2) * 44;
-          ctx.fillStyle = s % 2 === 0 ? '#ffe89e' : '#ff8fb0';
-          ctx.fillRect(-slen - 16 - (s * 18), sy, slen, 3);
-        }
-        // 沿途翻飞大号像素樱花瓣
-        for (let k = 0; k < 16; k++) {
-          const seed = k * 37.3 + bw.lv * 11;
-          const pxOff = -18 - ((k * 29 + Math.round(u * 140)) % 180);
-          const pyOff = Math.sin(seed + u * 9) * (halfH * 0.96);
-          ctx.globalAlpha = fade * 0.92;
-          ctx.fillStyle = k % 3 === 0 ? '#ffe89e' : (k % 2 === 0 ? '#ffbfd4' : '#ff5c8a');
-          ctx.fillRect(Math.round(pxOff / 3) * 3, Math.round(pyOff / 3) * 3, 6, 4);
-        }
-        ctx.restore();
-      }
+      this.choreo?.draw(ctx);
 
       // Crisp Pixel-Stepped Impact Shockwave Rings (replaces thin smooth vector ctx.arc!)
       for (const sw of this.shockwaves) {
@@ -4165,6 +4025,7 @@
       };
 
       // Unified Pixel-Art Slot Plaques (1号位 / 2号位 / 3号位) + Live Slot Upgrade Level & Bonus
+      const plateAlpha = this.choreo?.plateAlpha ?? 1;
       const SLOT_STYLES = [
         { key: 'slot1', label: '1号位', shortLbl: 'Ⅰ', fg: '#9ad0ff', hi: '#c9e8ff', bg: '#102238', slab: '#4674a6', shade: '#081322', border: '#5c9ee6', glow: 'rgba(120, 183, 255, 0.42)' },
         { key: 'slot2', label: '2号位', shortLbl: 'Ⅱ', fg: '#ffe484', hi: '#fff4c2', bg: '#2e220b', slab: '#b88b3b', shade: '#191104', border: '#d9ab43', glow: 'rgba(255, 217, 102, 0.42)' },
@@ -4242,6 +4103,7 @@
         }
 
         // 2b. Active slot upgrade bonus line floated ABOVE the slot (empty: above foothold; occupied: above unit head/plaque)
+        if (occupied) ctx.globalAlpha *= plateAlpha;
         if (!locked && bonusText) {
           const buffY = occupied ? (shogunMode ? (BRIDGE_Y - 186) : (BRIDGE_Y - 182)) : (BRIDGE_Y - 22);
           ctx.font = '13px "FusionPixel", monospace';
@@ -4253,11 +4115,12 @@
         }
         ctx.restore();
 
-        if (!occupied || locked) continue;
+        if (!occupied || locked || !plateAlpha) continue;
 
         if (shogunMode) {
           // 3. Allied overhead stepped-pixel speech-bubble plaque (matches Boss speech-bubble plaque!)
           ctx.save();
+          ctx.globalAlpha *= plateAlpha;
           const rawChips = (u.effectChips && u.effectChips.length) ? u.effectChips : [{ icon: 'atk', text: `${u.atk}`, color: '#f6f4ee' }];
           ctx.font = '14px "FusionPixel", monospace';
           const itemGap = 8;
@@ -4306,6 +4169,7 @@
 
         // 3. Frameless RPG-style overhead unit stats (bold pixel outline, zero web border box!)
         ctx.save();
+        ctx.globalAlpha *= plateAlpha;
         const chips = (u.effectChips && u.effectChips.length) ? u.effectChips : [{ icon: 'atk', text: `${u.atk}`, color: '#ffe266' }];
         ctx.font = '15px "FusionPixel", monospace';
         const gap = 10;
@@ -4363,7 +4227,7 @@
               if (this.bossIntent.cat === 'hit') { // 核心循环 v2：出伤回合显示伤害 + 招式名
                 mainNum = `${this.bossIntent.dmg}`;
                 mainIcon = 'atk';
-                subTag = k === 'heavy' ? '' : (this.bossIntent.skillName || '');
+                subTag = this.bossIntent.projected ? (this.bossIntent.skillName || '') : '基础';
                 frameCol = '#e64258';
               } else if (this.bossIntent.cat) { // 出题 / 自身回合：不攻击，只显示招式名
                 mainNum = '';
@@ -4484,7 +4348,7 @@
           } else {
             const k = this.bossIntent.kind;
             if (this.bossIntent.cat === 'hit') parts.push({ icon: 'atk', text: `${this.bossIntent.skillName || '出伤'} ${this.bossIntent.dmg}`, color: this.bossIntent.color || '#ff667d' });
-            else if (this.bossIntent.cat) parts.push({ icon: this.bossIntent.cat === 'self' ? 'shield' : 'stun', text: `${this.bossIntent.skillName || ''} · 不攻击`, color: this.bossIntent.color || '#9fb4ff' });
+            else if (this.bossIntent.cat) parts.push({ icon: this.bossIntent.cat === 'self' ? 'shield' : 'stun', text: `${this.bossIntent.skillName || ''}${this.bossIntent.kind === 'weak' ? ' · 反击' : this.bossIntent.kind === 'thorns' ? ' · 反伤' : ''}`, color: this.bossIntent.color || '#9fb4ff' });
             else if (k === 'ult') parts.push({ icon: 'skull', text: `大招 ${this.bossIntent.dmg}`, color: '#ff477e' });
             else if (k === 'charge') parts.push({ icon: 'flame', text: `蓄力 · 破招 ${this.bossIntent.breakNeed || ''}`, color: '#ff9a2e' });
             else if (k === 'shield') {

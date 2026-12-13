@@ -1,0 +1,630 @@
+/* 固定舞台上的战斗交互。控制条与手牌留在详情的触控区域之外。 */
+html.shogun-ui #battle-view #v14-card-tip.shg-pixel-bubble {
+  width: 428px !important;
+  max-width: 428px !important;
+  max-height: 298px;
+  pointer-events: auto !important;
+  cursor: pointer;
+}
+#battle-view #v14-card-tip .shg-bubble-head { flex: 0 0 auto; }
+#battle-view #v14-card-tip .shg-bubble-desc {
+  min-height: 0;
+  flex: 1 1 auto;
+  font-size: 16px !important;
+  line-height: 1.42 !important;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  text-align: left;
+  scrollbar-color: #a99a78 #0f1117;
+  scrollbar-width: thin;
+}
+#battle-view #v14-card-tip .shg-bubble-sub,
+#battle-view #v14-card-tip .shg-kw-row,
+#battle-view #v14-card-tip .shg-ins-note-row { font-size: 15px !important; }
+#battle-view #v14-card-tip .shg-ins-note-row > b { white-space: nowrap; }
+#battle-view #v14-card-tip[data-info="unit"] .shg-bubble-tail { display: none; }
+#battle-view #v14-card-tip.has-scroll::after {
+  content: "上下滑动查看 · 点按收起";
+  color: #c0b494;
+  font-size: 13px;
+  line-height: 18px;
+}
+#battle-view #bt-hero-tip {
+  width: 395px;
+  max-height: 294px;
+  overflow-y: auto;
+  touch-action: pan-y;
+  pointer-events: auto;
+  overscroll-behavior: contain;
+  cursor: pointer;
+}
+#battle-view #bt-hero-tip :is(.bht-passive-desc,.bht-evo-desc) { font-size: 16px; }
+html.shogun-ui #battle-view #bt-discard-counter.bt-discard-counter.below-forecast {
+  top: calc(150px + var(--stage-safe-t, 0px)) !important;
+}
+html.shogun-ui #battle-view #bt-discard-counter.bt-discard-counter {
+  font-size: 15px;
+  gap: 6px;
+}
+html.shogun-ui #battle-view #bt-forecast-bar .hero-burst-btn {
+  width: 130px !important;
+  right: calc(14px + var(--stage-safe-r, 0px)) !important;
+  top: 399px !important;
+  min-height: 61px;
+  max-height: 78px;
+  white-space: normal;
+}
+html.shogun-ui #battle-view #bt-forecast-bar .hero-burst-btn b { font-size: 16px !important; }
+html.shogun-ui #battle-view #bt-forecast-bar .hero-burst-btn small { font-size: 13px !important; line-height: 1.17 !important; }
+
+/* 比较队员时保留整张牌面。人数多时按实际宽度收紧边距，取消会遮住相邻卡的缩放。 */
+#battle-view #bt-cards-row.v14-hand-row {
+  gap: 0 !important;
+  --card-gap: var(--hand-gap, 4px);
+}
+#battle-view #bt-cards-row.fanned-hand:has(.selected-card:not(:last-child)) {
+  --card-gap: var(--hand-focus-gap);
+}
+#battle-view #bt-cards-row .v14-card + .v14-card {
+  margin-left: var(--card-gap) !important;
+}
+#battle-view #bt-cards-row.fanned-hand .selected-card + .v14-card {
+  margin-left: 0 !important;
+}
+#battle-view #bt-cards-row.fanned-hand .v14-card:not(:last-child,.selected-card,.dragging-centered) {
+  --covered: calc(-1 * var(--card-gap));
+}
+#battle-view #bt-cards-row.fanned-hand .v14-card:not(.selected-card,.dragging-centered,.is-burning) {
+  z-index: var(--hand-layer) !important;
+}
+#bt-cards-row .discard-pick .hand-pick-mark {
+  position: absolute;
+  left: 6px;
+  top: -11px;
+  width: 20px;
+  height: 18px;
+  z-index: 8;
+  background: #8df5ff;
+  box-shadow: 0 0 0 2px #071722, 0 2px 6px #000b;
+  pointer-events: none;
+}
+#bt-cards-row .hand-pick-mark::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 3px;
+  width: 10px;
+  height: 5px;
+  border: solid #082031;
+  border-width: 0 0 3px 3px;
+  transform: rotate(-45deg);
+}
+#stage #battle-view #bt-cards-row.fanned-hand .v14-card.selected-card:not(.dragging-centered,.swap-reflow) {
+  transform: translateY(-27px) !important;
+}
+@media (hover:hover) and (pointer:fine) {
+  #stage #battle-view #bt-cards-row.fanned-hand .v14-card:hover:not(.in-slot,.dragging-centered,.swap-reflow,.selected-card,.discard-pick) {
+    transform: translateY(calc(var(--fan-y) - 12px)) !important;
+  }
+}
+#battle-view #bt-cards-row .v14-card {
+  width: var(--hand-width, 150px) !important;
+  margin-inline: 0 !important;
+  padding: 6px 5px !important;
+  gap: 3px !important;
+}
+#battle-view #bt-cards-row .v14-card:not(.dragging-centered):not(.swap-reflow):not(.is-burning) {
+  transform: translateY(var(--fan-y, 0px)) !important;
+  transform-style: flat !important;
+}
+#battle-view #bt-cards-row .v14-card:is(.discard-pick,.selected-card):not(.dragging-centered):not(.in-slot) {
+  transform: translateY(-18px) !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  #battle-view #bt-cards-row .v14-card:hover:not(.dragging-centered):not(.in-slot):not(.selected-card):not(.discard-pick):not(.swap-reflow) {
+    transform: translateY(-8px) !important;
+  }
+}
+#battle-view #bt-cards-row .v14-card-perk { padding: 3px !important; font-size: 13px !important; }
+#battle-view #bt-cards-row .v14-card-name { font-size: 15px !important; }
+#battle-view #bt-cards-row .v14-fortune-tag {
+  left: 4px;
+  right: auto;
+  top: 35px;
+}
+#battle-view #bt-cards-row .v14-card:has(.v14-limit-pips) { padding-bottom: 17px !important; }
+#battle-view #bt-cards-row.dense-hand .v14-card { padding-inline: 3px !important; gap: 2px !important; }
+#battle-view #bt-cards-row.dense-hand .v14-card-top { gap: 2px !important; }
+#battle-view #bt-cards-row.dense-hand .v14-card-top :is(.v14-tier,.v14-theme-pill) { padding: 1px 2px !important; font-size: 11px !important; }
+#battle-view #bt-cards-row.dense-hand .v14-card-atk { font-size: 15px !important; }
+#battle-view #bt-cards-row.dense-hand .v14-card-name { font-size: 13px !important; }
+#battle-view #bt-cards-row.dense-hand .v14-card-perk { padding: 2px !important; font-size: 12px !important; }
+#battle-view #bt-cards-row.dense-hand .v14-card-badges { gap: 2px !important; padding-inline: 0; }
+#battle-view #bt-cards-row.dense-hand .v14-inscrip-pill { padding-inline: 2px !important; }
+#battle-view #bt-cards-row.dense-hand .v14-ins-pill-ico { display: none; }
+#battle-view #bt-cards-row.tight-hand .v14-card-top .v14-tier { display: none; }
+#battle-view #bt-cards-row.tight-hand .v14-card-top .v14-theme-pill { font-size: 12px !important; }
+#battle-view #bt-cards-row.tight-hand .v14-card-name { font-size: 12px !important; }
+#battle-view #bt-cards-row.tight-hand .v14-card-perk { line-height: 1.2 !important; }
+#battle-view #bt-cards-row.tight-hand .v14-card-def { right: -1px; }
+#battle-view #bt-cards-row.tight-hand .v14-inscrip-pill { font-size: 10px !important; }
+/* 站位早于换牌计数器渲染，测量气泡前就要给计数器留位置。 */
+html.shogun-ui #battle-view:has(.v15-bridge-hitbox) #v14-card-tip.shg-pixel-bubble[data-info="hand"] {
+  max-height: 226px;
+}
+
+/* 莱拉的「挑牌」随舞台缩放，五选一时也保留完整卡面。 */
+#stage .v14-pickdraw-overlay { position: absolute; background: #050912e0; }
+#stage .v14-pickdraw-box {
+  max-width: 1170px;
+  padding: 25px;
+  border: 2px solid #87714b;
+  background: linear-gradient(#191a22, #0c101b);
+}
+#stage .v14-pickdraw-title { color: #ffe4a1; font-size: 25px; }
+#stage .v14-pickdraw-sub { margin: 12px 0 26px; font-size: 17px; color: #ded4c1; }
+#stage .v14-pickdraw-grid .pack-target-card {
+  width: 204px !important;
+  height: 420px !important;
+  margin: 0 !important;
+  padding: 12px !important;
+  gap: 8px;
+  cursor: pointer;
+}
+#stage .v14-pickdraw-grid .pack-target-card:not(:hover) { transform: none !important; }
+#stage .v14-pickdraw-grid .pack-target-card:is(:hover,:focus-visible) {
+  outline: 2px solid #ffd58e;
+  transform: translateY(-5px) !important;
+}
+#stage .v14-pickdraw-grid .v14-card-top { width: 100%; order: 0; }
+#stage .v14-pickdraw-grid .v14-card-hero-stage { min-height: 106px; flex: 0 0 106px; }
+#stage .v14-pickdraw-grid .v14-card-name { font-size: 17px !important; }
+#stage .v14-pickdraw-grid .v14-card-perk {
+  display: block;
+  min-height: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto !important;
+  max-height: none;
+  flex: 1;
+  font-size: 15px !important;
+  line-height: 1.38 !important;
+  overflow: auto;
+  touch-action: pan-y;
+}
+#stage .v14-pickdraw-grid .pack-slot-tag {
+  transform: none;
+  position: static;
+  order: 9;
+  width: 100%;
+  display: block;
+  padding: 6px;
+  border: 1px solid #b07b59;
+  color: #ffdfa2;
+  font-size: 16px;
+  background: #3b231b;
+}
+
+/* 长标题与通关奖励同时出现时，行动按钮和广告选项始终可达。 */
+html.shogun-ui #payout-modal #po-card {
+  width: min(642px, 94%) !important;
+  max-height: 650px;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+#payout-modal #po-card > * { flex-shrink: 0; }
+html.shogun-ui #payout-modal #po-kicker { font-size: 15px !important; color: #b7bfd1 !important; }
+html.shogun-ui #payout-modal #po-title { white-space: normal; line-height: 1.25; }
+html.shogun-ui #payout-modal #po-rows .v16-pr-label,
+html.shogun-ui #payout-modal #po-rows .v16-pr-val { font-size: 17px !important; }
+html.shogun-ui #payout-modal #po-boss-banner .v16-pb-stats.is-strip {
+  font-size: 16px; color: #adb9cf; flex-wrap: wrap;
+}
+html.shogun-ui #payout-modal #po-next-btn { font-size: 19px; min-height: 52px; }
+html.shogun-ui #payout-modal #po-extra-actions button { font-size: 16px; min-height: 46px; }
+html.shogun-ui #payout-modal #po-rows {
+  min-height: 0;
+  flex: 0 1 auto;
+  overflow-y: auto;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #b3a17d #0c0e15;
+}
+html.shogun-ui #payout-modal #po-rows .v16-po-row { flex: none; }
+html.shogun-ui #payout-modal #po-rows .v16-pr-label { flex: none; }
+html.shogun-ui #payout-modal #po-rows .v16-pr-sub { font-size: 15px !important; color: #adb7ca !important; }
+html.shogun-ui #payout-modal #po-rows .is-zero :is(.v16-pr-label,.v16-pr-val) { color: #b5bece !important; }
+
+/* 战斗场景的暗金轨道。环境光由战场提供，常驻操作只有细边。 */
+#battle-view {
+  --bt-metal: var(--ace-gold, #efc87a);
+  --bt-metal-dark: var(--ace-rim, #766044);
+  --bt-type: var(--ace-paper, #f8edd5);
+  --bt-surface: var(--ace-ink, #10121d);
+  --bt-bevel: polygon(0 6px, 6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px));
+}
+#battle-view #battle-top-bar .bt-tools-box {
+  gap: 0;
+  background: linear-gradient(90deg, #0a0b17b0, #151320e8);
+  border-block: 1px solid #98784c80;
+  clip-path: var(--bt-bevel);
+}
+#battle-view #battle-top-bar .bt-tools-box .steel-btn {
+  position:relative;
+  color:var(--bt-type) !important;
+  font-size:15px !important;
+  min-width:52px;
+  padding:0 11px !important;
+  letter-spacing:0 !important;
+  background:transparent !important;
+  border:0 !important;
+  box-shadow:none !important;
+}
+#battle-view #battle-top-bar .bt-tools-box .steel-btn + .steel-btn::before {
+  content:""; position:absolute; left:0; top:30%; height:40%; width:1px;
+  background:#90775685;
+}
+#battle-view #battle-top-bar .bt-tools-box #bt-speed-btn { color:var(--bt-metal) !important; }
+#battle-view #battle-top-bar .bt-tools-box .steel-btn:is(:hover,:focus-visible) {
+  color:#fff7d7 !important; background:#bb885331 !important;
+}
+#battle-view #battle-top-bar #bt-hero-medallion .bhm-img {
+  clip-path:var(--bt-bevel);
+  box-shadow:0 0 0 1px var(--bt-metal-dark);
+}
+/* 数值与血槽同排。献祭、厄运及护盾同时出现时仍各有独立的宽度。 */
+#battle-view #battle-top-bar .bt-squad-main {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:6px 8px;
+  align-items:center;
+}
+#battle-view #battle-top-bar .bt-sq-head { display:contents !important; }
+#battle-view #battle-top-bar #bt-title {
+  grid-column:1 / -1;
+  gap:9px !important;
+}
+#battle-view #bt-title .v15-hud-tag.gold {
+  border-color:#9e80544a;
+  background:#1f1b19aa;
+  margin-left:0;
+}
+#battle-view #battle-top-bar #bt-squad-hp-text {
+  grid-area:2/2;
+  min-width:66px;
+  text-align:right;
+  font-size:15px !important;
+}
+html.shogun-ui #battle-view #bt-wave-banner {
+  margin-left:clamp(0px,calc(var(--stage-safe-l,0px) - 48px),30px);
+}
+html.shogun-ui #stage.mobile-compact #battle-view #bt-wave-banner .bwb-main { gap:4px !important; }
+html.shogun-ui #stage.mobile-compact #battle-view #bt-wave-banner :is(.bwb-wave,.bwb-round) {
+  word-spacing:-2px;
+  font-size:14px !important;
+  letter-spacing:0 !important;
+}
+html.shogun-ui #stage.mobile-compact #battle-view #bt-wave-banner .bwb-cyc { min-width:12px; }
+#battle-view #bt-relic-chain .v15-relic-empty-slot {
+  background:linear-gradient(0deg,#14182775,transparent 82%) !important;
+  border:0 !important; border-bottom:1px solid #9e896551 !important; box-shadow:none !important;
+}
+#battle-view #bt-relic-chain .v14-relic-chip .v14-relic-mini-icon {
+  width:48px !important;
+  height:48px !important;
+}
+#battle-view #bt-relic-chain .v14-relic-chip:not(.pulse) .v14-relic-mini-icon {
+  filter:drop-shadow(0 3px 1px #070814cc) !important;
+}
+#battle-view #bt-relic-chain .v14-relic-chip .v14-relic-chip-sub {
+  max-width:67px !important;
+  color:var(--bt-type) !important;
+  font-size:12px !important;
+}
+html.shogun-ui #battle-view #bt-wave-banner .bwb-wave { font-size:15px !important; color:var(--bt-type) !important; }
+html.shogun-ui #battle-view #bt-wave-banner .bwb-round { font-size:14px !important; }
+html.shogun-ui #battle-view #bt-wave-banner .bwb-pips { gap:5px !important; }
+html.shogun-ui #battle-view #bt-wave-banner .shg-wave-node.cur {
+  border-inline-color:var(--bt-metal);
+  background:#74482670;
+}
+html.shogun-ui #battle-view #bt-forecast-bar .v14-fc-metrics:not(.is-lethal),
+html.shogun-ui #battle-view #bt-discard-counter.bt-discard-counter:not(.is-full) {
+  border:1px solid #887451 !important;
+  border-top-color:var(--bt-metal) !important;
+  background:linear-gradient(#1c1d2c,#10121d) !important;
+  box-shadow:0 3px #080716a0 !important;
+  clip-path:var(--bt-bevel);
+}
+
+/* 使用 48 像素徽章图集。最左两个是主按钮，其余对应六类主动技。 */
+#battle-view #bt-hand-dock {
+  grid-template-columns:126px minmax(0,1fr) 126px;
+  column-gap:12px;
+}
+#battle-view #bt-hand-dock.with-box {
+  grid-template-columns:126px 116px minmax(0,1fr) 126px;
+}
+#battle-view .v15-crest-svg,
+#battle-view #btn-hero-burst::before {
+  background-image:url("../assets/ui/battle-commands.png");
+  background-size:800% 100%;
+  background-repeat:no-repeat; image-rendering:pixelated;
+  background-position:calc(var(--badge-i, 0) * 100% / 7) 0;
+}
+#battle-view #btn-bt-discard { --badge-i:1; }
+#battle-view #btn-bt-discard.dock-wing-btn:not(.ready-discard) .v15-crest-svg,
+#battle-view #btn-bt-strike.dock-wing-btn:not(.ready-glow,.lethal-glow) .v15-crest-svg {
+  filter:brightness(.85) saturate(.78) drop-shadow(0 3px 0 #0008);
+}
+#battle-view .v15-crest-count {
+  top:0;
+  right:-12px;
+  border-radius:0;
+  border:1px solid var(--bt-metal-dark);
+  background:#0f1220;
+  color:var(--bt-type);
+  height:23px;
+  font-size:14px;
+}
+#battle-view .v15-crest-ribbon {
+  border:0;
+  background:linear-gradient(90deg,transparent,#193547 20%,#193547 80%,transparent);
+  color:var(--bt-metal);
+  border-block:1px solid;
+  border-image:linear-gradient(90deg,transparent,#b0e5ff80 20%,#b0e5ff80 80%,transparent) 1;
+}
+#battle-view #btn-bt-strike .v15-crest-ribbon {
+  background:linear-gradient(90deg,transparent,var(--ace-ruby,#96293b) 20%,#71152e 80%,transparent);
+  border-image:linear-gradient(90deg,transparent,#f6c171 20%,#f6c171 80%,transparent) 1;
+}
+#battle-view .v15-crest-ribbon b { font-size:17px !important; }
+#battle-view .v15-crest-ribbon small { font-size:13px !important; }
+
+/* 战技与出击上下同轴。刻印随着主将换色，准备完成后只点亮局部底板。 */
+#btn-hero-burst[data-skill="shieldBash"] { --badge-i:2; }
+#btn-hero-burst[data-skill="goldRain"] { --badge-i:3; }
+#btn-hero-burst[data-skill="catalyze"] { --badge-i:4; }
+#btn-hero-burst[data-skill="rotation"] { --badge-i:5; }
+#btn-hero-burst[data-skill="starDice"] { --badge-i:6; }
+#btn-hero-burst[data-skill="echoPick"] { --badge-i:7; }
+html.shogun-ui #battle-view #bt-forecast-bar #btn-hero-burst {
+  --burst-ink:var(--bt-acc);
+  --burst-line:#917651;
+  --burst-shade:#201d23;
+  right:calc(12px + var(--stage-safe-r,0px)) !important;
+  top:389px !important;
+  padding:12px 4px 6px !important;
+  width:130px !important;
+  min-height:80px;
+  max-height:108px;
+  background:transparent !important;
+  border:0 !important;
+  outline:none !important;
+  box-shadow:none !important;
+  text-shadow:0 2px #060913;
+  color:var(--burst-ink);
+  justify-content:center;
+  gap:4px;
+  isolation:isolate;
+}
+#battle-view #btn-hero-burst::before {
+  content:"";
+  position:absolute;
+  width:36px; height:36px;
+  top:-21px;
+  left:calc(50% - 18px);
+  filter:drop-shadow(0 2px 0 #080716);
+}
+#battle-view #btn-hero-burst::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  clip-path:var(--bt-bevel);
+  border:1px solid var(--burst-line);
+  background:linear-gradient(var(--burst-shade),#0d101e 80%);
+  box-shadow:inset 0 2px 0 #ffffff10,inset 0 -3px 0 #050711;
+  z-index:-1;
+}
+html.shogun-ui #battle-view #bt-forecast-bar #btn-hero-burst b {
+  white-space:normal !important;
+  font-size:17px !important;
+  line-height:1.2;
+  letter-spacing:0;
+}
+html.shogun-ui #battle-view #bt-forecast-bar #btn-hero-burst[data-skill="rotation"] b {
+  font-size:15px !important;
+}
+html.shogun-ui #battle-view #bt-forecast-bar #btn-hero-burst small {
+  color:var(--bt-type);
+  font-size:14px !important;
+  line-height:1.25 !important;
+  letter-spacing:0;
+  text-wrap:balance;
+}
+html.shogun-ui #battle-view #bt-forecast-bar #btn-hero-burst:is(.is-armed,:focus-visible) {
+  --burst-line:var(--bt-acc);
+  --burst-shade:color-mix(in srgb,var(--bt-acc) 32%,#101427);
+  filter:drop-shadow(0 0 7px rgba(var(--bt-acc-rgb),.48));
+}
+#battle-view #btn-hero-burst.is-armed::before { filter:drop-shadow(0 0 5px var(--bt-acc)) brightness(1.14); }
+#battle-view #btn-hero-burst.is-spent { filter:grayscale(.8) brightness(.76); }
+/* 两个牌堆共用换牌键上方的空间，离场计数出现时保持热区位置。 */
+#stage #battle-view #bt-forecast-bar .fc-piles {
+  left: calc(77px + var(--stage-safe-l, 0px)) !important;
+  top: 408px !important;
+  transform: translateX(-50%) !important;
+  gap: 6px !important;
+}
+#btn-draw-pile {
+  --pile-ink: #abe5ff;
+  --pile-edge: #618da8;
+  --pile-top: #20384d;
+}
+#btn-discard-pile {
+  --pile-ink: #dfcef6;
+  --pile-edge: #897699;
+  --pile-top: #382e47;
+}
+#stage #battle-view #bt-forecast-bar .pile-btn {
+  width: 68px;
+  height: 78px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px !important;
+  padding: 0 !important;
+  background: linear-gradient(var(--pile-top), #0c101c 85%) !important;
+  border: 2px solid var(--pile-edge) !important;
+  border-radius: 3px !important;
+  box-shadow: inset 0 2px #ffffff1f, 0 3px #050812 !important;
+  font-size: 17px !important;
+  line-height: 1.05;
+  color: var(--pile-ink) !important;
+  text-shadow: 0 2px #050812 !important;
+  touch-action: manipulation;
+}
+#battle-view .pile-total {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#battle-view .pile-total i {
+  width: 14px;
+  height: 19px;
+  border: 2px solid currentColor;
+  background: var(--pile-top);
+  box-shadow: 2px -2px #101520, 4px -4px var(--pile-edge);
+  display: grid;
+  place-items: center;
+}
+#battle-view .pile-total i::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+#btn-discard-pile .pile-total i::after {
+  width: 8px;
+  height: 9px;
+  transform: none;
+  clip-path: polygon(35% 0,65% 0,65% 50%,100% 50%,50% 100%,0 50%,35% 50%);
+}
+#battle-view #bt-forecast-bar .pile-total b {
+  font-size: 23px !important;
+  color: #ffe7ab !important;
+}
+#battle-view #pile-exile-count { font-size: 14px; color: #eee3ff; }
+#battle-view .pile-btn:focus-visible { outline: 2px solid #ffdf91; outline-offset: 2px; }
+#battle-view #bt-forecast-bar .pile-btn:active { transform: translateY(2px); filter: brightness(1.35); }
+
+/* 手牌和挑牌使用同一张墨底。稀有度给顶沿和肩章，全文明暗随点选切换。 */
+#stage :is(#bt-cards-row,#bt-swap-fx-layer,.v14-pickdraw-grid) .v14-card {
+  --tier-stroke:#6ca5bd;
+  --tier-ground:#152638;
+  --tier-sigil:#9bcbe1;
+  --card-rim:#454558;
+  border:1px solid var(--card-rim) !important;
+  border-top:3px solid var(--tier-stroke) !important;
+  border-bottom:3px solid #080a13 !important;
+  background:
+    radial-gradient(ellipse 85% 43% at 50% 35%, var(--tier-ground), transparent 90%),
+    linear-gradient(#212334 0%,#171a29 55%,#11131f 70%,#10101c 100%) !important;
+  box-shadow:inset 0 1px 0 #ffffff22, inset 0 -1px 0 #ffffff1f, 0 3px 2px #04050b88 !important;
+}
+#stage :is(#bt-cards-row,#bt-swap-fx-layer,.v14-pickdraw-grid) .v14-card-tier-A {
+  --tier-stroke:#ad7ac5; --tier-ground:#322440; --tier-sigil:#e2b6ff;
+}
+#stage :is(#bt-cards-row,#bt-swap-fx-layer,.v14-pickdraw-grid) .v14-card-tier-S {
+  --tier-stroke:#e4b55e; --tier-ground:#443022; --tier-sigil:#ffdc92;
+}
+#stage :is(#bt-cards-row,#bt-swap-fx-layer,.v14-pickdraw-grid) .v14-card-tier-SSS {
+  --tier-stroke:#e55876; --tier-ground:#492032; --tier-sigil:#ff9cae;
+}
+#stage :is(#bt-cards-row,#bt-swap-fx-layer,.v14-pickdraw-grid) .v15-card-window {
+  opacity:.36;
+  mask-image:linear-gradient(180deg,#0004 0%,#000 36%,transparent 65%);
+  transition:opacity .16s;
+}
+#stage :is(#bt-cards-row,.v14-pickdraw-grid) .v14-card::before,
+#stage :is(#bt-cards-row,.v14-pickdraw-grid) .v14-card::after {
+  background:var(--tier-sigil) !important;
+  top:0 !important;
+  width:8px !important;
+  height:2px !important;
+  z-index:1;
+}
+#stage :is(#bt-cards-row,.v14-pickdraw-grid) .v14-card::before { left:0 !important; }
+#stage :is(#bt-cards-row,.v14-pickdraw-grid) .v14-card::after { right:0 !important; }
+#stage :is(#bt-cards-row,.v14-pickdraw-grid) .v14-card :is(.v14-tier,.v14-theme-pill) {
+  border:0 !important;
+  box-shadow:none !important;
+  font-size:13px !important;
+  padding:1px 3px !important;
+}
+#stage :is(#bt-cards-row,.v14-pickdraw-grid) .v14-card .v14-tier {
+  color:var(--tier-sigil) !important;
+  background:transparent !important;
+}
+#stage :is(#bt-cards-row,.v14-pickdraw-grid) .v14-card .v14-theme-pill {
+  background:#080a15a6 !important;
+}
+#stage :is(#bt-cards-row,#bt-swap-fx-layer,.v14-pickdraw-grid) .v14-card .v14-card-perk {
+  position:relative; border:0 !important; background:transparent !important;
+  color:#e2e3ee !important; box-shadow:none !important;
+}
+#stage :is(#bt-cards-row,#bt-swap-fx-layer,.v14-pickdraw-grid) .v14-card .v14-card-perk::before {
+  content:""; position:absolute; height:1px; top:0; left:0; right:0; opacity:.65;
+  background:linear-gradient(90deg, transparent, #7d7061 24%, #d7bc87 50%, #7d7061 76%, transparent);
+}
+#stage :is(#bt-cards-row,.v14-pickdraw-grid) .v14-card .v14-card-name {
+  color:var(--bt-type,#f8edd5) !important;
+  text-shadow:0 2px 1px #080817 !important;
+}
+#stage :is(#bt-cards-row,.v14-pickdraw-grid) .v14-card .v14-card-def {
+  background:transparent !important; border:0 !important; box-shadow:none !important; color:#aedbff !important;
+}
+#battle-view #bt-cards-row .v14-card:is(.discard-pick,.selected-card,.dragging-centered):not(.in-slot),
+#stage :is(#bt-cards-row,.v14-pickdraw-grid) .pack-target-card.v14-card:is(:hover,:focus-visible) {
+  --pick-color:var(--bt-acc,#ffe8ad);
+  border-color:var(--pick-color) !important;
+  box-shadow:inset 0 0 0 1px var(--pick-color), 0 0 16px color-mix(in srgb,var(--pick-color) 38%,transparent), 0 6px 0 #060813 !important;
+}
+#battle-view #bt-cards-row .v14-card.discard-pick:not(.in-slot) { --pick-color:#88ecff; }
+#stage :is(#bt-cards-row,.v14-pickdraw-grid) .v14-card:is(.discard-pick,.selected-card,.dragging-centered,:hover) .v15-card-window {
+  opacity:.87;
+}
+@media (hover:hover) and (pointer:fine) {
+  #battle-view #bt-cards-row .v14-card:not(.in-slot,.discard-pick,.dragging-centered,.selected-card):hover {
+    --card-rim:var(--tier-sigil);
+    box-shadow:0 0 10px #ffffff1c,0 4px 6px #03061180 !important;
+  }
+}
+
+/* 详情与挑牌 */
+html.shogun-ui #battle-view #v14-card-tip.shg-pixel-bubble,
+html.shogun-ui #battle-view #bt-hero-tip {
+  border:1px solid var(--bt-metal-dark) !important;
+  border-top:2px solid var(--bt-metal) !important;
+  background:linear-gradient(#1d1d2a,#0e101afc) !important;
+  box-shadow:inset 0 2px #ffe9aa10,0 8px 22px #04040c7a !important;
+}
+#battle-view #v14-card-tip .shg-bubble-title,
+#battle-view #v14-card-tip .shg-bubble-rule { color:var(--bt-metal) !important; }
+#stage .v14-pickdraw-box {
+  background:linear-gradient(#201e25,#10121d 54%);
+  border:1px solid #796245;
+  border-top:2px solid #e4ba73;
+}
+#stage .v14-pickdraw-grid .pack-slot-tag {
+  clip-path:polygon(0 6px,6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%);
+  color:#eed9ad; border:1px solid #94754c; background:#372a23;
+}
+#stage .v14-pickdraw-grid .v14-card:is(:hover,:focus-visible) .pack-slot-tag {
+  color:#25180a; background:#e9be70;
+}
+
+/* 和已选张数同栏，明确这次换牌会发生什么。 */
+#battle-view #bt-discard-counter .bdc-hint { color:#d2f5ff; font-size:15px; }

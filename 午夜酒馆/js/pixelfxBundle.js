@@ -14457,14 +14457,474 @@ exports.meta = meta;
 exports.create = create;
 
   };
+  __mods["fx/ace/camilla-oath.js"] = function(exports, __req) {
+// 卡米拉 · 契约降临。坐标与舞台相同，手腕由实际姿态传入。所有弧线可逐帧重采样。
+const __im_2026 = __req("core/index.js"); const { clamp, seg, smooth, ease, fit, lerp, rand, sparkle, WHITE } = __im_2026;
+
+const meta = {
+  name: "Camilla • Oath and absolution",
+  desc: "A hot roll races along an obsidian chain before the lash cracks into crimson thorns. Absolution pulls the chain taut and breaks the links into gold.",
+  tags: ["ace","camilla","melee","shadow","chain","one-shot"],
+  size: [420,240], origin: [0,0], duration: 1, fps: 30, loop: false, bg: "dark",
+  options: {
+    seed: 1604, handX: 97, handY: 138, pacts: 3, atone: false,
+    palette: ["#18051f","#42113d","#871038","#bc1448","#f4235c","#ff6080","#ffb9bf","#fff2db"],
+    shade: ["#0e051c","#211138","#422365","#7032a3","#a246e6","#c787ff","#e7bbff","#fff5ff"],
+    gold: ["#291126","#5b1929","#893523","#ba531a","#f98e1e","#ffc840","#ffec87","#fffdda"],
+  },
+};
+
+const { sin, cos, PI }=Math;
+const SNAP=.53, X=259, Y=139;
+
+// 等弧长取样。只改变曲线，链环沿切线转向，正反面交错。
+function chain(p,pts,heat,C,V,retract=0) {
+  const lengths=[0];
+  for(let i=1;i<pts.length;i++) {
+    const [x,y]=pts[i], [a,b]=pts[i-1];
+    lengths.push(lengths[i-1]+Math.hypot(x-a,y-b));
+  }
+  let j=1;
+  const length=lengths[lengths.length-1];
+  const at=d=>{
+    while(j<pts.length-1 && d>lengths[j]) j++;
+    const k=(d-lengths[j-1])/(lengths[j]-lengths[j-1]||1);
+    return [lerp(pts[j-1][0],pts[j][0],k),lerp(pts[j-1][1],pts[j][1],k)];
+  };
+  let [x,y]=pts[0];
+  for(let i=1;i*9<length+8;i++) {
+    const d=Math.min(length,i*9);
+    const [tx,ty]=at(d);
+    const u=d/length;
+    if(u>=retract) {
+      const a=Math.atan2(ty-y,tx-x);
+      // 靠近玩家的链头更粗，金属光泽绕链节滚动。
+      const z=.8+.43*sin(PI*u*.82), w=(i%2?4.2:2.4)*z;
+      const dx=w*sin(a),dy=-w*cos(a);
+      const hot=clamp(1-Math.abs(u-heat)*5);
+      const M=hot>.03||u<heat ? C:V;
+      p.beam(x,y,tx,ty,2*w+2,V[0]);
+      p.beam(x,y,tx,ty,2*w,M[hot>.56?5:3]);
+      if(i%2) p.beam(x,y,tx,ty,3,V[0]);
+      p.line(x+dx,y+dy,tx+dx,ty+dy,hot>.5 ? WHITE:M[6]);
+      p.line(x-dx,y-dy,tx-dx,ty-dy,M[hot>.3?6:4]);
+      if(hot>0) {
+        p.glow(tx,ty,23,C[4],.79*hot);
+        p.line(x+dx*1.6,y+dy*1.6,tx+dx*1.6,ty+dy*1.6,C[6],hot);
+      }
+      if(i%4===1) p.tri(x+dx,y+dy,x+dx*3,y+dy*3,tx+dx,ty+dy,M[4]);
+    }
+    x=tx; y=ty;
+  }
+}
+
+// 起手先画卷起的回环，俯冲时环顶脱离手腕，回折部分加速翻到前方并拉直。
+function roll(t,hx,hy,tipOnly=false) {
+  const wind=smooth(.192,.354,t), fly=seg(t,.354,SNAP);
+  const open=1-smooth(.39,SNAP,t), bend=wind*open;
+  const x=lerp(lerp(hx,176,wind),X,ease.inQuad(fly));
+  const y=lerp(lerp(hy,47,wind),Y,ease.inQuad(fly));
+  const radius=46*bend;
+  const angle=PI*(1.36-1.03*fly);
+  if(tipOnly) return [x+radius*sin(angle),y+radius*(1-cos(angle))];
+  const pts=[];
+  for(let i=0;i<=30;i++) {
+    const u=i/30;
+    pts.push([lerp(hx,x,u),lerp(hy,y,u)+(y-hy)*u*(1-u)*open]);
+  }
+  for(let i=1;i<=32;i++) {
+    const a=angle*i/32;
+    pts.push([x+radius*sin(a),y+radius*(1-cos(a))]);
+  }
+  return pts;
+}
+
+// 双层绯色残影。角度差随回环张开而变化，让腕部甩下时的弧线更易读。
+function sweep(p,t,pts,C) {
+  const k=smooth(.21,.365,t)*(1-smooth(.4,.53,t));
+  if(k<=0) return;
+  for(let i=8;i<60;i++) {
+    const [x,y]=pts[i], [tx,ty]=pts[i+1];
+    const a=Math.atan2(ty-y,tx-x);
+    const w=sin((i-8)/52*PI)*k;
+    const dx=sin(a)*w, dy=-cos(a)*w;
+    p.beam(x+dx*10,y+dy*10,tx+dx*10,ty+dy*10,6*w,C[3],k);
+    p.beam(x+dx*12,y+dy*12,tx+dx*12,ty+dy*12,3*w,C[6],k);
+    p.line(x+dx*17,y+dy*17,tx+dx*17,ty+dy*17,C[4],w);
+    if(i%5===0) p.glow(x+dx*10,y+dy*10,16,C[4],w*.61);
+  }
+}
+
+// 赎罪从低位提起沉重的旧链，金光顺着锁环逐节解开。断开的金属碎片旋转落地。
+function absolve(p,t,hx,hy,C,V,seed) {
+  const crack=smooth(.537,.615,t);
+  if(t>.135 && t<.615) {
+    const lift=smooth(.205,SNAP,t), pts=[];
+    const reveal=1-smooth(.135,.307,t);
+    for(let i=0;i<=40;i++) {
+      const u=i/40;
+      const sag=(1-lift)*sin(PI*u);
+      pts.push([lerp(hx,X,u),lerp(hy,Y,u)+38*sag-19*sin(2*PI*u)*lift*(1-lift)]);
+    }
+    chain(p,pts,ease.inQuad(seg(t,.305,SNAP)),C,V,Math.max(reveal,crack));
+    const [x,y]=pts[Math.round(40*reveal)];
+    if(reveal>0) sparkle(p,x,y,6,C[6],C[5],.65);
+  }
+  if(t<.535) return;
+  for(let i=0;i<14;i++) {
+    const k=j=>rand(seed,96,i,j), f=i/14;
+    const u=seg(t,.537+.065*f,.81+.164*k(0));
+    if(u<=0 || u>=.947) continue;
+    const w=1-smooth(.53,1,u), a=5*k(1)+u*(i%2?6:-9);
+    // 断开后起点留在展翼的最高点，不随人物落地。
+    const x=lerp(90,X,f)+(15+72*(k(2)-.5))*u;
+    const y=lerp(89,Y,f)+63*u*u-(5+39*k(3))*sin(PI*u);
+    const dx=cos(a)*w*4,dy=sin(a)*w*4;
+    p.beam(x-dx,y-dy,x+dx,y+dy,7*w,C[2]);
+    p.beam(x-dx,y-dy,x+dx,y+dy,5*w,C[5]);
+    p.beam(x-dx,y-dy,x+dx,y+dy,2*w,V[1]);
+    p.line(x-dx+dy*.6,y-dy-dx*.6,x+dx+dy*.6,y+dy-dx*.6,C[7]);
+    p.glow(x,y,10,C[5],w*.5);
+  }
+}
+
+// 沿鞭尾过去的真实位置拉出短暂刃光。
+function flareTail(p,t,hx,hy,C) {
+  const edge=[];
+  for(let i=0;i<=20;i++) {
+    const past=Math.max(.192,t-.058*(1-i/20));
+    edge.push(roll(past,hx,hy,true));
+  }
+  for(let i=1;i<edge.length;i++) {
+    const k=i/20;
+    p.beam(...edge[i-1],...edge[i],k*7,C[3]);
+    p.beam(...edge[i-1],...edge[i],k*4,C[5]);
+    p.line(...edge[i-1],...edge[i],C[7]);
+  }
+}
+
+// 以甩鞭末端的速度确定朝向。钩羽由深色羽轴和两侧倒刺组成。
+function hookedTip(p,t,hx,hy,C,V) {
+  const tip=roll(t,hx,hy,true), [x,y]=tip;
+  const [a,b]=roll(Math.max(.192,t-.019),hx,hy,true);
+  const r=smooth(.192,.27,t)*(1-smooth(.49,.53,t));
+  if(r<.05)return;
+  const angle=Math.atan2(y-b,x-a), dx=cos(angle)*r,dy=sin(angle)*r;
+  const pt=(u,v)=>[x+u*dx-v*dy,y+v*dx+u*dy];
+  p.poly([pt(-16,-3),pt(-5,-7),pt(11,-4),pt(22,4),pt(8,2),pt(1,5),pt(-9,4)],V[0]);
+  p.tri(...pt(-12,-3),...pt(-2,-6),...pt(19,3),C[3]);
+  p.tri(...pt(19,3),...pt(-3,-2),...pt(-6,4),V[3]);
+  p.polyline([pt(-12,-3),pt(-3,-6),pt(11,-3),pt(20,3)],C[6]);
+  for(let i=0;i<3;i++){
+    const u=5-i*6;
+    p.tri(...pt(u,1),...pt(u-8,10-i*2),...pt(u-4,0),C[2]);
+    p.line(...pt(u,1),...pt(u-8,10-i*2),C[5]);
+  }
+  p.line(...pt(-7,0),...pt(20,3),WHITE);
+}
+
+// 契约落在地面后，暗羽从两端倒卷合拢。赎罪反向展开金羽，锁环从两翼之间弹开。
+function pinions(p,t,gold,C,V) {
+  const grow=ease.outCubic(seg(t,SNAP,.685)), end=smooth(.667,.88,t);
+  if(grow<=.02 || end>=.98)return;
+  for(const side of [-1,1]){
+    const reach=grow*(1-end);
+    const root=X+side*(2+11*end), y=Y+(gold?-1:1)*(6*grow+17*end);
+    const width=reach*(gold?80:74), rise=reach*(gold?-57:15);
+    for(let j=0;j<6;j++){
+      const u=j/5, lead=(1-u*.56);
+      const f=clamp((grow-u*.22)/.78);
+      const x1=root+side*width*.49*(1-.32*u);
+      const y1=y+(gold?-42:-10)*reach+27*u*reach;
+      const x2=root+side*width*lead*f;
+      const y2=y+rise+((gold?-13:-27)+(gold?59:47)*u)*reach;
+      const size=reach*(j?6:8);
+      const light=gold ? C : V;
+      p.poly([[root,y],[x1,y1-size],[x2,y2],[x1,y1+size]],light[0],f);
+      p.tri(root,y,x1,y1-size*.75,x2,y2,light[j%2?3:2],f);
+      p.tri(x1,y1-size*.4,x1,y1+size*.6,x2,y2,C[j%2?2:3],f);
+      p.polyline([[root,y],[x1,y1-size],[x2,y2]],C[j%2?4:5],f);
+      p.line(x1,y1-size,x2,y2,C[6],.62*f);
+      if(j%2===0) p.glow(x1,y1,9,C[3],reach*.4);
+    }
+  }
+}
+
+// 契约落下，赎罪升腾。紧贴爆点的高光先消退，羽片和余烬继续沿受力方向运动。
+function burst(p,t,n,gold,C,V,seed) {
+  const q=t-SNAP;
+  if(q<0) return;
+  pinions(p,t,gold,C,V);
+  const s=gold ? -1:1;
+  const flash=1-smooth(0,.118,q);
+  if(flash>0) {
+    p.glow(X,Y,55,C[4],.9*flash);
+    p.glow(X,Y,19,WHITE,1.3*flash);
+    for(let i=0;i<8;i++) {
+      const a=i*PI/4-.14;
+      const dx=cos(a),dy=sin(a);
+      const r=(i%2?19:i%4?42:74)*flash;
+      p.tri(X+dy*4,Y-dx*4,X+dx*r,Y+dy*r,X-dy*4,Y+dx*4,C[6]);
+      p.line(X,Y,X+dx*r*.85,Y+dy*r*.85,WHITE);
+    }
+    sparkle(p,X,Y,16*flash,WHITE,C[6],.83);
+  }
+  for(let j=0;j<n;j++) {
+    const k=j-(n-1)*.5;
+    const u=seg(q,.008*j,.14+.008*j);
+    const fade=1-smooth(.113,.253,q);
+    const path=f=>[X+k*65*f+(gold?-18:18)*sin(PI*f),Y+s*((gold?83:52)-7*Math.abs(k))*f];
+    if(u>0 && fade>0) {
+      const pts=Array.from({length:21},(_,i)=>path(u*(1-fade+i/20*fade)));
+      for(const [w,color] of [[13,V[1]],[9,C[4]],[4,C[6]],[1,WHITE]]) {
+        for(let i=1;i<=20;i++) {
+          const width=sin(i/20*PI)*w*fade;
+          p.beam(...pts[i-1],...pts[i],width,color);
+          if(w===9 && i%5===0) p.glow(...pts[i],13,C[4],fade*.43);
+        }
+      }
+      sparkle(p,...pts[20],7*fade,WHITE,C[5],.9);
+    }
+  }
+  for(let i=0;i<29;i++) {
+    const r=k=>rand(seed,i,k);
+    const u=seg(q,.056*r(0),.23+.233*r(1));
+    if(u<=0||u>=1) continue;
+    const d=ease.outQuart(u), dx=(i%2?1:-1)*(10+111*r(2));
+    const dy=gold ? -96*r(3) : 34-118*r(3);
+    const x=X+dx*d, y=Y+dy*d+25*u*u;
+    const w=1-smooth(.47,1,u), M=i%3||gold?C:V;
+    const l=.26*(1-u)**3;
+    if(i<10) {
+      const a=i+u*5, vx=cos(a)*w*8,vy=sin(a)*w*8;
+      p.tri(x+vx,y+vy,x-vx*.7-vy*.38,y-vy*.7+vx*.38,x-vx,y-vy,M[gold?4:1]);
+      p.line(x+vx,y+vy,x-vx,y-vy,M[5]);
+      p.px(x+vx,y+vy,M[7]);
+    } else {
+      p.line(x,y,x-dx*l,y-dy*l,M[5],w);
+      p.dot(x,y,M[7],w);
+      p.glow(x,y,6,M[4],.6*w);
+    }
+  }
+}
+
+function draw(p,t,o) {
+  if(t<=0 || t>=1) return;
+  const gold=o.atone, C=fit(gold?o.gold:o.palette,8), V=fit(o.shade,8);
+  const hx=o.handX,hy=o.handY;
+  const charge=smooth(.06,.18,t)*(1-smooth(.345,.465,t));
+  if(charge>0) {
+    p.glow(hx,hy,26,C[4],.85*charge);
+    sparkle(p,hx,hy,8*charge,WHITE,C[6],.52);
+    for(let i=0;i<12;i++) {
+      const a=t*8+i*2.4, r=(.8+.52*sin(i*3.1))*28*(1-smooth(.12,.365,t));
+      p.line(hx+r*cos(a),hy+r*sin(a),hx+r*.7*cos(a),hy+r*.7*sin(a),C[i%2?5:7],charge);
+    }
+  }
+  // 换姿态的一瞬用手腕上个落点扫向新落点，翻腕时不拖走鞭尖。
+  const flick=gold ? .31 : .354;
+  if(t>=flick && t<flick+.075) {
+    const phase=seg(t,flick,flick+.075);
+    const pt=u=>[lerp(gold?78:90,hx,u)+12*sin(u*PI),lerp(gold?119:89,hy,u)];
+    for(let i=18;i>18*phase;i--) {
+      const a=pt(i/18),b=pt((i-1)/18);
+      p.beam(...a,...b,6*sin(i/18*PI),C[4],1-phase);
+      p.line(...a,...b,C[7],1-phase);
+      if(i%5===0) p.glow(...a,12,C[4],.7*(1-phase));
+    }
+  }
+  if(gold) absolve(p,t,hx,hy,C,V,o.seed);
+  else if(t>.192 && t<.621) {
+    const heat=ease.inQuad(seg(t,.238,SNAP)), retract=smooth(.548,.621,t);
+    const pts=roll(t,hx,hy);
+    sweep(p,t,pts,C);
+    chain(p,pts,heat,C,V,retract);
+    if(t<SNAP) {
+      const [x,y]=pts[pts.length-1];
+      flareTail(p,t,hx,hy,C);
+      hookedTip(p,t,hx,hy,C,V);
+      p.glow(x,y,19,C[4],.61);
+      sparkle(p,x,y,6,WHITE,C[6],.45);
+    }
+  }
+  burst(p,t,clamp(o.pacts,1,4),gold,C,V,o.seed);
+}
+
+exports.meta = meta;
+exports.draw = draw;
+
+  };
+  __mods["fx/ace/camilla-rend.js"] = function(exports, __req) {
+// 卡米拉·深渊追击。链头收拢，错拍的双镰在首领胸口交绞，余势将黑羽带向上方。
+// 不持有粒子状态，暂停、随机跳转、残影采样都只取决于当前战斗进度。
+const __im_2027 = __req("core/index.js"); const { clamp, seg, smooth, ease, fit, lerp, rand, sparkle, WHITE } = __im_2027;
+
+const meta = {
+  name: "Camilla • Raven rend",
+  desc: "Twin hooked chains close around the target. A crimson and a violet sweep shear them apart, releasing a spray of black feathers.",
+  tags: ["ace", "camilla", "abyss", "shadow", "slash", "one-shot"],
+  size: [240, 208], origin: [120, 148], duration: 1, loop: false, fps: 30, bg: "ground",
+  options: {
+    seed: 107,
+    palette: ["#0c0619","#2a0c33","#6b123b","#b21a4a","#ed225c","#ff5782","#ffacbc","#fff3db"],
+    shade: ["#080720","#221034","#491968","#8034b5","#a354de","#c789ff","#e4c0ff","#fff6ff"],
+  },
+};
+
+const { sin, cos, PI } = Math;
+const HIT = .5;
+
+// 链节沿绷紧中的曲线逐节露出，落点离中心还有一掌宽，给后面的绞斩留出轮廓。
+function snare(p,t,s,C) {
+  const u=seg(t,s<0 ? .01 : .045,.36), pull=smooth(.24,.46,t);
+  if(u<=0 || t>=.58) return;
+  const tip= .78*ease.outCubic(u)+.22*pull;
+  const recoil=ease.outCubic(seg(t,.47,.58));
+  const A=1-recoil;
+  const chain=f=>[s*(99-83*f+46*recoil), 22-45*f+sin(PI*f)*(27*pull-43)+6*sin(9*f-t*14)*(1-pull)];
+  for(let j=0; j<10; j++){
+    const f=j*.097;
+    if(f>=tip || f<recoil) continue;
+    const [x,y]=chain(f),[tx,ty]=chain(Math.min(f+.087,tip));
+    const shine=clamp(1-7*Math.abs(f-t*2.9+.4));
+    const w=j%2 ? 4 : 7;
+    p.beam(x,y,tx,ty,w+2,C[0],A);
+    p.beam(x,y,tx,ty,w,shine>.2 ? C[5] : C[3],A);
+    if(!(j%2)) p.beam(x,y,tx,ty,w-3,C[0],A);
+    p.line(x,y-w*.4,tx,ty-w*.4,shine>.5?WHITE:C[6],A);
+  }
+  const [x,y]=chain(tip);
+  p.glow(x,y,17,C[4],.82*A);
+  const q=seg(t,.04,.27)*A;
+  for(let j=1;j<=6;j++) {
+    if(tip*(1-.12*j)<recoil) break;
+    const [cx,cy]=chain(tip*(1-.12*j));
+    const l=(7-j)*q;
+    p.tri(cx-s*l,cy-1,cx+s*l*2,cy-l*3,cx+s*l*.3,cy+l,C[1],q);
+    p.line(cx-s*l,cy-1,cx+s*l*2,cy-l*3,C[4],q);
+    p.px(cx+s*l*2,cy-l*3,C[6],q);
+  }
+  p.tri(x+s*5,y-10,x-s*9,y+2,x+s*4,y+4,C[1],A);
+  p.line(x+s*5,y-10,x-s*9,y+2,C[6],A);
+  sparkle(p,x-s*8,y+2,5*A,WHITE,C[5],.6);
+}
+
+// 用沿轨迹的横截面控制弧光厚度，近端黑脊、背光红棱和白刃错开。
+function reap(p,t,s,C) {
+  const lead=s<0 ? -.046 : .004;
+  const h=t-lead;
+  const tip=h<HIT ? .5*ease.inQuad(seg(h,.23,HIT)):.5+.5*ease.outCubic(seg(h,HIT,.67));
+  const tail=smooth(.51,.83,h);
+  if(tip<=tail) return;
+  const size=seg(h,.22,.43)*(1-smooth(.54,.81,h));
+  // 斩弧经过受击点后抬高。前景钩镰较宽，后景反手以更陡的角度撕开。
+  const flex=smooth(.455,.68,h);
+  const reach=s<0 ? 94 : 84;
+  const rise=(s<0?110:145)+23*flex;
+  const path=u=>[s*reach*(1-2*u),22+(rise*.5-44)*u-rise*u*u];
+  const n=Math.ceil(332*(tip-tail));
+  for(let i=0;i<=n;i++) {
+    const f=i/n,u=lerp(tail,tip,f);
+    const [x,y]=path(u);
+    const a=Math.atan((2*rise*u-rise*.5+44)/(reach*2));
+    const w=(s<0?28:22)*size*Math.sqrt(Math.sin(PI*f*f))*(1.23-u*.41);
+    if(w<.4) continue;
+    const dx=-s*sin(a),dy=cos(a);
+    const pt=k=>[x+dx*k,y+dy*k];
+    const across=(a,b,col)=>p.line(...pt(a*w),...pt(b*w),col);
+    across(-.74,.33,C[0]);
+    across(-.58,.28,C[2]);
+    across(-.38,.13,C[4]);
+    across(-.18,.06,C[5]);
+    across(-.08,0,f>.24 ? C[7] : C[6]);
+    if(f>.3) across(-.052,.02,WHITE);
+    if(f>.1 && f<.89) p.px(...pt(-w*1.01),C[4]);
+    const spur=sin(f*36-h*28);
+    if(spur>0 && f<.86) across(-.8-.35*spur,-.68,C[2]);
+    if(f>.24 && f<.75) p.px(...pt(.55*w),C[4]);
+    if(i%18===0) p.glow(x,y,16,C[4],.3*size);
+  }
+  const [x,y]=path(tip);
+  // 钩尖越过首领后翻出外侧刃，缩入飞散的鸦羽。
+  if(h>.42 && size>.16){
+    const [ax,ay]=path(Math.max(0,tip-.08));
+    const a=Math.atan2(y-ay,x-ax);
+    const dx=cos(a)*size,dy=sin(a)*size;
+    const pt=(u,v)=>[x+u*dx-v*s*dy,y+u*dy+v*s*dx];
+    p.poly([pt(-23,4),pt(-12,16),pt(2,17),pt(17,6),pt(6,8),pt(0,4),pt(-4,0)],C[0]);
+    p.tri(...pt(-13,14),...pt(0,16),...pt(15,7),C[3]);
+    p.polyline([pt(-23,4),pt(-12,16),pt(2,17),pt(17,6)],C[5]);
+    p.line(...pt(2,16),...pt(16,6),C[7]);
+  }
+  sparkle(p,x,y,7*size,WHITE,C[6],.55);
+}
+
+function feather(p,x,y,a,r,C) {
+  const dx=cos(a)*r,dy=sin(a)*r;
+  const pt=(u,v)=>[x+dx*u-dy*v,y+dy*u+dx*v];
+  const rim=[[-.65,0],[-.24,-.29],[-.23,-.13],[-.10,-.31],[.33,-.34],[1,-.13],[.37,.15],[.31,.09],[.26,.2],[-.16,.22]].map(([u,v])=>pt(u,v));
+  p.poly(rim,C[0]);
+  p.tri(...pt(-.39,-.05),...pt(.3,-.27),...pt(.93,-.15),C[2]);
+  p.polyline(rim.slice(0,6),C[3]);
+  p.line(...pt(-1,.08),...pt(.5,-.10),C[2]);
+  p.line(...pt(.34,-.33),...pt(.68,-.23),C[5]);
+}
+
+function scatter(p,t,seed,R,V) {
+  for(let i=0;i<41;i++) {
+    const k=j=>rand(seed,i,j);
+    const plume=i<11, u=seg(t,.48+.075*k(0),plume ? .83+.17*k(1):.66+.21*k(1));
+    if(u<=0||u>=1) continue;
+    const s=i%2?-1:1, d=ease.outQuart(u), C=i%3?R:V;
+    const x=s*(14+78*k(2))*d;
+    const y=-(i%5===0 ? -21 : 19+90*k(3))*d+(i%5===0 ? 5 : 41)*u*u;
+    const r=1-smooth(.55,1,u);
+    if(r<.06) continue;
+    if(plume) {
+      feather(p,x+5*sin(u*9+i),y,s*(5*u+i),r*(9+7*k(4)),C);
+    } else {
+      const v=.29*(1-u)**2;
+      p.line(x,y,x*(1-v),y*(1-v),C[4],r);
+      p.dot(x,y,C[7],r);
+      p.glow(x,y,5,C[4],.58*r);
+    }
+  }
+}
+
+function draw(p,t,o) {
+  if(t<=0 || t>=1) return;
+  const R=fit(o.palette,8),V=fit(o.shade,8);
+  snare(p,t,-1,V); snare(p,t,1,R);
+  reap(p,t,1,V); reap(p,t,-1,R);
+  const hit=seg(t,.465,HIT)*(1-smooth(HIT,.59,t));
+  if(hit>0) {
+    p.glow(0,0,43,R[4],.86*hit);
+    p.glow(0,0,19,WHITE,1.2*hit);
+    for(const side of [-1,1]) {
+      p.tri(-3,-4*hit,side*76*hit,-side*5*hit,3,4*hit,R[6]);
+      p.line(0,0,side*54*hit,-side*3*hit,WHITE);
+    }
+    // 白热的核心只在交错一拍出现，细长的竖向碎芒强调上挑。
+    const lift=hit*hit;
+    p.tri(-3*lift,0,-10*lift,-66*lift,3*lift,0,R[5]);
+    p.line(0,0,-8*lift,-52*lift,WHITE);
+    sparkle(p,0,0,17*hit,WHITE,R[5],.66);
+  }
+  if(t>.48) scatter(p,t,o.seed,R,V);
+}
+
+exports.meta = meta;
+exports.draw = draw;
+
+  };
   __mods["fx/ace/_phantomdeal.js"] = function(exports, __req) {
 // 王牌小队 · 莱拉（NO.03 · 诡影牌师 · 灵手）专属视觉母题库：
 //   1. 幻影薄荷青 × 深海夜蓝 × 白金切边配色（#06181c → #155c68 → #38c9b8 → #72ffdf → 白炽切光 + 皇家金星）
 //   2. 3D 透视旋转塔罗秘牌（drawTarotCard）：任意倾角、翻转缩窄、薄荷荧光牌框、黑曜牌芯与菱形王牌花色印记
 //   3. 飞旋切牌风暴物理（FlyingCards）：可呈半圆荷官开扇，也可高速直线飞切穿透目标
-const __im_2028 = __req("core/index.js"); const { clamp, lerp, TAU, WHITE, hex, mix } = __im_2028;
-const __im_2029 = __req("fx/ace/_higan.js"); const { bline } = __im_2029;
-const __im_2030 = __req("fx/ace/_lib.js"); const { blendPoly, strokePoly, xform } = __im_2030;
+const __im_2030 = __req("core/index.js"); const { clamp, lerp, TAU, WHITE, hex, mix } = __im_2030;
+const __im_2031 = __req("fx/ace/_higan.js"); const { bline } = __im_2031;
+const __im_2032 = __req("fx/ace/_lib.js"); const { blendPoly, strokePoly, xform } = __im_2032;
 
 const MINT_SPECTRAL = [
   "#051418",
@@ -14570,8 +15030,8 @@ exports.FlyingCards = FlyingCards;
 //   - climax (0|1)：触发「洗牌高潮（抽牌堆换空）」时，整条牌轨与三张王牌扇迸发青金电芒并飞出幻影小牌；
 //   - infinite (0|1)：ⅢA「千术（无限换牌）」点亮金色双环；encore (0|1)：ⅢB「满堂彩」点亮王牌金星；
 //   - flash (0..1)：换牌挑牌或洗牌高潮爆发时扫光。
-const __im_2026 = __req("core/index.js"); const { fit, clamp, smooth, cycle, mix, hex, WHITE, TAU } = __im_2026;
-const __im_2027 = __req("fx/ace/_phantomdeal.js"); const { MINT_SPECTRAL, DEAL_GOLD, drawTarotCard } = __im_2027;
+const __im_2028 = __req("core/index.js"); const { fit, clamp, smooth, cycle, mix, hex, WHITE, TAU } = __im_2028;
+const __im_2029 = __req("fx/ace/_phantomdeal.js"); const { MINT_SPECTRAL, DEAL_GOLD, drawTarotCard } = __im_2029;
 
 const meta = {
   name: "Ace phantom dealer fan gauge",
@@ -14684,8 +15144,8 @@ exports.draw = draw;
 // 补齐原版完全缺失的 ev.kind === 'climax' / Ⅱ阶挑牌烧牌 / ⅢB 满堂彩视觉高潮！
 // 头顶优雅刷开一排 7 张半圆弧形薄荷青与黄金王牌大牌扇（Dealer's Grand Fan），
 // 脚下卷起 3D 旋转飞牌飓风环；encore = 1（ⅢB 满堂彩）时追加第二轮黄金王牌二重奏！
-const __im_2031 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, band, sparkle, clamp, lerp, seg, smooth, ease, TAU, WHITE } = __im_2031;
-const __im_2032 = __req("fx/ace/_phantomdeal.js"); const { MINT_SPECTRAL, DEAL_GOLD, DEAL_SPARKS, FlyingCards, drawTarotCard } = __im_2032;
+const __im_2033 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, band, sparkle, clamp, lerp, seg, smooth, ease, TAU, WHITE } = __im_2033;
+const __im_2034 = __req("fx/ace/_phantomdeal.js"); const { MINT_SPECTRAL, DEAL_GOLD, DEAL_SPARKS, FlyingCards, drawTarotCard } = __im_2034;
 
 const meta = {
   name: "Ace phantom shuffle climax",
@@ -14791,10 +15251,10 @@ exports.create = create;
 // 王牌小队 · 莱拉「高潮飞牌切斩」受击端专属特效（ace/deal-strike）：
 // 洗牌高潮回合全队每次出手附带离场总攻加成时：
 // 5 张锋利如剃刀的薄荷荧光与黄金王牌沿交叉轨迹高速切穿 Boss，并在伤口中心烙下青金王牌星芒印记！
-const __im_2033 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, lerp, smooth, ease, TAU, WHITE } = __im_2033;
-const __im_2034 = __req("fx/ace/_phantomdeal.js"); const { MINT_SPECTRAL, DEAL_GOLD, DEAL_SPARKS, drawTarotCard } = __im_2034;
-const __im_2035 = __req("fx/ace/_higan.js"); const { bline } = __im_2035;
-const __im_2036 = __req("fx/ace/_lib.js"); const { blendPoly } = __im_2036;
+const __im_2035 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, lerp, smooth, ease, TAU, WHITE } = __im_2035;
+const __im_2036 = __req("fx/ace/_phantomdeal.js"); const { MINT_SPECTRAL, DEAL_GOLD, DEAL_SPARKS, drawTarotCard } = __im_2036;
+const __im_2037 = __req("fx/ace/_higan.js"); const { bline } = __im_2037;
+const __im_2038 = __req("fx/ace/_lib.js"); const { blendPoly } = __im_2038;
 
 const meta = {
   name: "Ace phantom card slice",
@@ -14888,9 +15348,9 @@ exports.create = create;
   __mods["fx/ace/_stardice.js"] = function(exports, __req) {
 // 王牌小队 · 洛蒂「星骰千金 · 星骰」共享调色板与 3D 等轴像素星骰图元库（_stardice.js）
 // 视觉母题：草莓霓虹粉（Berry Pink）× 香槟星金（Champagne Gold）× 立体三面等轴六面骰（带真实像素点数与六星王冠面）。
-const __im_2039 = __req("core/index.js"); const { ramp, hex, mix, WHITE, TAU } = __im_2039;
-const __im_2040 = __req("fx/ace/_higan.js"); const { bline } = __im_2040;
-const __im_2041 = __req("fx/ace/_lib.js"); const { blendPoly } = __im_2041;
+const __im_2041 = __req("core/index.js"); const { ramp, hex, mix, WHITE, TAU } = __im_2041;
+const __im_2042 = __req("fx/ace/_higan.js"); const { bline } = __im_2042;
+const __im_2043 = __req("fx/ace/_lib.js"); const { blendPoly } = __im_2043;
 
 const BERRY_PINK = ramp(["#210615", "#4d0f2d", "#8f1d52", "#d93879", "#ff69a1", "#ffadd0", "#ffebf4", "#ffffff"]);
 const CHAMPAGNE_GOLD = ramp(["#291905", "#5e3b0c", "#ab6f18", "#eba82a", "#ffd966", "#fff1b8", "#ffffff"]);
@@ -14981,8 +15441,8 @@ exports.drawIsoDie = drawIsoDie;
 //   - armed (0|1)：本回合「星骰重掷护盾」待命时点亮冰蓝重投星环；
 //   - highRoller (0|1)：ⅢA「豪赌（2败保底）」点亮双格黄金游标；chosen (0|1)：ⅢB「天命所归」加冕星芒；
 //   - flash (0..1)：掷出星骰或触发保底翻倍时扫光。
-const __im_2037 = __req("core/index.js"); const { fit, clamp, smooth, cycle, mix, hex, WHITE, TAU } = __im_2037;
-const __im_2038 = __req("fx/ace/_stardice.js"); const { BERRY_PINK, CHAMPAGNE_GOLD, DICE_CYAN, drawIsoDie } = __im_2038;
+const __im_2039 = __req("core/index.js"); const { fit, clamp, smooth, cycle, mix, hex, WHITE, TAU } = __im_2039;
+const __im_2040 = __req("fx/ace/_stardice.js"); const { BERRY_PINK, CHAMPAGNE_GOLD, DICE_CYAN, drawIsoDie } = __im_2040;
 
 const meta = {
   name: "Ace star dice fortune gauge",
@@ -15094,9 +15554,9 @@ exports.draw = draw;
 // 王牌小队 · 洛蒂「天降鸿运 · 星骰大满贯」保底必胜翻倍爆发特效（ace/dice-jackpot）：
 // 触发Ⅱ阶「天降鸿运（保底必胜伤害 ×2）」、ⅢA「豪赌（2败极速保底）」或ⅢB「天命所归（高气运再动）」时：
 // 一枚巨型黄金草莓立体星骰轰然砸落受击中心，迸裂为三枚环绕幸运大星与漫天香槟流星礼花！
-const __im_2042 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, lerp, smooth, ease, TAU, WHITE } = __im_2042;
-const __im_2043 = __req("fx/ace/_stardice.js"); const { BERRY_PINK, CHAMPAGNE_GOLD, DICE_CYAN, DICE_SPARKS, drawIsoDie } = __im_2043;
-const __im_2044 = __req("fx/ace/_higan.js"); const { bline } = __im_2044;
+const __im_2044 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, lerp, smooth, ease, TAU, WHITE } = __im_2044;
+const __im_2045 = __req("fx/ace/_stardice.js"); const { BERRY_PINK, CHAMPAGNE_GOLD, DICE_CYAN, DICE_SPARKS, drawIsoDie } = __im_2045;
+const __im_2046 = __req("fx/ace/_higan.js"); const { bline } = __im_2046;
 
 const meta = {
   name: "Ace star dice jackpot burst",
@@ -15182,8 +15642,8 @@ exports.create = create;
 // 点击主动技能「星骰」重掷最低气运牌，或败局自动触发重投时：
 // 两枚立体 3D 草莓粉镶金六面星骰沿高抛弧线跃起，在星光轮盘上轻盈弹跳翻滚，
 // 咔哒定格在璀璨「6 星大吉」顶面并迸发冰蓝与香槟金幸运星雨！
-const __im_2045 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, smooth, ease, TAU, WHITE } = __im_2045;
-const __im_2046 = __req("fx/ace/_stardice.js"); const { BERRY_PINK, CHAMPAGNE_GOLD, DICE_CYAN, DICE_SPARKS, drawIsoDie } = __im_2046;
+const __im_2047 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, smooth, ease, TAU, WHITE } = __im_2047;
+const __im_2048 = __req("fx/ace/_stardice.js"); const { BERRY_PINK, CHAMPAGNE_GOLD, DICE_CYAN, DICE_SPARKS, drawIsoDie } = __im_2048;
 
 const meta = {
   name: "Ace tumbling isometric star dice roll",
@@ -15295,9 +15755,9 @@ exports.create = create;
 //   1. 落日珊瑚橙 × 晚霞玫金配色（暮紫底 #240818 → 霞粉 #ff5286 → 绯日珊瑚橙 #ff8c42 → 鸣铃暖金 #ffe078）
 //   2. 飘舞羽衣丝带（drawSilkRibbon）：双金边流线宽绸带，随相位正弦翻卷（区别于刀弧与花瓣）
 //   3. 神乐鸣铃与折扇（drawSuzuBell / drawSunFan）：金色神乐铃与八骨绯日舞扇 + 音律共鸣同心声波
-const __im_2049 = __req("core/index.js"); const { clamp, lerp, TAU, WHITE, hex, mix } = __im_2049;
-const __im_2050 = __req("fx/ace/_higan.js"); const { bline, quadCurve } = __im_2050;
-const __im_2051 = __req("fx/ace/_lib.js"); const { blendPoly } = __im_2051;
+const __im_2051 = __req("core/index.js"); const { clamp, lerp, TAU, WHITE, hex, mix } = __im_2051;
+const __im_2052 = __req("fx/ace/_higan.js"); const { bline, quadCurve } = __im_2052;
+const __im_2053 = __req("fx/ace/_lib.js"); const { blendPoly } = __im_2053;
 
 const SUNSET_ECHO = [
   "#1e0714",
@@ -15401,8 +15861,8 @@ exports.drawSunFan = drawSunFan;
 // 王牌小队 · 尤莉「回声共鸣斩」受击端专属特效（ace/echo-crescendo）：
 // 回声位（及 ⅢB 三重奏联动位）追击命中 Boss 时：
 // 两道落日珊瑚与霞粉双金边羽衣绸带呈 8 字旋舞切过 Boss，伴随多层金色音律声波震环炸裂！
-const __im_2047 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, lerp, smooth, ease, TAU, WHITE } = __im_2047;
-const __im_2048 = __req("fx/ace/_echo.js"); const { SUNSET_ECHO, ECHO_SPARKS, drawSilkRibbon, drawSunFan } = __im_2048;
+const __im_2049 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, lerp, smooth, ease, TAU, WHITE } = __im_2049;
+const __im_2050 = __req("fx/ace/_echo.js"); const { SUNSET_ECHO, ECHO_SPARKS, drawSilkRibbon, drawSunFan } = __im_2050;
 
 const meta = {
   name: "Ace echo crescendo hit",
@@ -15490,9 +15950,9 @@ exports.create = create;
 //   - echoAll (0|1)：ⅢA「全员回响」激活时，三根琴弦持续泛起流光；
 //   - trio (0|1)：ⅢB「三重奏」激活时，1、2、3 三枚琴柱全部点亮金粉共鸣！
 //   - flash (0..1)：每次触发回声再动时整张鸣琴拨弦闪光。
-const __im_2052 = __req("core/index.js"); const { fit, clamp, smooth, cycle, mix, hex, WHITE, TAU } = __im_2052;
-const __im_2053 = __req("fx/ace/_echo.js"); const { SUNSET_ECHO, BELL_GOLD, drawSuzuBell } = __im_2053;
-const __im_2054 = __req("fx/ace/_higan.js"); const { quadCurve } = __im_2054;
+const __im_2054 = __req("core/index.js"); const { fit, clamp, smooth, cycle, mix, hex, WHITE, TAU } = __im_2054;
+const __im_2055 = __req("fx/ace/_echo.js"); const { SUNSET_ECHO, BELL_GOLD, drawSuzuBell } = __im_2055;
+const __im_2056 = __req("fx/ace/_higan.js"); const { quadCurve } = __im_2056;
 
 const meta = {
   name: "Ace echo dancer koto gauge",
@@ -15610,8 +16070,8 @@ exports.draw = draw;
 // 3 号位出手后唤醒回声位（2 号或 1 号，ⅢB「三重奏」同时唤醒 1+2 号）时触发：
 // 一条流光溢彩的落日珊瑚双金边羽衣绸带从右侧（3 号位）凌空舞向回声位，脚下展开八骨绯日折扇与金色同心音律涟漪！
 // 原点在被唤醒的回声友军脚下 (0, 0)，丝带起点可由 spanX 控制（默认从右侧 +84 飞入 0）。
-const __im_2055 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, band, sparkle, clamp, lerp, seg, smooth, ease, TAU, WHITE } = __im_2055;
-const __im_2056 = __req("fx/ace/_echo.js"); const { SUNSET_ECHO, ECHO_SPARKS, drawSilkRibbon, drawSuzuBell, drawSunFan } = __im_2056;
+const __im_2057 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, band, sparkle, clamp, lerp, seg, smooth, ease, TAU, WHITE } = __im_2057;
+const __im_2058 = __req("fx/ace/_echo.js"); const { SUNSET_ECHO, ECHO_SPARKS, drawSilkRibbon, drawSuzuBell, drawSunFan } = __im_2058;
 
 const meta = {
   name: "Ace echo dancer ribbon",
@@ -15726,9 +16186,9 @@ exports.create = create;
 //   1. 黑日全食 × 荒野熔珀配色（漆黑蚀核 #050308 + 炽烈日冕橙金 #ff7a2e → #ffd866 → 白炽钻石环）
 //   2. 全日蚀钻石环图元（drawSolarEclipse）：纯黑月轮遮蔽太阳、外围喷发不对称日珥火舌、单侧闪耀刺目白金「贝利珠钻石环」
 //   3. 孤狼黑漆烈阳爪刃（drawEclipseFang）：黑核镶熔金双层弯弧狼牙斩（彻底取代旧版紫色传送门 + 普通突刺）
-const __im_2059 = __req("core/index.js"); const { clamp, lerp, TAU, WHITE, hex, mix } = __im_2059;
-const __im_2060 = __req("fx/ace/_higan.js"); const { bline, quadCurve } = __im_2060;
-const __im_2061 = __req("fx/ace/_lib.js"); const { blendPoly } = __im_2061;
+const __im_2061 = __req("core/index.js"); const { clamp, lerp, TAU, WHITE, hex, mix } = __im_2061;
+const __im_2062 = __req("fx/ace/_higan.js"); const { bline, quadCurve } = __im_2062;
+const __im_2063 = __req("fx/ace/_lib.js"); const { blendPoly } = __im_2063;
 
 const SOLAR_FLARE = [
   "#070308",
@@ -15838,8 +16298,8 @@ exports.drawEclipseFang = drawEclipseFang;
 //   - branch (0=初始, 1=孤狼/独行路线, 2=狼群/头狼路线)：孤狼路线呈现孤高白炽钻石环，狼群路线亮起双狼牙共鸣纹；
 //   - soloTriple (0|1)：ⅢA「独行（空 2 位连斩 3 次）」激活时，三枚日蚀灯全部燃起耀金日冕！
 //   - flash (0..1)：琳恩每次登桥补位扑杀时整把黑曜猎刃闪耀日冕扫光。
-const __im_2057 = __req("core/index.js"); const { fit, clamp, smooth, cycle, mix, hex, WHITE, TAU } = __im_2057;
-const __im_2058 = __req("fx/ace/_eclipse.js"); const { SOLAR_FLARE, VOID_CORE, drawSolarEclipse } = __im_2058;
+const __im_2059 = __req("core/index.js"); const { fit, clamp, smooth, cycle, mix, hex, WHITE, TAU } = __im_2059;
+const __im_2060 = __req("fx/ace/_eclipse.js"); const { SOLAR_FLARE, VOID_CORE, drawSolarEclipse } = __im_2060;
 
 const meta = {
   name: "Ace lone eclipse gauge",
@@ -15963,9 +16423,9 @@ exports.draw = draw;
 // 王牌小队 · 琳恩 ⅢB「头狼 · 群狼号令」专属特效（ace/eclipse-howl）：
 // 琳恩补位出手后唤醒相邻队友再出手 1 次时触发：
 // 队友脚下炸开全日蚀烈焰震波环，胸前浮现黑核熔金双狼牙战印并发出向前的金色咆哮声浪弧！
-const __im_2062 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, seg, smooth, ease, WHITE } = __im_2062;
-const __im_2063 = __req("fx/ace/_eclipse.js"); const { SOLAR_FLARE, ECLIPSE_SPARKS, drawSolarEclipse, drawEclipseFang } = __im_2063;
-const __im_2064 = __req("fx/ace/_higan.js"); const { quadCurve } = __im_2064;
+const __im_2064 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, seg, smooth, ease, WHITE } = __im_2064;
+const __im_2065 = __req("fx/ace/_eclipse.js"); const { SOLAR_FLARE, ECLIPSE_SPARKS, drawSolarEclipse, drawEclipseFang } = __im_2065;
+const __im_2066 = __req("fx/ace/_higan.js"); const { quadCurve } = __im_2066;
 
 const meta = {
   name: "Ace alpha wolf eclipse howl",
@@ -16035,9 +16495,9 @@ exports.create = create;
 // 彻底取代旧版复用的紫色传送门 pfx_spawn_portal + pfx_thrust！
 // 空出战位处撕开一轮漆黑燃金的【全日蚀裂隙】，一道黑影烈阳孤狼残影横跨战场扑向 Boss，
 // 在 Boss 身上撕开黑核熔金的日蚀狼牙爪斩，背后悬起刺目钻石环黑日！
-const __im_2065 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, lerp, seg, smooth, ease, TAU, WHITE } = __im_2065;
-const __im_2066 = __req("fx/ace/_eclipse.js"); const { SOLAR_FLARE, ECLIPSE_SPARKS, VOID_CORE, drawSolarEclipse, drawEclipseFang } = __im_2066;
-const __im_2067 = __req("fx/ace/_higan.js"); const { bline } = __im_2067;
+const __im_2067 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, lerp, seg, smooth, ease, TAU, WHITE } = __im_2067;
+const __im_2068 = __req("fx/ace/_eclipse.js"); const { SOLAR_FLARE, ECLIPSE_SPARKS, VOID_CORE, drawSolarEclipse, drawEclipseFang } = __im_2068;
+const __im_2069 = __req("fx/ace/_higan.js"); const { bline } = __im_2069;
 
 const meta = {
   name: "Ace lone eclipse pounce",
@@ -16164,8 +16624,8 @@ exports.create = create;
   __mods["fx/ace/freeze-encase.js"] = function(exports, __req) {
 // 王牌小队 · 冻结：寒气向目标收拢，脚下冰晶炸开，一层多面冰壳从下往上把目标封住，闪白后静住。
 // 原点在目标脚下。冻住期间由 ace/frozen-loop 接手。
-const __im_2068 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, crystal, band, flare, sparkle, clamp, seg, smooth, ease, TAU, WHITE } = __im_2068;
-const __im_2069 = __req("fx/ace/_lib.js"); const { drawShell, floorFrost, SHELL_H } = __im_2069;
+const __im_2070 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, crystal, band, flare, sparkle, clamp, seg, smooth, ease, TAU, WHITE } = __im_2070;
+const __im_2071 = __req("fx/ace/_lib.js"); const { drawShell, floorFrost, SHELL_H } = __im_2071;
 
 const meta = {
   name: "Ace freeze encase",
@@ -16256,8 +16716,8 @@ exports.create = create;
   __mods["fx/ace/frozen-loop.js"] = function(exports, __req) {
 // 王牌小队 · 冻住（循环）：冰壳静静封住目标，高光沿冰面慢慢扫过，棱角上闪星，细雪飘落，脚下一圈冷光和霜。
 // 接在 ace/freeze-encase 之后播，碎冰时换成 ace/ice-break。原点在目标脚下。
-const __im_2070 = __req("core/index.js"); const { fit, cycle, sparkle, clamp, TAU, WHITE, rand } = __im_2070;
-const __im_2071 = __req("fx/ace/_lib.js"); const { drawShell, floorFrost, shellPts, SHELL_H } = __im_2071;
+const __im_2072 = __req("core/index.js"); const { fit, cycle, sparkle, clamp, TAU, WHITE, rand } = __im_2072;
+const __im_2073 = __req("fx/ace/_lib.js"); const { drawShell, floorFrost, shellPts, SHELL_H } = __im_2073;
 
 const meta = {
   name: "Ace frozen loop",
@@ -16315,9 +16775,9 @@ exports.draw = draw;
 //   1. 皇室赤金 × 丝绒深绯配色（古铜黑底 #1c0f04 → 赤金 #e59c24 → 耀金 #ffe066 → 丝绒红宝石 #c81e3c）
 //   2. 3D 翻转铸造王冠金币（drawSovereignCoin）：带侧边滚花厚度、正面三尖王冠浮雕与镜面反光（完全区别于庄家硬币）
 //   3. 皇家三尖红宝王冠（drawRoyalCrown）与弹跳金币暴雨物理（CoinBarrage）
-const __im_2074 = __req("core/index.js"); const { clamp, lerp, TAU, WHITE, hex, mix } = __im_2074;
-const __im_2075 = __req("fx/ace/_higan.js"); const { bline } = __im_2075;
-const __im_2076 = __req("fx/ace/_lib.js"); const { blendPoly, strokePoly } = __im_2076;
+const __im_2076 = __req("core/index.js"); const { clamp, lerp, TAU, WHITE, hex, mix } = __im_2076;
+const __im_2077 = __req("fx/ace/_higan.js"); const { bline } = __im_2077;
+const __im_2078 = __req("fx/ace/_lib.js"); const { blendPoly, strokePoly } = __im_2078;
 
 const SOVEREIGN_GOLD = [
   "#1a0d04",
@@ -16507,8 +16967,8 @@ exports.CoinBarrage = CoinBarrage;
   __mods["fx/ace/gilded-gauge.js"] = function(exports, __req) {
 // 王牌小队 · 维奥拉「鎏金国库槽」（ace/gilded-gauge）：
 // 战斗左上角 112×34 专属挂件：丝绒红宝权杖账匣 + 6 枚叠放皇室金币 + 右端三尖红宝王冠徽记（0 越界）
-const __im_2072 = __req("core/index.js"); const { fit, clamp, smooth, cycle, mix, hex, WHITE, TAU } = __im_2072;
-const __im_2073 = __req("fx/ace/_gilded.js"); const { SOVEREIGN_GOLD, VELVET_RUBY, BRONZE_DARK, drawRoyalCrown } = __im_2073;
+const __im_2074 = __req("core/index.js"); const { fit, clamp, smooth, cycle, mix, hex, WHITE, TAU } = __im_2074;
+const __im_2075 = __req("fx/ace/_gilded.js"); const { SOVEREIGN_GOLD, VELVET_RUBY, BRONZE_DARK, drawRoyalCrown } = __im_2075;
 
 const meta = {
   name: "Ace gilded coffer gauge",
@@ -16638,9 +17098,9 @@ exports.draw = draw;
 // 脚下展开丝绒八角皇室铸币法阵，喷涌出多枚 3D 翻转的王冠金币并在头顶托起三尖红宝王冠；
 // 若 debt = 1（ⅢB 借贷透支），法阵与王冠周围交织绯红金边契约锁链！
 // 原点在目标脚下 (0, 0)。
-const __im_2077 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, seg, smooth, ease, TAU, WHITE } = __im_2077;
-const __im_2078 = __req("fx/ace/_gilded.js"); const { SOVEREIGN_GOLD, VELVET_RUBY, GOLD_SPARKS, CoinBarrage, drawRoyalCrown } = __im_2078;
-const __im_2079 = __req("fx/ace/_higan.js"); const { bline, quadCurve } = __im_2079;
+const __im_2079 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, seg, smooth, ease, TAU, WHITE } = __im_2079;
+const __im_2080 = __req("fx/ace/_gilded.js"); const { SOVEREIGN_GOLD, VELVET_RUBY, GOLD_SPARKS, CoinBarrage, drawRoyalCrown } = __im_2080;
+const __im_2081 = __req("fx/ace/_higan.js"); const { bline, quadCurve } = __im_2081;
 
 const meta = {
   name: "Ace gilded royal mint",
@@ -16755,10 +17215,10 @@ exports.create = create;
 // 倾泻数十枚高速翻转反光的 3D 王冠金币暴雨砸向 Boss 并清脆弹落桥面：
 //   - canBreak = 1（Ⅱ阶金雨破阵）：金雨正中追加一柄贯穿天地的【皇室破阵黄金战戟】，砸裂 Boss 蓄力条！
 //   - debt = 1（ⅢB 借贷透支）：天穹金库门化作深绯红宝契印，金雨中穿插交叉绯金借贷锁链！
-const __im_2080 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, band, sparkle, clamp, lerp, seg, smooth, ease, TAU, WHITE } = __im_2080;
-const __im_2081 = __req("fx/ace/_gilded.js"); const { SOVEREIGN_GOLD, VELVET_RUBY, GOLD_SPARKS, BRONZE_DARK, CoinBarrage, drawRoyalCrown } = __im_2081;
-const __im_2082 = __req("fx/ace/_higan.js"); const { bline } = __im_2082;
-const __im_2083 = __req("fx/ace/_lib.js"); const { blendPoly, strokePoly } = __im_2083;
+const __im_2082 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, band, sparkle, clamp, lerp, seg, smooth, ease, TAU, WHITE } = __im_2082;
+const __im_2083 = __req("fx/ace/_gilded.js"); const { SOVEREIGN_GOLD, VELVET_RUBY, GOLD_SPARKS, BRONZE_DARK, CoinBarrage, drawRoyalCrown } = __im_2083;
+const __im_2084 = __req("fx/ace/_higan.js"); const { bline } = __im_2084;
+const __im_2085 = __req("fx/ace/_lib.js"); const { blendPoly, strokePoly } = __im_2085;
 
 const meta = {
   name: "Ace gilded sovereign rain",
@@ -16938,8 +17398,8 @@ exports.create = create;
 //   - dance1Hp (0|1)：ⅢA 处于 1 血「刀尖起舞 ×2」绝境时，伞口绽放金蕊彼岸花、整伞流转金焰；
 //   - shieldMode (0|1)：ⅢB「血盾」路线激活时，伞骨尖端与蛇目环亮起古金护盾光纹；
 //   - flash (0..1)：每次触发燃血/再动/挡刀/狂舞时整把红伞白金扫光。
-const __im_2084 = __req("core/index.js"); const { fit, clamp, smooth, cycle, mix, hex, WHITE, TAU } = __im_2084;
-const __im_2085 = __req("fx/ace/_higan.js"); const { VERMILION, GILDED, LACQUER, quadCurve, drawHiganbana } = __im_2085;
+const __im_2086 = __req("core/index.js"); const { fit, clamp, smooth, cycle, mix, hex, WHITE, TAU } = __im_2086;
+const __im_2087 = __req("fx/ace/_higan.js"); const { VERMILION, GILDED, LACQUER, quadCurve, drawHiganbana } = __im_2087;
 
 const meta = {
   name: "Ace higan parasol gauge",
@@ -17183,8 +17643,8 @@ exports.draw = draw;
 // 绯红血珠反重力浮空并化作三股朱金血丝螺旋缠绕上升，在胸前凝成炽白描金刃芒与彼岸花印；
 // 若已习得 ⅢB「血盾」（options.shield = 1），上升的血丝在头顶轰然化作一柄旋转庇护的半透明泥金朱骨【血盾红伞罩】，垂落金红血珠护住全身！
 // 原点在自扣血队员脚下 (0, 0)。
-const __im_2086 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, band, clamp, lerp, seg, smooth, ease, TAU, WHITE } = __im_2086;
-const __im_2087 = __req("fx/ace/_higan.js"); const { VERMILION, GILDED, BLOOD_SPARKS, Filaments, drawHiganbana, drawWagasa, bline, quadCurve } = __im_2087;
+const __im_2088 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, band, clamp, lerp, seg, smooth, ease, TAU, WHITE } = __im_2088;
+const __im_2089 = __req("fx/ace/_higan.js"); const { VERMILION, GILDED, BLOOD_SPARKS, Filaments, drawHiganbana, drawWagasa, bline, quadCurve } = __im_2089;
 
 const meta = {
   name: "Ace higan blood pact",
@@ -17427,10 +17887,10 @@ exports.create = create;
 //   2. 伞面正迎向 Boss 重击：伞盖前缘炸开 2 帧白金格挡星芒与双层弧形偏折气盾波，10 根竹骨伞尖沿切线甩出滚烫血雨珠并滴落桥面；
 //   3. 脚下同时铺开一圈朱金曼珠沙华庇护花阵，反卷花丝与金红流萤环绕红伞缓缓旋舞消散。
 // 原点在小队阵前地面 (0, 0)，朝右迎击 Boss。
-const __im_2088 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, band, clamp, seg, smooth, ease, TAU, WHITE } = __im_2088;
-const __im_2089 = __req("fx/impacts/_lib.js"); const { spikes, star, brokenRing } = __im_2089;
-const __im_2090 = __req("fx/melee/_lib.js"); const { sliver } = __im_2090;
-const __im_2091 = __req("fx/ace/_higan.js"); const { VERMILION, GILDED, BLOOD_SPARKS, Filaments, drawHiganbana, drawWagasa } = __im_2091;
+const __im_2090 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, band, clamp, seg, smooth, ease, TAU, WHITE } = __im_2090;
+const __im_2091 = __req("fx/impacts/_lib.js"); const { spikes, star, brokenRing } = __im_2091;
+const __im_2092 = __req("fx/melee/_lib.js"); const { sliver } = __im_2092;
+const __im_2093 = __req("fx/ace/_higan.js"); const { VERMILION, GILDED, BLOOD_SPARKS, Filaments, drawHiganbana, drawWagasa } = __im_2093;
 
 const meta = {
   name: "Ace higan parasol sanctuary",
@@ -17636,8 +18096,8 @@ exports.create = create;
 //   2. 身后舒展两道向前席卷的【黑漆底朱金燕尾疾风翼】，推着友军向前突进；
 //   3. 身前闪出双折金红疾驱锋矢（»»）与横飞的反卷彼岸花丝。
 // 原点在获得再动的友军脚下 (0, 0)。
-const __im_2092 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, band, sparkle, clamp, seg, smooth, ease, TAU, WHITE } = __im_2092;
-const __im_2093 = __req("fx/ace/_higan.js"); const { VERMILION, GILDED, BLOOD_SPARKS, LACQUER, Filaments, drawHiganbana, bline, quadCurve } = __im_2093;
+const __im_2094 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, band, sparkle, clamp, seg, smooth, ease, TAU, WHITE } = __im_2094;
+const __im_2095 = __req("fx/ace/_higan.js"); const { VERMILION, GILDED, BLOOD_SPARKS, LACQUER, Filaments, drawHiganbana, bline, quadCurve } = __im_2095;
 
 const meta = {
   name: "Ace higan low-hp retrigger",
@@ -17807,9 +18267,9 @@ exports.create = create;
 //   - level = 1（燃血凝刃 ×1.5）：大弧度逆袈裟黑漆朱金斩 + 血线断切 + 单冠曼珠沙华怒放；
 //   - level = 2（1 血 · 刀尖起舞 ×2）：双返朱金绝命连斩 + 旋舞彼岸红伞残影 + 外朱内金双冠曼珠沙华盛放！
 // 原点在斩中点（Boss 胸口）。
-const __im_2094 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, flare, clamp, seg, smooth, ease, TAU, WHITE } = __im_2094;
-const __im_2095 = __req("fx/melee/_lib.js"); const { through, onSwing, smear, slashEnd, glowAlong } = __im_2095;
-const __im_2096 = __req("fx/ace/_higan.js"); const { VERMILION, GILDED, BLOOD_SPARKS, LACQUER, Filaments, drawHiganbana, drawWagasa, bline } = __im_2096;
+const __im_2096 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, flare, clamp, seg, smooth, ease, TAU, WHITE } = __im_2096;
+const __im_2097 = __req("fx/melee/_lib.js"); const { through, onSwing, smear, slashEnd, glowAlong } = __im_2097;
+const __im_2098 = __req("fx/ace/_higan.js"); const { VERMILION, GILDED, BLOOD_SPARKS, LACQUER, Filaments, drawHiganbana, drawWagasa, bline } = __im_2098;
 
 const meta = {
   name: "Ace higanbana blood slash",
@@ -18034,8 +18494,8 @@ exports.create = create;
   __mods["fx/ace/house-coin.js"] = function(exports, __req) {
 // 王牌小队 · 庄家：一枚金币被弹起、翻转着上升又落下，落定时翻成暗紫色的一面，一缕暗烟和紫色火花冒出。
 // 原点在金币落点（Boss 头顶附近）。
-const __im_2097 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, seg, smooth, ease, TAU, WHITE, mix } = __im_2097;
-const __im_2098 = __req("fx/ace/_lib.js"); const { blendPoly } = __im_2098;
+const __im_2099 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, seg, smooth, ease, TAU, WHITE, mix } = __im_2099;
+const __im_2100 = __req("fx/ace/_lib.js"); const { blendPoly } = __im_2100;
 
 const meta = {
   name: "Ace house coin",
@@ -18108,8 +18568,8 @@ exports.create = create;
   __mods["fx/ace/ice-break.js"] = function(exports, __req) {
 // 王牌小队 · 碎冰：冰壳上裂纹一闪而过，整块炸开，碎冰片四散翻滚、落地弹跳后化掉，冷雾和细雪慢慢散去。
 // 原点在目标脚下，和 ace/frozen-loop 的冰壳同一位置。
-const __im_2099 = __req("core/index.js"); const { Particles, Bits, Lights, P, B, Rng, fit, flare, bolt, clamp, seg, smooth, TAU, WHITE } = __im_2099;
-const __im_2100 = __req("fx/ace/_lib.js"); const { drawShell, floorFrost, shellPts, SHELL_H, SHELL_W } = __im_2100;
+const __im_2101 = __req("core/index.js"); const { Particles, Bits, Lights, P, B, Rng, fit, flare, bolt, clamp, seg, smooth, TAU, WHITE } = __im_2101;
+const __im_2102 = __req("fx/ace/_lib.js"); const { drawShell, floorFrost, shellPts, SHELL_H, SHELL_W } = __im_2102;
 
 const meta = {
   name: "Ace ice break",
@@ -18221,11 +18681,208 @@ exports.meta = meta;
 exports.create = create;
 
   };
+  __mods["fx/ace/momiji-flight.js"] = function(exports, __req) {
+// 红叶 · 迎风。坐标以战场半分辨率计，伞尖从放手帧沿同一条弧线飞到拦截点。
+const __im_2103 = __req("core/index.js"); const { TAU, WHITE, fit, ramp, Rng, seg, smooth, ease, lerp, bump, sparkle, flare } = __im_2103;
+const __im_2104 = __req("fx/ace/_higan.js"); const { drawHiganbana, quadCurve, GILDED } = __im_2104;
+
+const meta = {
+  name: "Momiji · Scarlet wind", desc: "A spinning paper parasol opens against the blow, shedding petals and gilt sparks.",
+  tags: ["ace","parasol","petals","parry","one-shot"],
+  size: [480,240], origin: [0,0], duration: 1, loop: false, fps: 30, bg: "dark",
+  options: {seed: 111, target:347, palette:["#260925","#530e2a","#8d0b2a","#c61237","#fa3041","#ff714e","#ffb66d","#fff7cd"]},
+};
+
+const {sin,cos,PI} = Math, G=ramp(GILDED);
+const toss=.18, contact=.48;
+function path(u,target) {
+  const f = 1-(1-u)*(1-u*.34);
+  return [lerp(111,target,f),lerp(127,153,f)-sin(f*PI)*54];
+}
+
+// 独立投影伞轴与伞骨。转动时，金箔随纸面起伏依次掠过受光方向。
+function canopy(p,t,target,C) {
+  const [x0,y0]=path(seg(t,toss,contact),target);
+  const age=Math.max(0,t-contact), recoil=sin(age*32)*Math.exp(-age*13);
+  // 迎击时先迎面受力，伞布被风推平。反弹越过原位，花瓣随转向被带离。
+  const catchWind=bump(t,.405,.552), lift=smooth(.64,.95,t);
+  const x=x0-19*recoil-49*lift*lift, y=y0-43*lift;
+
+  const open=smooth(.273,.447,t);
+  const radius=5+open*(40+5*catchWind+2*recoil)*(1-.32*lift);
+  const tilt=-.4+.68*smooth(.18,.406,t)-.56*smooth(.366,.51,t)-.35*recoil-.9*lift;
+  const ca=cos(tilt),sa=sin(tilt);
+  const spin=t*9-6*age+1.4*lift;
+  const pt=(l,w)=>[x+ca*l-sa*w,y+sa*l+ca*w];
+  const h=30-17*open-5*catchWind;
+  const depth=radius*(.16+open*(.49+.16*sin(t*23-.9)-.14*recoil));
+  const rim=(a,r=1)=>pt((cos(a)*depth-h)*r,sin(a)*radius*r);
+  const k=1-smooth(.68,.775,t);
+  if(k<=0 && t>.84)return;
+  const [hx,hy]=pt(-39,0);
+  p.beam(hx,hy,x,y,3,C[0],k);
+  p.line(hx,hy,x,y,G[3],k);
+  const wind=1-open+recoil*.5;
+  for(const s of [-1,1]) {
+    const tx=hx-17*wind+s*4+sin(26*t)*4, ty=hy+16-10*wind+s*2;
+    quadCurve(p,hx,hy,hx-12*wind+s*3,hy+5,tx,ty,s>0?C[5]:C[3],k);
+    p.circle(tx,ty,1.4,G[4],k);
+  }
+  const n=16, step=TAU/n;
+  // 投影轮廓外沿，透视变换途中用深色背面垫底。
+  const tips=Array.from({length:n},(_,i)=>rim(spin+i*step));
+  if(t<.64) p.poly(tips,C[1],k);
+  for(let i=0;i<n;i++) {
+    const a=spin+i*step, b=a+step, m=a+step*.5;
+    if(depth<h && cos(m)>depth/h)continue;
+    const furl=smooth(.673+.045*sin(m),.817+.022*cos(m),t);
+    const fade=1-furl;
+    if(fade<=0)continue;
+    const light=sin(m+.35), shine=cos(m+2.08);
+    const ink=(light<-.7?4:light<.14?3:2)+(i&1);
+    const wedge=(r,s,col)=>p.poly([rim(a,r),rim(b,r),rim(b,s),rim(a,s)],col,fade);
+    if(furl>.05) {
+      // 一片纸扇收成一瓣，沿着切线散开。
+      const [u,v]=rim(m,.8);
+      petal(p,u+sin(m)*furl*26,v-(14+12*cos(m))*furl,m+furl*2,8*fade,C,fade);
+      continue;
+    }
+    wedge(0,1,C[ink]);
+    const ripple=sin(m*3-spin*1.63);
+    if(open>.43 && ripple>.02) wedge(.3,.7,C[ink+1]);
+    if(open>.52){
+      wedge(.18,.28,C[1]);wedge(.72,.84,C[ink-1]);wedge(.89,.98,C[1]);
+      p.line(...rim(a,.81),...rim(b,.81),shine>.57?G[5]:G[3],fade);
+      p.line(x,y,...rim(a),C[1],fade*.86);
+      p.line(...rim(a,.24),...rim(a,.75),light<0?C[6]:C[5],fade*.7);
+      p.line(...rim(a),...rim(b),G[shine>.4?4:2],fade);
+      const bead=rim(m,.69);
+      p.circle(...bead,i%2 ? .7 : 1.3,G[4],fade);
+      if(shine>.94) sparkle(p,...rim(m,.84),4*fade,WHITE,G[4],.7);
+    } else p.line(x,y,...rim(a),i%3===0?C[2]:C[4],fade);
+    p.dot(...rim(a,1.035),G[5],fade);
+  }
+  if(open>.83 && t<.665) {
+    // 金线绣花，随伞面转动。
+    const [u,v]=rim(spin+PI,.5);
+    drawHiganbana(p,u,v,11,spin,C,G,k,{clusters:4,hot:.62});
+  }
+  p.circle(x,y,2+3*open,C[0],k);
+  p.circle(x,y,1+2*open,G[3],k);
+  p.circle(x+1,y-1,1.5,WHITE,k);
+  p.glow(x,y,12,C[6],k*.48);
+}
+
+function petal(p,x,y,a,r,C,k) {
+  const dx=cos(a)*r,dy=sin(a)*r,w=.12+.37*Math.abs(sin(a*1.4));
+  p.tri(x-dx,y-dy,x+dy*w,y-dx*w,x+dx,y+dy,C[5],k);
+  p.tri(x-dx,y-dy,x-dy*w,y+dx*w,x+dx,y+dy,C[3],k);
+  p.line(x,y,x+dx,y+dy,C[6],k);
+}
+
+// 朱砂尾迹从伞柄回采，细金线与飞花滞后，留出人物的面部。
+function slipstream(p,t,target,C) {
+  const u=seg(t,toss,contact),from=seg(t-.19,toss,contact);
+  if(u<=from)return;
+  for(let i=-1;i<=1;i++){
+    let prev;
+    for(let j=0;j<=64;j++){
+      const f=lerp(from,u,j/64),[x,y]=path(f,target);
+      const k=1-(t-lerp(toss,contact,f))/.19;
+      const flutter=sin(PI*f)*sin(f*8-t*12);
+      const pos=[x-33,y+14*(1-f)+i*flutter*20];
+      if(prev){
+        p.beam(...prev,...pos,i?1:1+5*k,C[i?6:4],k*.82);
+        if(!i) {
+          p.line(...prev,...pos,C[7],k);
+          if(j%4===0) p.glow(...pos,11,C[4],k*.38);
+        }
+      }
+      prev=pos;
+    }
+  }
+}
+
+function draw(p,t,o) {
+  if(t<=0||t>=1)return;
+  const C=fit(o.palette,8), target=o.target, rng=new Rng(o.seed);
+  const launch=bump(t,.095,.25);
+  if(launch>0) {
+    sparkle(p,79,143,8*launch,WHITE,G[4]);
+    p.glow(79,143,24,C[5],launch*.62);
+  }
+  if(t<toss)return;
+  slipstream(p,t,target,C);
+  const age=t-contact, pulse=1-smooth(0,.24,age);
+  // 被挡开的冲击沿伞沿往两侧分流，亮弧裂开后才落花。
+  if(age>=0 && pulse>0) {
+    // 攻击撞在伞尖，沿纸面上挑、下泄。弧头先劈开，再分成彼岸花的细金蕊。
+    const travel=ease.outCubic(seg(age,0,.17));
+    const tail=smooth(.027,.225,age);
+    for (const side of [-1,1]) {
+      const curve=u=>[target+13+28*sin(u*PI)-59*u*u,
+        153+side*(side<0?72:50)*sin(u*1.87)];
+      let prev=curve(tail);
+      for(let i=1;i<=32;i++){
+        const f=i/32,u=lerp(tail,travel,f),pos=curve(u);
+        const size=sin(f*PI)*pulse;
+        p.beam(...prev,...pos,8*size,C[4],pulse);
+        p.beam(...prev,...pos,3*size,C[6],pulse);
+        p.line(...prev,...pos,WHITE,pulse);
+        prev=pos;
+      }
+      const [x,y]=prev;
+      if(pulse>.5) sparkle(p,x,y,6*pulse,WHITE,G[4],pulse);
+      for(let j=0;j<5;j++){
+        const f=seg(age,.008*j,.13+.018*j);
+        const k=1-smooth(.42,1,f);
+        if(k<=.03||f<=0)continue;
+        const u=ease.outQuad(f),[x,y]=curve(u*.77);
+        const tipX=x+11*j*u,tipY=y+side*(side<0?13-5*j:3-3*j)*u;
+        quadCurve(p,target+10,153,target+10+(43+j*8)*u,153+side*8*u,tipX,tipY,
+          j%2?G[4]:C[5],v=>v*v*k);
+        p.circle(tipX,tipY,1.5*k,G[5],k);
+      }
+    }
+  }
+  const halo=bump(t,.32,.96);
+  p.glow(target-10,149,75,C[4],halo*.42);
+  canopy(p,t,target,C);
+  if(age>=0) {
+    const blink=1-smooth(0,.105,age);
+    if(blink>0) {
+      p.glow(target+9,151,49,G[4],blink*.8);
+      flare(p,target+9,151,31*blink,blink,G);
+    }
+  }
+  for(let i=0;i<63;i++){
+    const trail=i<23, f=rng.next(), a=rng.range(-PI,PI);
+    const start=trail?lerp(.182,.454,f):i<44?contact+f*.043:.604+f*.132;
+    const q=seg(t,start,Math.min(1,start+rng.range(.23,.46)));
+    const [x,y]=trail?path(f,target):[target-11+cos(a)*22,145+sin(a)*31];
+    const d=rng.range(33,96),spin=rng.range(-6,7),sz=rng.range(3,7);
+    if(q<=0||q>=1)continue;
+    const k=1-smooth(.52,1,q),h=ease.outQuad(q);
+    const X=x+(trail?-16:cos(a)*d)*h+sin(q*7+spin)*7-34*q*q;
+    const Y=y-(trail?d*.35:Math.abs(sin(a))*d)*h+q*q*38;
+    if(i%3===0 || (i>=44 && i%2===0)) petal(p,X,Y,a+spin*q,sz*k,C,k);
+    else if(i%3===1)sparkle(p,X,Y,sz*.55*bump(q,0,1),G[5],G[3],k*.64);
+    else {
+      p.line(X,Y,X-cos(a)*7*k,Y+7*k,C[6],k);
+      p.glow(X,Y,6,C[4],k*.52);
+    }
+  }
+}
+
+exports.meta = meta;
+exports.draw = draw;
+
+  };
   __mods["fx/ace/pity-burst.js"] = function(exports, __req) {
 // 王牌小队 · 必中：一颗金边骰子旋转着落定在 6 点，闪白，金色光芒和火花炸开，骰子轻轻浮着，最后升起淡去。
 // 原点在骰子中心（放在出手队员头顶或厄运标签上）。
-const __im_2101 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, flare, sparkle, clamp, seg, smooth, ease, TAU, WHITE, mix } = __im_2101;
-const __im_2102 = __req("fx/ace/_lib.js"); const { blendPoly, strokePoly } = __im_2102;
+const __im_2105 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, flare, sparkle, clamp, seg, smooth, ease, TAU, WHITE, mix } = __im_2105;
+const __im_2106 = __req("fx/ace/_lib.js"); const { blendPoly, strokePoly } = __im_2106;
 
 const meta = {
   name: "Ace pity burst",
@@ -18321,8 +18978,8 @@ exports.create = create;
   __mods["fx/ace/_astralrune.js"] = function(exports, __req) {
 // 王牌小队 · 塞拉「星纹织者 · 刻位」共享调色板与神圣几何铭文图元库（_astralrune.js）
 // 视觉母题：紫晶星辉（Amethyst Starlight）× 绯玫铭纹（Rose Rune）× 双三角六芒几何法阵与远古像素符文。
-const __im_2105 = __req("core/index.js"); const { ramp, hex, mix, WHITE, TAU } = __im_2105;
-const __im_2106 = __req("fx/ace/_higan.js"); const { bline } = __im_2106;
+const __im_2109 = __req("core/index.js"); const { ramp, hex, mix, WHITE, TAU } = __im_2109;
+const __im_2110 = __req("fx/ace/_higan.js"); const { bline } = __im_2110;
 
 const ASTRAL_VIOLET = ramp(["#110722", "#261147", "#4d238a", "#8344d4", "#b874ff", "#deb3ff", "#f6eaff", "#ffffff"]);
 const ROSE_RUNE = ramp(["#29091d", "#5e153d", "#a12868", "#df4b93", "#ff7eb6", "#ffc2dc", "#fff2f8"]);
@@ -18447,8 +19104,8 @@ exports.drawHexRune = drawHexRune;
 //   - amp (0|1)：ⅢA「神装（铭文翻倍）」为已刻孔位镶嵌绯玫金环；
 //   - formation (0|1)：ⅢB「阵纹（全刻共鸣）」用星辉连线贯通全部 5 枚符文孔；
 //   - flash (0..1)：刻位铭文触发或阵纹爆发时扫光。
-const __im_2103 = __req("core/index.js"); const { fit, clamp, smooth, cycle, mix, hex, WHITE, TAU } = __im_2103;
-const __im_2104 = __req("fx/ace/_astralrune.js"); const { ASTRAL_VIOLET, ROSE_RUNE, drawHexRune } = __im_2104;
+const __im_2107 = __req("core/index.js"); const { fit, clamp, smooth, cycle, mix, hex, WHITE, TAU } = __im_2107;
+const __im_2108 = __req("fx/ace/_astralrune.js"); const { ASTRAL_VIOLET, ROSE_RUNE, drawHexRune } = __im_2108;
 
 const meta = {
   name: "Ace astral rune loom gauge",
@@ -18571,9 +19228,9 @@ exports.draw = draw;
 // 刻位槽单位出手触发额外铭文、Ⅱ阶「双刻」双槽共鸣、或ⅢB「阵纹」全队 5 槽满刻连星时：
 // 脚下展开透视双六芒星纹法阵，悬浮升起远古像素铭文柱；
 // 若 dual=1 或 formation=1，紫晶与绯玫星轨连线横向贯通相邻栏位织成连星法阵！
-const __im_2107 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, lerp, seg, smooth, ease, WHITE } = __im_2107;
-const __im_2108 = __req("fx/ace/_astralrune.js"); const { ASTRAL_VIOLET, ROSE_RUNE, RUNE_SPARKS, drawHexRune, drawRuneGlyph } = __im_2108;
-const __im_2109 = __req("fx/ace/_higan.js"); const { bline } = __im_2109;
+const __im_2111 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, lerp, seg, smooth, ease, WHITE } = __im_2111;
+const __im_2112 = __req("fx/ace/_astralrune.js"); const { ASTRAL_VIOLET, ROSE_RUNE, RUNE_SPARKS, drawHexRune, drawRuneGlyph } = __im_2112;
+const __im_2113 = __req("fx/ace/_higan.js"); const { bline } = __im_2113;
 
 const meta = {
   name: "Ace astral slot rune leyline",
@@ -18670,9 +19327,9 @@ exports.create = create;
 // 王牌小队 · 塞拉「神装铭印贯击」敌方受击端专属特效（ace/rune-strike）：
 // 刻位增幅或ⅢA「神装」双倍铭文/ⅢB「阵纹」全队 +40% 轰击 Boss 时：
 // 敌方胸前凭空烙下高速旋转收缩的紫晶绯玫双六芒星纹印，坍缩瞬间炸裂出 6 道几何星矛！
-const __im_2110 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, lerp, smooth, ease, TAU, WHITE } = __im_2110;
-const __im_2111 = __req("fx/ace/_astralrune.js"); const { ASTRAL_VIOLET, ROSE_RUNE, RUNE_SPARKS, drawHexRune, drawRuneGlyph } = __im_2111;
-const __im_2112 = __req("fx/ace/_higan.js"); const { bline } = __im_2112;
+const __im_2114 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, lerp, smooth, ease, TAU, WHITE } = __im_2114;
+const __im_2115 = __req("fx/ace/_astralrune.js"); const { ASTRAL_VIOLET, ROSE_RUNE, RUNE_SPARKS, drawHexRune, drawRuneGlyph } = __im_2115;
+const __im_2116 = __req("fx/ace/_higan.js"); const { bline } = __im_2116;
 
 const meta = {
   name: "Ace astral rune brand strike",
@@ -18760,7 +19417,7 @@ exports.create = create;
   __mods["fx/ace/sacrifice.js"] = function(exports, __req) {
 // 王牌小队 · 献祭：脚下亮起紫色祭阵，紫焰从脚下舔上身体，一团魂火从胸口挣脱、拖着尾巴升空离开。
 // 原点在被献祭队员的脚下；队员本身的淡出由游戏端处理。
-const __im_2113 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, band, sparkle, clamp, seg, smooth, ease, TAU, WHITE, mix, rand, cycle } = __im_2113;
+const __im_2117 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, band, sparkle, clamp, seg, smooth, ease, TAU, WHITE, mix, rand, cycle } = __im_2117;
 
 const meta = {
   name: "Ace sacrifice",
@@ -18871,7 +19528,7 @@ exports.create = create;
   __mods["fx/ace/_sakura.js"] = function(exports, __req) {
 // 王牌小队 · 露西娅（绯红之刃）专用：樱花花瓣、樱花纹、绯红刀光的公共部分。
 // 花瓣的翻转（转着飞、翻面时变窄、翻到背面换暗色）借鉴自 pixelfx 的 nature/_lib.js drawLeaf。
-const __im_2116 = __req("core/index.js"); const { clamp, TAU, hex } = __im_2116;
+const __im_2120 = __req("core/index.js"); const { clamp, TAU, hex } = __im_2120;
 
 /** 绯红刀光色阶（暗 → 亮） */
 const CRIMSON = ["#1e0510", "#4a0a1e", "#8a1430", "#c8243f", "#ff4d6a", "#ff9db0", "#ffe4ea", "#ffffff"];
@@ -19023,8 +19680,8 @@ exports.bline = bline;
   __mods["fx/ace/sakura-charge.js"] = function(exports, __req) {
 // 王牌小队 · 露西娅「剑势」充能：队员每打出一段伤害，斩中处飘起几片绯红樱花，绕一圈后拖着光尾飞向左上（流进剑势槽）。
 // ready = 1（下一段就会触发追斩）时花瓣更多，并在原点上方聚成一朵转动的小樱花纹，闪一下。原点在斩中点。
-const __im_2114 = __req("core/index.js"); const { Lights, Rng, fit, clamp, seg, smooth, ease, WHITE, TAU } = __im_2114;
-const __im_2115 = __req("fx/ace/_sakura.js"); const { drawPetal, blossom, CRIMSON, SAKURA } = __im_2115;
+const __im_2118 = __req("core/index.js"); const { Lights, Rng, fit, clamp, seg, smooth, ease, WHITE, TAU } = __im_2118;
+const __im_2119 = __req("fx/ace/_sakura.js"); const { drawPetal, blossom, CRIMSON, SAKURA } = __im_2119;
 
 const meta = {
   name: "Ace sakura charge",
@@ -19112,8 +19769,8 @@ exports.create = create;
   __mods["fx/ace/sakura-dash.js"] = function(exports, __req) {
 // 王牌小队 · 露西娅追斩前的冲刺：一阵绯红樱花风从左卷到右——几道 1px 速度线、贴地掠过的风痕，
 // 沿路掀起的花瓣往后飘散。len 是冲刺距离（像素）。原点在起点脚下，朝右。
-const __im_2117 = __req("core/index.js"); const { Rng, fit, clamp, seg, smooth, ease, WHITE } = __im_2117;
-const __im_2118 = __req("fx/ace/_sakura.js"); const { Petals, bline, CRIMSON, SAKURA } = __im_2118;
+const __im_2121 = __req("core/index.js"); const { Rng, fit, clamp, seg, smooth, ease, WHITE } = __im_2121;
+const __im_2122 = __req("fx/ace/_sakura.js"); const { Petals, bline, CRIMSON, SAKURA } = __im_2122;
 
 const meta = {
   name: "Ace sakura dash",
@@ -19176,8 +19833,8 @@ exports.create = create;
 // 王牌小队 · 露西娅「剑势槽」：一把横放的像素太刀（绯红缠柄、金色刀镡、钢色刀身带刃纹），
 // 绯红光从刀镡流向刀尖表示连段进度，刀下 every 朵小樱花表示计数。ready 时刀身呼吸发光、飘出花瓣；
 // flash（0..1，外部置 1 后自己衰减）时整把刀白闪、刃上扫过一道光。界面用，纯函数循环。原点在刀镡中心。
-const __im_2119 = __req("core/index.js"); const { fit, clamp, smooth, rng, cycle, mix, hex, WHITE, TAU } = __im_2119;
-const __im_2120 = __req("fx/ace/_sakura.js"); const { drawPetal, CRIMSON, SAKURA } = __im_2120;
+const __im_2123 = __req("core/index.js"); const { fit, clamp, smooth, rng, cycle, mix, hex, WHITE, TAU } = __im_2123;
+const __im_2124 = __req("fx/ace/_sakura.js"); const { drawPetal, CRIMSON, SAKURA } = __im_2124;
 
 const meta = {
   name: "Ace sakura gauge",
@@ -19296,19 +19953,17 @@ exports.draw = draw;
 
   };
   __mods["fx/ace/sakura-slash.js"] = function(exports, __req) {
-// 王牌小队 · 露西娅「剑舞连段」追斩：一道风线从左边掠到，绯红月牙刀光斩下（二斩交叉成十字，三斩再补一记横向居合），
-// 斩中处炸开樱花纹和花瓣，绯红火花四溅，花瓣慢慢飘落。原点在斩中点（Boss 胸口），朝右。
-// 刀光的月牙、点状残迹和削屑用 pixelfx 的 melee/_lib.js（改编自 Sprite Fusion 的 slash，MIT，Copyright (c) 2026 Hugo Duprez）。
-const __im_2121 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, flare, clamp, seg, smooth, ease, WHITE, TAU } = __im_2121;
-const __im_2122 = __req("fx/melee/_lib.js"); const { through, slash, slashEnd, shavings } = __im_2122;
-const __im_2123 = __req("fx/ace/_sakura.js"); const { Petals, blossom, bline, CRIMSON, SAKURA, EMBER } = __im_2123;
+// 露西娅 · 斜落、回挑、横向居合。坐标原点是首领胸口。
+const __im_2125 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, flare, WHITE, TAU } = __im_2125;
+const __im_2126 = __req("core/math.js"); const { clamp, smooth, ease } = __im_2126;
+const __im_2127 = __req("fx/ace/_sakura.js"); const { Petals, blossom, CRIMSON, SAKURA, EMBER } = __im_2127;
 
 const meta = {
   name: "Ace sakura slash",
-  desc: "A wind line streaks in, a crimson crescent cuts down (level 2 crosses it, level 3 adds a level iai cut), a sakura sigil blooms at the hit and petals burst and drift down.",
+  desc: "A descending cut, rising riposte and foreshortened draw cut scatter cherry petals.",
   tags: ["melee", "slash", "sword", "sakura", "crimson", "one-shot", "ace"],
-  size: [236, 160],
-  origin: [118, 84],
+  size: [252, 188],
+  origin: [126, 100],
   duration: 1.7,
   loop: false,
   fps: 30,
@@ -19316,12 +19971,64 @@ const meta = {
   options: { palette: CRIMSON, petals: SAKURA, sparks: EMBER, level: 1, seed: 3 },
 };
 
-// 每一刀：斩下的时间、月牙参数
-const CUTS = [
-  { t: 0.04, x: 2, y: -2, th: 0.95, dir: 1, R: 46, span: 1.75, W: 11 },   // 一斩：左上 → 右下
-  { t: 0.15, x: -2, y: 2, th: -0.95, dir: -1, R: 44, span: 1.7, W: 10 },  // 二斩：左下 → 右上，交叉
-];
-const IAI = 0.27; // 三斩：横向居合
+// 每一刀都经过胸口 (0,0)。前景大、掠过侧面时窄，出刃和收锋沿弧线分别推进。
+// 第一刀按 x 扫落，第二刀换成按 y 向上挑，居合沿最浅的斜面切过。
+function swing(p, h, dt, C) {
+  if (dt < -.04 || dt >= .205) return;
+  const up=h.index===1, fin=h.index===2;
+  const reach=fin?100:up?68:66;
+  const v0=smooth(-.04,.08,dt+.02*smooth(-.04,0,dt));
+  const head=(up && v0<.5) ? .41*(2*v0-1) : 2*v0-1;
+  const start=up?-.41:-1;
+  const tail=start+(1-start)*smooth(.038,.202,dt);
+  const flex=smooth(-.04,.11,dt);
+  const fade=1-smooth(.063,.178,dt);
+  const width=(fin?9:13)*(.22+.78*Math.sin(Math.PI*clamp((dt+.046)/.21)));
+  const arc=q=>fin? q*(-5+5*flex)+q*q*(10-27*flex):
+    up? q*(78-23*flex)-q*q*(19+21*flex): q*(45-20*flex)-q*q*(30-16*flex);
+  const peak=arc(head), tip=head*reach;
+  const x=up?peak:tip,y=up?-tip:peak;
+  // 分离深色刀背、绯色余焰、白色刃口。细痕只占一段，沿刃锋抽走。
+  p.shade(up?-89:-reach,up?-reach:fin?-30:-82,up?80:reach,up?reach:fin?31:58,(xx,yy,out)=>{
+    const q=(up?-yy:xx)/reach;
+    if(q<tail||q>head)return;
+    const v=clamp((q-tail)/(head-tail||1));
+    const bell=Math.sin(Math.PI*v);
+    const angle=up?-1:1;
+    const dist=((up?xx:yy)-arc(q))*angle;
+    const w=width*Math.pow(bell,.68)*(.43+v*.94);
+    const d=dist/(w+.35);
+    out.a=fade;
+    if(d<.09&&d>-.29){out.k=fade*.52;return WHITE}
+    if(d>=.09&&d<.28)return C[6];
+    if(d>-.56&&d<-.29)return C[5];
+    if(d<-.56&&d>-1)return C[4];
+    if(d>=.28&&d<.46)return C[3];
+    if(d< -1&&d> -1.6){out.a*=.95;return C[2]}
+    if(d< -1.83&&d> -2.02&&v>.08&&v<.79)return C[4];
+    if(Math.abs(dist-w*.55-3*bell)<.65&&v>.2&&v<.92)return C[5];
+    const glow=1-Math.min(1,Math.abs(dist)/(w*1.8+3));
+    if(glow>0){out.l=C[4];out.k=glow*.44*fade}
+  });
+  // 挥过受击点的尖锐亮丝沿切线拖出，末刀只在近处留一道金白闪线。
+  if (dt>0 && dt<.125) {
+    const k=dt/.125;
+    const angle=fin?-.025:up?-.94:.56;
+    for(let j=0;j<7;j++){
+      const a=angle+(j-3)*.101;
+      const side=j%3===0?-1:1;
+      const len=(j%2?53:75)*side*(.67+.33*k);
+      const dx=Math.cos(a)*len,dy=Math.sin(a)*len;
+      if(dy>29)continue;
+      p.line(dx*k,dy*k,dx,dy,j%2?C[5]:WHITE,(1-k)*.85);
+    }
+  }
+  if (dt < .058) {
+    const k=1-smooth(.014,.055,dt);
+    p.glow(x,y,14,C[4],.8*k);
+    sparkle(p,x,y,9*k,WHITE,C[5],k);
+  }
+}
 
 function create(o) {
   const C = fit(o.palette, 8), S = fit(o.petals, 5), Rg = new Rng(o.seed);
@@ -19329,10 +20036,7 @@ function create(o) {
   const ps = new Particles({ rng: Rg, ground: () => 70, sparks: o.sparks });
   const petals = new Petals(Rg, { gravity: 46, drag: 3.4, sway: 16, floor: 70 });
   const lights = new Lights();
-  const cuts = CUTS.slice(0, Math.min(2, level)).map((c) =>
-    ({ ...through(c.x, c.y, c.th, c.dir, c.R, c.span, 0.5), W: c.W + level, t0: c.t, sweep: 0.055, hold: 0.05, trail: 0.26, ramp: C, hot: 0.4, lens: true }));
-  const hits = cuts.map((s) => ({ t: s.t0 + s.sweep * 0.7, done: false, s }));
-  if (level >= 3) hits.push({ t: IAI + 0.03, done: false, iai: true });
+  const hits = (o.hitTimes || [.04,.15,.26]).slice(0,level).map((t,index)=>({ t,index,done:false }));
   const last = hits[hits.length - 1].t;
   let t = 0;
 
@@ -19350,22 +20054,14 @@ function create(o) {
         if (h.done || t < h.t) continue;
         h.done = true;
         const final = h.t === last;
-        lights.add(0, 0, final ? 60 + level * 10 : 40, C[4], final ? 0.9 : 0.6, final ? 0.4 : 0.22);
-        if (h.s) {
-          const e = slashEnd(h.s), ang = Math.atan2(e.dy, e.dx);
-          for (let i = 0; i < 9 + level * 2; i++) {
-            const a = ang + Rg.range(-0.6, 0.6), sp = Rg.range(140, 380);
-            ps.spawn(P.SPARK, e.x, e.y, Math.cos(a) * sp, Math.sin(a) * sp, Rg.range(0.12, 0.32));
-          }
-          shavings(ps, Rg, h.s, 12, [C[5], C[6], S[3]]);
-        } else {
-          // 居合：沿横线两头喷火花
-          for (let i = 0; i < 18; i++) {
-            const side = i % 2 ? 1 : -1, sp = Rg.range(180, 420);
-            ps.spawn(P.SPARK, side * Rg.range(10, 60), Rg.range(-1, 1), side * sp, Rg.range(-80, 40), Rg.range(0.12, 0.3));
-          }
+        lights.add(0, 0, final ? 46 : 29, C[4], final ? .68 : .42, final ? .28 : .15);
+        const angle=[.58,-1.07,-.04][h.index];
+        for (let i=0;i<(final?17:9);i++) {
+          const a=angle+Rg.range(-.52,.52)+(i%4===0?Math.PI:0);
+          const sp=Rg.range(110,395);
+          ps.spawn(P.SPARK, 0,0,Math.cos(a)*sp, Math.sin(a)*sp,Rg.range(.12,.29));
         }
-        burst(final ? 14 + level * 7 : 7, final ? 150 + level * 25 : 110, final);
+        burst(final ? 10 + level * 4 : 4, final ? 150 + level * 25 : 110, final);
         for (let i = 0; i < (final ? 10 : 4); i++) {
           const a = Rg.range(0, TAU), sp = Rg.range(40, 120);
           ps.spawn(P.MOTE, 0, 0, Math.cos(a) * sp, Math.sin(a) * sp - 20, Rg.range(0.3, 0.6), Rg.pick([C[5], C[6], S[3]]), 0.6);
@@ -19381,46 +20077,14 @@ function create(o) {
       if (t > hits[0].t) p.glow(0, 0, 56 + level * 8, C[3], 0.35 * k);
     },
     draw(p) {
-      // 风线：从左边掠来，白头、绯红尾
-      const w = seg(t, 0, 0.06), wf = 1 - smooth(0.06, 0.2, t);
-      if (wf > 0) {
-        const hx = -100 + 100 * ease.outCubic(w), tx = Math.max(-100, hx - 70 * (0.4 + w));
-        bline(p, tx, -1, hx, -1, (u) => (u > 0.85 ? WHITE : u > 0.5 ? C[6] : C[4]), (u) => wf * (0.25 + 0.75 * u));
-        bline(p, Math.max(-100, tx + 20), 3, hx - 8, 3, C[4], (u) => wf * 0.6 * u);
-        bline(p, Math.max(-100, tx + 10), -6, hx - 14, -6, C[5], (u) => wf * 0.45 * u);
-        p.glowLine && p.glowLine(tx, -1, hx, -1, 6, C[4], 0.3 * wf);
+      for (const h of hits) swing(p,h,t-h.t,C);
+      const age=t-last;
+      if(age>=0&&age<.17) flare(p,0,0,22*(1-age/.17),.92*(1-age/.17),[C[4],C[5],C[6],WHITE]);
+      // 最后一刀散开后才露出淡淡的花纹，留出命中时的剪影。
+      if(age>.075&&age<.42){
+        const k=smooth(.075,.18,age)*(1-smooth(.18,.42,age));
+        blossom(p,0,0,(18+level*4)*ease.outCubic(clamp(age/.27)),age*1.9,C[5],.57*k,S[2],.1*k);
       }
-
-      for (const s of cuts) slash(p, s, t);
-
-      // 三斩：横向居合，先是 2 帧白线，再变成绯红细缝慢慢合上
-      if (level >= 3 && t >= IAI) {
-        const u = t - IAI, open = ease.outExpo(clamp(u / 0.05)), fade = 1 - smooth(0.12, 0.45, u);
-        const L = 92 * open;
-        if (fade > 0) {
-          if (u < 0.07) {
-            p.beam(-L, 0, L, 0, 1.6, WHITE, 1);
-            p.glowLine && p.glowLine(-L, 0, L, 0, 14, C[5], 0.8);
-          } else {
-            bline(p, -L, 0, L, 0, (v) => (Math.abs(v - 0.5) < 0.2 ? C[6] : C[4]), (v) => fade * (1 - Math.pow(Math.abs(v - 0.5) * 2, 3)));
-            bline(p, -L * 0.8, -1, L * 0.8, -1, C[5], (v) => fade * 0.5 * (1 - Math.abs(v - 0.5) * 2));
-            p.glowLine && p.glowLine(-L, 0, L, 0, 8, C[4], 0.35 * fade);
-          }
-        }
-        if (u < 0.2) flare(p, 0, 0, 30 * (1 - u / 0.2), 0.9 * (1 - u / 0.2), [C[4], C[5], C[6], WHITE]);
-      }
-
-      // 斩中的樱花纹：每一刀都开一朵，最后一刀最大，慢慢转、淡出
-      for (const h of hits) {
-        const u = t - h.t;
-        if (u < 0 || u > 0.6) continue;
-        const final = h.t === last, R0 = final ? 16 + level * 6 : 11;
-        const r = R0 * (ease.outBack(clamp(u / 0.16)) + u * 0.4), k = 1 - smooth(0.12, 0.5, u);
-        blossom(p, 0, 0, r, -0.3 + u * 1.2 + (h.iai ? 0.6 : 0), u < 0.05 ? WHITE : u < 0.2 ? C[6] : C[5], k, S[2], 0.22 * k);
-        if (final && u < 0.2) blossom(p, 0, 0, r * 0.55, 0.3 - u * 2, C[5], k * 0.8);
-        p.glow(0, 0, r + 10, S[2], 0.25 * k);
-      }
-
       // 白色闪点
       const g = t - hits[0].t;
       if (g > 0 && g < 0.18) sparkle(p, 0, 0, 12 * ease.outBack(Math.min(1, g / 0.04)) * (1 - g / 0.18), WHITE, C[5], 0.7);
@@ -19436,11 +20100,345 @@ exports.meta = meta;
 exports.create = create;
 
   };
+  __mods["fx/ace/sera-starlight.js"] = function(exports, __req) {
+// 塞拉 · 灯中星。时间直接取自战斗事件，暂停、预览定位与倍速共用这一条轨迹。
+const __im_2128 = __req("core/index.js"); const { TAU, WHITE, ramp, fit, Rng, seg, smooth, lerp, ease, bump, band, flare, sparkle } = __im_2128;
+
+const meta = {
+  name: "Sera · Starlight",
+  desc: "A lantern wakes an astral seal. Its star sweeps overhead and falls in a shower of gold and amethyst.",
+  tags: ["ace", "sera", "star", "rune", "arcane", "one-shot"],
+  size: [576, 256], origin: [0, 0], duration: 1, loop: false, fps: 30, bg: "dark",
+  options: {
+    palette: ["#1c0b41","#351571","#5724ae","#8240ee","#b871ff","#dcadff","#fff0ff","#ffffff"],
+    seed: 83, cast: true, slot: 202.5, boss: 477.5, guard: false, amp: false, dual: false, formation: false,
+  },
+};
+
+const gold = ramp(["#410e4d","#822645","#ce5256","#fa8550","#ffb455","#ffda7b","#fff5bb","#ffffff"]);
+const rose = ramp(["#350944","#751558","#b22676","#e44294","#ff76b2","#ffaacf","#ffebed","#ffffff"]);
+const { cos, sin, PI, ceil, abs } = Math;
+const slots = [112.5, 202.5, 292.5];
+const rise = .244, release = .344, hit = .5;
+
+// 以八个双色切面雕出四尖星，中心镶一颗异色宝石。碎晶只画一对切面。
+function jewel(p, x, y, r, angle, C, k, arms = 4) {
+  if (r < 1 || k < .05) return;
+  const w = r * (arms === 4 ? .22 : .37);
+  for (let i = 0; i < arms; i++) {
+    const a = angle + i * TAU / arms, c = cos(a), s = sin(a);
+    const u = x + c * r, v = y + s * r;
+    p.tri(x, y, x - s*w, y + c*w, u, v, C[i % 2 ? 6 : 4], k);
+    p.tri(x, y, x + s*w, y - c*w, u, v, C[i % 2 ? 3 : 5], k);
+    p.line(x, y, u, v, C[6], k);
+  }
+  p.dot(x, y, WHITE, k);
+}
+
+// 弧形金边的星盘，弧头厚、尾端收尖，留缺口给星珠。
+function crescent(p, x, y, r, a, span, w, C, k) {
+  const n = ceil(abs(span) * r * 1.25);
+  for (let i = 0; i <= n; i++) {
+    const u = i/n, b = a + span*u, c = cos(b), s = sin(b);
+    const d = w * sin(PI*u) * (1.5 - u);
+    for (let j = 0; j <= d; j++) {
+      const color = j === 0 ? 6 : j < d*.5 ? 5 : j < d*.85 ? 4 : 2;
+      p.blend(x+c*(r-j), y+s*(r-j), C[color], k);
+    }
+  }
+}
+
+// 双层金线从背面卷上星盘，星珠穿到近景时拖出丝光。星纹聚合后整束脉冲向外弹开。
+function orbit(p,t,x,y,r,V,dual,front) {
+  const rise=smooth(.08,.295,t), pulse=smooth(.33,.55,t);
+  const k=rise*(1-smooth(.39,.61,t));
+  if(k<=.018)return;
+  const tilt=-.87+.62*rise+.57*pulse, ct=cos(tilt),st=sin(tilt);
+  const wide=r*(1.62+.8*pulse);
+  for(let j=0;j<2;j++){
+    const C=j===1?(dual?rose:V):gold;
+    const phase=j*PI-3.1+3.35*rise+4.9*pulse;
+    let prev;
+    for(let i=0;i<=46;i++){
+      const f=i/46,a=phase-(1-f)*2.93;
+      const h=sin(a);
+      const dx=cos(a)*wide,dy=h*r*.56, pos=[x+ct*dx-st*dy,y+st*dx+ct*dy];
+      if(prev && (h>0)===front){
+        const w=(1.76+h)*f*k;
+        if(w>1)p.beam(...prev,...pos,w,C[4],k);
+        p.line(...prev,...pos,C[6],k*f);
+        if(i===46){
+          p.glow(...pos,14,C[4],.78*k);
+          jewel(p,...pos,(6+2*h)*k,a,C,k);
+        }
+      }
+      prev=pos;
+    }
+  }
+}
+function seal(p, t, x, y, V, amp, dual, side) {
+  const open = ease.outCubic(seg(t, .02, .29)), fade = 1 - smooth(.44, .77, t);
+  const k = open * fade, flash = bump(t, .235, .43);
+  if (k < .025) return;
+  const r = (side ? 15 : amp ? 36 : 31) * (open + flash*.1) * (.75 + .25*fade);
+  const a = -PI*.5 - (1-open)*2.2 + t*.38, C = dual ? rose : gold;
+  if(!side) orbit(p,t,x,y,r,V,dual,false);
+  p.glow(x, y, r*1.42, V[3], k*.44);
+  p.disc(x, y, r*.85, V[1], .68*k);
+  band(p, x, y, r*.86, 1, 3, k*.91, V);
+  for (let i = 0; i < 4; i++) {
+    const f = a + i*PI*.5;
+    crescent(p, x, y, r, f+.09, 1.37, side ? 2 : 4, i%2 ? V : gold, k);
+    jewel(p, x+cos(f)*r, y+sin(f)*r, r*.22, f, i%2 ? gold : V, k, 2);
+    if (side) continue;
+    for (let j = 1; j <= 5; j++) {
+      const b = f+j*PI/12, d = r*.74;
+      p.line(x+cos(b)*d, y+sin(b)*d, x+cos(b)*(d-(j===3?4:1)), y+sin(b)*(d-(j===3?4:1)), V[5], k);
+    }
+    if (amp) crescent(p, x, y, r+6, -f-t*3, 1.11, 3, gold, k);
+  }
+  if (dual && !side) {
+    for (const sign of [-1,1]) {
+      const f = t*7 + sign*PI*.5;
+      crescent(p, x, y, r*1.19, f, -1.34, 3, rose, k);
+      jewel(p, x+cos(f)*r*1.19, y+sin(f)*r*1.19, side ? 4 : 8, f, rose, k);
+    }
+  }
+  const heart = (.59 + .41*smooth(.16,.32,t))*(1-.74*smooth(.34,.45,t));
+  jewel(p, x, y, r*.62, PI*.25 - t*1.6, V, k);
+  jewel(p, x, y, r*.81*heart, a, gold, k);
+  jewel(p, x, y, r*.37*heart, a, V, k, 2);
+  p.glow(x, y, r*.85, C[5], (flash*.24+.14)*k);
+  if (flash > .1) flare(p, x, y, r*.62*flash, k, gold);
+  if (!side) {
+    orbit(p,t,x,y,r,V,dual,true);
+    // 金叶由星盘两侧生长，垂下两枚随盘转动的星坠。
+    for (const sign of [-1,1]) {
+      const edge = x+sign*r*.82, m = amp ? 3 : 2;
+      for (let i = 0; i < m; i++) {
+        const len = r*(.61-i*.12), top = y-r*.34+i*6;
+        crescent(p,edge,y-r+i*6,r*1.06,PI*.5,-sign*(.68-.12*i),4,i===1 ? V:gold,k);
+        jewel(p,edge+sign*len,top+5+i*3,3,0,gold,k);
+      }
+      const u = a+sign*.65+PI;
+      const dx=x+cos(u)*r, dy=y+sin(u)*r;
+      const h=9+4*cos(t*15+sign);
+      p.line(dx,dy,dx,dy+h,gold[4],k);
+      jewel(p,dx,dy+h+3,5,PI*.5,gold,k,2);
+    }
+  }
+}
+
+// 刻位从脚下升起。阵纹的左右副星盘各自接力点亮。
+function engraving(p, t, x, V, o, side) {
+  if (t <= 0 || t > .85) return;
+  const riseK = ease.outQuad(seg(t, 0, .31)), k = smooth(0,.1,t)*(1-smooth(.44,.83,t));
+  const r = (side ? 25 : 34)*(.46+.54*riseK);
+  band(p, x, 228, r, .23, 5, k, V, a => sin(a*3+t*7)<.91);
+  band(p, x, 228, r*.75, .23, 2, k, gold);
+  for (let i = 0; i < (side ? 9 : 17); i++) {
+    const q = (i*.618+t*1.53)%1, a = i*4.24 + t*2;
+    const X = x+cos(a)*r*(1-.43*q), Y = 228 - 78*q + sin(a)*6;
+    const s = sin(q*PI)*k;
+    p.line(X, Y, X, Y+s*(i%4 ? 3 : 12), V[4], s*.68);
+    if (i%4 === 0) sparkle(p, X, Y, s*3, gold[5], V[5], .34);
+    else p.dot(X, Y, V[6], s);
+  }
+  seal(p, t, x, (side ? 160 : 143) + (1-riseK)*26, V, o.amp, o.dual, side);
+}
+
+// 将轨迹沿法线分成外焰、内焰与发白的星核，金丝在两侧回旋。
+function stream(p, t, start, end, tail, path, C, w, seed) {
+  const from = seg(t-tail, start, end), to = seg(t, start, end);
+  if (from >= to) return;
+  // 灯到首格只有几十像素，按弧长取样，避免在短轨上重复叠色。
+  let [px,py] = path(from);
+  const [mx,my] = path((from+to)*.5), [ex,ey] = path(to);
+  const n = ceil((Math.hypot(mx-px,my-py) + Math.hypot(ex-mx,ey-my))*1.24);
+  for (let j = 1; j <= n; j++) {
+    const u = lerp(from,to,j/n), [x,y] = path(u);
+    const d = Math.hypot(x-px,y-py) || 1, nx = (py-y)/d, ny = (x-px)/d;
+    px=x; py=y;
+    const h = 1-(t-lerp(start,end,u))/tail;
+    const twirl = u*18 - t*23;
+    const speed = w>5 ? .69+u*.69 : 1;
+    const width = w * speed * (.09+.91*h*h) * (.92+.08*cos(twirl*2));
+    for (let i = -ceil(width); i <= ceil(width); i++) {
+      const f = abs(i)/width;
+      p.blend(x+nx*i, y+ny*i, C[f<.22?7:f<.48?5:f<.78?4:3], h*(1.22-.61*f));
+    }
+    if (j%13===0) p.glow(x,y,width*2.1,C[3],h*.45);
+    const twist = (width+sin(j/n*PI)*11)*sin(twirl);
+    p.blend(x+nx*twist,y+ny*twist,gold[6],h);
+    if(w>5) p.blend(x-nx*twist,y-ny*twist,C[6],h*.74);
+  }
+  const R = new Rng(seed);
+  for (let i = 0; i < (w < 4 ? 21 : 64); i++) {
+    const u = R.next(), f = (t-lerp(start,end,u))/tail;
+    const dx = R.range(w<4 ? -3 : -12,12), dy = R.range(-22,22);
+    if (f <= 0 || f >= 1.52) continue;
+    const [x,y] = path(u), k = sin(f*PI/1.52);
+    const Y = y + Math.min(dy,(234-y)*.65)*f;
+    if (i%4===0) sparkle(p,x+dx*f,Y,k*3,gold[5],C[5],.4);
+    else p.dot(x+dx*f,Y,C[6],k);
+  }
+  // 近景朝着落点拉长的流星。让外壳在进入受击点时先破裂，内核精准命中。
+  if (t<=end && w>5) {
+    const [x0,y0]=path(Math.max(0,to-.023));
+    const theta=Math.atan2(ey-y0,ex-x0);
+    const scale=smooth(.05,.4,to)*(1-smooth(.87,1,to));
+    const dx=cos(theta)*scale,dy=sin(theta)*scale;
+    const vertex=(d,h)=>[ex+w*(dx*d-dy*h),ey+w*(dy*d+dx*h)];
+    for(const s of [-1,1]){
+      p.tri(...vertex(-4.8,0),...vertex(-.6,s*1.44),...vertex(1.86,0),C[s<0?3:5]);
+      p.tri(...vertex(-3.2,0),...vertex(-.51,s*.85),...vertex(1.86,0),gold[s<0?4:6]);
+      p.line(...vertex(-.6,s*1.44),...vertex(1.86,0),WHITE);
+    }
+  }
+  if (t <= end) {
+    p.glow(px,py,3.4*w,C[4],.51);
+    jewel(p,px,py,w*(w>5?1.3:2.06),t*10,gold,1);
+    sparkle(p,px,py,w,WHITE,C[6]);
+  }
+}
+
+function shatter(p, t, x, V, o) {
+  const y = 191, flash = smooth(.485, hit, t)*(1-smooth(hit,.615,t));
+  if (flash > 0) {
+    const r = flash * (o.amp ? 49 : 38);
+    p.glow(x,y,r*1.34,V[4],.86);
+    jewel(p,x,y,r,-1.07+t-hit,V,1);
+    jewel(p,x,y,r*.86,-.22+t-hit,gold,1);
+    p.disc(x,y,11*flash,WHITE,.95);
+    flare(p,x,y,r*1.65,flash,V);
+  }
+  if (t < hit) return;
+  const u = seg(t, hit, .77);
+  // 破碎前，星核的长短晶棱逆着落势向上撕开。
+  if (u < .75) {
+    const spread = ease.outQuad(u/.75), k = 1-smooth(.19,.66,u);
+    const n = o.amp ? 9 : 6;
+    for (let i = 0; i < n; i++) {
+      const a = PI*(.05+.90*i/(n-1)) + .13*sin(3*i+u);
+      const r = (i%2 ? 49:74) * spread, dx=cos(a), dy=-sin(a)*(o.amp ? 1.65 : 1.26);
+      const X=x+dx*r, Y=y+dy*r, w=k*(i%2 ? 3:6);
+      const C = i%2 ? gold : (i%4 && o.dual ? rose:V);
+      p.tri(x,y,x+dy*w+dx*r*.36,y-dx*w+dy*r*.36,X,Y,C[3],k);
+      p.tri(x,y,x-dy*w+dx*r*.36,y+dx*w+dy*r*.36,X,Y,C[5],k);
+      p.line(x,y,X,Y,C[6],k);
+      jewel(p,X,Y,4*k,a,C,k);
+    }
+  }
+  // 落点冲开两扇短暂的星尘，碎星沿不同俯角抛出。
+  if (u<1) {
+    const r = 11 + ease.outQuad(u)*60;
+    band(p,x,y,r,.32,6,1-u,V,a=>sin(a*3+u*5)<.68);
+    band(p,x,229,r*.89,.16,4,1-u,gold);
+  }
+  const R = new Rng(o.seed ?? meta.options.seed);
+  for (let i = 0; i < (o.amp ? 51 : 36); i++) {
+    const f = seg(t,hit,hit+R.range(.23,.5)), k = 1-smooth(.47,1,f);
+    const a = R.range(.08,PI-.08), d = R.range(32,90), g = R.range(32,49);
+    const spin = R.range(-5,5), size = R.range(3,10);
+    const X = x+cos(a)*d*ease.outQuad(f), Y = y-sin(a)*d*1.73*ease.outQuad(f)+g*f*f;
+    const C = i%3 ? V : o.dual && i%2 ? rose : gold;
+    if (i%4===0) {
+      jewel(p,X,Y,size*k,a+spin*f,C,k,2);
+      p.glow(X,Y,size*1.45,C[4],k*.55*smooth(.04,.24,f));
+    } else if (i%4===1) sparkle(p,X,Y,size*.5*k,C[5],C[4],k*.43*smooth(.04,.24,f));
+    else p.line(X,Y,X-cos(a)*6*k,Y+sin(a)*8*k,C[5],k);
+  }
+}
+
+// 铁壁的能量从星盘沿穹顶落回战位。两侧亮线展开后留在原位，星屑逆向升起。
+function mantle(p,t,x,V,o) {
+  if(t<.28 || t>=.95)return;
+  const grow=ease.outQuad(seg(t,.28,.53)), hold=1-smooth(.58,.95,t);
+  const flash=bump(t,.33,.56), width=o.amp?51:42;
+  const C=o.dual?rose:gold;
+  p.glow(x,176,68,V[4],.38*grow*hold);
+  for(const side of [-1,1]){
+    const arc=u=>[x+side*width*sin(PI*u*.62),143+85*(1-cos(PI*u*.5))];
+    // 铁壁凝成折射的星幕。斜切面由穹顶逐片垂下，朝脚下的法阵收拢。
+    for(let i=0;i<6;i++){
+      const u=i/6, edge=(i+1)/6, [ax,ay]=arc(u), [bx,by]=arc(edge);
+      const q=smooth(.335+u*.106,.56+u*.09,t), width0=(12+6*sin(u*PI))*hold;
+      const cx=lerp(ax,bx,.78)+side*width0*q, cy=lerp(ay,by,.78)+(22-12*u*u)*q;
+      const alpha=q*hold;
+      if(alpha<.02)continue;
+      p.tri(ax,ay,bx,by,cx,cy,V[3],.5*alpha);
+      p.line(ax,ay,cx,cy,C[5],alpha);
+      p.line(bx,by,cx,cy,V[6],alpha);
+      if(i%2===1) jewel(p,cx,cy,4*alpha,t*4,C,alpha);
+    }
+    stream(p,t,.34,.515,.195,arc,side>0?V:C,4,o.seed);
+    for(let j=0;j<16;j++){
+      const u=(j+.4)/16, [X,Y]=arc(u), k=hold*smooth(u-.22,u,grow);
+      const len=Math.min(239-Y,(.2+sin(u*PI)*.8)*k*(j%3?11:26));
+      if(k<=0) continue;
+      p.line(X,Y,X,Y+len,V[5],q=>k*.72*(1-q));
+      if(j%4===2) jewel(p,X,Y,5*k,u+t*3,C,k);
+    }
+  }
+  if(flash>0) {
+    flare(p,x,143,46*flash,flash,C);
+    p.glow(x,143,27,V[6],.67*flash);
+  }
+  if(t>.485) {
+    const u=seg(t,.485,.92);
+    band(p,x,226,width*(.84+.56*ease.outQuad(u)),.13,4,1-u,C);
+    for(let i=0;i<18;i++) {
+      const f=seg(t,.485+.014*(i%6),.78+.025*(i%7)), k=sin(f*PI);
+      const X=x+cos(i*2.4)*width*(.84+.6*f), Y=225-(24+i%5*18)*ease.outQuad(f);
+      if(k>0) sparkle(p,X,Y,4*k,C[6],V[5],k*.6);
+    }
+  }
+}
+
+function draw(p,t,o) {
+  if (t <= 0 || t >= 1) return;
+  const V = fit(o.palette ?? meta.options.palette,8), x = o.slot ?? 202.5, b = o.boss ?? 477.5;
+  if (o.formation) for (const q of slots) {
+    if (abs(q-x)>1) {
+      engraving(p,t-.04*abs(q-x)/90,q,V,o,true);
+      stream(p,t,.181,.33,.103,u=>[lerp(q,x,u),lerp(160,143,u)-23*sin(PI*u)],gold,2.2,o.seed);
+    }
+  }
+  engraving(p,t,x,V,o,false);
+  if (o.cast) {
+    const k = bump(t,.04,.37);
+    // 提灯姿态逐帧切换，起手的亮点锁在灯芯上。
+    const X=t<.125?64:t<rise?58:77, Y=t<.125?213:t<rise?198:194;
+    p.glow(X,Y,16*k,V[4],k);
+    sparkle(p,X,Y,5*k,gold[5],V[5]);
+    stream(p,t,rise,release,.12,u=>[lerp(77,x,u),lerp(194,143,u)-sin(PI*u)*21],V,3.4,o.seed);
+  }
+  if(o.guard) {
+    mantle(p,t,x,V,o);
+    return;
+  }
+  const arc = u => {
+    // 升空时拉开横向距离，最高点短暂悬停，最后一段近乎垂直坠下。
+    const f=u+.076*sin(u*2*PI);
+    return [lerp(x,b,1-(1-f)*(1-f*.82)),lerp(143,191,f)-sin(PI*f)*94];
+  };
+  if (o.dual) stream(p,t,release-.02,hit,.148,u=>{
+    const [X,Y] = arc(u);
+    return [X-30*sin(u*PI),Y+35*sin(u*PI)];
+  },rose,5,42);
+  stream(p,t,release,hit,.176,arc,V,o.amp ? 10 : 7,o.seed);
+  shatter(p,t,b,V,o);
+}
+
+exports.meta = meta;
+exports.draw = draw;
+
+  };
   __mods["fx/ace/shield-crack.js"] = function(exports, __req) {
 // 王牌小队 · 残血破绽：一面六角护盾亮起，一道血红裂纹从上劈到下，护盾裂成两半向两边歪倒、碎落，红色火花溅出。
 // 原点在护盾中心（小队前方）。
-const __im_2124 = __req("core/index.js"); const { Particles, Bits, Lights, P, B, Rng, fit, bolt, clamp, seg, smooth, ease, TAU, WHITE, mix, hex, ngon } = __im_2124;
-const __im_2125 = __req("fx/ace/_lib.js"); const { blendPoly, strokePoly, xform } = __im_2125;
+const __im_2129 = __req("core/index.js"); const { Particles, Bits, Lights, P, B, Rng, fit, bolt, clamp, seg, smooth, ease, TAU, WHITE, mix, hex, ngon } = __im_2129;
+const __im_2130 = __req("fx/ace/_lib.js"); const { blendPoly, strokePoly, xform } = __im_2130;
 
 const meta = {
   name: "Ace shield crack",
@@ -19529,8 +20527,8 @@ exports.create = create;
   __mods["fx/ace/soul-bell.js"] = function(exports, __req) {
 // 王牌小队 · 镇魂：一口紫铜小钟在空中摆动敲响，三圈紫色声波一圈圈荡开，几点魂光被声波压回地面。
 // 原点在钟的位置（Boss 头顶）。
-const __im_2126 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, seg, smooth, ease, TAU, WHITE, mix } = __im_2126;
-const __im_2127 = __req("fx/ace/_lib.js"); const { blendPoly, strokePoly, xform } = __im_2127;
+const __im_2131 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, seg, smooth, ease, TAU, WHITE, mix } = __im_2131;
+const __im_2132 = __req("fx/ace/_lib.js"); const { blendPoly, strokePoly, xform } = __im_2132;
 
 const meta = {
   name: "Ace soul bell",
@@ -19604,8 +20602,8 @@ exports.create = create;
   __mods["fx/ace/spirit-rise.js"] = function(exports, __req) {
 // 王牌小队 · 剑灵：地上裂开一圈紫色灵阵，一把半透明的灵剑剑柄朝上缓缓升起，转平剑尖，拖着残影向右突刺而出。
 // 原点在出战位脚下，朝右。
-const __im_2128 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, band, sparkle, clamp, seg, smooth, ease, TAU, WHITE } = __im_2128;
-const __im_2129 = __req("fx/ace/_lib.js"); const { blendPoly, strokePoly, xform } = __im_2129;
+const __im_2133 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, band, sparkle, clamp, seg, smooth, ease, TAU, WHITE } = __im_2133;
+const __im_2134 = __req("fx/ace/_lib.js"); const { blendPoly, strokePoly, xform } = __im_2134;
 
 const meta = {
   name: "Ace spirit rise",
@@ -19697,9 +20695,9 @@ exports.create = create;
   __mods["fx/ace/_vault.js"] = function(exports, __req) {
 // 王牌小队 · 艾达「星穹司库 · 轮值」共享调色板与浑天仪星盘图元库（_vault.js）
 // 视觉母题：黄铜星盘游标刻度环（Astrolabe Brass）× 天青星镜（Celeste Lens）× 镶框圣物星钻。
-const __im_2133 = __req("core/index.js"); const { ramp, hex, mix, WHITE, TAU } = __im_2133;
-const __im_2134 = __req("fx/ace/_higan.js"); const { bline } = __im_2134;
-const __im_2135 = __req("fx/ace/_lib.js"); const { blendPoly } = __im_2135;
+const __im_2138 = __req("core/index.js"); const { ramp, hex, mix, WHITE, TAU } = __im_2138;
+const __im_2139 = __req("fx/ace/_higan.js"); const { bline } = __im_2139;
+const __im_2140 = __req("fx/ace/_lib.js"); const { blendPoly } = __im_2140;
 
 const CELESTE_CYAN = ramp(["#061726", "#0e314d", "#1b5d8a", "#2ea0d6", "#6be5ff", "#b8f4ff", "#eaffff", "#ffffff"]);
 const ASTRO_BRASS = ramp(["#1f1405", "#4a300c", "#8a5a19", "#c98b27", "#f5c249", "#ffe68a", "#fff9d6"]);
@@ -19789,9 +20787,9 @@ exports.drawAstrolabeRing = drawAstrolabeRing;
 // 王牌小队 · 艾达「典藏星穹聚光炮」敌方受击端专属特效（ace/vault-beam）：
 // 轮值激活圣物增幅出手或ⅢA「典藏」复数同名圣物共鸣轰击 Boss 时：
 // 三道同轴黄铜光学星盘透镜在空中对齐，折射聚焦出一束天青镶金的星穹高能棱镜光束贯穿目标！
-const __im_2130 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, smooth, ease, TAU, WHITE } = __im_2130;
-const __im_2131 = __req("fx/ace/_vault.js"); const { CELESTE_CYAN, ASTRO_BRASS, VAULT_SPARKS, drawAstrolabeRing } = __im_2131;
-const __im_2132 = __req("fx/ace/_higan.js"); const { bline } = __im_2132;
+const __im_2135 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, smooth, ease, TAU, WHITE } = __im_2135;
+const __im_2136 = __req("fx/ace/_vault.js"); const { CELESTE_CYAN, ASTRO_BRASS, VAULT_SPARKS, drawAstrolabeRing } = __im_2136;
+const __im_2137 = __req("fx/ace/_higan.js"); const { bline } = __im_2137;
 
 const meta = {
   name: "Ace celestial lens focal beam",
@@ -19885,8 +20883,8 @@ exports.create = create;
 //   - appraise (0|1)：Ⅱ阶「鉴宝（3选1）」点亮三枚天青光学游标；
 //   - pair (0|1)：ⅢB「双轮值」在右端星盘点亮双子金钻；collector (0|1)：ⅢA「典藏」镶金导轨；
 //   - flash (0..1)：点击「轮值」切换激活圣物时扫光。
-const __im_2136 = __req("core/index.js"); const { fit, clamp, smooth, cycle, mix, hex, WHITE, TAU } = __im_2136;
-const __im_2137 = __req("fx/ace/_vault.js"); const { CELESTE_CYAN, ASTRO_BRASS, drawAstrolabeRing, drawRelicGem } = __im_2137;
+const __im_2141 = __req("core/index.js"); const { fit, clamp, smooth, cycle, mix, hex, WHITE, TAU } = __im_2141;
+const __im_2142 = __req("fx/ace/_vault.js"); const { CELESTE_CYAN, ASTRO_BRASS, drawAstrolabeRing, drawRelicGem } = __im_2142;
 
 const meta = {
   name: "Ace celestial vault astrolabe gauge",
@@ -20002,9 +21000,9 @@ exports.draw = draw;
 // 点击主动技能「轮值」或每手开局切换激活圣物时：
 // 队伍上方展开倾斜透视的巨型黄铜浑天星盘，k 枚（基础 2 / Ⅱ鉴宝 3）圣物星钻沿星轨疾旋切位，
 // 并咔哒锁定在正前方天顶焦点迸发校准星芒；若 pair=1（ⅢB 双轮值），同时锁死两枚激活圣物！
-const __im_2138 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, seg, smooth, ease, TAU, WHITE } = __im_2138;
-const __im_2139 = __req("fx/ace/_vault.js"); const { CELESTE_CYAN, ASTRO_BRASS, VAULT_SPARKS, drawAstrolabeRing, drawRelicGem } = __im_2139;
-const __im_2140 = __req("fx/ace/_higan.js"); const { bline } = __im_2140;
+const __im_2143 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, seg, smooth, ease, TAU, WHITE } = __im_2143;
+const __im_2144 = __req("fx/ace/_vault.js"); const { CELESTE_CYAN, ASTRO_BRASS, VAULT_SPARKS, drawAstrolabeRing, drawRelicGem } = __im_2144;
+const __im_2145 = __req("fx/ace/_higan.js"); const { bline } = __im_2145;
 
 const meta = {
   name: "Ace celestial relic carousel rotation",
@@ -20097,9 +21095,9 @@ exports.create = create;
 //   1. 哥特暗紫荆棘 × 炼金荧光翠毒配色（深紫黑底 #12061c → 暗夜紫蔷薇 #7d2ae8 → 荧光秘毒翠绿 #5eff82 → 惨白毒芯）
 //   2. 哥特暗夜毒蔷薇（drawNightRose）：多层螺旋内卷紫黑花瓣 + 荧光翠绿毒液花心 + 尖锐荆棘萼片（绝不与樱花/彼岸花重样）
 //   3. 缠绕带刺荆棘藤（drawThornyVine）与炼金毒泡（VenomBubbles）
-const __im_2144 = __req("core/index.js"); const { clamp, lerp, TAU, WHITE, hex, mix } = __im_2144;
-const __im_2145 = __req("fx/ace/_higan.js"); const { bline, quadCurve } = __im_2145;
-const __im_2146 = __req("fx/ace/_lib.js"); const { blendPoly } = __im_2146;
+const __im_2149 = __req("core/index.js"); const { clamp, lerp, TAU, WHITE, hex, mix } = __im_2149;
+const __im_2150 = __req("fx/ace/_higan.js"); const { bline, quadCurve } = __im_2150;
+const __im_2151 = __req("fx/ace/_lib.js"); const { blendPoly } = __im_2151;
 
 const EMERALD_TOXIN = [
   "#06170e",
@@ -20256,9 +21254,9 @@ exports.VenomBubbles = VenomBubbles;
 // 回合末剧毒结算（Ⅱ阶毒根保底 10 层 / ⅢA 蔓延 / ⅢB 淬炼转全队攻）时触发：
 // 地面钻出盘根错节的紫黑毒刺根须锁死地面，一朵巨型暗夜毒蔷薇在毒雾中盛放；
 // 若 temper = 1（ⅢB 淬炼），盛放的蔷薇抽出三道金翠淬毒流光回哺左侧友军兵刃！
-const __im_2141 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, lerp, seg, smooth, ease, hex, TAU, WHITE } = __im_2141;
-const __im_2142 = __req("fx/ace/_venomrose.js"); const { EMERALD_TOXIN, NIGHT_BRIAR, VENOM_SPARKS, VenomBubbles, drawNightRose, drawThornyVine } = __im_2142;
-const __im_2143 = __req("fx/ace/_higan.js"); const { quadCurve } = __im_2143;
+const __im_2146 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, sparkle, clamp, lerp, seg, smooth, ease, hex, TAU, WHITE } = __im_2146;
+const __im_2147 = __req("fx/ace/_venomrose.js"); const { EMERALD_TOXIN, NIGHT_BRIAR, VENOM_SPARKS, VenomBubbles, drawNightRose, drawThornyVine } = __im_2147;
+const __im_2148 = __req("fx/ace/_higan.js"); const { quadCurve } = __im_2148;
 
 const meta = {
   name: "Ace night rose venom bloom",
@@ -20354,9 +21352,9 @@ exports.create = create;
 // 彻底取代旧版复用的 pfx_acid_splash！
 // Boss 脚下钻出四条带刺紫黑荆棘藤盘绕锁缚，高空一枚哥特水晶炼金烧瓶轰然碎裂，
 // 将本手剑光全部催化成漫天盘旋的荧光翠绿毒泡与暗夜紫蔷薇孢子云！
-const __im_2147 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, band, sparkle, clamp, lerp, seg, smooth, ease, TAU, WHITE } = __im_2147;
-const __im_2148 = __req("fx/ace/_venomrose.js"); const { EMERALD_TOXIN, NIGHT_BRIAR, VENOM_SPARKS, VenomBubbles, drawNightRose, drawThornyVine } = __im_2148;
-const __im_2149 = __req("fx/ace/_lib.js"); const { blendPoly, strokePoly } = __im_2149;
+const __im_2152 = __req("core/index.js"); const { Particles, Lights, P, Rng, fit, band, sparkle, clamp, lerp, seg, smooth, ease, TAU, WHITE } = __im_2152;
+const __im_2153 = __req("fx/ace/_venomrose.js"); const { EMERALD_TOXIN, NIGHT_BRIAR, VENOM_SPARKS, VenomBubbles, drawNightRose, drawThornyVine } = __im_2153;
+const __im_2154 = __req("fx/ace/_lib.js"); const { blendPoly, strokePoly } = __im_2154;
 
 const meta = {
   name: "Ace venom rose catalyze",
@@ -20480,8 +21478,8 @@ exports.create = create;
 //   - rootFloor (0|1)：Ⅱ阶「毒根（保底10层）」激活时，管底生出翠绿毒刺根须；
 //   - temper (0|1)：ⅢB「淬炼（毒伤加全队攻）」激活时，管脊亮起淬毒紫金刃纹；
 //   - flash (0..1)：催化启动或剧毒爆发时整支炼金管白翠扫光。
-const __im_2150 = __req("core/index.js"); const { fit, clamp, smooth, cycle, mix, hex, WHITE, TAU } = __im_2150;
-const __im_2151 = __req("fx/ace/_venomrose.js"); const { EMERALD_TOXIN, NIGHT_BRIAR, drawNightRose } = __im_2151;
+const __im_2155 = __req("core/index.js"); const { fit, clamp, smooth, cycle, mix, hex, WHITE, TAU } = __im_2155;
+const __im_2156 = __req("fx/ace/_venomrose.js"); const { EMERALD_TOXIN, NIGHT_BRIAR, drawNightRose } = __im_2156;
 
 const meta = {
   name: "Ace venom rose alembic gauge",
@@ -20639,6 +21637,8 @@ exports.draw = draw;
     "ace/aegis-bash": __req("fx/ace/aegis-bash.js"),
     "ace/aegis-gauge": __req("fx/ace/aegis-gauge.js"),
     "ace/aegis-ward": __req("fx/ace/aegis-ward.js"),
+    "ace/camilla-oath": __req("fx/ace/camilla-oath.js"),
+    "ace/camilla-rend": __req("fx/ace/camilla-rend.js"),
     "ace/deal-gauge": __req("fx/ace/deal-gauge.js"),
     "ace/deal-shuffle": __req("fx/ace/deal-shuffle.js"),
     "ace/deal-strike": __req("fx/ace/deal-strike.js"),
@@ -20663,6 +21663,7 @@ exports.draw = draw;
     "ace/higan-slash": __req("fx/ace/higan-slash.js"),
     "ace/house-coin": __req("fx/ace/house-coin.js"),
     "ace/ice-break": __req("fx/ace/ice-break.js"),
+    "ace/momiji-flight": __req("fx/ace/momiji-flight.js"),
     "ace/pity-burst": __req("fx/ace/pity-burst.js"),
     "ace/rune-gauge": __req("fx/ace/rune-gauge.js"),
     "ace/rune-leyline": __req("fx/ace/rune-leyline.js"),
@@ -20672,6 +21673,7 @@ exports.draw = draw;
     "ace/sakura-dash": __req("fx/ace/sakura-dash.js"),
     "ace/sakura-gauge": __req("fx/ace/sakura-gauge.js"),
     "ace/sakura-slash": __req("fx/ace/sakura-slash.js"),
+    "ace/sera-starlight": __req("fx/ace/sera-starlight.js"),
     "ace/shield-crack": __req("fx/ace/shield-crack.js"),
     "ace/soul-bell": __req("fx/ace/soul-bell.js"),
     "ace/spirit-rise": __req("fx/ace/spirit-rise.js"),

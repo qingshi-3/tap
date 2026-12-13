@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>王女远征队 · 转场样板</title>
+<!--
+/*NOTICES*/
+-->
+<style>
+@font-face{font-family:FusionPixel;src:url(FONT_URL) format("woff2")}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#f6d38f;--muted:#b8acaa}
+body{margin:0;background:radial-gradient(ellipse at 48% 12%,#2d1c26,transparent 70%),#0c0b10;color:#fff4e4;font:14px/1.4 system-ui,sans-serif;min-height:100svh;display:grid;place-items:center}
+main{width:min(94vw,1280px,calc((100svh - 236px)*1.77778));min-width:min(94vw,680px);padding:14px 0}
+header,footer,.bar,.group{display:flex;align-items:center;gap:12px}
+header,footer{justify-content:space-between}
+h1{font:24px FusionPixel;margin:0;color:var(--gold)}
+header{margin-bottom:14px} header span{font-size:13px;letter-spacing:2px;color:var(--muted)}
+button{font:inherit;background:none;border:1px solid #574749;color:inherit;cursor:pointer;min-height:36px;padding:6px 14px;border-radius:3px}
+button:hover{border-color:var(--gold);color:var(--gold)}
+button:focus-visible,canvas:focus-visible,input:focus-visible{outline:2px solid #ffd580;outline-offset:3px}
+button:disabled{opacity:.55;cursor:wait}
+#all{background:var(--gold);color:#231714;border:0;font-weight:600}
+#all:hover{background:#ffe5af}
+#screen{position:relative;box-shadow:0 12px 34px #0005;outline:1px solid #795f49;line-height:0;background:#100e19}
+canvas{display:block;width:100%;aspect-ratio:16/9;cursor:pointer;touch-action:manipulation}
+canvas:fullscreen{object-fit:contain;background:#08070c}
+#loading{position:absolute;inset:48% 0 auto;text-align:center;color:var(--gold)}
+.bar{padding:12px 0;gap:14px}
+input{accent-color:#e7b86f;flex:1;min-width:30px;cursor:pointer;height:20px;margin:0}
+output{font:13px ui-monospace,monospace;color:#ddcbbc;min-width:95px}
+#play{width:78px}#speed{min-width:65px}
+nav{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+nav button{text-align:left;padding:10px 12px;color:#e5d8d3;border-color:transparent;background:#201b23;line-height:1.5}
+nav button[aria-pressed=true]{color:#ffe1a1;border-color:#c99958;background:linear-gradient(120deg,#422d23,#251a20)}
+small{font-size:12px;color:var(--muted);display:block;margin-top:3px}
+footer{color:#aba2a4;font-size:12px;margin-top:12px}
+@media(max-width:710px){main{min-width:96vw}header{margin-bottom:10px}h1{font-size:20px}header span,footer span+span,nav small{display:none}nav button{padding:6px 1px;text-align:center;font-size:13px}nav{gap:3px}button{padding:4px 8px}.bar{gap:7px}output{font-size:11px;min-width:auto}#play,#speed{width:auto;min-width:52px}}
+@media(orientation:landscape) and (max-height:510px){main{min-width:0;width:min(94vw,calc((100svh - 145px)*1.7778));padding:4px 0}header{margin-bottom:5px}header span,footer,nav small{display:none}header button{padding:2px 10px;min-height:25px}h1{font-size:18px}.bar{padding:6px 0}button,nav button{padding:2px 3px;text-align:center;font-size:12px}}
+</style>
+<main>
+<header><div class="group"><h1>王女远征队</h1><span>转场样板</span></div><button id="all" disabled>连续播放</button></header>
+<div id="screen"><canvas width="1280" height="720" tabindex="0" role="button" aria-label="播放或暂停当前转场"></canvas><span id="loading">正在载入场景</span></div>
+<div class="bar"><button id="play" disabled>播放</button><input id="seek" type="range" min="0" max="1000" value="0" aria-label="转场进度" disabled><output></output><button id="speed" aria-label="切换播放速度">1×</button><button id="full" aria-label="全屏预览">全屏</button></div>
+<nav aria-label="选择转场"></nav>
+<footer><span>使用游戏截图演示转场，可拖动进度条逐帧查看。</span><span>空格 播放 / 暂停　　← → 切换场景</span></footer>
+</main>
+<script>
+'use strict';
+/*SHARED_FX*/
+const data=/*DATA*/;
+const $=s=>document.querySelector(s), canvas=$('canvas'), c=canvas.getContext('2d',{alpha:false});
+c.imageSmoothingEnabled=false;
+const art={}, fx=MT.sceneFx, clips=[
+ ['点将','首页 → 点将','title','muster','iris'],
+ ['出征','点将 → 前哨','muster','battle','sortie'],
+ ['凯旋','结算 → 酒馆','win','shop','shop'],
+ ['迎战','酒馆 → 前哨','camp','outpost','battle'],
+ ['首领','酒馆 → 首领','shop','boss','boss']
+].map(row=>[...row,fx.clips[row[4]].ms]);
+const clamp=t=>Math.max(0,Math.min(1,t));
+function paint(index,t) {
+  const [,,before,after,kind]=clips[index];
+  const {sheet,mid}=fx.clips[kind], i=fx.frameIndex(kind,t);
+  c.drawImage(art[i<mid?before:after],0,0);
+  if(t<=0||t>=1)return;
+  const guard=kind==='boss' && {
+    id:'b_wolfpunch', img:art.guard, name:'碎甲盾卫', chapter:'第一章 · 首领',
+    frame:t=>({sx:53*Math.min(13,Math.floor(t*15)),sy:0,width:53,height:61})
+  };
+  fx.draw(c,art[sheet],i,t,guard);
+}
+let selected=0,pos=0,speed=1,run=0,timer=0,sequence=false,last=0,ready=false;
+const play=$('#play'),all=$('#all'),seek=$('#seek'),buttons=[];
+function update(t){
+  pos=clamp(t);
+  paint(selected,pos);
+  seek.value=Math.round(pos*1000);
+  const duration=clips[selected][5];
+  $('output').textContent=(pos*duration/1000).toFixed(2)+' / '+(duration/1000).toFixed(2)+' s';
+  play.textContent=run?'暂停':pos===1?'重播':'播放';
+}
+function halt(){
+  cancelAnimationFrame(run);clearTimeout(timer);
+  run=timer=0;sequence=false;all.textContent='连续播放';
+  if(ready)update(pos);
+}
+function step(now){
+  if(last)pos+=(now-last)*speed/clips[selected][5];
+  last=now;
+  if(pos<1){update(pos);run=requestAnimationFrame(step);return}
+  run=0; update(1);
+  if(sequence && selected<clips.length-1){
+    timer=setTimeout(()=>select(selected+1,true),950);
+  }else halt();
+}
+function start(){
+  if(pos===1)update(0);
+  last=0;run=requestAnimationFrame(step);
+}
+function select(i,auto=false){
+  halt();selected=(i+clips.length)%clips.length;
+  buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===selected)));
+  update(0);
+  if(auto){sequence=true;all.textContent='停止连播'}
+  timer=setTimeout(start,auto?650:280);
+}
+function toggle(){
+  if(!ready)return;
+  if(run||sequence){halt();return}
+  clearTimeout(timer);start();
+}
+clips.forEach(([name,route],i)=>{
+  const b=document.createElement('button'); b.disabled=true;
+  b.append(name);const sub=document.createElement('small');sub.textContent=route;b.append(sub);
+  b.onclick=()=>select(i);
+  $('nav').append(b);buttons.push(b);
+});
+all.onclick=()=>sequence?halt():select(0,true);
+canvas.onclick=play.onclick=toggle;
+seek.oninput=()=>{const t=Number(seek.value)/1000;halt();update(t)};
+$('#speed').onclick=e=>{speed=speed===1 ? .5 : speed===.5 ? .25 : 1;e.currentTarget.textContent=speed+'×'};
+$('#full').onclick=async()=>{
+  if(document.fullscreenElement){await document.exitFullscreen();return}
+  if(canvas.requestFullscreen)await canvas.requestFullscreen();
+  if(!run&&!sequence)toggle();
+};
+if(!document.fullscreenEnabled)$('#full').hidden=true;
+document.addEventListener('keydown',e=>{
+  if(!ready||e.altKey||e.ctrlKey||e.metaKey)return;
+  if((e.code==='Space'&&e.target.tagName!=='BUTTON')||(e.key==='Enter'&&e.target===canvas)){e.preventDefault();toggle()}
+  if(e.target!==seek&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();select(selected+(e.key==='ArrowLeft'?-1:1))}
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)halt()});
+Promise.all([document.fonts.load('36px FusionPixel'),...Object.entries(data.images).map(([key,url])=>{
+ const image=new Image();image.src=url;art[key]=image;return image.decode();
+})]).then(()=>{
+ ready=true;$('#loading').remove();[all,play,seek,...buttons].forEach(el=>el.disabled=false);
+ buttons[0].setAttribute('aria-pressed','true');update(0);
+}).catch(e=>{$('#loading').textContent='载入失败，请在浏览器中打开完整的 HTML 文件';console.error(e)});
+</script>
+</html>

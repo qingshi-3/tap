@@ -16,7 +16,7 @@
   const PUBLIC_CONFIG = {
     developerId: '488823',
     appId: '1109595',
-    rewardedAdUnitId: '1054323', // Verified active landscape space_id from check_ads_status
+    rewardedAdUnitId: '1065044', // Verified active landscape space_id from check_ads_status
     leaderboardId: '',           // Populated when list_leaderboards / create_leaderboard returns public ID
     allowLocalPreviewMock: IS_LOCAL_DEV // Strictly local dev only; NEVER active on production hosts
   };
@@ -28,6 +28,8 @@
     const t = globalThis.tap;
     return {
       hasTapHost: Boolean(t && typeof t === 'object'),
+      canRequest: Boolean(t && typeof t.request === 'function'),
+      canReportScene: Boolean(t && typeof t.reportScene === 'function'),
       canAds: Boolean(t && typeof t.createRewardedVideoAd === 'function'),
       canBoards: Boolean(t && typeof t.getLeaderboardManager === 'function'),
       canCloud: Boolean(t && typeof t.getCloudSaveManager === 'function' && typeof t.getFileSystemManager === 'function'),
@@ -58,6 +60,7 @@
       this.caps = detectCapabilities();
       this.config = { ...PUBLIC_CONFIG };
       this.adBusy = false;
+      this.reviewRequested = false;
       this.adSeq = 0;
       this.rewardedVideoAd = null;
       this._activeAdCallbacks = null;
@@ -253,7 +256,9 @@
               if (ok) {
                 this.lastUploadTs = Date.now();
                 if (res && res.uuid) this.cloudArchiveUUID = res.uuid;
-                this.setSyncStatus(this.pendingSyncPayload ? '待同步' : '已同步云端');
+                // 上传期间新存档的定时器可能已经触发。按刚完成的上传时间重新限频。
+                if (this.pendingSyncPayload) this.scheduleCloudSync(this.pendingSyncPayload);
+                else this.setSyncStatus('已同步云端');
               } else {
                 this.pendingSyncPayload = this.pendingSyncPayload || payload;
                 this.setSyncStatus('已保存(待同步)');
@@ -409,6 +414,29 @@
       }
       if (onFallbackLocal) onFallbackLocal(this.getLocalBoard());
       return false;
+    }
+
+    canRequestReview() {
+      return !this.reviewRequested && !this.adBusy && typeof globalThis.tap?.requestReview === 'function';
+    }
+
+    // 每次启动最多尝试一次，旧宿主或网络失败时静默返回，不叠加自制弹窗。
+    requestReview(onUnavailable) {
+      this.reviewRequested = true;
+      let settled = false;
+      const success = () => { settled = true; };
+      const fail = err => {
+        if (settled) return;
+        settled = true;
+        onUnavailable(err?.code === 'REVIEW_ALREADY_EXISTS' ||
+          err?.errno === 1100001 || err?.errno === 1100007);
+      };
+      try {
+        const result = globalThis.tap.requestReview({ success, fail });
+        if (typeof result?.then === 'function') result.then(success, fail);
+      } catch (err) {
+        fail(err);
+      }
     }
 
     // ─── 4. Achievements Host Sync Hook ───

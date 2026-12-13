@@ -1,0 +1,149 @@
+/* One shared metal frame above the moving artwork, including on swap clones. */
+.frost-vignette.collector-art {isolation:isolate;pointer-events:none}
+.frost-vignette.collector-art > canvas {
+  width:100%;height:100%;object-fit:fill;position:absolute;inset:0;pointer-events:none
+}
+.collector-art > .collector-trim {z-index:2}
+.collector-art.vignette-pack::after {z-index:3}
+
+/* Hand art runs to all four edges. The lower third is reserved for live rules. */
+#stage :is(#bt-cards-row,#bt-swap-fx-layer) .v14-card:has(.vignette-hand) {
+  isolation:isolate; border:none !important;
+  padding:10px 9px 10px !important;gap:1px !important; background:#0a0c1a !important;
+}
+#stage :is(#bt-cards-row,#bt-swap-fx-layer) .v14-card:has(.vignette-hand)::before,
+#stage :is(#bt-cards-row,#bt-swap-fx-layer) .v14-card:has(.vignette-hand)::after {display:none}
+#stage :is(#bt-cards-row,#bt-swap-fx-layer) .v14-card-hero-stage:has(.vignette-hand) {
+  position:static !important; transform:none !important; z-index:auto !important;
+  display:flex;align-items:center;justify-content:flex-end;flex-direction:column;
+  flex:1 1 auto !important;min-height:0;overflow:visible
+}
+#stage :is(#bt-cards-row,#bt-swap-fx-layer) .vignette-hand {
+  position:absolute;inset:0;width:100%;height:100%;z-index:-1
+}
+.vignette-hand::after {
+  content:'';position:absolute;inset:0;z-index:1;
+  background:linear-gradient(#050612dd, #05061590 11%,transparent 24% 49%,#07081772 58%,#090914f7 68%,#0b0a16 100%)
+}
+#stage :is(#bt-cards-row,#bt-swap-fx-layer) .v14-card:has(.vignette-hand) .v14-card-top{
+  width:100%;gap:2px !important;min-height:21px;text-shadow:1px 1px 1px #000;
+  background:linear-gradient(90deg,#080818b8,#0c0c1b91,#080818b8);
+}
+#stage :is(#bt-cards-row,#bt-swap-fx-layer) .v14-card-hero-stage:has(.vignette-hand) .v14-card-def {
+  position:absolute;top:33px;right:9px;bottom:auto;background:#0a0d20db !important;
+  color:#dcefff !important; padding:2px 4px;font-size:14px;line-height:15px
+}
+#stage :is(#bt-cards-row,#bt-swap-fx-layer) .v14-card:has(.vignette-hand) .v14-card-name {
+  position:absolute;top:60%;left:5px;right:5px;line-height:21px;width:auto;
+  color:#fff4d8 !important;text-shadow:1px 1px 2px #000,0 0 4px #000 !important;
+  font-size:16px !important;text-align:center;letter-spacing:1px
+}
+#stage :is(#bt-cards-row,#bt-swap-fx-layer) .v14-card:has(.vignette-hand) .v14-card-perk{
+  flex:0 0 51px !important;height:51px !important; min-height:0 !important;
+  padding:3px 0 1px !important;line-height:1.22 !important;color:#f4f1ff !important;
+}
+/* Reserve a third line even when both inscription slots are full. */
+#stage :is(#bt-cards-row,#bt-swap-fx-layer) .v14-card:has(.vignette-hand):has(.v14-card-badges) .v14-card-perk {
+  flex-basis:46px !important;height:46px !important;padding:1px 0 !important;line-height:1.15 !important
+}
+#stage :is(#bt-cards-row,#bt-swap-fx-layer) .v14-card:has(.vignette-hand):has(.v14-card-badges) .v14-card-name {
+  top:55%
+}
+#stage :is(#bt-cards-row,#bt-swap-fx-layer) .v14-card:has(.vignette-hand) .v14-limit-pips {
+  left:10px;bottom:auto;top:36px;transform:none
+}
+#stage :is(#bt-cards-row,#bt-swap-fx-layer) .v14-card:has(.vignette-hand) .v14-fortune-tag ~ .v14-limit-pips {
+  top:57px
+}
+#stage #bt-cards-row.dense-hand .v14-card:has(.vignette-hand) .v14-card-name {font-size:13px !important;letter-spacing:0}
+#stage #bt-cards-row.tight-hand .v14-card:has(.vignette-hand) .v14-card-name {font-size:12px !important}
+#stage #bt-cards-row.tight-hand .v14-card:has(.vignette-hand) .v14-card-top .v14-theme-pill {padding:0 !important}
+#stage #bt-cards-row.tight-hand .v14-card:has(.vignette-hand) .v14-card-atk {margin-left:auto !important}
+#stage #bt-cards-row .v14-card:has(.vignette-hand):is(.selected-card,.discard-pick,.dragging-centered):not(.in-slot){
+  outline:2px solid var(--pick-color,#ffe599);outline-offset:1px
+}
+
+/* Artwork stays fixed while unusually long effects can scroll independently. */
+html.shogun-ui #stage #battle-view #v14-card-tip.shg-pixel-bubble:has(.vignette-inspect) {
+  width:588px !important;max-width:588px !important;min-height:250px;
+  padding:20px 20px 16px 215px !important;
+  background:linear-gradient(115deg,#211a2a,#101423 65%) !important;border-color:#c3a36a !important
+}
+#v14-card-tip .vignette-inspect {
+  position:absolute;left:12px;top:50%;width:181px;height:230px;transform:translateY(-50%)
+}
+#stage #battle-view #v14-card-tip:has(.vignette-inspect) .shg-bubble-desc {
+  font-size:17px !important;line-height:1.45 !important
+}
+#stage #ps-cards-row .v14-card-hero-stage:has(.vignette-pack) {
+  position:relative; justify-content:flex-end;isolation:isolate
+}
+#stage #ps-cards-row .vignette-pack {
+  position:absolute;inset:0;z-index:-1; width:100%;height:100%;aspect-ratio:auto;
+}
+#stage #ps-cards-row .v14-card-hero-stage:has(.vignette-pack) .v14-card-name {
+  background:#0a0b19cd;text-shadow:1px 2px 1px #000
+}
+#stage .v14-pickdraw-grid .vignette-mini {width:66px;height:84px}
+
+/* The extension is decorative; taps and pointer capture stay on the card. */
+.frost-vignette.collector-art.foil-bleed,
+#stage #pr-root .pr-portrait .pr-front .v14-card-hero-stage:has(.foil-bleed),
+#frost-gallery .fg-card.foil-bleed {overflow:visible}
+#stage :is(#bt-cards-row,#bt-swap-fx-layer,.v14-pickdraw-grid) .v14-card-tier-SSS:has(.collector-art) {
+  --tier-sigil:#ffdf99;--tier-stroke:#e4b55e;--tier-ground:#443022
+}
+#stage #bt-cards-row .v14-card-tier-S:has(.collector-art) .v14-card-name,
+#stage #bt-cards-row .v14-card-tier-SSS:has(.collector-art) .v14-card-name,
+#stage #pr-root .pr-portrait:is(.tier-S,.tier-SSS) .pr-front .v14-card .v14-card-name {
+  color:#ffe2a0 !important;
+}
+#stage #bt-cards-row .v14-card-tier-A:has(.collector-art) .v14-card-name,
+#stage #pr-root .pr-portrait.tier-A .pr-front .v14-card .v14-card-name {
+  color:#eadbff !important;
+}
+/* Show tier or starter level even in a full row. Reserve the second line
+   for affinity, so the attack figure keeps its own column at narrow widths. */
+#stage #battle-view #bt-cards-row.tight-hand .v14-card:has(.vignette-hand) .v14-card-top {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) auto;grid-template-rows:12px 12px;
+  gap:0 !important;
+  margin-top:-2px;
+  text-align:left;
+}
+#stage #battle-view #bt-cards-row.tight-hand .v14-card:has(.vignette-hand) .v14-card-top :is(.v14-tier,.v14-theme-pill) {
+  display:block !important;
+  font-size:11px !important;line-height:12px !important;
+  white-space:nowrap;padding:0 !important;
+  grid-column:1;justify-self:start;
+}
+#stage #battle-view #bt-cards-row.tight-hand .v14-card:has(.vignette-hand) .v14-card-top .v14-card-atk {
+  grid-area:1/2/3/3;align-self:center;
+}
+/* Leave the full-size frame behind the next card. Keep the actor and live text
+   in the visible part of the hand, without scaling either canvas. */
+#stage #battle-view #bt-cards-row.fanned-hand .v14-card:has(.vignette-hand) {
+  padding-inline: 5px calc(5px + var(--covered, 0px)) !important;
+}
+#stage #battle-view #bt-cards-row.fanned-hand .v14-card:not(.selected-card,.discard-pick,.dragging-centered) {
+  box-shadow: -6px 3px 10px #04030caa, 0 4px 5px #03031088 !important;
+}
+#stage #battle-view #bt-cards-row.fanned-hand .v14-card .v14-card-name {
+  right: calc(5px + var(--covered, 0px));
+}
+#stage #battle-view #bt-cards-row.fanned-hand .v14-card .v14-card-def {
+  right: calc(6px + var(--covered, 0px));
+}
+#stage #bt-cards-row.fanned-hand .v14-card :is(.v14-shadow-tag,.v14-disarm-tag) {
+  left: calc(50% - var(--covered, 0px) / 2);
+}
+#stage #bt-cards-row.fanned-hand .vignette-hand { overflow:hidden; }
+#stage #bt-cards-row.fanned-hand .vignette-hand canvas[data-frost-id] {
+  transform: translateX(calc(-.5 * var(--covered, 0px)));
+}
+/* Keep foil sweeps within their own opening slot. The actor has two extra
+   percent on either side, smaller than half of the narrowest pack gutter. */
+.vignette-pack.foil-bleed {clip-path:inset(0 -2.31%)}
+#frost-gallery .fg-card .fg-rarity {z-index:6;transform:translateX(-50%) translateZ(14px)}
+#frost-gallery .fg-card .fg-plate {z-index:6;transform:translateZ(14px)}
+#frost-gallery .fg-card .fg-shatter {mask-image:linear-gradient(#000 65%,transparent 78%)}

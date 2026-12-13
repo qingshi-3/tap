@@ -1,4 +1,4 @@
-// v15.6 Procedural WebAudio SFX & Ambience Engine
+// WebAudio soundtrack, procedural SFX & ambience engine
 // Features: Master DynamicsCompressor Bus, Voice Limiting, Pre-generated Noise Buffer Pool
 // (white/pink/brown), Pitch Randomization, Pentatonic Musical Escalation, Layered Combat Impacts,
 // Scene Ambient Beds (Rain / Tavern Hearth / Mirror-Lake Wind) + Automatic Audio Ducking.
@@ -12,7 +12,16 @@
     4.000
   ];
 
-  // Ambient audio intentionally silent (no rain/wind static noise) — crisp SFX-only soundscape!
+  // Each MP3 has half a second of the opposite end on either side of the 80s loop.
+  // Keep both loop points inside the compressed audio, away from codec padding.
+  const BGM_FILES = {
+    camp: './assets/audio/skyward.mp3',
+    battle: './assets/audio/daybreak.mp3?v=2'
+  };
+  const BGM_START = 0.5;
+  const BGM_LENGTH = 80;
+
+  // Ambient audio intentionally silent (no rain/wind static noise).
   const AMBIENT_PRESETS = {
     silent:   { rain: 0, wind: 0, hearth: false },
     title:    { rain: 0, wind: 0, hearth: false },
@@ -51,11 +60,16 @@
       this.maxVoices = 30;
       this.lastTagTs = Object.create(null);
 
-      // Ambient loop nodes & procedural BGM sequencer state
+      // Each track loads once on demand and keeps its position across scene changes.
       this.ambienceMode = 'silent';
       this.ambienceSub = 'drizzle';
       this._ambNodes = null;
       this._bgmTrack = null;
+      this._bgmLoads = {};
+      this._bgmOffsets = { camp: 0, battle: 0 };
+      this._bgmPlayer = null;
+      this._bgmRevision = 0;
+      this._backgrounded = false;
       this._bgmTimer = null;
       this._bgmStep = 0;
       this._hearthTimer = null;
@@ -71,6 +85,17 @@
       this._lifecycleBound = true;
 
       // Unlock WebAudio cleanly on first user gesture (including iOS WKWebView touchend/click)
+      const finishUnlock = () => {
+        if (this.ctx.state !== 'running' || this._unlocked) return;
+        this._unlocked = true;
+        this.ctx.removeEventListener('statechange', finishUnlock);
+        window.removeEventListener('pointerdown', unlock);
+        window.removeEventListener('touchend', unlock);
+        window.removeEventListener('click', unlock);
+        window.removeEventListener('keydown', unlock);
+        this._applyAmbiencePreset(0.45);
+        this._syncBgmState();
+      };
       const unlock = () => {
         if (this.muted || this.externalMuted) return;
         const ctx = this.ensure();
@@ -84,17 +109,8 @@
             src.start(0);
           } catch (_) {}
         }
-        if (ctx.state === 'running') {
-          this._unlocked = true;
-          window.removeEventListener('pointerdown', unlock);
-          window.removeEventListener('touchend', unlock);
-          window.removeEventListener('click', unlock);
-          window.removeEventListener('keydown', unlock);
-        }
-        if (this.ambienceMode && this.ambienceMode !== 'silent') {
-          this._applyAmbiencePreset(0.45);
-          this._syncBgmState();
-        }
+        if (ctx.state === 'running') finishUnlock();
+        else ctx.addEventListener('statechange', finishUnlock);
       };
       window.addEventListener('pointerdown', unlock, { passive: true });
       window.addEventListener('touchend', unlock, { passive: true });
@@ -102,14 +118,16 @@
       window.addEventListener('keydown', unlock, { passive: true });
 
       const suspendAudio = () => {
+        this._backgrounded = true;
         this._stopBgmLoop();
         if (!this.ctx) return;
         if (this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
         if (this._ambNodes && this._ambNodes.rainEl) this._ambNodes.rainEl.pause();
       };
       const resumeAudio = () => {
-        if (!this.ctx || this.muted || this.externalMuted) return;
         if (typeof document !== 'undefined' && document.hidden) return;
+        this._backgrounded = false;
+        if (!this.ctx || this.muted || this.externalMuted) return;
         if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
           this.ctx.resume().catch(() => {});
         }
@@ -220,7 +238,7 @@
     }
 
     ensure() {
-      if (this.muted || this.externalMuted) return null;
+      if (this.muted || this.externalMuted || this._backgrounded) return null;
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return null;
@@ -242,7 +260,7 @@
         if (this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
       } else if (!this.muted) {
         if (this.masterGain) this.masterGain.gain.setValueAtTime(0.92, this.ctx.currentTime);
-        if (typeof document === 'undefined' || !document.hidden) {
+        if (!this._backgrounded && (typeof document === 'undefined' || !document.hidden)) {
           if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
             this.ctx.resume().catch(() => {});
           }
@@ -258,7 +276,7 @@
         this.bgmBus.gain.cancelScheduledValues(now);
         this.bgmBus.gain.setTargetAtTime(this.bgmMuted ? 0.0001 : this.bgmVolume, now, 0.08);
       }
-      if (this.bgmMuted) this._stopBgmLoop();
+      if (this.bgmMuted) this._stopBgmLoop(0.08);
       else this._syncBgmState();
       return this.bgmMuted;
     }
@@ -271,7 +289,7 @@
         this.masterGain.gain.setTargetAtTime(this.muted ? 0.0001 : 0.92, now, 0.04);
       }
       if (this.muted) {
-        this._stopBgmLoop();
+        this._stopBgmLoop(0.08);
         this._stopHearthCrackle();
         this._stopRainAtmosphere();
         if (this._ambNodes && this._ambNodes.rainEl) this._ambNodes.rainEl.pause();
@@ -294,33 +312,71 @@
       this._applyAmbiencePreset(0.55);
     }
 
-    // ─── Procedural Looping BGM Sequencer (0 KB extra download, Balatro-inspired camp & battle grooves) ───
+    // ─── Scene music ───
     _bgmTrackForMode(mode) {
       if (!mode || mode === 'silent') return null;
       if (mode === 'battle') return 'battle';
       return 'camp';
     }
 
-    _syncBgmState() {
+    async _loadBgm(target) {
+      const response = await fetch(BGM_FILES[target]);
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const data = await response.arrayBuffer();
+      const buffer = await new Promise((resolve, reject) => this.ctx.decodeAudioData(data, resolve, reject));
+      if (buffer.duration < BGM_START + BGM_LENGTH) throw new Error('Incomplete BGM loop');
+      return buffer;
+    }
+
+    async _syncBgmState() {
       const target = this._bgmTrackForMode(this.ambienceMode);
-      if (!target || this.muted || this.bgmMuted || this.externalMuted || !this.ctx || !this._unlocked) {
-        this._stopBgmLoop();
+      if (!target || this.muted || this.bgmMuted || this.externalMuted || !this.ctx || !this._unlocked || this._backgrounded) {
+        this._stopBgmLoop(0.12);
         return;
       }
       if (typeof document !== 'undefined' && document.hidden) {
         this._stopBgmLoop();
         return;
       }
-      if (this._bgmTrack === target && this._bgmTimer) return;
-      this._stopBgmLoop();
+      if (this._bgmTrack === target) return;
+      this._stopBgmLoop(0.35);
       this._bgmTrack = target;
-      this._bgmStep = 0;
-      if (this.bgmBus) {
-        const now = this.ctx.currentTime;
-        this.bgmBus.gain.cancelScheduledValues(now);
-        this.bgmBus.gain.setValueAtTime(0.0001, now);
-        this.bgmBus.gain.setTargetAtTime(this.bgmVolume, now, 0.25);
+      // A -> B -> A can reuse a pending decode. Only the newest request may play.
+      const revision = this._bgmRevision;
+      try {
+        if (!this._bgmLoads[target]) this._bgmLoads[target] = this._loadBgm(target);
+        const buffer = await this._bgmLoads[target];
+        if (revision !== this._bgmRevision) return;
+        const ctx = this.ctx;
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        source.loopStart = BGM_START;
+        source.loopEnd = BGM_START + BGM_LENGTH;
+        const gain = ctx.createGain();
+        const now = ctx.currentTime;
+        gain.gain.setValueAtTime(0, now);
+        gain.gain.linearRampToValueAtTime(1, now + 0.32);
+        source.connect(gain);
+        gain.connect(this.bgmBus);
+        source.onended = () => {
+          source.disconnect();
+          gain.disconnect();
+        };
+        const offset = this._bgmOffsets[target];
+        source.start(now, BGM_START + offset);
+        this._bgmPlayer = { source, gain, startedAt: now, offset };
+      } catch (error) {
+        delete this._bgmLoads[target];
+        if (revision !== this._bgmRevision) return;
+        console.warn('[audio] Using synth fallback for ' + target, error);
+        this._startBgmFallback(target);
       }
+    }
+
+    // Lightweight procedural fallback if a game package is missing a track or decoding fails.
+    _startBgmFallback(target) {
+      this._bgmStep = 0;
       const stepMs = target === 'battle' ? 129 : 170; // battle ~116 BPM, camp ~88 BPM
       const tick = () => {
         if (this.muted || this.bgmMuted || this.externalMuted || !this.ctx || this.ctx.state !== 'running') return;
@@ -333,7 +389,19 @@
       this._bgmTimer = setInterval(tick, stepMs);
     }
 
-    _stopBgmLoop() {
+    _stopBgmLoop(fade = 0) {
+      this._bgmRevision++;
+      if (this._bgmPlayer) {
+        const { source, gain, startedAt, offset } = this._bgmPlayer;
+        const now = this.ctx.currentTime;
+        this._bgmOffsets[this._bgmTrack] = (offset + now - startedAt) % BGM_LENGTH;
+        const level = gain.gain.value;
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setValueAtTime(level, now);
+        gain.gain.linearRampToValueAtTime(0, now + fade);
+        source.stop(now + fade);
+        this._bgmPlayer = null;
+      }
       if (this._bgmTimer) {
         clearInterval(this._bgmTimer);
         this._bgmTimer = null;
@@ -1003,11 +1071,13 @@
     }
 
     playCardReveal(tier = 'B', index = 0) {
-      const base = this._pentaFreq(440, index % 5);
+      const base = this._pentaFreq(329.63, index);
       if (tier === 'SSS') {
-        this.tone(130, 0.22, 'sine', 0.18, 0, 48, { bypassLimit: true });
-        [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
-          this.tone(f, 0.26, 'triangle', 0.085, i * 0.045, f * 1.02, { bypassLimit: true });
+        this.duckAmbience(.22, .32, .6);
+        this.tone(146, .43, 'sine', .22, 0, 46, { bypassLimit: true });
+        [196, 293.66, 392].forEach(f => this.tone(f, .92, 'sine', .055, .025, f, { attack: .075 }));
+        [392, 493.88, 587.33, 783.99, 1174.66].forEach((f, i) => {
+          this.tone(f, .54, 'triangle', .075, i * .047, f * 1.003, { bypassLimit: true });
         });
         this.noise(0.18, 0.08, 3400, 0.02, { kind: 'white', filterType: 'highpass', bypassThrottle: true });
       } else if (tier === 'S') {

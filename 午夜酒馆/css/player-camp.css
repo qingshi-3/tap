@@ -1,0 +1,359 @@
+/* 营地保持 1280×720 舞台坐标。信息栏与目标栏各有固定空间，只滚动队员区。 */
+#pack-ceremony-modal:has(#pack-target-stage:not(.hidden)) {
+  background: radial-gradient(ellipse at 50% 45%, #1c2231, #090a11 90%) !important;
+}
+#pack-ceremony-modal:has(#pack-target-stage:not(.hidden)) .pack-ceremony-hud {
+  padding: 14px 32px;
+  gap: 6px;
+  justify-content: flex-start;
+}
+#pack-ceremony-modal:has(#pack-target-stage:not(.hidden)) .pack-header {
+  position: absolute; left: 42px; top: 20px; pointer-events: none;
+  color: #bba77a;
+}
+#pack-ceremony-modal:has(#pack-target-stage:not(.hidden)) #pack-ceremony-title {
+  font-size: 18px; letter-spacing: 1px;
+}
+#pack-target-stage:not(.hidden) {
+  max-width: 1200px; min-height: 0; height: 100%;
+  gap: 8px; justify-content: flex-start;
+}
+#pack-target-title {
+  flex: 0 0 auto; text-align: center; line-height: 1.25;
+  font-size: 21px;
+}
+#pack-target-title .pack-target-sub {
+  font-size: 16px; margin-top: 4px; line-height: 1.3; color: #dedbcd;
+}
+#pack-target-title .pack-th-pill {
+  min-height: 42px; font-size: 17px;
+}
+#pack-target-grid.pack-target-cards {
+  width: 100%; max-width: none; flex: 1 1 auto; min-height: 0; max-height: none;
+  display: grid; grid-template-columns: repeat(4,minmax(0,1fr));
+  align-content: start; grid-auto-rows: max-content; gap: 14px;
+  margin: 0; padding: 10px 12px; overflow: hidden auto;
+  scrollbar-width: auto; scrollbar-color: #a88c56 #11141d;
+  touch-action: pan-y; overscroll-behavior: contain;
+  border-top: 1px solid #3a4150; border-bottom: 1px solid #3a4150;
+}
+#pack-target-grid.pack-target-cards .pack-target-card {
+  display: flex !important; flex-direction: column; align-items: stretch; justify-content: flex-start;
+  width: 100% !important; min-width: 0 !important; max-width: none !important;
+  height: auto !important; min-height: 208px !important; max-height: none !important;
+  padding: 7px 10px !important; gap: 3px !important;
+  margin: 0 !important; transform: none !important;
+  touch-action: pan-y; transition: filter .15s, box-shadow .15s !important;
+}
+#pack-target-grid .pack-target-card .v14-card-top { order: 0; width: 100%; min-height: 20px; }
+#pack-target-grid .pack-target-card .v14-card-hero-stage {
+  display: flex !important; flex-flow: row nowrap !important;
+  justify-content: center; align-items: center !important;
+  height: 56px !important; flex: 0 0 56px !important; gap: 6px !important; padding: 0 !important;
+}
+#pack-target-grid.pack-target-cards .pack-target-card .v14-card-sprite {
+  width: 56px !important; height: 56px !important; flex-shrink: 0; display: grid; place-items: center;
+}
+#pack-target-grid .pack-target-card .v14-card-name { font-size: 17px !important; }
+#pack-target-grid .pack-target-card .v14-card-def { position: static; flex-shrink: 0; order: 1; }
+#pack-target-grid.pack-target-cards .pack-target-card .v14-card-perk {
+  flex: 1 0 auto !important; overflow: visible !important;
+  font-size: 15px !important; line-height: 1.32 !important;
+  padding: 4px 5px !important; min-height: 46px !important; height: auto !important; max-height: none !important;
+  white-space: normal !important; display:flex !important; align-items:center;
+}
+#pack-target-grid .v14-card-perk .rt-note { color: #c6c7d2 !important; }
+#pack-target-grid .v14-card-badges { flex-wrap: wrap; flex-shrink: 0; height:auto !important; }
+#pack-target-grid .v14-inscrip-pill { font-size: 13px !important; }
+#pack-target-grid .pack-slot-tag {
+  position: relative; transform: none; left: auto; top: auto; order: 3;
+  align-self: center; padding: 2px 9px; font-size: 14px; line-height: 1.25; white-space: normal;
+}
+/* 操作目标重在比较队员与收益，沿用等级色，收起抽卡用的粒子、窗景和内框。 */
+#stage #pack-target-grid .pack-target-card {
+  --edge:#799bb2;
+  border:1px solid #484555 !important; border-top:2px solid var(--edge) !important;
+  box-shadow:0 3px #080911 !important; animation:none !important;
+  background:linear-gradient(color-mix(in srgb,var(--edge) 17%,#11131e),#191b26 47%,#14151f) !important;
+}
+#stage #pack-target-grid .v14-card-tier-C {--edge:#908a99;}
+#stage #pack-target-grid .v14-card-tier-A {--edge:#bb8ada;}
+#stage #pack-target-grid .v14-card-tier-S {--edge:#f7bc56;}
+#stage #pack-target-grid .v14-card-tier-SSS {--edge:#ff668d;}
+#stage #pack-target-grid :is(.v15-card-window,.v15-b-border),
+#stage #pack-target-grid .pack-target-card::before,
+#stage #pack-target-grid .pack-target-card::after { display:none !important; }
+#stage #pack-target-grid .pack-target-card .v14-card-perk {
+  color:#e4e3e3 !important; background:none !important; border:0 !important;
+  box-shadow:none !important; padding:2px !important;
+}
+#stage #pack-target-grid .v14-card-name { color:var(--ace-paper) !important; text-shadow:0 2px #080911 !important; }
+#stage #pack-target-grid .pack-slot-tag {
+  background:none; border:0; padding:5px 0 0; border-top:1px solid #ffffff21;
+  box-shadow:none; width:100%; text-align:center; font-size:15px;
+}
+#stage #pack-target-grid .upgrade-delta b { color:#8ee7be; font-size:17px; font-weight:400; }
+#stage #pack-target-grid .upgrade-delta small { color:#e9c385; margin-right:12px; font-size:14px; }
+#stage #pack-target-grid .pack-target-card:is(:enabled:hover,:focus-visible,.is-picked) {
+  border-color:var(--ace-gold) !important; box-shadow:inset 0 0 0 1px var(--ace-gold),0 3px #0c0c13 !important;
+}
+#stage #pack-target-grid .pack-target-card.is-picked .pack-slot-tag {
+  color:var(--ace-ink); background:var(--ace-gold); padding:3px;
+}
+#stage #pack-target-grid .pack-target-card.is-picked {outline:none !important;}
+#pack-target-grid .pack-target-card.is-disabled { opacity: .66; }
+#pack-target-grid .pack-slot-engrave-inner {
+  margin:auto; display:grid; justify-items:center; gap:10px; color:#ffe194; font-size:21px;
+}
+#pack-target-stage .pack-target-actions { flex-shrink: 0; margin: 0; }
+#pack-target-stage .pack-target-actions button {
+  min-height: 46px !important; padding: 5px 20px !important; font-size: 17px !important;
+}
+#pack-target-count { font-size: 15px; color: #d8d5c9; }
+html.shogun-ui #tavern-view .camp-tool {
+  background: #10141ca8 !important; border-color: #555363 !important;
+  color:#fff2ce !important; height:44px !important; min-width:52px; font-size:16px !important;
+}
+html.shogun-ui #stage #tavern-view #squad-ledger-strip { height:44px; font-size:16px; }
+html.shogun-ui #tavern-view .camp-boss-reroll {
+  min-height:40px; font-size:16px !important;
+}
+html.shogun-ui #tavern-view .camp-boss-name .camp-boss-peek-hint { font-size:14px !important; }
+html.shogun-ui #tavern-view .camp-shelf-tools .camp-btn {
+  min-height: 42px !important; font-size: 16px !important; padding: 0 16px !important;
+}
+html.shogun-ui #tavern-view .camp-shelf-tools .camp-btn b { font-size: 16px !important; }
+#stage #tavern-view .camp-skip-sub { font-size: 15px; }
+#stage #tavern-view .camp-skip-top { font-size: 17px; }
+#stage #tavern-view .camp-contract-desc { font-size: 15px; }
+#stage #tavern-view .camp-pack-count { font-size: 14px; }
+#stage #tavern-view .camp-pack-name { font-size: 17px; }
+#stage #tavern-view .relic-name { font-size: 17px; }
+#stage #tavern-view .camp-hit-tag { font-size: 16px; }
+/* 章数、金币与工具保留原宽，秘宝根据中间可用宽度等比缩小。 */
+#stage #tavern-view .camp-relics { min-width:0; }
+#stage #tavern-view .camp-rslots {
+  width:100%; max-width:410px; gap:6px; justify-content:center;
+}
+#stage #tavern-view .camp-rslots .camp-rslot {
+  flex:0 1 74px; min-width:0; width:auto !important; height:auto !important; aspect-ratio:1;
+}
+#stage #tavern-view .camp-rslots .camp-rslot-icon {width:80%;height:80%;}
+#stage #tavern-view .camp-tools {
+  gap:0; background:#0f101cde; border:1px solid var(--ace-rim); box-shadow:0 3px #09090f88;
+}
+html.shogun-ui #stage #tavern-view .camp-tool {
+  background:none !important; border:0 !important; box-shadow:none !important;
+}
+html.shogun-ui #stage #tavern-view .camp-tool + .camp-tool {
+  box-shadow:inset 1px 0 #564a3c !important;
+}
+html.shogun-ui #stage #tavern-view .camp-tool:is(:hover,:focus-visible) {
+  background:#493327 !important; color:#ffe5a1 !important;
+}
+#stage.mobile-compact #tavern-view .camp-wave-pips {gap:4px;}
+#stage.mobile-compact #tavern-view .camp-wave-pips i {width:8px; height:8px;}
+#stage.mobile-compact #tavern-view .camp-wave #hud-wave {font-size:18px !important; letter-spacing:0;}
+html.shogun-ui #stage #tavern-view #boss-bounty-panel.camp-boss {
+  background:linear-gradient(#29212aee,#10121df7 65%) !important;
+  box-shadow:inset 0 0 0 2px #0b0a13,inset 0 0 0 3px var(--ace-rim),inset 0 5px #d39b4e3b !important;
+}
+html.shogun-ui #tavern-view #shop-detail-popover .shg-bubble-desc { font-size:16px !important; }
+html.shogun-ui #tavern-view #shop-detail-popover .shg-bubble-actions button { min-height:44px !important; font-size:16px !important; }
+html.shogun-ui #tavern-view #shop-detail-popover .sdp-note { font-size:14px !important; }
+#stage #roster-modal:has(.v16-roster-bar) .v16-roster-bar {font-size:16px;}
+#stage #roster-modal:has(.v16-roster-bar) .v16-cc-desc {font-size:15px !important; line-height:1.45 !important;}
+#stage #roster-modal .camp-unit-mods {color:#9dcac5; font-size:14px; line-height:1.4; margin:3px 0 1px; text-align:center;}
+/* 普通卡包的翻牌层在营地上方，本地模拟广告和选择失败原因也要可见。 */
+#stage #ad-sim-modal { z-index: 1240 !important; }
+#stage:has(#pr-root:not(.hidden)) #toast-banner { z-index: 1230 !important; }
+/* 名册按钮下方留给初次提示，避开秘宝栏和首领。 */
+#stage:has(#tavern-view:not(.hidden) #market-main-stage:not(.hidden)) .tip-bubble {
+  top: 140px; left: 25%; max-width: 500px;
+}
+#stage:has(#tavern-view:not(.hidden) #market-main-stage:not(.hidden)) .tip-ok {
+  min-height: 40px; font-size: 16px;
+}
+#stage #pr-root .pr-foot { bottom: 30px; }
+#stage #pr-root .pr-foot .pr-btn { height:48px; font-size:17px; }
+#stage #pr-root .pr-foot .pr-btn.ghost { color:#d2c4ae; }
+#stage:has(#pack-ceremony-modal:not(.hidden) #pack-target-stage:not(.hidden)) #toast-banner { visibility:hidden; }
+#stage #camp-hero-popover {
+  width: 400px; max-height: 560px; overflow-y: auto; touch-action: pan-y;
+  background:#12131b;
+}
+#stage #camp-hero-popover :is(.chp-desc,.chp-evo-row p,.chp-evo-row b) {font-size:16px;}
+#stage #camp-hero-popover :is(.chp-hint,.chp-sec,.chp-head span,.chp-evo-tag) {font-size:14px;}
+#stage #camp-hero-popover .chp-head strong {font-size:19px;}
+#stage:has(#tavern-view:not(.hidden) #market-main-stage:not(.hidden)):not(:has(#pr-root:not(.hidden))) #toast-banner {
+  top: 358px !important; left: 38%; max-width: 850px; font-size:16px;
+}
+#stage #shop-detail-popover .camp-boss-trait {font-size:15px; color:#e6dece; line-height:1.5;}
+#stage #shop-detail-popover .camp-boss-trait :is(b,em) { font-size:14px; }
+#stage #shop-detail-popover .camp-boss-pop-stats :is(.cbp-role,small,b) {font-size:14px;}
+/* 只让名册和目标列表滚动，避免触屏聚焦按钮时连同舞台一起平移。 */
+#stage:has(#tavern-view:not(.hidden) #market-main-stage:not(.hidden)), #pr-root {overflow:clip;}
+#stage:has(#pr-root:not(.hidden)) .tip-bubble { top:36px; left:19%; max-width:390px; }
+
+/* 酒馆柜台。以舞台 y=558 的木沿为落脚线，展品与价签分开排版。 */
+#stage #tavern-view .camp-shelf {
+  --sign-height: 110px;
+  --rack-space: 9px;
+  --shelf-cut:polygon(0 6px,6px 6px,6px 0,calc(100% - 6px) 0,calc(100% - 6px) 6px,100% 6px,100% calc(100% - 6px),calc(100% - 6px) calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 6px),0 calc(100% - 6px));
+  inset: 360px 0 0 !important;
+  padding: 0 max(37px,var(--stage-safe-r,0px)) 0 max(37px,var(--stage-safe-l,0px));
+  gap: 0; isolation:isolate;
+}
+#stage .camp-shelf::before {
+  content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+  background:url("../assets/ui/tavern_counter.png") center bottom/100% 100% no-repeat;
+  image-rendering: pixelated;
+}
+#tavern-view .camp-shelf-head { height: 50px; flex-shrink:0; }
+#stage #tavern-view .camp-shop-title {
+  display:inline-flex !important; border:none !important; background:transparent !important;
+  padding:0 !important; font-size:21px; letter-spacing:5px; color:var(--ace-gold) !important;
+  text-shadow: 0 2px 0 #070611; gap:12px;
+}
+#tavern-view .camp-shop-title::before {
+  content:""; width:16px; height:16px; transform: rotate(45deg);
+  background:#51352c; box-shadow: inset 0 0 0 2px #ad7c48, inset 0 0 0 5px #2c1e21, inset 0 0 0 8px #fddd90;
+}
+#tavern-view .camp-shop-title::after { content:""; width:100px; height:1px; background:linear-gradient(90deg,#b78b57,transparent); }
+#stage #tavern-view .camp-shelf-tools .camp-btn {
+  color:var(--ace-paper) !important; background:linear-gradient(#312b2c,#191519) !important;
+  border:1px solid #776146 !important; box-shadow:inset 0 2px #694d3459,0 2px #0c0c13 !important;
+  clip-path:var(--shelf-cut) !important; min-height:42px !important;
+}
+#stage #tavern-view .camp-shelf-tools .camp-btn.gold {
+  background:linear-gradient(#705134,#44271c) !important; border-color:#f6b85e !important;
+}
+#stage #tavern-view .camp-shelf-row,
+#stage #tavern-view #shop-packs-row,
+#stage #tavern-view .camp-packs,
+#stage #tavern-view .camp-relics-row {
+  gap:var(--rack-space) !important; align-items:stretch !important; padding:0 !important;
+}
+#stage #tavern-view .camp-group.relics { flex:3 1 0 !important; }
+#stage #tavern-view .camp-group.relics:has(.cols-4) { flex:4 1 0 !important; }
+#stage #tavern-view #shop-packs-row { flex:4 1 0 !important; }
+#stage #tavern-view .camp-group.packs { flex:3 1 0 !important; }
+#stage #tavern-view .camp-group.contract { flex:1.2 1 0 !important; }
+#stage #tavern-view .camp-packs { flex:1; }
+#stage #tavern-view .camp-shelf-row :is(.camp-pack,.camp-contract,.camp-relic) {
+  width:100% !important; height:100% !important; position:relative; background:none !important;
+  display:grid; grid-template-rows:172px var(--sign-height); grid-template-columns:minmax(0,1fr);
+  justify-items:center; align-items:start; align-content:start;
+  padding:0; border:0 !important; box-shadow:none !important; transform:none !important;
+}
+#stage #tavern-view .camp-shelf-row :is(.camp-pack,.camp-relic,.camp-contract)::before {
+  content:""; pointer-events:none; position:absolute;
+  background:radial-gradient(ellipse closest-side,#100812e0 20%,#12091385 65%,transparent);
+  top:115px; left:0; width:100%; height:32px; z-index:-1;
+}
+#stage #tavern-view .relic-altar { height:138px; }
+#stage #tavern-view .relic-icon { top:17px; }
+#stage #tavern-view .relic-altar canvas.lv-fx { height:136px; opacity:.72; }
+#stage #tavern-view .camp-pack-foil {
+  width:min(94px,90%) !important; height:132px !important;
+  top:4px; animation:none; filter:drop-shadow(0 5px 1px #170e18b0);
+}
+#stage #tavern-view .camp-pack-crimp { height:9px !important; }
+#stage #tavern-view :is(.camp-pack-face,.camp-pack-sheen) { inset:8px 0 !important; }
+#stage #tavern-view .camp-pack-face { justify-content:center !important; }
+#stage #tavern-view .camp-pack-face::after {
+  content:"";position:absolute;inset:auto 9px 6px;border-bottom:1px dashed #ffeaab60;
+}
+#stage #tavern-view :is(.camp-pack-svg,.camp-pack-emblem) { width:76px !important; height:76px !important; }
+#stage #tavern-view .camp-pack.is-big .camp-pack-foil { width:min(106px,94%) !important; height:140px !important; top:-3px; }
+#stage #tavern-view .camp-contract-altar { position:relative; height:136px !important; }
+#stage #tavern-view .camp-contract-img { width:92px; height:92px; }
+#stage #tavern-view .camp-shelf-row :is(.relic-plate,.camp-pack-banner,.camp-contract-plate) {
+  position:relative; inset:auto; width:100%; min-width:0; height:var(--sign-height); flex:none;
+  display:grid; grid-template-rows:28px 28px 36px; grid-template-columns:minmax(0,1fr);
+  align-content:center; align-items:center; justify-items:center;
+  gap:0 !important; padding:4px !important;
+  clip-path:var(--shelf-cut); border:none !important;
+  box-shadow: inset 0 0 0 2px #120f17, inset 0 0 0 3px #836044, inset 0 5px #e1ab6828;
+  background:linear-gradient(180deg,#312329,#211a22 40%,#15131d) !important;
+}
+#stage #tavern-view .camp-shelf-row :is(.relic-plate,.camp-pack-banner,.camp-contract-plate)::before,
+#stage #tavern-view .camp-shelf-row :is(.relic-plate,.camp-pack-banner,.camp-contract-plate)::after {
+  content:""; position:absolute; width:4px; height:4px; top:10px; left:9px;
+  background:#a97a49; box-shadow:0 -1px #ffdf8d, 0 2px #09070b;
+}
+#stage #tavern-view .camp-shelf-row :is(.relic-plate,.camp-pack-banner,.camp-contract-plate)::after {left:auto;right:9px;}
+#stage #tavern-view .camp-shelf-row :is(.relic-name,.camp-pack-name,.camp-contract-name) {
+  font-size:18px !important; font-weight:400; line-height:1.2; letter-spacing:.2px !important;
+  white-space:nowrap; color:var(--ace-paper); text-shadow:0 2px #100e18; grid-row:1;
+}
+#stage #tavern-view .camp-shelf-row .relic-name::after { content:none; }
+#stage #tavern-view .camp-shelf-row :is(.relic-meta-row,.camp-pack-count,.camp-contract-short,.camp-contract-head) {
+  grid-row:2; padding:0; gap:4px; margin:0;
+  font-size:15px; line-height:20px; letter-spacing:.5px;
+}
+#stage #tavern-view .camp-shelf-row .camp-pack-count {
+  color:var(--pk-rim); background:none; box-shadow:none;clip-path:none;
+}
+#stage #tavern-view .camp-shelf-row :is(.relic-school,.slot-lv-inline) { font-size:14px; letter-spacing:0; }
+#stage #tavern-view .cols-4 .relic-meta-row:has(.relic-src) { gap:3px; white-space:nowrap; letter-spacing:0; }
+#stage #tavern-view .cols-4 :is(.relic-src,.relic-tier-pill) { padding-inline:2px; }
+#stage #tavern-view .camp-shelf-row .slot-pill { padding:0; color:#c0b8b0; background:none; font-size:13px; }
+#stage #tavern-view .camp-shelf-row :is(.relic-tier-pill:not(.slot-pill),.relic-src) { font-size:13px; height:18px; line-height:18px; }
+#stage #tavern-view .camp-shelf-row :is(.relic-foot,.camp-contract-foot,.camp-price) {
+  grid-row:3; margin:4px 0 0 !important; padding:0; border:none;
+}
+#stage #tavern-view .camp-shelf-row :is(.camp-slot-cta,.camp-price) {
+  display:inline-flex; align-items:center; justify-content:center; gap:5px;
+  height:31px !important; line-height:1 !important; min-width:76px; border:none !important;
+  border-image:none !important; padding:0 13px !important;
+  background:linear-gradient(#ffdfa1,#edb75f) !important; color:#281610 !important;
+  box-shadow:inset 0 2px #fff2ab,inset 0 -3px #996038 !important;
+  font-size:17px !important; text-shadow:none; clip-path:var(--shelf-cut);
+}
+#stage #tavern-view .camp-shelf-row :is(.camp-slot-cta,.camp-price) b { font-size:19px; font-weight:400; color:inherit; }
+#stage #tavern-view .camp-shelf-row :is(.camp-slot-cta,.camp-price) .px-icon {width:18px; height:18px; }
+#stage #tavern-view .camp-shelf-row :is(.camp-slot-cta,.camp-price).short {
+  background:#351b22 !important; box-shadow:inset 0 0 0 1px #a64a4d !important; color:#ff9e91 !important;
+}
+#stage #tavern-view .camp-shelf-row .is-free .camp-price { background:#97e5bc !important;box-shadow:inset 0 -3px #368e70 !important; }
+#stage #tavern-view .camp-shelf-row .sold { opacity:1; filter:none; cursor:default; }
+#stage #tavern-view .camp-shelf-row .sold :is(.relic-altar,.camp-pack-foil,.camp-contract-altar){opacity:.31;filter:grayscale(1);}
+#stage #tavern-view .camp-shelf-row .sold :is(.relic-plate,.camp-pack-banner,.camp-contract-plate){opacity:1;filter:grayscale(.88);}
+#stage #tavern-view .camp-shelf-row :is(.camp-slot-cta,.camp-price).sold {
+  padding:0 8px !important; background:#28242b !important; box-shadow:inset 0 0 0 1px #57515a !important;
+  color:#c6b9aa !important; font-size:15px !important;
+}
+#stage #tavern-view .camp-contract-head {color:#bfb2a2;white-space:nowrap;}
+#stage #tavern-view .camp-contract-locked:has(.camp-ci-owned) .camp-contract-tag {display:none;}
+#stage #tavern-view .camp-shelf-row .cols-4 .relic-name {font-size:16.5px !important; letter-spacing:0 !important;}
+#stage #tavern-view .camp-shelf-row .cols-4 .relic-plate::before,
+#stage #tavern-view .camp-shelf-row .cols-4 .relic-plate::after {top:7px;}
+#stage #tavern-view .camp-contract-plate:not(.is-locked) .camp-contract-head {
+  position:absolute; bottom:calc(100% + 37px); padding:2px 6px;
+  color:#f7dca3; background:#17111bee; font-size:14px; letter-spacing:0;
+}
+#stage #tavern-view .camp-contract:not(.camp-contract-locked) .camp-contract-altar { top:-10px; }
+#stage #tavern-view .camp-contract-tag {background:none; color:#e0ba82; padding:0; font-size:14px;}
+#stage #tavern-view .camp-contract-plate.is-locked :is(.camp-contract-desc,.camp-ci-owned){
+  position:absolute; width:100%; left:0; bottom:calc(100% + 39px); font-size:14px !important;
+  color:#f3dcbb !important; text-shadow: 0 1px 2px #000; text-align:center;
+}
+#stage #tavern-view .camp-contract-plate.is-locked .camp-contract-desc {
+  width:auto; justify-self:center; left:auto; white-space:nowrap;
+  padding:2px 6px; background:#17111bec;
+}
+#stage #tavern-view .camp-shelf-row .camp-contract-plate { clip-path:none; }
+#stage #tavern-view .camp-contract-locked .camp-contract-seal { transform:translateY(-24px); }
+#stage #tavern-view .camp-contract-locked:has(.camp-ci-owned) .camp-contract-seal { transform:translateY(-33px) scale(.76); }
+#stage #tavern-view .camp-ci-owned { border:0; gap:3px; }
+#stage #tavern-view .camp-ci-chip { font-size:12px; padding:1px 3px; }
+#stage #tavern-view .camp-shelf-row button:is(:hover,:focus-visible,.is-inspected):enabled :is(.relic-plate,.camp-pack-banner,.camp-contract-plate) {
+  box-shadow:inset 0 0 0 2px #fec674, inset 0 5px #e1ab6866, inset 0 14px 20px #ffad3a19;
+}
+#stage #tavern-view .camp-shelf-row button:is(:hover,:focus-visible,.is-inspected):enabled :is(.camp-pack-foil,.relic-altar,.camp-contract-altar) {
+  transform: translateY(-6px); filter:brightness(1.16);transition:transform .16s,filter .16s;
+}
+#stage #tavern-view .camp-shelf-row button:active:enabled { filter:brightness(1.2); }
+#stage #tavern-view .camp-shelf-row button:active:enabled :is(.camp-pack-foil,.relic-altar,.camp-contract-altar) { transform:translateY(0); }
+#stage:has(#tavern-view:not(.hidden) #market-main-stage:not(.hidden)):has(#roster-modal:not(.hidden)) :is(#toast-banner,.tip-bubble) { visibility:hidden; }

@@ -194,6 +194,8 @@
   }
 
   // === 4 Slot Upgrades (Rare left-shelf goods; each appearance rolls a random stackable slot mod) ===
+  // 桥面坐标按出手顺序索引，1 号位在靠近 Boss 的右端。手牌、秘宝栏沿用各自的顺序。
+  const SLOT_X = Object.freeze([585, 405, 225]);
   const SLOT_UPGRADES = [
     { id: 'slot1', name: '1号位', cost: 5, color: '#78b7ff', short: '站位随机强化',
       desc: '为 1 号位永久叠加 1 条随机站位强化词条（每回合稳定生效）。' },
@@ -387,7 +389,12 @@
     }
   ];
 
-  // Chapter-based pack weights: early favors recruit, late favors inscription
+  function interestOf(gold, hero, ledger) {
+    const cap = (hero.maxInterest || 5) + (ledger ? 2 : 0);
+    return { cap, amount: Math.min(cap, Math.floor(gold / 5)) };
+  }
+
+  // 前期招募为主，后期增加铭文。
   function getPackWeightsForChapter(chapter = 1) {
     if (chapter <= 2) {
       return { pack_hero: 52, pack_hero_deluxe: 12, pack_inscription: 16, pack_inscription_big: 4, pack_upgrade: 16 };
@@ -458,6 +465,12 @@
 
   function rollSkipTag() {
     return RNG.pickOne(SKIP_TAGS);
+  }
+
+  // 末章首领后直接结算，连旧存档里预抽的下店券也改为当场可花的金币。
+  function resolveSkipTag(run) {
+    const id = run.wave >= (run.maxWaves || 8) ? 'tag_cash' : run.nextSkipTagId;
+    return SKIP_TAGS.find(t => t.id === id) || rollSkipTag();
   }
 
   // ===========================================================================
@@ -567,6 +580,14 @@
   };
 
   // 20 个 Boss 动作（docs/设计-核心循环v2.md 3.2–3.5 节）。cat：hit 出伤 / hand 出题·手牌 / slot 出题·场位 / self 自身
+  // 营地显示未计招式和临场修正的首击基数，实战沿用同一条成长曲线。
+  function enemyHitBase(cfg, chapter, hitNo = 1, enraged = false, ragePct = 0) {
+    const scale = RHYTHM.earlyHitScale?.[chapter] || 1;
+    const em = enraged ? (TRAIT_NUM.enrageMult || 1.4) : 1;
+    return Math.round((cfg.heavyDmg || 0) * em * (cfg.hitMult || RHYTHM.hitMult || 2) * scale
+      * Math.pow(RHYTHM.growth || 1.5, Math.max(0, hitNo - 1)) * (1 + ragePct));
+  }
+
   const BOSS_ACTIONS = {
     heavy:     { cat: 'hit',  name: '重击',     icon: '⚔',  color: '#ff667d', desc: '一次大伤害。' },
     multi:     { cat: 'hit',  name: '连斩',     icon: '⚔⚔', color: '#ff8a6b', desc: '分 4 段，总伤 ×1.2；每段护盾都按一半重新生效。' },
@@ -621,7 +642,7 @@
   const ASC_CURSE_TPL = finishUnitTpl({
     id: 'curse_ascension', kind: 'curse', enabled: true, theme: 'core', tier: 'C',
     shortName: '厄咒', name: '进阶厄咒', atk: 0, cost: 0, tag: '厄咒',
-    short: '0 攻 · 不可净化', desc: '高进阶塞进来的占位废牌：0 攻，不能上场，也无法被换牌净化（弃掉后进入弃牌堆，洗牌时回到牌堆；本场战斗结束后消失）。',
+    short: '0 攻 · 不可净化', desc: '进阶带来的 0 攻占位牌。换掉后进弃牌堆，洗牌时会回来，本场结束后消失。',
     isBridge: false, unitId: 'neutral_fog', vfx: 'pfx_shadow_tendrils', placeholder: false,
     effects: [], note: '', isCurse: true, unpurifiable: true
   });
@@ -635,15 +656,15 @@
     { id: 'o_lanternfox', band: 1, unitId: 'f2_lanternfox',                 name: '灯尾狐',   title: '前哨伏兵', traits: ['dodge'] },
     { id: 'o_towershield',band: 1, unitId: 'f1_tank',          stand: 'f1_peacekeeper2', name: '塔盾卫',   title: '前哨卫兵', traits: ['armor'] },
     { id: 'o_snowfiend',  band: 1, unitId: 'f6_snowman',       stand: 'f6_frostdrake', name: '雪魇',   title: '前哨伏兵', traits: ['icy'] },
-    { id: 'o_hornflame',  band: 1, unitId: 'neutral_xho',      stand: 'f2_demononi',   name: '角焰兽',   title: '前哨斥候', traits: ['fragile'] },
-    { id: 'o_seamgolem',  band: 1, unitId: 'neutral_golemstormmetal', stand: 'f5_grandmasterkraigon', name: '熔缝石像', title: '前哨卫兵', traits: ['thick'] },
+    { id: 'o_hornflame',  band: 1, unitId: 'neutral_xho',      stand: 'f2_demononi',   name: '赤角刀魔',   title: '前哨斥候', traits: ['fragile'] },
+    { id: 'o_seamgolem',  band: 1, unitId: 'neutral_golemstormmetal', stand: 'f5_grandmasterkraigon', name: '焰爪龙王', title: '前哨卫兵', traits: ['thick'] },
     { id: 'o_pyromancer', band: 1, unitId: 'f3_pyromancer',                 name: '焰术士',   title: '前哨斥候', traits: ['enrage'] },
     { id: 'o_siren',      band: 1, unitId: 'f4_siren',                      name: '碎石魅妖', title: '前哨伏兵', traits: ['thief'] },
     // —— 第 4–6 章 ——
     { id: 'o_reaper',     band: 2, unitId: 'neutral_mercgambitgirl',        name: '红巾游侠', title: '前哨伏兵', traits: ['thief'] },
     { id: 'o_rancour',    band: 2, unitId: 'f5_primordialgazer',            name: '原初凝视者', title: '前哨精锐', traits: ['regen'] },
     { id: 'o_seraphim',   band: 2, unitId: 'f6_frostdrake',                 name: '晶棘霜龙', title: '前哨精锐', traits: ['icy'] },
-    { id: 'o_lizardvet',  band: 2, unitId: 'f5_silitharveteran', stand: 'f5_primordialgazer', name: '白甲蜥兵', title: '前哨精锐', traits: ['armor'] },
+    { id: 'o_lizardvet',  band: 2, unitId: 'f5_silitharveteran', stand: 'f5_primordialgazer', name: '碧甲巨灵', title: '前哨精锐', traits: ['armor'] },
     { id: 'o_locust',     band: 2, unitId: 'neutral_blacklocust',           name: '黑钩蝗',   title: '前哨伏兵', traits: ['dodge'] },
     { id: 'o_ogremonk',   band: 2, unitId: 'f2_ogremonk02',                 name: '石臂武僧', title: '前哨卫兵', traits: ['thick'] },
     { id: 'o_voidfiend',  band: 2, unitId: 'f4_daemonvoid',                 name: '虚空魔',   title: '前哨精锐', traits: ['enrage'] },
@@ -655,11 +676,11 @@
     { id: 'o_crusader',   band: 3, unitId: 'neutral_monsterdancingblades',  name: '悬刃构装', title: '终末前哨', traits: ['armor'] },
     { id: 'o_bonereaper', band: 3, unitId: 'neutral_bonereaper',            name: '骨镰魂主', title: '前哨统领', traits: ['regen'] },
     { id: 'o_chaoselem',  band: 3, unitId: 'neutral_chaoselemental',        name: '混沌元素', title: '终末前哨', traits: ['fragile'] },
-    { id: 'o_blighter',   band: 3, unitId: 'neutral_deathblighter', stand: 'neutral_bonereaper', name: '猩须兽', title: '前哨统领', traits: ['purity'] },
-    { id: 'o_wyvern',     band: 3, unitId: 'f6_whitewyvern',  stand: 'f6_frostdrake', name: '白骨飞龙', title: '终末前哨', traits: ['dodge'] },
+    { id: 'o_blighter',   band: 3, unitId: 'neutral_deathblighter', stand: 'neutral_bonereaper', name: '霜骨刺客', title: '前哨统领', traits: ['purity'] },
+    { id: 'o_wyvern',     band: 3, unitId: 'f6_whitewyvern',  stand: 'f6_frostdrake', name: '白霜飞龙', title: '终末前哨', traits: ['dodge'] },
     { id: 'o_rook',       band: 3, unitId: 'neutral_rook',    stand: 'neutral_mechaz0rsuper', name: '炮台机甲', title: '终末前哨', traits: ['bulwark'] },
-    { id: 'o_widow',      band: 3, unitId: 'neutral_whitewidow', stand: 'neutral_mercgambitgirl', name: '白寡妇', title: '前哨统领', traits: ['thief'] },
-    { id: 'o_purgatos',   band: 3, unitId: 'neutral_purgatos', stand: 'neutral_chaoselemental', name: '冰血使', title: '终末前哨', traits: ['icy'] },
+    { id: 'o_widow',      band: 3, unitId: 'neutral_whitewidow', stand: 'neutral_mercgambitgirl', name: '红巾飞翎', title: '前哨统领', traits: ['thief'] },
+    { id: 'o_purgatos',   band: 3, unitId: 'neutral_purgatos', stand: 'neutral_chaoselemental', name: '绯冰使', title: '终末前哨', traits: ['icy'] },
     { id: 'o_kolossus',   band: 3, unitId: 'f5_kolossus',                   name: '青焰甲兽', title: '前哨统领', traits: ['thick'] }
   ];
   // 前哨：急躁型循环（蓄势、出伤）
@@ -670,20 +691,20 @@
     { id: 'b_antiswarm',  band: 1, unitId: 'boss_antiswarm',       name: '噬群巨魔',   title: '先锋',     vfx: 'pfx_acid_splash',     traits: ['siege'], cycle: ['burn', 'siege', 'heavy'], pattern: ['burn', 'siege', 'heavy'] },
     { id: 'b_decepticle', band: 1, unitId: 'boss_decepticleprime', name: '幻影构装',   title: '机械卫兵', vfx: 'pfx_zap_hit',         traits: ['house'], cycle: ['shield', 'mirror', 'heavy'], pattern: ['shield', 'mirror', 'heavy'] },
     { id: 'b_solfist',    band: 1, unitId: 'boss_solfist',         name: '烈阳铁拳',   title: '熔火守门', vfx: 'pfx_flame_pillar',    traits: ['thick'], cycle: ['thorns', 'rage', 'heavy'], pattern: ['thorns', 'rage', 'heavy'] },
-    { id: 'b_wolfpunch',  band: 1, unitId: 'boss_wolfpunch',  stand: 'f1_3rdgeneral', name: '碎甲拳手', title: '破阵者', vfx: 'pfx_heavy_cleave', dmgMult: 0.6, cycle: ['disarm', 'seal', 'multi'], pattern: ['disarm', 'seal', 'multi'] },
-    { id: 'b_protector',  band: 1, unitId: 'boss_protector',  stand: 'f3_nimbus',     name: '铜壁守卫', title: '铁律机兵', vfx: 'pfx_zap_hit', traits: ['armor'], hpMult: 0.9, cycle: ['shield', 'lock3', 'heavy'], pattern: ['shield', 'lock3', 'heavy'] },
+    { id: 'b_wolfpunch',  band: 1, unitId: 'boss_wolfpunch',  stand: 'f1_3rdgeneral', name: '碎甲盾卫', title: '破阵者', vfx: 'pfx_heavy_cleave', dmgMult: 0.6, cycle: ['disarm', 'seal', 'multi'], pattern: ['disarm', 'seal', 'multi'] },
+    { id: 'b_protector',  band: 1, unitId: 'boss_protector',  stand: 'f3_nimbus',     name: '金冠祭司', title: '回音守卫', vfx: 'pfx_zap_hit', traits: ['armor'], hpMult: 0.9, cycle: ['shield', 'lock3', 'heavy'], pattern: ['shield', 'lock3', 'heavy'] },
     { id: 'b_skurge',     band: 1, unitId: 'boss_skurge',     stand: 'f2_grandmasterzendo', name: '朱刃游侠', title: '影步刺客', vfx: 'pfx_blood_claws', traits: ['dodge'], cycle: ['mirror', 'disarm', 'mark'], pattern: ['mirror', 'disarm', 'mark'] },
-    { id: 'b_umbra',      band: 1, unitId: 'boss_umbra',      stand: 'f3_grandmasternoshrak', name: '双首蝎兽', title: '沙穴毒王', vfx: 'pfx_acid_splash', traits: ['purity'], cycle: ['curse', 'weak', 'drain'], pattern: ['curse', 'weak', 'drain'] },
-    { id: 'b_kane',       band: 1, unitId: 'boss_kane',       stand: 'f6_grandmasterembla', name: '霜枪骑士', title: '寒霜先锋', vfx: 'pfx_ice_spikes', traits: ['icy'], cycle: ['lock3', 'charge', 'chargehit'], pattern: ['lock3', 'charge', 'chargehit'] },
+    { id: 'b_umbra',      band: 1, unitId: 'boss_umbra',      stand: 'f3_grandmasternoshrak', name: '雷枪领主', title: '苍雷统帅', vfx: 'pfx_acid_splash', traits: ['purity'], cycle: ['curse', 'weak', 'drain'], pattern: ['curse', 'weak', 'drain'] },
+    { id: 'b_kane',       band: 1, unitId: 'boss_kane',       stand: 'f6_grandmasterembla', name: '霜刃骑士', title: '寒霜先锋', vfx: 'pfx_ice_spikes', traits: ['icy'], cycle: ['lock3', 'charge', 'chargehit'], pattern: ['lock3', 'charge', 'chargehit'] },
     // —— 第 4–6 章 ——
     { id: 'b_vampire',    band: 2, unitId: 'boss_vampire',         name: '猩红伯爵',   title: '血月领主', vfx: 'pfx_blood_claws',     traits: ['execute'], cycle: ['channel', 'channel', 'drain'], pattern: ['channel', 'channel', 'drain'] },
     { id: 'b_boreal',     band: 2, unitId: 'boss_borealjuggernaut',name: '极北冰巨兽', title: '永冬霸主', vfx: 'pfx_ice_spikes',      traits: ['thick', 'thaw'], cycle: ['shield', 'charge', 'chargehit'], pattern: ['shield', 'charge', 'chargehit'] },
     { id: 'b_cindera',    band: 2, unitId: 'boss_cindera',         name: '灰烬女皇',   title: '焚城妖姬', vfx: 'pfx_heavy_cleave',    hpMult: 1.1, cycle: ['thorns', 'burn', 'sweep'], pattern: ['thorns', 'burn', 'sweep'] },
-    { id: 'b_malyk',      band: 2, unitId: 'boss_malyk',      stand: 'f4_3rdgeneral', name: '裂角咒术师', title: '黑焰巫首', vfx: 'pfx_shadow_tendrils', traits: ['soulward'], hpMult: 0.85, cycle: ['curse', 'oppress', 'heavy'], pattern: ['curse', 'oppress', 'heavy'] },
-    { id: 'b_sandpanther',band: 2, unitId: 'boss_sandpanther', stand: 'f3_sister',     name: '砂金猎豹', title: '荒丘猎首', vfx: 'pfx_flame_pillar', traits: ['enrage'], hpMult: 0.9, cycle: ['burn', 'weak', 'multi'], pattern: ['burn', 'weak', 'multi'] },
-    { id: 'b_taskmaster', band: 2, unitId: 'boss_taskmaster', stand: 'f5_rancour',    name: '鞭笞监工', title: '苦役之主', vfx: 'pfx_blood_claws', cycle: ['seal', 'mirror', 'sweep'], pattern: ['seal', 'mirror', 'sweep'] },
-    { id: 'b_wraith',     band: 2, unitId: 'boss_wraith',     stand: 'f5_sister',     name: '牵颚怨灵', title: '噬魂者', vfx: 'pfx_shadow_tendrils', traits: ['regen', 'noheal'], hpMult: 0.82, cycle: ['rob', 'curse', 'drain'], pattern: ['rob', 'curse', 'drain'] },
-    { id: 'b_emp',        band: 2, unitId: 'boss_emp',        stand: 'f3_allomancer', name: '电弧拳魔', title: '雷甲斗士', vfx: 'pfx_zap_hit', traits: ['armor'], hpMult: 0.8, cycle: ['disarm', 'thorns', 'mark'], pattern: ['disarm', 'thorns', 'mark'] },
+    { id: 'b_malyk',      band: 2, unitId: 'boss_malyk',      stand: 'f4_3rdgeneral', name: '绯鞭女王', title: '血焰刑官', vfx: 'pfx_shadow_tendrils', traits: ['soulward'], hpMult: 0.85, cycle: ['curse', 'oppress', 'heavy'], pattern: ['curse', 'oppress', 'heavy'] },
+    { id: 'b_sandpanther',band: 2, unitId: 'boss_sandpanther', stand: 'f3_sister',     name: '砂金炮骑', title: '荒丘猎首', vfx: 'pfx_flame_pillar', traits: ['enrage'], hpMult: 0.9, cycle: ['burn', 'weak', 'multi'], pattern: ['burn', 'weak', 'multi'] },
+    { id: 'b_taskmaster', band: 2, unitId: 'boss_taskmaster', stand: 'f5_rancour',    name: '青焰蛇主', title: '幽焰领主', vfx: 'pfx_blood_claws', cycle: ['seal', 'mirror', 'sweep'], pattern: ['seal', 'mirror', 'sweep'] },
+    { id: 'b_wraith',     band: 2, unitId: 'boss_wraith',     stand: 'f5_sister',     name: '白发拳霸', title: '裂地拳王', vfx: 'pfx_shadow_tendrils', traits: ['regen', 'noheal'], hpMult: 0.82, cycle: ['rob', 'curse', 'drain'], pattern: ['rob', 'curse', 'drain'] },
+    { id: 'b_emp',        band: 2, unitId: 'boss_emp',        stand: 'f3_allomancer', name: '潮汐法王', title: '碧海祭司', vfx: 'pfx_zap_hit', traits: ['armor'], hpMult: 0.8, cycle: ['disarm', 'thorns', 'mark'], pattern: ['disarm', 'thorns', 'mark'] },
     // —— 第 7–8 章 ——
     { id: 'b_chaosknight',band: 3, unitId: 'boss_chaosknight',     name: '混沌黑骑',   title: '裂隙统帅', vfx: 'pfx_shadow_tendrils', traits: ['siege', 'cheat'], cycle: ['shield', 'siege', 'rage', 'heavy'], pattern: ['shield', 'siege', 'rage', 'heavy'] },
     { id: 'b_skyfall',    band: 3, unitId: 'boss_skyfalltyrant',   name: '天陨暴君',   title: '终末之影', vfx: 'pfx_dark_explosion',  traits: ['oppress'], cycle: ['oppress', 'mirror', 'charge', 'chargehit'], pattern: ['oppress', 'mirror', 'charge', 'chargehit'] },
@@ -691,8 +712,8 @@
     { id: 'b_shinkage',   band: 3, unitId: 'boss_shinkagezendo',   name: '影流剑圣',   title: '无明之刃', vfx: 'pfx_heavy_cleave', traits: ['dodge'], dmgMult: 0.8, cycle: ['disarm', 'mirror', 'mark'], pattern: ['disarm', 'mirror', 'mark'] },
     { id: 'b_wujin',      band: 3, unitId: 'boss_wujin',           name: '赤甲武尊',   title: '不动明王', vfx: 'pfx_flame_pillar', traits: ['armor'], hpMult: 0.8, dmgMult: 0.9, cycle: ['rage', 'charge', 'chargehit'], pattern: ['rage', 'charge', 'chargehit'] },
     { id: 'b_manaman',    band: 3, unitId: 'boss_manaman',         name: '金角秘法师', title: '万法归一', vfx: 'pfx_zap_hit',  traits: ['purity'], hpMult: 0.9, cycle: ['curse', 'channel', 'channel', 'sweep'], pattern: ['curse', 'channel', 'channel', 'sweep'] },
-    { id: 'b_gol',        band: 3, unitId: 'boss_gol',        stand: 'f6_3rdgeneral', name: '蓝焰判官', title: '冥火审判', vfx: 'pfx_ice_spikes', traits: ['icy'], hpMult: 0.9, cycle: ['lock3', 'rob', 'weak', 'mark'], pattern: ['lock3', 'rob', 'weak', 'mark'] },
-    { id: 'b_unhallowed', band: 3, unitId: 'boss_unhallowed', stand: 'f6_ghostseraphim', name: '白首亡主', title: '不洁之冠', vfx: 'pfx_dark_explosion', traits: ['regen', 'soulward'], hpMult: 0.9, cycle: ['burn', 'channel', 'channel', 'drain'], pattern: ['burn', 'channel', 'channel', 'drain'] }
+    { id: 'b_gol',        band: 3, unitId: 'boss_gol',        stand: 'f6_3rdgeneral', name: '寒锋判官', title: '冰狱审判', vfx: 'pfx_ice_spikes', traits: ['icy'], hpMult: 0.9, cycle: ['lock3', 'rob', 'weak', 'mark'], pattern: ['lock3', 'rob', 'weak', 'mark'] },
+    { id: 'b_unhallowed', band: 3, unitId: 'boss_unhallowed', stand: 'f6_ghostseraphim', name: '霜翼剑使', title: '极夜冰锋', vfx: 'pfx_dark_explosion', traits: ['regen', 'soulward'], hpMult: 0.9, cycle: ['burn', 'channel', 'channel', 'drain'], pattern: ['burn', 'channel', 'channel', 'drain'] }
   ];
 
   // 旧版固定顺序（教程关和没有 encounterSeq 的旧存档用）
@@ -816,12 +837,13 @@
   // 老手 AI 通关 25.0% → 25.3%，W4 本章通过 80% → 93%。给第 2、3 章加血会让新手第 3 章跌到 40% 左右，所以没加。
   // 2026-12-05 核心循环 v2 校准：第 1–4 章 Boss / 前哨血量上调（让第一次出伤落地，Boss 战约 5–6 回合）、前哨重击基数上调、第 5–6 章下调
   // 2026-12-06 难度曲线（参考杀戮尖塔）：标准难度整体血量 ×0.67、伤害 ×0.7，让老手 AI 通关约 40%；进阶 5 回到约 11%
+  // 第 4、5 章前哨及第 5 章首领缩短约一成，保留出招、伤害与赏金。
   const WAVE_CONFIG = [
     { wave: 1, hp: 670,  heavyDmg: 15, ultDmg: 22, baseReward: 5,  outpost: { hp: 375,   heavyDmg: 13, baseReward: 3, maxRounds: 3 } },
     { wave: 2, hp: 1072,  heavyDmg: 18, ultDmg: 27, baseReward: 5,  outpost: { hp: 636,   heavyDmg: 15, baseReward: 3, maxRounds: 3 } },
     { wave: 3, hp: 1541,  heavyDmg: 21, ultDmg: 30, baseReward: 6,  outpost: { hp: 1072,  heavyDmg: 17, baseReward: 4, maxRounds: 3 } },
-    { wave: 4, hp: 2345,  heavyDmg: 24, ultDmg: 34, baseReward: 6,  outpost: { hp: 1876,  heavyDmg: 18, baseReward: 4, maxRounds: 3 } },
-    { wave: 5, hp: 4355,  heavyDmg: 32, ultDmg: 42, baseReward: 7,  outpost: { hp: 2680,  heavyDmg: 22, baseReward: 4, maxRounds: 3 } },
+    { wave: 4, hp: 2345,  heavyDmg: 24, ultDmg: 34, baseReward: 6,  outpost: { hp: 1690,  heavyDmg: 18, baseReward: 4, maxRounds: 3 } },
+    { wave: 5, hp: 3920,  heavyDmg: 32, ultDmg: 42, baseReward: 7,  outpost: { hp: 2410,  heavyDmg: 22, baseReward: 4, maxRounds: 3 } },
     { wave: 6, hp: 9380, heavyDmg: 35, ultDmg: 44, baseReward: 7,  outpost: { hp: 6700, heavyDmg: 28, baseReward: 5, maxRounds: 3 } },
     { wave: 7, hp: 20100, heavyDmg: 38, ultDmg: 46, baseReward: 8,  outpost: { hp: 13400, heavyDmg: 31, baseReward: 5, maxRounds: 3 } },
     { wave: 8, hp: 36180, heavyDmg: 43, ultDmg: 52, baseReward: 10, outpost: { hp: 26800, heavyDmg: 34, baseReward: 6, maxRounds: 3 } }
@@ -1255,10 +1277,24 @@
 
   const MIN_DECK = 8; // 牌组下限（删卡类秘卷不能删到 8 张以下）
 
-  function isInscriptionUsable(insOrId, roster = [], activeThemes = []) {
+  // 返回空串表示可选。抽包、开包复核与目标页使用同一套条件。
+  function inscriptionBlockReason(h, ins) {
+    const weapon = ins.slot === 'weapon';
+    if ((weapon || ['s_vanguard', 's_bounty', 's_frenzy', 's_double', 's_solar'].includes(ins.id))
+        && window.MT.V14_FX?.unitHasMod(h, '不攻击')) return '辅助不攻击';
+    if ((weapon ? h.weaponRune : h.soulSeal) === ins.id) return weapon ? '已刻此兵纹' : '已刻此魂印';
+    return unitInsUsable(h, ins.id) ? '' : '无可放大的效果';
+  }
+
+  function isInscriptionUsable(insOrId, roster = [], activeThemes = [], run = null) {
     const ins = typeof insOrId === 'string' ? getInscription(insOrId) : insOrId;
     if (!ins || !Array.isArray(roster) || roster.length === 0) return false;
-    if (ins.slot === 'weapon' || ins.slot === 'soul') return true;
+    if (ins.slot === 'weapon' || ins.slot === 'soul') {
+      if (roster.some(h => !inscriptionBlockReason(h, ins))) return true;
+      // 塞拉也可直接刻到站位，已刻同一铭文的站位除外。
+      const key = ins.slot === 'weapon' ? 'w' : 's';
+      return !!run?.hero?.evoFx?.slotEngrave && [0, 1, 2].some(i => run.slotRunes?.[i]?.[key] !== ins.id);
+    }
     // 牌组下限 8 张（docs/设计-铭文重写.md 4.1 节）：牌组接近手牌上限时每手都是同样的牌
     if (ins.id === 'sc_banish' || ins.id === 'sc_dismiss' || ins.id === 'sc_inherit') {
       return roster.length >= MIN_DECK + 1;
@@ -1284,11 +1320,18 @@
   // - 每个铭文匣最多 1 张秘卷；删牌类（驱逐、传功、遣散）权重低，牌组 ≤ 9 张时不出
   const INSCRIPTION_SLOT_WEIGHTS = { weapon: 40, soul: 35, scroll: 25 };
   const REMOVAL_SCROLLS = ['sc_banish', 'sc_inherit', 'sc_dismiss'];
-  function rollInscriptionPackIds(roster = [], activeThemes = [], count = 2, isBig = false, excludeIds = []) {
+  function rollInscriptionPackIds(roster = [], activeThemes = [], count = 2, isBig = false, excludeIds = [], run = null, previous = null) {
     const used = new Set(excludeIds || []);
     const deckSize = Array.isArray(roster) ? roster.length : 0;
-    const legal = INSCRIPTIONS.filter((ins) => !ins.legacy && !used.has(ins.id) && isInscriptionUsable(ins, roster, activeThemes)
+    let legal = INSCRIPTIONS.filter((ins) => !ins.legacy && !used.has(ins.id) && isInscriptionUsable(ins, roster, activeThemes, run)
       && !(REMOVAL_SCROLLS.includes(ins.id) && deckSize <= MIN_DECK + 1));
+    // 重抽时先用新候选。旧包的秘卷不占新包的秘卷名额，大包仍保留首张高阶规则。
+    if (previous?.size) {
+      const fresh = legal.filter(ins => !previous.has(ins.id));
+      const high = ins => ins.tier === 'S' || ins.tier === 'SSS';
+      const room = fresh.filter(ins => ins.slot !== 'scroll').length + Number(fresh.some(ins => ins.slot === 'scroll'));
+      if (room >= count && (!isBig || fresh.some(high) || !legal.some(high))) legal = fresh;
+    }
     const picked = [];
     let scrolls = (excludeIds || []).filter((id) => { const x = getInscription(id); return x && x.slot === 'scroll'; }).length;
     const weightOf = (x, weightMap) => (weightMap[x.tier] || 10) * (REMOVAL_SCROLLS.includes(x.id) ? 0.4 : 1);
@@ -1534,6 +1577,37 @@
     return RNG.pickWeighted(pool, (x) => (x && x.kind === 'shop' ? unitPickWeight(x) : ((TIERS[x.tier] && TIERS[x.tier].weight) || 20)), count, { exclude: excludeIds });
   }
 
+  // 第一章前哨后的招募包，每条路线先给一张能直接启动的牌。
+  // 按效果筛选，保留同池稀有度权重。余位仍可出通用、收益牌和跨派牌。
+  const openingTrigger = {
+    discard: e => e.trigger === '被弃',
+    poison: e => e.action === '挂毒' && !e.cond,
+    frost: e => e.action === '叠冰',
+    hand: e => /\bin_hand\b/.test(e.cond) && e.action !== '修正',
+    summon: e => ['献祭', '吞噬', '退场', '生成'].includes(e.action) || e.trigger === '退场',
+    blood: e => ['扣血', '回血'].includes(e.action),
+    dice: e => ['抛币', '掷骰', '掷运势'].includes(e.action)
+  };
+  function rollRecruits(pool, count, run) {
+    if (run.isTutorial || run.wave !== 1 || run.lastClearedStage !== 'outpost') return weightedPick(pool, count);
+    // 先正常抽余位，如果已经抽到了某派的启动牌，就把该派保留位还给全池。
+    const themes = [...new Set(run.activeThemes)].filter(k => openingTrigger[k]);
+    const picks = weightedPick(pool, Math.max(0, count - themes.length));
+    // 三派初始学徒分别能触发被弃、挂毒、叠冰等机制。保留能立即配合学徒的高阶收益牌。
+    const fits = (h, theme) => h.effects.some(openingTrigger[theme])
+      || (['S','SSS'].includes(h.tier) && !!run.roster?.some(c => c.tplId === 'st_app_' + theme)
+        && ['poison','frost','summon','hand'].includes(theme));
+    const covered = theme => picks.some(h => h.theme === theme && fits(h, theme));
+    for (const theme of themes) {
+      if (picks.length >= count || covered(theme)) continue;
+      const members = pool.filter(h => h.theme === theme && !picks.includes(h));
+      const starters = members.filter(h => fits(h, theme));
+      const [card] = weightedPick(starters.length ? starters : members, 1);
+      if (card) picks.push(card);
+    }
+    return picks.concat(weightedPick(pool, count - picks.length, new Set(picks.map(h => h.id))));
+  }
+
   function getActiveShopHeroes(activeThemes = ['discard', 'poison', 'frost']) {
     const allowed = new Set(['core', ...activeThemes]);
     return SHOP_HEROES.filter((h) => allowed.has(h.theme));
@@ -1604,6 +1678,7 @@
     unitTierLabel,
     unitDescMarked, unitInsUsable, GOLD_OPEN, GOLD_CLOSE,
     unitTierCls,
+    SLOT_X,
     SLOT_UPGRADES,
     SLOT_MODS,
     SLOT_MOD_MAP,
@@ -1638,6 +1713,7 @@
     MAX_ROUNDS: 4,            // 旧字段（界面兜底）；核心循环 v2 起速胜看 RHYTHM.speedHits，没有狂暴
     HARD_ROUND_CAP: 16,       // 安全上限，仅防卡死；出伤逐次 ×1.5，正常打不到这里
     RHYTHM,
+    enemyHitBase,
     BOSS_ACTIONS,
     HIT_ACTIONS,
     defaultDef,
@@ -1670,6 +1746,7 @@
     canRubFromTo,
     getRubbingTargets,
     getRubbingSources,
+    inscriptionBlockReason,
     isInscriptionUsable,
     rollInscriptionPackIds,
     rollRandomEquipInscription,
@@ -1679,6 +1756,7 @@
     getPackWeightsForChapter,
     rollShopPackIds,
     rollSkipTag,
+    resolveSkipTag,
     getStageEncounter,
     getWaveBoss,
     rollEncounterSeq,
@@ -1695,6 +1773,8 @@
     heroHasGrown,
     refreshHeroFromTpl,
     weightedPick,
+    rollRecruits,
+    interestOf,
     getActiveShopHeroes,
     getActiveRelics,
     countCategory
