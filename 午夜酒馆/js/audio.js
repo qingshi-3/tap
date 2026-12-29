@@ -35,11 +35,20 @@
     }
   };
 
+  // Device preferences stay out of expedition progress and cloud saves.
+  const audioKey = 'mt_audio_v1';
+  function audioPreferences() {
+    try { return JSON.parse(localStorage.getItem(audioKey)) || {}; }
+    catch { return {}; }
+  }
+
   class TavernAudio {
     constructor() {
       this.ctx = null;
-      this.muted = false;
-      this.bgmMuted = false;
+      const prefs = audioPreferences();
+      this.muted = prefs.muted === true;
+      this.bgmMuted = prefs.bgmMuted === true;
+      this.impactMode = prefs.impactMode === 'heavy' ? 'heavy' : 'classic';
       this.bgmVolume = 0.28;
       this.externalMuted = false; // Muted while native rewarded video ad plays
       this._unlocked = false;
@@ -59,6 +68,8 @@
       this.activeVoices = 0;
       this.maxVoices = 30;
       this.lastTagTs = Object.create(null);
+      this._acquireUntil = 0;
+      this._unlockUntil = 0;
 
       // Each track loads once on demand and keeps its position across scene changes.
       this.ambienceMode = 'silent';
@@ -181,55 +192,68 @@
       this.compressor.connect(this.masterGain);
       this.masterGain.connect(ctx.destination);
 
-      this._buildNoisePool(ctx);
+      this._sweeps = [];
+      this._impacts = null;
+      this._impactLoad = null;
+      if (this.impactMode === 'heavy') this._impactLoad = this._loadImpacts(ctx);
+      this.noisePool = Object.create(null);
+      // Never delay gesture unlock for unused effects. A first sound can warm its own buffer.
+      const pending = ['white', 'pink', 'brown', 'knife_g0', 'poison_g0', 'knife_g1', 'poison_g1',
+        'knife_g2', 'poison_g2', 'knife_g3', 'poison_g3'];
+      const schedule = () => {
+        if (window.requestIdleCallback) window.requestIdleCallback(warm);
+        else window.setTimeout(warm, 40);
+      };
+      const warm = () => {
+        if (this.ctx !== ctx || ctx.state === 'closed') return;
+        const kind = pending.shift();
+        if (kind.includes('_g')) this._getStackFxBuffer(ctx, kind);
+        else if (!this.noisePool[kind]) this._buildNoisePool(ctx, kind);
+        if (pending.length) schedule();
+      };
+      schedule();
       this._initAmbientNodes(ctx);
     }
 
-    _buildNoisePool(ctx) {
+    _buildNoisePool(ctx, kind) {
       const sr = ctx.sampleRate || 44100;
       const len = Math.floor(sr * 4.5); // 4.5-second seamless loop buffers (eliminates audible loop rhythm)
 
-      // 1. White noise (crisp transients, slashes, shatters, rain hiss)
-      const white = ctx.createBuffer(1, len, sr);
-      const wd = white.getChannelData(0);
-      for (let i = 0; i < len; i++) wd[i] = Math.random() * 2 - 1;
-
-      // 2. Pink noise (Paul Kellet's filter — natural rain & fire texture)
-      const pink = ctx.createBuffer(1, len, sr);
-      const pd = pink.getChannelData(0);
-      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-      for (let i = 0; i < len; i++) {
-        const w = Math.random() * 2 - 1;
-        b0 = 0.99886 * b0 + w * 0.0555179;
-        b1 = 0.99332 * b1 + w * 0.0750759;
-        b2 = 0.96900 * b2 + w * 0.1538520;
-        b3 = 0.86650 * b3 + w * 0.3104856;
-        b4 = 0.55000 * b4 + w * 0.5329522;
-        b5 = -0.7616 * b5 - w * 0.0168980;
-        pd[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11));
-        b6 = w * 0.115926;
-      }
-
-      // 3. Brown noise (deep nocturnal lake wind, distant thunder, hearth warmth)
-      const brown = ctx.createBuffer(1, len, sr);
-      const bd = brown.getChannelData(0);
-      let lastOut = 0;
-      for (let i = 0; i < len; i++) {
-        const w = Math.random() * 2 - 1;
-        lastOut = (lastOut + 0.02 * w) / 1.02;
-        bd[i] = Math.max(-1, Math.min(1, lastOut * 3.2));
-      }
-
-      // Smooth crossfade last 2048 samples into first 2048 samples for click-free looping
-      const fadeN = Math.min(2048, Math.floor(len * 0.1));
-      for (const data of [wd, pd, bd]) {
-        for (let i = 0; i < fadeN; i++) {
-          const t = i / fadeN;
-          data[len - fadeN + i] = data[len - fadeN + i] * (1 - t) + data[i] * t;
+      const buffer = ctx.createBuffer(1, len, sr);
+      const data = buffer.getChannelData(0);
+      if (kind === 'white') {
+        // 1. White noise (crisp transients, slashes, shatters, rain hiss)
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      } else if (kind === 'pink') {
+        // 2. Pink noise (Paul Kellet's filter — natural rain & fire texture)
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.99886 * b0 + w * 0.0555179;
+          b1 = 0.99332 * b1 + w * 0.0750759;
+          b2 = 0.96900 * b2 + w * 0.1538520;
+          b3 = 0.86650 * b3 + w * 0.3104856;
+          b4 = 0.55000 * b4 + w * 0.5329522;
+          b5 = -0.7616 * b5 - w * 0.0168980;
+          data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11));
+          b6 = w * 0.115926;
+        }
+      } else {
+        // 3. Brown noise (deep nocturnal lake wind, distant thunder, hearth warmth)
+        let lastOut = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          lastOut = (lastOut + 0.02 * w) / 1.02;
+          data[i] = Math.max(-1, Math.min(1, lastOut * 3.2));
         }
       }
-
-      this.noisePool = { white, pink, brown };
+      const fadeN = Math.min(2048, Math.floor(len * 0.1));
+      for (let i = 0; i < fadeN; i++) {
+        const t = i / fadeN;
+        data[len - fadeN + i] = data[len - fadeN + i] * (1 - t) + data[i] * t;
+      }
+      this.noisePool[kind] = buffer;
+      return buffer;
     }
 
     _initAmbientNodes() {
@@ -269,8 +293,31 @@
       }
     }
 
+    _savePreferences() {
+      const { muted, bgmMuted, impactMode } = this;
+      try {
+        localStorage.setItem(audioKey, JSON.stringify({ muted, bgmMuted, impactMode }));
+        this.sessionOnly = false;
+      } catch { this.sessionOnly = true; }
+    }
+
+    setImpactMode(mode) {
+      if (mode !== 'classic' && mode !== 'heavy') return;
+      if (mode !== this.impactMode) {
+        for (const tag of ['battle_hit','dagger_hit','dagger_throw','whoosh','heat_2','heat_3','heat_4']) {
+          delete this.lastTagTs[tag];
+        }
+      }
+      this.impactMode = mode;
+      this._savePreferences();
+      if (mode === 'heavy' && this.ctx && !this._impactLoad) {
+        this._impactLoad = this._loadImpacts(this.ctx);
+      }
+    }
+
     toggleBgm() {
       this.bgmMuted = !this.bgmMuted;
+      this._savePreferences();
       if (this.ctx && this.bgmBus) {
         const now = this.ctx.currentTime;
         this.bgmBus.gain.cancelScheduledValues(now);
@@ -283,6 +330,7 @@
 
     toggleMute() {
       this.muted = !this.muted;
+      this._savePreferences();
       if (this.ctx && this.masterGain) {
         const now = this.ctx.currentTime;
         this.masterGain.gain.cancelScheduledValues(now);
@@ -570,6 +618,8 @@
       // 2. Poisson-spaced Individual Raindrop Patter & Eaves Plinks (gives real spatial rain texture!)
       if (!this._rainDropTimer) {
         const spawnDrop = (delaySec = 0, volScale = 1) => {
+          // 密集齐射优先保留打击声，环境雨滴不挤占最后几个声部。
+          if (this.activeVoices >= this.maxVoices - 3) return;
           const preset = this._getAmbiencePreset();
           const indoorDamp = this.ambienceMode === 'tavern' ? 0.55 : 1.0;
           const r = Math.random();
@@ -757,8 +807,9 @@
       if (!ctx || !this.noisePool) return;
       if (!opts.bypassThrottle && !this._canTrigger(opts.tag || null, opts.minGapMs || 0)) return;
 
+      const kind = opts.kind === 'pink' || opts.kind === 'brown' ? opts.kind : 'white';
+      const buf = this.noisePool[kind] || this._buildNoisePool(ctx, kind);
       const now = ctx.currentTime + delay;
-      const buf = this.noisePool[opts.kind || 'white'] || this.noisePool.white;
       const src = ctx.createBufferSource();
       src.buffer = buf;
       src.loop = true;
@@ -792,27 +843,167 @@
     // v15.6 LAYERED COMBAT & CEREMONY SFX SUITE
     // =========================================================================
 
+    // One local mono clip bank. A missed or slow download never delays a hit.
+    async _loadImpacts(ctx) {
+      try {
+        const r = await fetch('./assets/audio/combat-hits.wav?v=1');
+        if (!r.ok) return;
+        const bytes = await r.arrayBuffer();
+        const buffer = await new Promise((yes, no) => ctx.decodeAudioData(bytes, yes, no));
+        if (this.ctx === ctx && buffer.duration >= 3.14) this._impacts = buffer;
+      } catch {
+        // Keep procedural playback for offline, unsupported or interrupted loads.
+      }
+    }
+
+    _playSample(buffer, offset, length, gain, rate = 1, limit = Infinity, delay = 0) {
+      const ctx = this.ctx;
+      if (!ctx || !buffer || this.activeVoices >= this.maxVoices) return;
+      const at = ctx.currentTime + delay;
+      const duration = Math.min(length / rate, limit);
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.playbackRate.setValueAtTime(rate, at);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(.0001, at);
+      g.gain.linearRampToValueAtTime(gain, at + .0006);
+      g.gain.setValueAtTime(gain, at + duration * .88);
+      g.gain.exponentialRampToValueAtTime(.0001, at + Math.min(duration + .008, length/rate));
+      src.connect(g);
+      g.connect(this.sfxBus);
+      this._trackVoice(src);
+      src.start(at, offset);
+      src.stop(at + Math.min(duration + .018, length / rate));
+    }
+
+    // Cache the three approved air sweeps. Use a private seed to keep combat RNG untouched.
+    _knifeSweep(ctx, kind) {
+      if (this._sweeps[kind]) return this._sweeps[kind];
+      const alt = kind === 1, last = kind === 2;
+      let seed = last ? 0x45dd : alt ? 0x9317 : 0x7931;
+      const rand = () => {
+        seed ^= seed << 13;
+        seed ^= seed >>> 17;
+        seed ^= seed << 5;
+        return (seed >>> 0) / 2147483648 - 1;
+      };
+      const sr = ctx.sampleRate, tau = 2 * Math.PI;
+      const len = Math.floor(sr * (last ? .158 : alt ? .117 : .134));
+      const buffer = ctx.createBuffer(1, len, sr);
+      const data = buffer.getChannelData(0);
+      const pass = alt ? .32 : last ? .37 : .33;
+      const sweep = (center, width, peakAt, level, q) => {
+        let x1 = 0, x2 = 0, y1 = 0, y2 = 0, b = 0, a1 = 0, a2 = 0;
+        for (let i = 0; i < len; i++) {
+          const t = i / len;
+          const z = (t - peakAt) / (t < peakAt ? peakAt : 1 - peakAt);
+          const bell = 1 - Math.abs(z);
+          if (!(i & 15)) {
+            const hz = center * (.18 + width * bell) * (1 - .65*z);
+            const w = tau * Math.min(sr * .43, hz) / sr;
+            const alpha = Math.sin(w) / (2*q);
+            b = alpha / (1 + alpha);
+            a1 = 2 * Math.cos(w) / (1 + alpha);
+            a2 = (1 - alpha) / (1 + alpha);
+          }
+          const x = rand();
+          const y = b * (x - x2) + a1*y1 - a2*y2;
+          x2=x1; x1=x; y2=y1; y1=y;
+          data[i] += y * level * bell * bell * (3 - 2*bell);
+        }
+      };
+      sweep(alt ? 2900 : last ? 2450 : 3160, .81, pass, .96, 2.7);
+      sweep(alt ? 1030 : 870, .90, pass+.11, 2.36, 2.0);
+      sweep(last ? 470 : 640, .80, pass+.07, 1.12, .88);
+      let peak = 0;
+      for (let i = 0; i < len; i++) {
+        const x = data[i] * .85;
+        const v = x / (1 + Math.abs(x) * .42);
+        data[i] = v;
+        peak = Math.max(peak, Math.abs(v));
+      }
+      const scale = .86 / Math.max(.001, peak);
+      for (let i = 0; i < len; i++) data[i] *= scale;
+      const fade = Math.floor(sr * .0035);
+      for (let i = 0; i < fade; i++) data[len - 1 - i] *= i / fade;
+      this._sweeps[kind] = buffer;
+      return buffer;
+    }
+
     playDashWhoosh(step = 0) {
-      if (!this._canTrigger('whoosh', 35)) return;
-      const f0 = Math.min(1800, 620 + step * 75);
-      this.noise(0.11, 0.085, f0, 0, { kind: 'pink', filterType: 'bandpass', endFreq: f0 * 2.1, Q: 1.6, jitter: 0.05, bypassThrottle: true });
-      this.tone(this._pentaFreq(220, step % 5), 0.075, 'triangle', 0.055, 0, this._pentaFreq(330, step % 5), { jitter: 0.03, bypassLimit: true });
+      if (this.impactMode === 'classic') {
+        if (!this._canTrigger('whoosh', 35)) return;
+        const f0 = Math.min(1800, 620 + step * 75);
+        this.noise(0.11, 0.085, f0, 0, { kind: 'pink', filterType: 'bandpass', endFreq: f0 * 2.1, Q: 1.6, jitter: 0.05 });
+        this.tone(this._pentaFreq(220, step % 5), 0.075, 'triangle', 0.055, 0, this._pentaFreq(330, step % 5), { jitter: 0.03 });
+        return;
+      }
+      if (!this.ensure() || !this._canTrigger('whoosh', 32)) return;
+      this.noise(.092, .112, 780, 0, {kind:'pink', attack:.023, endFreq:2180, Q:1.1});
     }
 
-    playDaggerThrow(step = 0) {
-      if (!this._canTrigger('dagger_throw', 30)) return;
-      const hi = this._pentaFreq(740, step % 7);
-      this.noise(0.075, 0.08, 3400, 0, { kind: 'white', filterType: 'highpass', endFreq: 1600, jitter: 0.07, bypassThrottle: true });
-      this.tone(hi, 0.06, 'triangle', 0.065, 0, hi * 1.42, { jitter: 0.04, bypassLimit: true });
+    playDaggerThrow(step = 0, { speed = 1, isFinal = false } = {}) {
+      if (this.impactMode === 'classic') {
+        if (!this._canTrigger('dagger_throw', 30)) return;
+        const hi = this._pentaFreq(740, step % 7);
+        this.noise(0.075, 0.08, 3400, 0, { kind: 'white', filterType: 'highpass', endFreq: 1600, jitter: 0.07 });
+        this.tone(hi, 0.06, 'triangle', 0.065, 0, hi * 1.42, { jitter: 0.04 });
+        return;
+      }
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const i = Math.min(6, Math.max(0, step | 0));
+      const end = isFinal || i === 6;
+      const fast = speed >= 2;
+      if (!this._canTrigger('dagger_throw', end ? 8 : fast ? 14 : 20)) return;
+      const sweep = this._knifeSweep(ctx, end ? 2 : i & 1);
+      const gain = [.241,.213,.245,.228,.237,.209,.275][i];
+      const rate = [.96,.99,1.02,.99,1.075,1.19,.93][i] * (fast ? 1.34 : 1);
+      const limit = [136,103,105,89,88,70,143][i] * .001 * (fast ? .58 : 1);
+      this._playSample(sweep, 0, sweep.duration, gain, rate, limit);
     }
 
-    playDaggerHit(step = 0) {
-      if (!this._canTrigger('dagger_hit', 30)) return;
-      const note = this._pentaFreq(440, step % 8);
-      // Crisp metallic pierce + subtle punch
-      this.noise(0.065, 0.10, 2600, 0, { kind: 'white', filterType: 'bandpass', Q: 1.8, jitter: 0.06, bypassThrottle: true });
-      this.tone(150, 0.065, 'sine', 0.11, 0, 58, { jitter: 0.05, bypassLimit: true });
-      this.tone(note, 0.085, 'triangle', 0.075, 0.008, note * 1.04, { jitter: 0.02, bypassLimit: true });
+    playDaggerHit(step = 0, { speed = 1, magnitude = 0, isFinal = false, finisher = false } = {}) {
+      if (this.impactMode === 'classic') {
+        if (!this._canTrigger('dagger_hit', 30)) return;
+        const note = this._pentaFreq(440, step % 8);
+        // Crisp metallic pierce + subtle punch
+        this.noise(0.065, 0.10, 2600, 0, { kind: 'white', filterType: 'bandpass', Q: 1.8, jitter: 0.06 });
+        this.tone(150, 0.065, 'sine', 0.11, 0, 58, { jitter: 0.05 });
+        this.tone(note, 0.085, 'triangle', 0.075, 0.008, note * 1.04, { jitter: 0.02 });
+        return;
+      }
+      const ctx = this.ensure();
+      const end = isFinal || finisher || step >= 6;
+      if (!ctx || !this._canTrigger('dagger_hit', end ? 8 : speed >= 2 ? 12 : 16)) return;
+      const tier = Math.max(0, Math.min(5, magnitude | 0));
+      const gain = (.066 + .012*tier) * (end ? 1.12 : step & 1 ? .84 : 1);
+      if (this._impacts) {
+        this._playSample(this._impacts, 3.077, .064, gain, step & 1 ? 1.1 : .99, speed >= 2 ? .03 : .052);
+      } else {
+        this.noise(.052, gain, 1550, 0, { attack:.001, endFreq:580 });
+      }
+    }
+
+    _sampleHit(tier, fast, heavy, blocked, finisher, retrigger, ghost, knife) {
+      const now = this.ctx.currentTime;
+      if (blocked) {
+        this._playSample(this._impacts, 2.952, .119, heavy ? .24 : .18, heavy ? .92 : 1);
+        return;
+      }
+      const beat = now - this._lastPunch < .85 ? this._punchIndex + 1 : 0;
+      this._punchIndex = beat;
+      this._lastPunch = now;
+      // Each 984 ms block contains one take of all six tiers, separated by silence.
+      const offset = (beat % 3) * .984 + [0, .084, .192, .336, .507, .717][tier];
+      const length = [.078, .102, .138, .165, .204, .261][tier];
+      const weight = knife ? .45 : finisher ? 1.18 : heavy ? 1.09 : [1, .84, 1.02, .88, 1.12][beat % 5];
+      const gain = [.156,.192,.23,.265,.282,.314][tier] * weight;
+      const rate = ghost ? 1.09 : finisher ? .91 : beat & 1 ? 1.025 : .98;
+      const limit = knife ? .104 : fast && !finisher ? .13 : .30;
+      this._playSample(this._impacts, offset, length, gain, rate, limit);
+      if (retrigger && !knife) this._playSample(this._impacts, 3.077, .064, gain * .52, 1.06, .051, fast ? .041 : .066);
+      if (tier >= 3 || finisher) this.duckAmbience(.35, .12, .22);
     }
 
     playGhostAppear() {
@@ -821,69 +1012,313 @@
       this.tone(480, 0.16, 'triangle', 0.05, 0.03, 290, { jitter: 0.04 });
     }
 
-    // Layered impact: blade transient + sub-bass thump sweetener + musical combo escalation
-    playBattleHit({ step = 1, isHeavy = false, isMega = false, isRetrigger = false, isGhost = false, heatLevel = 0 } = {}) {
-      if (!this._canTrigger('battle_hit', 26)) return;
-      const s = Math.max(0, step - 1 + Math.min(2, heatLevel));
-      const scaleNote = this._pentaFreq(261.63, Math.min(10, s));
+    // Play the contact first so a busy mix sheds harmonics before it loses the hit.
+    playBattleHit(opts) {
+      if (this.muted || this.externalMuted || this._backgrounded) return;
+      if (this.impactMode === 'classic') return this._classicHit(opts);
+      return this._heavyHit(opts);
+    }
 
-      // Layer 1: Sub-bass body thump (gives weight and tactile punch)
-      const subStart = isMega ? 148 : isHeavy ? 132 : 114;
-      const subEnd = isMega ? 32 : isHeavy ? 38 : 46;
-      const subDur = isMega ? 0.24 : isHeavy ? 0.17 : 0.11;
-      const subGain = Math.min(0.28, (isMega ? 0.24 : isHeavy ? 0.19 : 0.14) + heatLevel * 0.012);
-      this.tone(subStart, subDur, 'sine', subGain, 0, subEnd, { jitter: 0.04, bypassLimit: true });
-
-      // Layer 2: Filtered noise impact crack / steel cut
-      const crackFreq = isGhost ? 1450 : (isMega ? 2400 : isHeavy ? 1900 : 1550) + heatLevel * 180;
-      this.noise(isMega ? 0.18 : isHeavy ? 0.13 : 0.09, isMega ? 0.17 : isHeavy ? 0.13 : 0.095, crackFreq, 0, {
-        kind: 'white',
-        filterType: 'bandpass',
-        endFreq: 420,
-        Q: 1.2,
-        jitter: 0.07,
-        bypassThrottle: true
-      });
-
-      // Layer 3: Mid-body bite (lowpassed sawtooth for metallic crunch without harshness)
-      this.tone(isGhost ? 210 : 195, isHeavy ? 0.11 : 0.075, 'sawtooth', isHeavy ? 0.09 : 0.065, 0, 74, {
-        filterFreq: isMega ? 1600 : 1100,
-        filterEndFreq: 260,
-        jitter: 0.05,
-        bypassLimit: true
-      });
-
-      // Layer 4: Musical combo escalation chime (Balatro-like rising satisfaction!)
-      this.tone(scaleNote, isMega ? 0.20 : 0.11, 'triangle', isMega ? 0.10 : 0.075, 0.01, scaleNote * 1.03, {
-        jitter: 0.015,
-        bypassLimit: true
-      });
-
-      if (isRetrigger || isHeavy || heatLevel >= 2) {
-        this.tone(scaleNote * 1.5, 0.15, 'triangle', 0.065 + heatLevel * 0.008, 0.025, scaleNote * 1.52, { bypassLimit: true });
+    _classicHit({ step = 1, isHeavy = false, isMega = false, isRetrigger = false, isGhost = false,
+                    heatLevel = 0, speed = 1, blocked = false, finisher = false, magnitude = 0 } = {}) {
+      const fast = speed >= 2;
+      if (!this._canTrigger('battle_hit', fast ? 16 : 26)) return;
+      const speedTail = fast ? 0.71 : 1;
+      if (blocked) {
+        // A dry shield click and a short, descending metal ring.
+        this.noise(0.042 * speedTail, 0.088, 3100, 0, { attack: 0.001, Q: 1.3, endFreq: 1350 });
+        this.tone(880, 0.105 * speedTail, 'triangle', 0.058, 0.003, 660, { attack: 0.002 });
+        return;
       }
-      if (isMega || heatLevel >= 3) {
-        this.tone(scaleNote * 2.0, 0.24, 'sine', 0.085, 0.035, scaleNote * 2.04, { bypassLimit: true });
-        this.duckAmbience(0.28, 0.15, 0.35);
+
+      const big = isMega || finisher;
+      const heavy = isHeavy || big;
+      const heat = Math.min(4, heatLevel);
+      const note = this._pentaFreq(261.63, step - 1 + Math.min(2, heat));
+      // 普通、千、万、百万、亿、万亿。拉宽起音与落音的音程，亿级起快速收尾。
+      const tier = Math.min(5, Math.max(0, magnitude | 0));
+      const snap = tier >= 4;
+      const tail = speedTail * (snap ? (tier === 4 ? 0.68 : 0.61) : 1 - tier * 0.035);
+
+      // Separate the blade edge, body and bass by a few ms to keep the attack clear.
+      const edge = (isGhost ? 1480 : (big ? 2950 : heavy ? 2350 : 1850) + heat * 95) + tier * 185;
+      this.noise((big ? 0.125 : heavy ? 0.098 : 0.076) * tail, big ? 0.21 : heavy ? 0.17 : 0.135, edge, 0,
+        { attack: 0.001, endFreq: 590 - tier * 48, Q: snap ? 1.35 : 0.95, jitter: 0.07 });
+      // The filtered middle carries the impact on small phone speakers.
+      this.tone((isGhost ? 225 : big ? 310 : 265) + tier * 32, (heavy ? 0.116 : 0.078) * tail,
+        'sawtooth', heavy ? 0.094 : 0.068, 0.002, (heavy ? 85 : 108) - tier * 4,
+        { attack: snap ? 0.002 : 0.003, filterFreq: (big ? 1650 : 1160) + tier * 145, filterEndFreq: 280, jitter: 0.04 });
+      this.tone((big ? 155 : heavy ? 140 : 122) + tier * 9, (big ? 0.22 : heavy ? 0.16 : 0.11) * tail,
+        'sine', (big ? 0.23 : heavy ? 0.18 : 0.136) + heat * 0.007, 0.004,
+        big ? 38 : heavy ? 44 : 52, { attack: 0.006, jitter: 0.035 });
+
+      // Resolve the last strike to C–G, leaving the victory flourish to playBossKill.
+      const ring = (finisher ? 523.25 : note) * (tier >= 3 ? 0.5 : 1);
+      this.tone(ring, (big ? 0.18 : 0.105) * tail, 'triangle', big ? 0.078 : 0.056,
+        0.013, ring * 1.012, { attack: 0.004 });
+      if (isRetrigger || heavy || heat >= 2) {
+        this.tone(ring * 1.5, 0.14 * tail, 'sine', big ? 0.061 : 0.047, 0.025 * tail, ring * 1.5);
+      }
+      if (big) {
+        // Late low crunch instead of another high chime.
+        this.noise(0.135 * tail, 0.105, 1050, 0.034 * tail,
+          { kind: 'pink', attack: 0.004, endFreq: 290, Q: 0.85 });
+        this.duckAmbience(finisher ? 0.28 : 0.40, 0.13 * tail, 0.30 * tail);
       }
     }
 
-    // Balatro-style Relic (Joker) trigger tick — pitches up musically & grows hotter with heatLevel!
-    playRelicTick({ step = 0, isMult = false, heatLevel = 0 } = {}) {
-      if (!this._canTrigger('relic_tick', 24)) return;
-      const base = this._pentaFreq(isMult ? 440 : 392, Math.min(10, step));
-      if (isMult) {
-        // Hot multiplier pop: punchy harmonic triad + slight flame hiss when heated
-        this.tone(base, 0.12, 'triangle', 0.095, 0, base * 1.08, { jitter: 0.012, bypassLimit: true });
-        this.tone(base * 1.5, 0.16, 'sine', 0.09, 0.02, base * 1.54, { bypassLimit: true });
-        if (heatLevel >= 2) {
-          this.tone(base * 2.0, 0.18, 'triangle', 0.065, 0.035, base * 2.06, { bypassLimit: true });
-          this.noise(0.08, 0.06, 2200 + heatLevel * 380, 0, { kind: 'pink', filterType: 'bandpass', Q: 1.4, bypassThrottle: true });
+    _heavyHit({ step = 1, isHeavy = false, isMega = false, isRetrigger = false, isGhost = false,
+                    heatLevel = 0, speed = 1, blocked = false, finisher = false, magnitude = 0, knife = false } = {}) {
+      const fast = speed >= 2;
+      if (!this._canTrigger('battle_hit', fast ? 16 : 26)) return;
+
+      const tier = Math.min(5, Math.max(0, magnitude | 0));
+      const big = isMega || finisher;
+      const heavy = isHeavy || big;
+      if (this._impacts) {
+        this._sampleHit(tier, fast, heavy, blocked, finisher, isRetrigger, isGhost, knife);
+        return;
+      }
+      const heat = Math.min(4, Math.max(0, heatLevel | 0));
+      const sp = fast ? 0.76 : 1;
+
+      // 1. Blocked hit: crisp metallic shield deflection (heavier muted thump when blocking big hits).
+      if (blocked) {
+        const bTail = fast ? 0.72 : 1;
+        this.noise(0.044 * bTail, 0.092, 3250, 0, {
+          kind: 'white', filterType: 'bandpass', attack: 0.001, Q: 1.6, endFreq: 1300
+        });
+        this.tone(920, 0.115 * bTail, 'triangle', 0.062, 0.002, 650, { attack: 0.002, jitter: 0.02 });
+        if ((heavy || tier >= 3) && (this.maxVoices - this.activeVoices) >= 4) {
+          // Solid damped shield absorption thud so blocking a massive hit still carries weight.
+          this.tone(185, 0.085 * bTail, 'sine', 0.115, 0.003, 78, { attack: 0.003 });
         }
+        return;
+      }
+
+      const note = this._pentaFreq(261.63, Math.max(0, step - 1) + Math.min(2, heat));
+      const room0 = this.maxVoices - this.activeVoices;
+
+      // Rapid back-to-back T4/T5 overlap guard: tighten sub sustain slightly so consecutive nukes stay articulate.
+      const nowMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+      const denseHigh = tier >= 4 && this._lastHighHitTs && (nowMs - this._lastHighHitTs) < 135;
+      if (tier >= 4) this._lastHighHitTs = nowMs;
+      const subTrim = denseHigh ? 0.74 : 1;
+
+      // Distinct 6-tier sonic archetypes (blind-distinguishable + mobile-speaker 180-600Hz midrange weight).
+      // All layers obey maxVoices=30 strictly (no bypassLimit/bypassThrottle); core contact fires first.
+      if (tier === 0) {
+        // T0 普通: Dry crisp tap / light nick (~85ms; crisp punch on low-number finisher).
+        const edgeHz = isGhost ? 1500 : (finisher ? 2650 : 2100) + heat * 80;
+        this.noise((finisher ? 0.072 : 0.044) * sp, finisher ? 0.145 : 0.105, edgeHz, 0, {
+          kind: 'white', filterType: 'bandpass', attack: 0.001, Q: 1.2, endFreq: 760, jitter: 0.06
+        });
+        // Midrange crisp body (clearly audible on small phone speakers)
+        this.tone(isGhost ? 210 : (finisher ? 245 : 185), (finisher ? 0.095 : 0.068) * sp, 'triangle',
+          finisher ? 0.145 : 0.105, 0.002, finisher ? 72 : 80, { attack: 0.002, jitter: 0.04 });
+        if (room0 >= 5) {
+          const pNote = finisher ? 523.25 : note;
+          this.tone(pNote, (finisher ? 0.12 : 0.068) * sp, 'triangle', finisher ? 0.066 : 0.042,
+            0.008, pNote * 1.015, { attack: 0.003 });
+        }
+      } else if (tier === 1) {
+        // T1 千: Sharp steel blade slice + focused kick (~135ms).
+        const edgeHz = isGhost ? 1680 : (heavy ? 2950 : 2650) + heat * 90;
+        this.noise(0.084 * sp, heavy ? 0.165 : 0.135, edgeHz, 0, {
+          kind: 'white', filterType: 'bandpass', attack: 0.001, Q: 1.15, endFreq: 860, jitter: 0.06
+        });
+        // Steel blade midrange bite (290 -> 115Hz)
+        this.tone(isGhost ? 235 : 300, 0.092 * sp, 'sawtooth', heavy ? 0.086 : 0.072, 0.002, 112, {
+          attack: 0.002, filterFreq: 1550, filterEndFreq: 360, jitter: 0.04
+        });
+        // Focused kick thump
+        this.tone(152, 0.12 * sp, 'sine', heavy ? 0.175 : 0.145, 0.004, 52, {
+          attack: 0.004, jitter: 0.035
+        });
+        if (room0 >= 5) {
+          const ring = finisher ? 523.25 : note;
+          this.tone(ring, 0.115 * sp, 'triangle', 0.056, 0.011, ring * 1.015, { attack: 0.003 });
+        }
+      } else if (tier === 2) {
+        // T2 万: Blazing heavy cleave + warm fifth + ember crackle (~205ms).
+        this.noise(0.115 * sp, heavy ? 0.195 : 0.168, (isGhost ? 1820 : 3100) + heat * 95, 0, {
+          kind: 'white', filterType: 'bandpass', attack: 0.001, Q: 0.95, endFreq: 660, jitter: 0.06
+        });
+        // Gritty midrange ember cleave (phone-speaker weight!)
+        this.tone(isGhost ? 245 : 330, 0.132 * sp, 'sawtooth', heavy ? 0.105 : 0.092, 0.002, 92, {
+          attack: 0.002, filterFreq: 1850, filterEndFreq: 360, jitter: 0.04
+        });
+        // Chest-heavy sub thump
+        this.tone(162, 0.175 * sp, 'sine', (heavy ? 0.21 : 0.18) + heat * 0.005, 0.004, 42, {
+          attack: 0.005, jitter: 0.03
+        });
+        if (room0 >= 6) {
+          const ring = finisher ? 523.25 : note;
+          this.tone(ring, 0.155 * sp, 'triangle', 0.066, 0.012, ring * 1.012, { attack: 0.004 });
+        }
+        if (room0 >= 8) {
+          // Warm fifth + short ember crackle bloom
+          const fifth = (finisher ? 523.25 : note) * 1.5;
+          this.tone(fifth, 0.145 * sp, 'sine', 0.052, 0.022 * sp, fifth, { attack: 0.004 });
+          this.noise(0.115 * sp, 0.088, 1280, 0.026 * sp, {
+            kind: 'pink', filterType: 'bandpass', attack: 0.004, Q: 0.9, endFreq: 340
+          });
+        }
+      } else if (tier === 3) {
+        // T3 百万 (Crimson Nova): Iconic two-stage "CRACK -> DELAYED BLOOM" + brassy mid-punch (~295ms).
+        // Stage 1 (0ms): Razor incandescent crack + brassy midrange roar (mobile speaker punch!)
+        this.noise(0.125 * sp, 0.215, isGhost ? 2150 : 3850, 0, {
+          kind: 'white', filterType: 'bandpass', attack: 0.001, Q: 1.1, endFreq: 780, jitter: 0.05
+        });
+        this.tone(isGhost ? 230 : 275, 0.175 * sp, 'sawtooth', 0.115, 0.002, 82, {
+          attack: 0.002, filterFreq: 2250, filterEndFreq: 380, jitter: 0.035
+        });
+        // Deep sub-bass drop
+        this.tone(172, 0.26 * sp, 'sine', 0.235 + heat * 0.006, 0.004, 34, {
+          attack: 0.005, jitter: 0.025
+        });
+        // Stage 2 (+28ms): Delayed Crimson Nova secondary fiery bloom (unmistakable two-stage signature!)
+        if (room0 >= 5) {
+          this.noise(0.205 * sp, 0.135, 1380, 0.028 * sp, {
+            kind: 'pink', filterType: 'bandpass', attack: 0.006, Q: 0.85, endFreq: 250
+          });
+        }
+        if (room0 >= 7) {
+          // Warm crimson power octave + fifth chord
+          const root = (finisher ? 523.25 : note) * 0.5;
+          this.tone(root * 2, 0.22 * sp, 'triangle', 0.072, 0.016, root * 2.02, { attack: 0.004 });
+          if (room0 >= 9) {
+            this.tone(root * 3, 0.23 * sp, 'sine', 0.062, 0.034 * sp, root * 3.015, { attack: 0.005 });
+          }
+        }
+        this.duckAmbience(0.42, 0.12 * sp, 0.28 * sp);
+      } else if (tier === 4) {
+        // T4 亿 (Astral Rift): "SHING-ZAP (0ms) ... +9ms SEISMIC THUNDER + CRYSTALLINE ELECTRIC SHIMMER" (~390ms).
+        // Voice priority: 1) razor crack contact, 2) midrange phone-speaker thunder, 3) seismic sub, 4) space-tear zap.
+        this.noise(0.135 * sp, 0.215, 4550, 0, {
+          kind: 'white', filterType: 'bandpass', attack: 0.001, Q: 1.25, endFreq: 1050, jitter: 0.05
+        });
+        const gap = 0.009 * sp;
+        this.tone(315, 0.20 * sp, 'sawtooth', 0.115, gap, 102, {
+          attack: 0.003, filterFreq: 2550, filterEndFreq: 420, jitter: 0.03
+        });
+        this.tone(190, 0.35 * sp * subTrim, 'sine', 0.255, gap, 28, {
+          attack: 0.004, jitter: 0.02
+        });
+        this.tone(isGhost ? 1950 : 2750, 0.062 * sp, 'sawtooth', 0.088, 0, 420, {
+          attack: 0.001, filterFreq: 5200, filterEndFreq: 880, jitter: 0.03
+        });
+        // +24ms: Electric rift crackle
+        if (room0 >= 6) {
+          this.noise(0.22 * sp, 0.12, 2350, 0.024 * sp, {
+            kind: 'pink', filterType: 'bandpass', attack: 0.004, Q: 2.1, endFreq: 440
+          });
+        }
+        // High crystalline astral shimmer (sits cleanly above midrange so rapid hits never turn muddy!)
+        const crystalRoot = finisher ? 523.25 : this._pentaFreq(392, Math.max(0, step - 1) % 6);
+        if (room0 >= 7) {
+          this.tone(crystalRoot * 2, 0.31 * sp, 'triangle', 0.068, 0.018 * sp, crystalRoot * 2.012, { attack: 0.004 });
+        }
+        if (room0 >= 10) {
+          this.tone(crystalRoot * 3, 0.34 * sp, 'sine', 0.058, 0.046 * sp, crystalRoot * 3.01, { attack: 0.006 });
+        }
+        this.duckAmbience(0.28, 0.17 * sp, 0.38 * sp);
       } else {
-        // Crisp chip-add clack
-        this.tone(base, 0.085, 'triangle', 0.085, 0, base * 1.05, { jitter: 0.015, bypassLimit: true });
-        this.noise(0.035, 0.055, 2800 + step * 110, 0, { kind: 'white', filterType: 'bandpass', Q: 2.0, bypassThrottle: true });
+        // T5 万亿 (Sovereign Cataclysm): "REALITY-SPLIT FLASH (0ms) ... +15ms TECTONIC QUAKE + IMPERIAL WAR-BELL + CELESTIAL SHIMMER" (~520ms).
+        // Voice priority: 1) reality-split transient, 2) midrange phone-speaker punch, 3) tectonic sub, 4) celestial sword shriek.
+        this.noise(0.125 * sp, 0.225, 5300, 0, {
+          kind: 'white', filterType: 'highpass', attack: 0.001, endFreq: 1350, jitter: 0.04
+        });
+        const gap = 0.015 * sp;
+        // Saturated low-mid punch (265 -> 86Hz) ensures huge authority on phone speakers even under tight voice budgets!
+        this.tone(265, 0.24 * sp, 'sawtooth', 0.122, gap, 86, {
+          attack: 0.003, filterFreq: 2450, filterEndFreq: 420, jitter: 0.025
+        });
+        this.tone(215, 0.47 * sp * subTrim, 'sine', 0.275, gap, 24, {
+          attack: 0.004, jitter: 0.018
+        });
+        this.tone(isGhost ? 2350 : 3550, 0.068 * sp, 'sawtooth', 0.086, 0, 660, {
+          attack: 0.001, filterFreq: 6200, filterEndFreq: 1150, jitter: 0.025
+        });
+        // Rumbling brown-noise earthquake tail
+        if (room0 >= 6) {
+          this.noise(0.35 * sp * subTrim, 0.165, 520, gap + 0.005, {
+            kind: 'brown', filterType: 'lowpass', attack: 0.006, endFreq: 105
+          });
+        }
+        // Imperial Cathedral War-Bell (metallic inharmonic strike + majestic pure sovereign fundamental!)
+        const bellBase = finisher ? 261.63 : 293.66; // C4 or D4 — rich midrange bell fundamental audible on ANY speaker!
+        if (room0 >= 7) {
+          this.tone(bellBase, 0.46 * sp, 'triangle', 0.095, gap + 0.004, bellBase * 0.996, {
+            attack: 0.003, filterFreq: 2200, filterEndFreq: 680
+          });
+        }
+        if (room0 >= 9) {
+          // Short inharmonic bronze bell clang (2.756x partial) that gives unmistakable royal gong timbre!
+          this.tone(bellBase * 2.756, 0.17 * sp, 'sine', 0.056, gap + 0.004, bellBase * 2.74, { attack: 0.002 });
+        }
+        // Celestial golden crown shimmer arpeggio (sparkling high harmonics that stay crystal clear!)
+        if (room0 >= 11) {
+          this.tone(bellBase * 4, 0.36 * sp, 'sine', 0.056, 0.044 * sp, bellBase * 4.01, { attack: 0.005 });
+          this.tone(bellBase * 6, 0.40 * sp, 'sine', 0.048, 0.084 * sp, bellBase * 6.015, { attack: 0.006 });
+        }
+        this.duckAmbience(0.18, 0.22 * sp, 0.48 * sp);
+      }
+
+      // Low-number finisher crisp extra flourish (T0-T2): decisive C-G resolution + subtle ducking.
+      if (finisher && tier <= 2) {
+        const roomNow = this.maxVoices - this.activeVoices;
+        if (roomNow >= 5) {
+          this.tone(783.99, 0.145 * sp, 'sine', 0.068, 0.020 * sp, 783.99, { attack: 0.003 });
+        }
+        if (roomNow >= 7) {
+          this.noise(0.105 * sp, 0.095, 1450, 0.022 * sp, {
+            kind: 'pink', filterType: 'bandpass', attack: 0.003, endFreq: 380, Q: 1.0
+          });
+        }
+        this.duckAmbience(0.36, 0.10 * sp, 0.24 * sp);
+      }
+
+      // Signature Retrigger (追打) audible cue: crisp delayed harmonic snap so follow-up hits pop out in the mix.
+      if (isRetrigger && (this.maxVoices - this.activeVoices) >= 5) {
+        const rtNote = (finisher ? 523.25 : note) * (tier >= 4 ? 2 : 1.5);
+        this.tone(rtNote, 0.105 * sp, 'triangle', 0.062, 0.026 * sp, rtNote * 1.08, { attack: 0.002, jitter: 0.015 });
+      }
+
+      // Ghost (幽灵/影袭) ethereal hollow overtone signature.
+      if (isGhost && (this.maxVoices - this.activeVoices) >= 6) {
+        this.tone(note * 1.498, 0.13 * sp, 'sine', 0.045, 0.014, note * 1.25, { attack: 0.008 });
+      }
+    }
+
+    playRelicTick({ step = 0, isMult = false, heatLevel = 0, speed = 1, final = false, isGrowth = false } = {}) {
+      // Budget for a full hit even at 2x. Growth events often arrive in a single frame.
+      const room = this.maxVoices - this.activeVoices - 6;
+      const fast = speed >= 2;
+      const tail = fast ? 0.64 : 1;
+      if (isGrowth) {
+        if (room < 2 || !this._canTrigger('relic_growth', 85)) return;
+        this.tone(523.25, 0.074 * tail, 'sine', 0.057, 0, 659.25, { attack: 0.004 });
+        this.tone(783.99, 0.103 * tail, 'sine', 0.049, 0.035 * tail, 783.99, { attack: 0.004 });
+        return;
+      }
+      if (room < 1 || !this._canTrigger('relic_tick', fast ? 12 : 24)) return;
+
+      // Long chains repeat the upper part of the scale instead of pinning the top note.
+      const degree = step < 8 ? step : 5 + (step - 8) % 4;
+      const base = this._pentaFreq(392, degree);
+      const gain = 0.069 + Math.min(4, heatLevel) * 0.003 + (final ? 0.012 : 0);
+      this.tone(base, (final ? 0.118 : 0.074) * tail, 'triangle', gain, 0,
+        base * (isMult ? 1.045 : 1.012), { attack: 0.002, jitter: 0.006 });
+      if (room >= 2) {
+        if (isMult) {
+          this.tone(base * 1.5, 0.098 * tail, 'sine', 0.057, 0.009 * tail, base * 1.5, { attack: 0.003 });
+        } else {
+          this.noise(0.031 * tail, 0.06, 2450 + degree * 85, 0, { attack: 0.001, Q: 1.5, endFreq: 1200 });
+        }
+      }
+      if (final && room >= 3) {
+        this.tone(base * 0.5, 0.114 * tail, 'triangle', 0.067, 0.01 * tail, base * 0.5, { attack: 0.003 });
       }
     }
 
@@ -897,19 +1332,20 @@
         kind: 'pink',
         filterType: 'bandpass',
         endFreq: isSuper ? 3600 : isBlue ? 2900 : 1900,
-        Q: 1.3,
-        bypassThrottle: true
+        Q: 1.3
       });
-      this.tone(isBlue ? 128 : 105, 0.22, 'sine', 0.18, 0, 48, { bypassLimit: true });
-      // Bright ignition chord
-      const notes = isSuper
-        ? [587.33, 880, 1174.66, 1760]
-        : isBlue
-          ? [523.25, 783.99, 1046.5]
-          : [440, 659.25];
-      notes.forEach((f, idx) => {
-        this.tone(f, 0.24, 'triangle', 0.075, 0.02 + idx * 0.035, f * 1.03, { bypassLimit: true });
-      });
+      if (this.impactMode === 'classic') {
+        this.tone(isBlue ? 128 : 105, 0.22, 'sine', 0.18, 0, 48);
+        // Bright ignition chord
+        const notes = isSuper
+          ? [587.33, 880, 1174.66, 1760]
+          : isBlue
+            ? [523.25, 783.99, 1046.5]
+            : [440, 659.25];
+        notes.forEach((f, idx) => {
+          this.tone(f, 0.24, 'triangle', 0.075, 0.02 + idx * 0.035, f * 1.03);
+        });
+      }
       if (isBlue) this.duckAmbience(0.26, 0.22, 0.42);
     }
 
@@ -930,9 +1366,226 @@
       this.noise(0.11, 0.11, 1200, 0, { kind: 'pink', filterType: 'bandpass', endFreq: 380, Q: 1.5 });
     }
 
-    playPoisonApply() {
-      this.tone(280, 0.07, 'sine', 0.065, 0, 480, { jitter: 0.06 });
-      this.noise(0.08, 0.055, 2200, 0.015, { kind: 'pink', filterType: 'bandpass', Q: 3.0, jitter: 0.08 });
+    // Lazily cached short deterministic PCM buffers for 4-tier knife-stack & poison-stack cues.
+    // Flat hold playback avoids -18dB/25ms fade collapse, cuts cleanly over BGM, stays short (<200ms),
+    // uses only 1 core voice (+ optional crisp accent when room permits), strictly obeys maxVoices = 30.
+    _getStackFxBuffer(ctx, kind) {
+      if (this._stackFxCtx !== ctx) {
+        this._stackFxCtx = ctx;
+        this._stackFxPool = Object.create(null);
+      }
+      if (this._stackFxPool[kind]) return this._stackFxPool[kind];
+
+      const sr = ctx.sampleRate || 44100;
+      const tau = Math.PI * 2;
+      const specs = {
+        knife_g0:  { dur: 0.090, seed: 0x3119 },
+        knife_g1:  { dur: 0.122, seed: 0x322b },
+        knife_g2:  { dur: 0.156, seed: 0x333d },
+        knife_g3:  { dur: 0.194, seed: 0x344f },
+        poison_g0: { dur: 0.094, seed: 0x4119 },
+        poison_g1: { dur: 0.126, seed: 0x422b },
+        poison_g2: { dur: 0.160, seed: 0x433d },
+        poison_g3: { dur: 0.198, seed: 0x444f }
+      };
+      const spec = specs[kind] || specs.knife_g0;
+      const len = Math.max(64, Math.floor(sr * spec.dur));
+      const buf = ctx.createBuffer(1, len, sr);
+      const data = buf.getChannelData(0);
+      let sx = spec.seed | 0;
+      const rand = () => {
+        sx ^= sx << 13; sx ^= sx >>> 17; sx ^= sx << 5;
+        return ((sx >>> 0) / 4294967296) * 2 - 1;
+      };
+
+      // Crisp metallic blade flick + steel lock snap (zero muddy sub, zero long bell)
+      const addBladeDraw = (t0, dur, fAir, fSteel, amp, ringDec = 36) => {
+        const i0 = Math.max(0, Math.floor(t0 * sr));
+        const i1 = Math.min(len, Math.floor((t0 + dur) * sr));
+        const nTot = Math.max(16, i1 - i0);
+        const aHp = Math.exp(-tau * (fAir * 0.45) / sr);
+        const aLp = Math.exp(-tau * Math.min(sr * 0.44, fAir * 1.6) / sr);
+        const airDec = Math.exp(-4.2 / Math.max(16, nTot * 0.42));
+        const stDec = Math.exp(-ringDec / sr);
+        const stDec2 = Math.exp(-(ringDec * 1.45) / sr);
+        let lp = 0, hpP = 0, hpY = 0, eAir = 1, eSt = 1, eSt2 = 1;
+        let ph1 = 0, ph2 = 0;
+        const dPh1 = (tau * fSteel) / sr;
+        const dPh2 = (tau * fSteel * 1.54) / sr;
+        for (let i = i0; i < i1; i++) {
+          const k = i - i0;
+          const n = rand();
+          lp = lp * aLp + n * (1 - aLp);
+          hpY = aHp * (hpY + lp - hpP);
+          hpP = lp;
+          const atk = k < 18 ? k / 18 : 1;
+          // Razor blade scrape + crisp 2-partial steel glint ("嚓铮!")
+          const glint = (Math.sin(ph1) * 0.62 * eSt + Math.sin(ph2) * 0.38 * eSt2);
+          ph1 += dPh1 * (1 + 0.08 * eAir);
+          ph2 += dPh2;
+          data[i] += (hpY * 2.2 * eAir + glint * 0.82) * atk * amp;
+          eAir *= airDec;
+          eSt *= stDec;
+          eSt2 *= stDec2;
+        }
+      };
+
+      // Tight dry physical lock-in snap for G2/G3 (gives tactile weight without booming!)
+      const addLockSnap = (t0, f0, amp) => {
+        const i0 = Math.max(0, Math.floor(t0 * sr));
+        const i1 = Math.min(len, Math.floor((t0 + 0.028) * sr));
+        const dec = Math.exp(-135 / sr);
+        let e = 1, ph = 0;
+        for (let i = i0; i < i1; i++) {
+          const k = i - i0;
+          const atk = k < 10 ? k / 10 : 1;
+          const f = f0 * (0.58 + 0.42 * e);
+          ph += (tau * f) / sr;
+          data[i] += (Math.sin(ph) * 0.75 + rand() * 0.25 * e) * e * atk * amp;
+          e *= dec;
+        }
+      };
+
+      // Pressurized venom sizzle + crisp corrosive bubble-pop bursts ("滋啦啵!")
+      const addVenomSpray = (t0, dur, fLo, fHi, amp) => {
+        const i0 = Math.max(0, Math.floor(t0 * sr));
+        const i1 = Math.min(len, Math.floor((t0 + dur) * sr));
+        const nTot = Math.max(16, i1 - i0);
+        const aHp = Math.exp(-tau * fLo / sr);
+        const aLp = Math.exp(-tau * fHi / sr);
+        let lp = 0, hpP = 0, hpY = 0;
+        for (let i = i0; i < i1; i++) {
+          const u = (i - i0) / nTot;
+          const n = rand();
+          lp = lp * aLp + n * (1 - aLp);
+          hpY = aHp * (hpY + lp - hpP);
+          hpP = lp;
+          const r = u < 0.14 ? (u / 0.14) : (1 - (u - 0.14) / 0.86);
+          const env = u < 0.14 ? r : r * Math.sqrt(r);
+          data[i] += hpY * 2.5 * env * amp;
+        }
+      };
+
+      const addAcidPop = (t0, fStart, fEnd, dur, amp) => {
+        const i0 = Math.max(0, Math.floor(t0 * sr));
+        const i1 = Math.min(len, Math.floor((t0 + dur) * sr));
+        const nTot = Math.max(12, i1 - i0);
+        const dec = Math.exp(-4.4 / nTot);
+        let e = 1, ph = 0;
+        for (let i = i0; i < i1; i++) {
+          const u = (i - i0) / nTot;
+          const f = fStart + (fEnd - fStart) * u;
+          ph += (tau * f) / sr;
+          const atk = (i - i0) < 8 ? (i - i0) / 8 : 1;
+          data[i] += Math.sin(ph) * e * atk * amp;
+          e *= dec;
+        }
+      };
+
+      if (kind === 'knife_g0') {
+        // G0 (1-3): single dry crisp steel flick
+        addBladeDraw(0, 0.082, 3400, 1520, 1.0, 48);
+      } else if (kind === 'knife_g1') {
+        // G1 (4-9): quick 2-blade draw & lock ("嚓—铮!")
+        addBladeDraw(0, 0.068, 3600, 1420, 0.92, 42);
+        addBladeDraw(0.024, 0.092, 4100, 1840, 1.05, 34);
+      } else if (kind === 'knife_g2') {
+        // G2 (10-49): rapid 3-blade fan draw + tight forged lock ("嚓嚓—锵!")
+        addBladeDraw(0, 0.058, 3800, 1380, 0.88, 44);
+        addBladeDraw(0.020, 0.068, 4200, 1740, 0.96, 38);
+        addBladeDraw(0.040, 0.110, 4700, 2180, 1.12, 26);
+        addLockSnap(0.039, 240, 0.72);
+      } else if (kind === 'knife_g3') {
+        // G3 (>=50): 5-blade razor fan rush slamming into decisive golden-steel clinch (<195ms!)
+        addBladeDraw(0, 0.048, 4000, 1320, 0.82, 46);
+        addBladeDraw(0.015, 0.052, 4400, 1620, 0.88, 42);
+        addBladeDraw(0.030, 0.056, 4800, 1980, 0.94, 38);
+        addBladeDraw(0.046, 0.064, 5200, 2360, 1.00, 32);
+        addBladeDraw(0.060, 0.128, 5600, 2720, 1.18, 22);
+        addLockSnap(0.058, 215, 0.95);
+      } else if (kind === 'poison_g0') {
+        // G0 (1-9): tight crisp venom squirt + 2 tiny pops
+        addVenomSpray(0, 0.072, 1300, 3400, 0.95);
+        addAcidPop(0.002, 340, 620, 0.034, 0.78);
+        addAcidPop(0.028, 520, 860, 0.026, 0.54);
+      } else if (kind === 'poison_g1') {
+        // G1 (10-49): brisk corrosive splash + 4 ascending bubble pops
+        addVenomSpray(0, 0.105, 1100, 3800, 1.05);
+        addAcidPop(0.002, 310, 580, 0.038, 0.86);
+        addAcidPop(0.022, 460, 790, 0.032, 0.72);
+        addAcidPop(0.046, 640, 1040, 0.028, 0.62);
+        addAcidPop(0.070, 820, 1260, 0.026, 0.48);
+      } else if (kind === 'poison_g2') {
+        // G2 (50-199 / x2): twin acid surge + dense corrosive sizzle + 5 pops
+        addVenomSpray(0, 0.088, 950, 4100, 1.02);
+        addVenomSpray(0.026, 0.124, 1450, 4800, 1.12);
+        addLockSnap(0.024, 210, 0.65);
+        addAcidPop(0.002, 290, 560, 0.040, 0.88);
+        addAcidPop(0.026, 420, 780, 0.038, 0.82);
+        addAcidPop(0.052, 620, 1080, 0.032, 0.70);
+        addAcidPop(0.078, 860, 1380, 0.030, 0.56);
+        addAcidPop(0.106, 1080, 1620, 0.026, 0.42);
+      } else {
+        // G3 (>=200): high-pressure toxic rupture + boiling acid cascade (still <200ms!)
+        addVenomSpray(0, 0.085, 850, 4400, 1.10);
+        addVenomSpray(0.022, 0.165, 1350, 5400, 1.20);
+        addLockSnap(0.018, 185, 0.92);
+        addLockSnap(0.048, 250, 0.62);
+        const freqs = [280, 390, 540, 720, 940, 1180, 1440];
+        for (let k = 0; k < freqs.length; k++) {
+          const f = freqs[k];
+          addAcidPop(0.004 + k * 0.021, f, f * 1.55, 0.030, 0.84 - k * 0.07);
+        }
+      }
+
+      // Soft headroom + clean peak normalize to 0.88
+      let peak = 0;
+      for (let i = 0; i < len; i++) {
+        const x = data[i] * 0.88;
+        const ax = x < 0 ? -x : x;
+        const v = x / (1 + ax * 0.40);
+        data[i] = v;
+        const a = v < 0 ? -v : v;
+        if (a > peak) peak = a;
+      }
+      if (peak > 0.001) {
+        const sc = 0.88 / peak;
+        for (let i = 0; i < len; i++) data[i] *= sc;
+      }
+      const fadeN = Math.min(len, Math.floor(sr * 0.004));
+      for (let i = 0; i < fadeN; i++) data[len - 1 - i] *= i / fadeN;
+
+      this._stackFxPool[kind] = buf;
+      return buf;
+    }
+
+    _playStackBuffer(kind, gain) {
+      const ctx = this.ensure();
+      if (!ctx || !this._canTrigger()) return;
+      const buf = this._getStackFxBuffer(ctx, kind);
+      this._playSample(buf, 0, buf.duration, gain);
+    }
+
+    playKnifeGain(grade = 0) {
+      if (this.muted || this.externalMuted || this._backgrounded) return;
+      const g = Math.max(0, Math.min(3, grade | 0));
+      this._playStackBuffer('knife_g' + g, .165 + g * .04);
+      // G3 adds a short crisp golden steel-flash upper ping when voice headroom permits (still <=185ms, <=2 voices!).
+      if (g >= 2 && (this.maxVoices - this.activeVoices) >= 6) {
+        const hi = g === 3 ? 1760 : 1480;
+        this.tone(hi, g === 3 ? 0.115 : 0.085, 'triangle', g === 3 ? 0.056 : 0.042,
+          g === 3 ? 0.056 : 0.038, hi * 1.18, { attack: 0.0015 });
+      }
+    }
+
+    playPoisonApply(grade = 0) {
+      if (this.muted || this.externalMuted || this._backgrounded) return;
+      const g = Math.max(0, Math.min(3, grade | 0));
+      this._playStackBuffer('poison_g' + g, g === 0 ? .16 : .155 + g * .04);
+      // G3 adds a tight low-mid corrosive thump accent when headroom permits (keeps total <=2 voices & <200ms).
+      if (g === 3 && (this.maxVoices - this.activeVoices) >= 6) {
+        this.tone(175, 0.095, 'triangle', 0.072, 0.016, 82, { attack: 0.002 });
+      }
     }
 
     playPoisonDetonate() {
@@ -1211,6 +1864,40 @@
       this.tone(440, 0.10, 'triangle', 0.07, 0);
       this.tone(554.37, 0.11, 'triangle', 0.075, 0.075);
       this.tone(659.25, 0.22, 'sine', 0.11, 0.15);
+    }
+
+    // One short cue per grant. A permanent unlock can follow a simultaneous
+    // achievement, but additional drops never mask the unlock's final note.
+    playAcquired(kind, tier) {
+      const ctx = this.ensure();
+      if (!ctx || !this._canTrigger()) return;
+      const now = ctx.currentTime;
+      const permanent = kind === 'unlock' || kind === 'ascension';
+      if (now < this._unlockUntil || (!permanent && now < this._acquireUntil)) return;
+      const rare = tier === 'S' || tier === 'SSS';
+      if (permanent) {
+        // D major: shared opening fifth; rise into a higher register for ascension.
+        this.tone(293.66, .23, 'triangle', .078);
+        this.tone(440, .22, 'sine', .073, .067);
+        this.tone(587.33, .30, 'triangle', .078, .145);
+        this.tone(739.99, .36, 'sine', .072, .228);
+        this.tone(kind === 'ascension' ? 1174.66 : 880, .46, 'sine', .078, .335);
+        this._unlockUntil = now + .52;
+      } else if (kind === 'achievement') {
+        this.tone(739.99, .14, 'sine', .05);
+        this.tone(1108.73, .26, 'sine', .046, .072);
+      } else if (kind === 'upgrade') {
+        this.tone(293.66, .091, 'triangle', .065, 0, 440);
+        this.tone(587.33, .22, 'triangle', .069, .052);
+      } else if (kind === 'relic' || kind === 'recruit') {
+        const relic = kind === 'relic';
+        this.tone(relic ? 880 : 369.99, .13, 'triangle', .061);
+        this.tone(relic ? 1318.51 : 587.33, .21, 'sine', .068, .06);
+        if (rare) this.tone(relic ? 1760 : 880, .28, 'sine', .046, .123);
+      } else {
+        return;
+      }
+      this._acquireUntil = now + (kind === 'achievement' ? .26 : .145);
     }
 
     playSplash() {

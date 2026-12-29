@@ -1,0 +1,86 @@
+/* The title uses a scaled 1280 × 720 stage; keep both actions in one column. */
+#title-screen-view #btn-title-training {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 10px;
+  margin-top: 12px;
+  width: 318px;
+  height: 54px;
+  padding: 0 12px 0 13px;
+  border: 0;
+  border-block: 1px solid #62dcfa75;
+  border-left: 3px solid #79ebff;
+  background: linear-gradient(90deg, #17475de6, #122737df 68%, #10162adc);
+  box-shadow: inset 14px 0 24px -18px #60f3ff;
+  color: #d9fbff;
+  font: 400 23px/1 var(--font-px), monospace;
+  text-shadow: 0 2px 0 #061321;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  overflow: visible;
+  clip-path: none;
+}
+#btn-title-training .training-label { letter-spacing: 2px; }
+#btn-title-training .training-reward {
+  margin-left: auto;
+  color: #ffe19a;
+  font-size: 18px;
+  letter-spacing: 0;
+}
+#btn-title-training svg {
+  width: 31px;
+  flex: none;
+  filter: drop-shadow(0 2px 0 #10121e);
+}
+#btn-title-training .training-tip {
+  position: absolute;
+  left: calc(100% + 14px);
+  padding: 8px 10px;
+  background: #97edff;
+  color: #072338;
+  font-size: 17px;
+  letter-spacing: 1px;
+  text-shadow: none;
+  box-shadow: 0 3px 0 #164360;
+  pointer-events: none;
+}
+#btn-title-training .training-tip::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+#title-screen-view #btn-title-training:is(:hover, :focus-visible) {
+  border-color: #aaf5ff;
+  background-color: #2e9bc2;
+}
+#title-screen-view #btn-title-training:active { transform: translateY(1px); }
+@media (prefers-reduced-motion: no-preference) {
+  #btn-title-training .training-tip { animation: training-invite 2.3s ease-in-out infinite; }
+  #btn-title-training svg { animation: training-glow 2.3s ease-in-out infinite; }
+  @keyframes training-invite { 50% { transform: translate(-3px, -3px); } }
+  @keyframes training-glow { 50% { filter: drop-shadow(0 0 6px #ffd471a8); } }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #btn-title-training::after {
+    content: '';
+    position: absolute;
+    inset: -1px 0;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, #b9faff, transparent) 0 top / 30% 2px no-repeat,
+                linear-gradient(90deg, transparent, #84e6ff, transparent) 100% bottom / 30% 2px no-repeat;
+    animation: training-shimmer 3.2s ease-in-out infinite;
+  }
+  @keyframes training-shimmer {
+    0% { opacity: 0; }
+    25% { opacity: 1; }
+    70%, 100% { background-position: 100% top, 0 bottom; opacity: 0; }
+  }
+}

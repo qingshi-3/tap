@@ -12,13 +12,18 @@
     r_frz_mult: [0, tree, wolf, 'u_frz_lancer'],
     r_frz_retrig: [3, tree, golem, 'u_core_twinblade'],
     r_duo_iceknife: [2, tree, 'u_disc_juggler', golem],
-    r_duo_frostvenom: [3, 'u_poi_dart', tree, golem]
+    r_duo_frostvenom: [3, 'u_poi_dart', tree, golem],
+    r_snow_mirror: [0, wolf, tree, golem],
+    r_ice_pick: [0, tree, wolf, 'u_frz_lancer'],
+    r_snow_globe: [8, tree, 't_frz_shatter', wolf],
+    r_thaw_lamp: [0, tree, wolf, golem],
+    r_blood_ice: [2, 't_bld_slash', 't_bld_bridge', golem]
   };
-  const guests = new Set(['u_core_twinblade', 'u_disc_juggler', 'u_poi_dart']);
+  const guests = new Set(['u_core_twinblade', 'u_disc_juggler', 'u_poi_dart','t_bld_slash','t_bld_bridge']);
   function example(relicId) {
     if (!Object.hasOwn(examples, relicId)) return null;
     const [initialFrost, ...ids] = examples[relicId];
-    return { ids, initialFrost };
+    return { ids, initialFrost, heldId: relicId === 'r_thaw_lamp' ? 't_frz_shatter' : null };
   }
 
   // 只在临时副本上对照带/不带秘宝的同一次反击。两个秘宝均在我方出手之后生效。
@@ -48,7 +53,7 @@
       if (!tpl) throw new RangeError('演武队员应来自极寒图鉴或指定搭档');
       return { ...tpl, tplId: id, uid: 'demo_' + i, baseAtk: tpl.atk, fx: {} };
     }
-    if (heldId !== null && heldId !== 'u_frz_wisp') throw new RangeError('仅支持白翼霜龙留手演示');
+    if (heldId !== null && !['u_frz_wisp','t_frz_shatter'].includes(heldId)) throw new RangeError('仅支持白翼霜龙、霜角巨犀留手演示');
     const slots = Array.from(ids, unit);
     const hand = heldId ? [unit(heldId, 'hand')] : [];
     const relics = [];
@@ -108,6 +113,18 @@
       step.strikeDamage = step.damage - step.bonusDamage;
     });
     const report = { initial, steps, damage: initial.hp - battle.bossHp };
+    // 手末追打发生在三号位回调之后，归入最后一个有效动作，保留真实伤害和追击后的冰层。
+    const last = [...steps].reverse().find(step => !step.skipped);
+    if (heldId && last && last.hp > battle.bossHp) {
+      const follow = last.hp - battle.bossHp;
+      last.damage += follow;
+      last.strikeDamage += follow;
+      last.retriggers++;
+      last.retriggerDamage += follow;
+      last.text = D.ALL_HERO_MAP[last.id].shortName + '及手末追打　共 ' + last.damage + ' 伤害';
+      Object.assign(last, snapshot());
+      report.verdict = '合计 ' + report.damage + ' 伤害　含' + hand[0].shortName + '追打 ' + follow + '。';
+    }
     if (battle.bossHp > 0 && (relicId === 'r_frz_keep' || relicId === 'r_frz_armor')) {
       report.endText = compareEnd(battle, relicId);
     }

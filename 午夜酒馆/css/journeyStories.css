@@ -1,0 +1,60 @@
+/* Board-sized dialog. Keep the controls on stage while long choices scroll. */
+#journey-story {
+  position:absolute; inset:0; z-index:1880; isolation:isolate; box-sizing:border-box;
+  display:grid; grid-template-columns:388px minmax(0,1fr); grid-template-rows:54px minmax(0,1fr) 80px;
+  gap:15px 28px; padding:20px 52px; color:#fff1d9; background:#120f1b;
+  font:400 23px/1.32 var(--font-px); text-align:left; outline:none; touch-action:manipulation;
+}
+#journey-story::before {
+  position:absolute; inset:0; z-index:-1; content:""; pointer-events:none;
+  background:linear-gradient(90deg,#110b19ab,#0b0814de 46%,#110c19f7),linear-gradient(#1d1628a6 5%,transparent 50%,#100c1be8 92%),var(--jys-bg,none) left center/cover;
+  image-rendering:pixelated;
+}
+.jys * {box-sizing:border-box}
+.jys-bar,.jys-foot {grid-column:1/-1;display:flex;align-items:center;gap:32px}
+.jys-bar {border-bottom:1px solid #ca965e96;color:#f9dcaa;padding-bottom:10px;text-shadow:0 2px #150e1b}
+.jys-bar span:first-child {color:#ffdb89;margin-right:auto}
+.jys-bar span:last-child {color:#ffe084}
+.jys-side,.jys-body {min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-color:#d8a763 #181322}
+.jys-side {display:flex;flex-direction:column;align-items:stretch;gap:20px;padding:30px 10px 12px 2px;text-shadow:0 2px 3px #000}
+.jys-num {color:#edbf79;font-size:21px;letter-spacing:2px}
+.jys h2 {font:400 41px/1.24 var(--font-px);color:#ffe3a7;letter-spacing:1px;margin:0;text-wrap:balance}
+.jys p {margin:0;font:inherit;line-height:1.55;text-wrap:pretty}
+.jys-info {display:grid;gap:8px;color:#f4dcb5;font-size:20px}
+.jys-info:not(:empty){background:#17111fe0;padding:14px 16px;border-left:3px solid #c18d51}
+.jys-info b {font-weight:400;color:#87e2d4}
+.jys-body {display:grid;align-content:safe center;gap:12px;padding:5px 10px 8px 5px}
+.jys button {
+  appearance:none;margin:0;cursor:pointer;font:inherit;text-align:left;color:inherit;
+  background:linear-gradient(105deg,#302435,#191523);border:2px solid #876246;box-shadow:inset 0 0 0 3px #ffffff07,0 3px #090711;
+  border-radius:3px;padding:14px;outline-offset:-5px;min-width:0;
+}
+.jys button:focus-visible {outline:3px solid #fff}
+.jys button:disabled {cursor:default;filter:saturate(.36);opacity:.62}
+.jys button[aria-pressed=true] {border-color:#ffdb86;background:linear-gradient(105deg,#513728,#302133);box-shadow:0 0 0 2px #b47743,inset 0 0 24px #fbc66720}
+.jys button:active:not(:disabled){transform:translateY(2px)}
+.jys-action,.jys-member,.jys-tile {position:relative;display:flex;align-items:center;gap:16px;min-height:112px}
+.jys-action:nth-child(even){background:linear-gradient(105deg,#192f37,#191523);border-color:#497478}
+.jys-icon {display:block;object-fit:contain;width:66px;height:66px;flex:none;image-rendering:pixelated;filter:drop-shadow(0 3px 2px #090611a1);pointer-events:none}
+.jys-copy {display:grid;gap:5px;flex:auto;overflow-wrap:anywhere;font-size:21px}
+.jys-copy b {color:#ffdf97;font-size:26px;font-weight:400}
+.jys-action:nth-child(even) b {color:#a2e5d8}
+.jys-price {flex:none;color:#ffd682;text-align:center;font-size:21px}
+.jys-grid,.jys-tiles {display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.jys-tiles {grid-template-columns:repeat(auto-fit,minmax(148px,1fr))}
+.jys-tile {flex-direction:column;justify-content:center;gap:12px;min-height:158px}
+.jys-tile .jys-copy {text-align:center;flex:0 1 auto}
+.jys-member {min-height:106px;gap:12px}
+.jys-member .jys-copy {font-size:19px}
+.jys-member b,.jys-tile b {font-size:23px}
+.jys-member .jys-icon {width:59px;height:59px}
+.jys-badge:not(:empty){position:absolute;top:-4px;right:-4px;background:#ffd47d;color:#26151b;min-width:30px;text-align:center;font-style:normal;z-index:1}
+.jys-wires div {display:flex;color:#ffdc97}
+.jys-wires span {flex:1;text-align:center}
+.jys-wires svg {width:100%;stroke-width:5;fill:none;display:block}
+.jys-wires path {stroke-linejoin:round}
+.jys-foot {border-top:1px solid #d9aa627a;padding-top:13px;gap:20px}
+.jys-preview {text-align:center;flex:1;color:#fae4bd;font-size:21px;text-wrap:pretty}
+.jys-foot button {height:64px;min-width:168px;text-align:center;font-size:25px;padding:8px}
+.jys-foot .jys-ok {min-width:198px;border-color:#ffdf92;background:linear-gradient(#fbd787,#d79346);color:#2c1720;box-shadow:0 4px #793f27,inset 0 0 0 3px #fff2ae40}
+.jys-info .jys-cast {text-align:center;padding:10px}

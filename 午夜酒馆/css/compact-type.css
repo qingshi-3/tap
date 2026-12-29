@@ -1,0 +1,44 @@
+/* The scaled stage breaks single-pixel CJK strokes. Use native glyphs for
+   reading text while retaining pixel titles, action buttons and artwork. */
+html #stage.mobile-compact :is(
+  #title-screen-view .title-util-btn, #v18-ts-popover .v17-mp-item,
+  #muster-stage-root .v17-ex-sub, .v17-ghost-pill, .v18-ts-desc, .v18-lore-desc,
+  .v20-evo-sub, .v20-ec-desc, .v14-body-text, .v14-hero-desc,
+  #roster-modal .v16-filter-btn, .v16-codex-sec-title, .v16-cc-desc,
+  .shg-bubble-desc, .shg-bubble-sub, .shg-kw-row, .sdp-note, .camp-boss-trait,
+  .camp-boss-peek-hint, .camp-boss-stage-tag, .camp-boss-bounty-tag,
+  .camp-boss-hp, .camp-sec-note, .camp-link, .camp-unit-mods,
+  .camp-shelf-tools, .relic-plate, .camp-pack-banner, .camp-contract-plate,
+  .endless-contracts, #endless-risk, #endless-rewards,
+  #battle-view .v14-card-name, .v14-perk-flow, .v14-inscrip-pill,
+  .v14-theme-pill, .v14-fc-metrics, #bt-hero-note, #toast-banner
+),
+html #stage.mobile-compact :is(
+  #muster-stage-root .v17-ex-sub, .v18-ts-desc, .v18-lore-desc, .v20-ec-desc,
+  .v14-body-text, .v16-cc-desc, .shg-bubble-desc, .shg-bubble-sub, .shg-kw-row,
+  .camp-boss-trait, .camp-boss-hp, .camp-boss-bounty-tag, .camp-shelf-tools,
+  .relic-plate, .camp-pack-banner, .camp-contract-plate, .endless-contracts,
+  #endless-risk, .v14-perk-flow, .v14-fc-metrics, #bt-hero-note
+) * {
+  font-family: var(--font-ui-mobile) !important;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: auto;
+  -webkit-text-stroke-width: 0 !important;
+  letter-spacing: normal !important;
+  text-shadow: 0 1px 1px #120d16 !important;
+}
+#stage.mobile-compact #endless-risk strong,
+#stage.mobile-compact .camp-shelf-row :is(.camp-slot-cta,.camp-price,.camp-slot-cta b,.camp-price b) {
+  text-shadow:none !important;
+}
+html.shogun-ui #stage.mobile-compact #battle-view #v14-card-tip .shg-bubble-desc,
+html.shogun-ui #stage.mobile-compact #tavern-view #shop-detail-popover .shg-bubble-desc {
+  font-size:20px !important;
+  line-height:1.35 !important;
+}
+#stage.mobile-compact :is(#bt-cards-row,#bt-swap-fx-layer) .v14-perk-flow .rt-num {
+  font-size:1em !important; font-variant-numeric:tabular-nums;
+}
+#stage.mobile-compact :is(#bt-cards-row,#bt-swap-fx-layer) .perk-part {
+  overflow-wrap:anywhere;
+}

@@ -1014,6 +1014,12 @@
   50% { transform: translateX(-2px); }
   100% { filter: brightness(1); transform: translateX(0); }
 }
+#battle-top-bar .hp-bar-hit.hp-hit-alt { animation-name: v15-hp-bar-hit-alt; }
+@keyframes v15-hp-bar-hit-alt {
+  0% { filter: brightness(1.65); transform: translateX(2px); }
+  50% { transform: translateX(-2px); }
+  100% { filter: brightness(1); transform: translateX(0); }
+}
 
 /* Sleek Compact Top-Right Pixel Tool Buttons */
 #battle-top-bar .bt-tools-box {
@@ -5642,6 +5648,7 @@ button, input, select, textarea, optgroup, option {
 }
 .title-emblem-row {
   display: flex;
+  align-self: center;
   align-items: center;
   gap: 12px;
   margin-bottom: 14px;
@@ -5649,13 +5656,20 @@ button, input, select, textarea, optgroup, option {
 }
 .title-emblem-row .te-rule {
   display: block;
-  width: 68px;
+  width: 106px;
   height: 2px;
-  background: linear-gradient(90deg, rgba(246, 206, 107, 0.85), rgba(246, 206, 107, 0.08));
+  background: linear-gradient(90deg, #f6ce6b, #c38d3c88 55%, transparent);
 }
 .title-emblem-row .te-rule:first-child {
-  width: 28px;
-  background: linear-gradient(90deg, rgba(246, 206, 107, 0.15), rgba(246, 206, 107, 0.85));
+  transform: scaleX(-1);
+}
+.title-emblem-row .te-rule::before {
+  content: '';
+  display: block;
+  width: 6px;
+  height: 6px;
+  background: #f6ce6b;
+  transform: translateY(-2px) rotate(45deg);
 }
 .te-eclipse-svg {
   width: 18px;
@@ -5664,15 +5678,101 @@ button, input, select, textarea, optgroup, option {
   filter: drop-shadow(0 0 8px rgba(255, 206, 104, 0.65));
 }
 
+/* Invisible hit areas share the 1280 × 720 stage with the bridge artwork. */
+#title-screen-view .bridge-target {
+  position: absolute;
+  z-index: 7;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.bridge-target:focus-visible { outline: 2px dashed #ffdf91; outline-offset: 3px; }
+.bridge-target span {
+  position: absolute;
+  pointer-events: none;
+  left: 50%;
+  top: 100%;
+  transform: translate(-50%, 6px);
+  opacity: 0;
+  transition: transform .16s ease-out, opacity .16s;
+  padding: 4px 22px 6px;
+  font-size: 23px;
+  white-space: nowrap;
+  line-height: 1.1;
+  color: #fff3cc;
+  text-shadow: 0 2px #15101f;
+  background: linear-gradient(90deg, transparent, #0c091deb 18% 82%, transparent);
+  border-bottom: 2px solid;
+  border-image: linear-gradient(90deg, transparent, var(--hero-ink), transparent) 1;
+}
+.bridge-target:is(.performing, .speaking, :focus-visible) span {
+  opacity: 1;
+  transform: translate(-50%, -3px);
+}
+@media (hover:hover) {
+  .bridge-target:hover span { opacity: 1; transform: translate(-50%, -3px); }
+}
+.bridge-speech {
+  --rim: #987348;
+  --ink: #141121;
+  position: absolute;
+  z-index: 7;
+  pointer-events: none;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 304px;
+  min-width: 158px;
+  padding: 8px 14px 9px;
+  border: 2px solid var(--rim);
+  box-shadow: 0 0 0 2px #0b0815b3, inset 0 2px #ffffff0b, 0 5px #09081666;
+  background: linear-gradient(#221c31f5, var(--ink));
+  color: #f2e3c2;
+  font-size: 24px;
+  line-height: 1.25;
+  text-shadow: 0 2px #090712;
+  text-align: center;
+  text-wrap: balance;
+  line-break: strict;
+  transform: translateX(-50%);
+  animation: bridge-say .24s steps(6, end);
+}
+.bridge-speech.wrap { max-width: calc(9em + 32px); }
+.bridge-speech::before,
+.bridge-speech::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: calc(50% + var(--tail) - 12px);
+  width: 24px;
+  height: 12px;
+  background: var(--rim);
+  clip-path: polygon(0 0, 100% 0, 100% 33%, 83% 33%, 83% 67%, 67% 67%,
+    67% 100%, 33% 100%, 33% 67%, 17% 67%, 17% 33%, 0 33%);
+}
+.bridge-speech::after {
+  transform: translateY(-2px);
+  width: 20px;
+  margin-left: 2px;
+  background: var(--ink);
+}
+@keyframes bridge-say {
+  from { opacity: 0; transform: translate(-50%, 4px); }
+}
+
 /* Frameless Crisp Gold Pixel Title: two sibling spans guarantee gold gradient always paints strictly ABOVE hard pixel outline */
 #title-screen-view .ts-main-title {
   position: relative;
   display: inline-block;
   margin: 0;
   padding: 0;
-  font-size: 72px;
+  font-size: 54px;
   line-height: 1.06;
-  letter-spacing: 8px;
+  letter-spacing: 3px;
   white-space: nowrap;
   font-weight: 400;
   background: none !important;
@@ -5723,7 +5823,7 @@ button, input, select, textarea, optgroup, option {
 #title-screen-view .ts-en {
   white-space: nowrap;
   color: #bfa882;
-  letter-spacing: 4px;
+  letter-spacing: 3px;
 }
 #title-screen-view .ts-sep {
   color: #e8b85c;
@@ -9538,7 +9638,7 @@ button, input, select, textarea, optgroup, option {
 /* ROW 2: Symmetric Open Dual-Wing Arena (4 Live Heroes LEFT | 5 Open Relics RIGHT) */
 .v18-ts-arena {
   display: grid;
-  grid-template-columns: minmax(0, 1.78fr) minmax(0,1fr);
+  grid-template-columns: minmax(0, 1.44fr) minmax(0,1fr);
   gap: 28px;
   align-items: stretch;
   height: auto;
@@ -9766,18 +9866,18 @@ button, input, select, textarea, optgroup, option {
   gap: 6px;
   align-items: stretch;
   padding-bottom: 0;
-  grid-template-rows: repeat(2, minmax(0,1fr));
+  grid-template-rows: repeat(3, minmax(0,1fr));
 }
 .v18-ts-relic {
   position: relative;
   appearance: none;
   background: transparent;
   border: none;
-  padding: 0 2px 7px;
+  padding: 0 1px 3px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 13px;
+  gap: 9px;
   cursor: pointer;
   transition: transform 0.22s cubic-bezier(0.34, 1.46, 0.64, 1);
   justify-content: flex-end;
@@ -9797,8 +9897,8 @@ button, input, select, textarea, optgroup, option {
 }
 .v18-tr-socket {
   position: relative;
-  width: 64px;
-  height: 64px;
+  width: 54px;
+  height: 54px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -9825,22 +9925,22 @@ button, input, select, textarea, optgroup, option {
 .v18-tr-img {
   position: relative;
   z-index: 1;
-  width: 46px;
-  height: 46px;
+  width: 42px;
+  height: 42px;
   object-fit: contain;
   image-rendering: pixelated;
   filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.85));
 }
 .v18-tr-name {
   font-family: var(--font-px), monospace;
-  font-size: 17px;
+  font-size: 16px;
   color: #c9d7f0;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   text-shadow: 0 2px 4px #04060d;
-  line-height: 22px;
+  line-height: 20px;
 }
 .v18-ts-relic.is-inspected .v18-tr-name,
 .v18-ts-relic:hover .v18-tr-name {
@@ -10279,8 +10379,8 @@ button, input, select, textarea, optgroup, option {
 }
 .boot-title {
   font-family: var(--font-px), monospace;
-  font-size: 34px;
-  letter-spacing: 6px;
+  font-size: 32px;
+  letter-spacing: 4px;
   color: #fff6dc;
   text-shadow: 0 3px 0 #1a1026, 0 0 22px rgba(246, 206, 107, 0.35);
   margin-bottom: 4px;
@@ -11203,7 +11303,23 @@ button, input, select, textarea, optgroup, option {
   flex-direction: column;
   gap: 8px;
   height: 584px;
+  min-height: 0;
 }
+
+.ps-ctrl-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(217, 171, 67, 0.45) rgba(12, 14, 24, 0.5);
+}
+.ps-ctrl-scroll::-webkit-scrollbar { width: 5px; }
+.ps-ctrl-scroll::-webkit-scrollbar-track { background: rgba(12, 14, 24, 0.5); }
+.ps-ctrl-scroll::-webkit-scrollbar-thumb { background: rgba(217, 171, 67, 0.45); border-radius: 2px; }
 
 .ps-sec-label {
   font-size: 13px;
@@ -13258,13 +13374,15 @@ button, input, select, textarea, optgroup, option {
   padding-right: max(50px,var(--stage-safe-r,0px));
 }
 .v18-lh-name { max-width: 100%; }
+#stage.mobile-compact .v18-ts-squad-row { column-gap: 3px; }
+#stage.mobile-compact .v18-live-hero { padding-inline: 0; }
 #stage.mobile-compact .v18-ts-arena { column-gap: 18px; }
 #stage.mobile-compact .v18-ts-hero-header { gap: 8px; }
 #stage.mobile-compact .v18-lb-kicker { font-size: 16px; letter-spacing: 0; }
 #stage.mobile-compact .v18-slot-pill { height: 42px; }
 /* 换池或购买时沿用标题上方的状态行，保持三个结果和操作按钮可见。 */
 #stage:has(#toast-banner.show) .v18-ts-kicker-line { visibility: hidden; }
-#deck-select-modal.themes-mode:not(.hidden) ~ #toast-banner {
+#deck-select-modal.themes-mode:not(.hidden) ~ #toast-banner:not([data-gain]) {
   top: 74px !important;
   left: max(40px,var(--stage-safe-l,0px));
   max-width: 690px;
@@ -13278,4 +13396,19 @@ button, input, select, textarea, optgroup, option {
   box-shadow: none;
   transform: none;
   transition: none;
+}
+
+/* Resolve only the snowflake with the same local face used by macOS fallback. */
+#stage.mobile-compact #toast-banner .toast-frost-symbol {
+  font-family: "Zapf Dingbats", var(--font-ui-mobile) !important;
+}
+
+/* Hold the battle HUD on its last frame. Result panels are siblings. */
+#battle-view.battle-frozen,
+#battle-view.battle-frozen *,
+#battle-view.battle-frozen::before,
+#battle-view.battle-frozen::after,
+#battle-view.battle-frozen *::before,
+#battle-view.battle-frozen *::after {
+  animation-play-state: paused !important;
 }

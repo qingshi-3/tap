@@ -3,16 +3,80 @@
 // and uses exact transform: translateX(0 -> -100%) with steps(N, end) — ZERO sliding/drift anywhere!
 (function () {
   window.MT = window.MT || {};
+  const visualFrame = window.MT.perf?.requestVisualFrame || (fn => requestAnimationFrame(fn));
   // Global unified animation pacing config (single source of truth for Canvas + DOM cards/posters)
   window.MT.ANIM_CONFIG = Object.assign({ idleRate: 0.80 }, window.MT.ANIM_CONFIG || {});
+
+  // Several scene preloads populate the map directly. Apply the same policy
+  // to those writes as to drawUnit, including unusually large attack sheets.
+  const pixels = img => (img.naturalWidth || img.width || 0) * (img.naturalHeight || img.height || 0);
+  class SheetCache extends Map {
+    constructor(library) {
+      super();
+      this.library = library;
+      this.area = 0;
+    }
+    get(key) {
+      const image = super.get(key);
+      if (image) {
+        super.delete(key);
+        super.set(key, image);
+      }
+      return image;
+    }
+    delete(key) {
+      const prev = super.get(key);
+      if (prev) this.area -= pixels(prev);
+      return super.delete(key);
+    }
+    clear() {
+      super.clear();
+      this.area = 0;
+    }
+    set(key, image) {
+      this.delete(key);
+      super.set(key, image);
+      this.area += pixels(image);
+      this.trim(key);
+      return this;
+    }
+    trim(newest) {
+      const low = window.MT.perf?.low;
+      const count = low ? 24 : 48;
+      const area = (low ? 8 : 16) * 1024 * 1024 / 4;
+      if (this.size <= count && this.area <= area) return;
+      // A visible scene may temporarily exceed either budget. The next
+      // transition or completed load trims it after those actors leave.
+      const keep = this.library._activeSheets();
+      for (const key of this.keys()) {
+        if (this.size <= count && this.area <= area) break;
+        if (key !== newest && !keep.has(key)) this.delete(key);
+      }
+    }
+  }
 
   class SpriteLibrary {
     constructor() {
       this.manifest = null;
       this.images = new Map();
       this.kit = null;
-      this.duelystImages = new Map(); // `${unitId}:${action}` -> HTMLImageElement
+      this.duelystImages = new SheetCache(this);
+      this._pendingSheets = new Map();
       this.domCanvases = [];
+      window.MT.perf?.onVisualChange?.(() => this.startDomCanvasTicker());
+      // A hidden or static preview needs no animation loop. Wake it on layout
+      // changes (including display:none -> visible), without polling the DOM.
+      this._domSizes = typeof ResizeObserver === 'function' ? new ResizeObserver(rows => {
+        for (const row of rows) {
+          const item = this.domCanvases.find(e => e.canvas === row.target);
+          if (item) {
+            if (item.hidden && row.contentRect.width && row.contentRect.height) item.failed = false;
+            item.hidden = !row.contentRect.width || !row.contentRect.height;
+            if (item.hidden) item.lastImg = null;
+          }
+        }
+        this.startDomCanvasTicker();
+      }) : null;
       this.ready = false;
       this._outlineCache = new Map();
       this._silCanvas = null;
@@ -21,10 +85,55 @@
       this._flashCtx = null;
     }
 
+    _activeSheets() {
+      const app = window.MT.app;
+      const keep = new Set();
+      const pin = (unit, attack = true) => {
+        if (!unit?.unitId) return;
+        keep.add(unit.unitId + ':idle');
+        if (attack) keep.add(unit.unitId + ':attack');
+      };
+      pin(app?.run?.hero);
+      // The starter picker warms both sheets before a battle stage exists.
+      const run = app?.run;
+      if (run?.wave === 1 && run.stage === 'outpost' && run.journey && !run.journey.starter) {
+        pin(window.MT.V14_DATA?.getStageEncounter?.(1, 'outpost', run.encounterSeq));
+      }
+      const stage = app?.battleStage;
+      if (stage?.running || app?.run?.phase === 'battle') {
+        pin(stage?.boss);
+        pin(stage?.ghostUnit);
+        pin(app?.battle?.bossCfg);
+        for (const h of stage?.slotUnits || []) pin(h);
+        for (const h of stage?.afterimages || []) pin(h);
+        for (const h of app?.battle?.hand || []) pin(h);
+      }
+      const shop = app?.tavernShopStage;
+      if (shop?.running) {
+        pin(shop.campBoss);
+        pin(shop.bossMeta);
+        for (const h of shop.campSquad || []) pin(h, false);
+        for (const h of shop.roster || []) pin(h, false);
+      }
+      for (const h of app?.titleRain?.warband || []) pin(h);
+      for (const group of [app?._livePortraitEntries, app?._modalPortraitEntries]) {
+        for (const h of group || []) if (h.canvas.isConnected) pin(h);
+      }
+      for (const item of this.domCanvases) {
+        if (item.canvas.isConnected && !item.hidden) keep.add(item.key);
+      }
+      return keep;
+    }
+
     _getOutlinedCell(cacheKey, img, sx, sy, sw, sh, outlineColor) {
       let cached = this._outlineCache.get(cacheKey);
-      if (cached) return cached;
-      if (this._outlineCache.size > 480) {
+      if (cached) {
+        this._outlineCache.delete(cacheKey);
+        this._outlineCache.set(cacheKey, cached);
+        return cached;
+      }
+      const limit = window.MT.perf?.low ? 256 : 480;
+      while (this._outlineCache.size >= limit) {
         const firstKey = this._outlineCache.keys().next().value;
         this._outlineCache.delete(firstKey);
       }
@@ -116,41 +225,9 @@
         }
       }
 
-      // 2. Duelyst H5 kit units: preload 'idle' during startup bar, warm 'attack' silently right after boot
-      const kit = this.initKit();
-      // Collect active Duelyst unitIds so boot preloader prioritizes real in-game units first
-      const activeIds = new Set(['neutral_fog']);
-      try {
-        const M = window.MT && window.MT.V14_META;
-        const D = window.MT && window.MT.V14_DATA;
-        const C = window.MT && window.MT.CONTENT;
-        if (M && Array.isArray(M.HEROES_META)) M.HEROES_META.forEach((h) => h && h.unitId && activeIds.add(h.unitId));
-        if (C && Array.isArray(C.units)) C.units.forEach((u) => u && u.unitId && activeIds.add(u.unitId));
-        if (D) {
-          (D.BOSS_POOL || []).forEach((b) => { if (b) { if (b.unitId) activeIds.add(b.unitId); if (b.stand) activeIds.add(b.stand); } });
-          (D.OUTPOST_POOL || []).forEach((o) => { if (o) { if (o.unitId) activeIds.add(o.unitId); if (o.stand) activeIds.add(o.stand); } });
-        }
-      } catch (_) {}
-
-      if (kit && kit.manifest && kit.manifest.units) {
-        for (const [unitId, rec] of Object.entries(kit.manifest.units)) {
-          const isUsed = activeIds.size <= 1 || activeIds.has(unitId);
-          if (!isUsed) continue;
-          for (const [action, clip] of Object.entries(rec.actions || {})) {
-            if (!clip || !clip.path) continue;
-            const task = () => kit.image(clip)
-              .then((img) => { this.duelystImages.set(`${unitId}:${action}`, img); })
-              .catch(() => {});
-            if (action === 'idle') criticalTasks.push(task);
-            // On phones, start() and syncSlots() already warm the actual
-            // boss and deployed units. Avoid decoding the entire roster.
-            else if (action !== 'attack' || !window.MT.perf?.low) deferredTasks.push(task);
-          }
-        }
-      }
-
-      // Start DOM sprite ticker immediately so Weak-4G partial loads still render progressively
-      this.startDomCanvasTicker();
+      // Duelyst clips are requested by the scene that uses them. Boot only
+      // needs the manifest and the guests picked by TitleRainFX.
+      this.initKit();
 
       const total = criticalTasks.length;
       let done = 0;
@@ -163,11 +240,16 @@
 
       this.ready = true;
 
-      // Silently warm attack strips in small batches in background so battle hits are ready without blocking boot
+      // Legacy strips only. Duelyst combat warms the actual units on deployment.
       if (deferredTasks.length > 0) {
         setTimeout(() => {
           let idx = 0;
           const runBatch = () => {
+            // Delay only speculative work. Critical sprites have already loaded.
+            if (window.MT.perf?.visualBlocked?.()) {
+              visualFrame(runBatch);
+              return;
+            }
             const slice = deferredTasks.slice(idx, idx + 4);
             if (!slice.length) return;
             idx += 4;
@@ -182,16 +264,32 @@
       return this;
     }
 
-    getDuelystClip(unitId, anim = 'idle') {
+    // Animated callers retry on their next frame. Static scenes can subscribe
+    // to a cache miss without keeping an animation loop alive.
+    getDuelystClip(unitId, anim = 'idle', onLoad) {
       const kit = this.initKit();
       if (!kit) return null;
       const action = anim === 'attack' ? 'attack' : 'idle';
       const clip = kit.unit(unitId, action) || kit.unit(unitId, 'idle');
       if (!clip) return null;
       const usedAction = kit.unit(unitId, action) ? action : 'idle';
-      const img = this.duelystImages.get(`${unitId}:${usedAction}`);
+      const key = `${unitId}:${usedAction}`;
+      const img = this.duelystImages.get(key);
       if (!img) {
-        kit.image(clip).then((loaded) => this.duelystImages.set(`${unitId}:${usedAction}`, loaded)).catch(() => {});
+        let pending = this._pendingSheets.get(key);
+        if (!pending) {
+          pending = new Set();
+          this._pendingSheets.set(key, pending);
+          kit.image(clip).then(loaded => {
+            this._pendingSheets.delete(key);
+            this.duelystImages.set(key, loaded);
+            if (pending.size) {
+              const ready = this.getDuelystClip(unitId, anim);
+              for (const fn of pending) fn(ready);
+            }
+          }, () => this._pendingSheets.delete(key));
+        }
+        if (onLoad) pending.add(onLoad);
         return null;
       }
       const idleClip = kit.unit(unitId, 'idle') || clip;
@@ -220,29 +318,39 @@
     }
 
     startDomCanvasTicker() {
-      if (this._domTickStarted) return;
+      this.duelystImages.trim();
+      if (this._domTickStarted || !this.domCanvases.length) return;
       this._domTickStarted = true;
       const gateKey = {};
       const tick = (now) => {
-        if (window.MT.perf && !window.MT.perf.gate(gateKey, 'fx')) { requestAnimationFrame(tick); return; }
+        if (window.MT.perf && !window.MT.perf.gate(gateKey, 'fx')) { visualFrame(tick); return; }
         const isLow = Boolean(window.MT.perf && window.MT.perf.low);
+        let animate = false;
         for (let i = this.domCanvases.length - 1; i >= 0; i--) {
           const item = this.domCanvases[i];
           if (!item.canvas.isConnected) {
+            this._domSizes?.unobserve(item.canvas);
             this.domCanvases.splice(i, 1);
             continue;
           }
           // In low-power mobile mode, paint the crisp first frame once and stop re-uploading textures for hand cards
-          if (isLow && item.staticDone) continue;
+          if (item.hidden == null && this._domSizes) item.hidden = item.canvas.offsetParent === null;
+          if (item.hidden || window.MT.perf?.visualBlocked?.(item.canvas) || (isLow && item.staticDone)) continue;
+          if (!this.duelystImages.has(item.key)) {
+            if (!item.loading && !item.failed) this._loadDomSheet(item);
+            continue;
+          }
           const dc = this.getDuelystClip(item.unitId, item.anim);
           if (!dc) continue;
           const { kit, clip, img } = dc;
           const idleRate = (item.anim === 'idle' && window.MT.ANIM_CONFIG) ? window.MT.ANIM_CONFIG.idleRate : 1;
           const cell = kit.frame(clip, isLow ? 0 : (now - item.t0) * idleRate, { loop: true });
           if (!cell) continue;
+          item.staticDone = isLow;
+          if (!isLow) animate = true;
           // idle clips run at ~12fps: only redraw when the frame actually changes
           if (item.lastImg === img && item.lastSx === cell.sx && item.lastSy === cell.sy) continue;
-          item.lastImg = img;
+          item.lastImg = isLow ? null : img;
           item.lastSx = cell.sx;
           item.lastSy = cell.sy;
           const ctx = item.ctx;
@@ -250,15 +358,19 @@
           const ch = item.canvas.height;
           ctx.clearRect(0, 0, cw, ch);
           ctx.imageSmoothingEnabled = false;
-          const fitScale = Math.min((cw - 6) / cell.width, (ch - 6) / cell.height);
-          const dw = Math.round(cell.width * fitScale);
-          const dh = Math.round(cell.height * fitScale);
-          ctx.drawImage(img, cell.sx, cell.sy, cell.width, cell.height, Math.round((cw - dw) / 2), Math.round(ch - dh - 2), dw, dh);
-          if (isLow) item.staticDone = true;
+          // Imported enemy strips include transparent space for the attack arc.
+          // Use one shared idle bound for all frames, so previews never drift.
+          const box = clip.visibleBox;
+          const iw = box?.w || cell.width, ih = box?.h || cell.height;
+          const fitScale = Math.min((cw - 6) / iw, (ch - 6) / ih);
+          const dw = Math.round(iw * fitScale);
+          const dh = Math.round(ih * fitScale);
+          ctx.drawImage(img, cell.sx + (box?.x || 0), cell.sy + (box?.y || 0), iw, ih, Math.round((cw - dw) / 2), Math.round(ch - dh - 2), dw, dh);
         }
-        requestAnimationFrame(tick);
+        if (animate) visualFrame(tick);
+        else this._domTickStarted = false;
       };
-      requestAnimationFrame(tick);
+      visualFrame(tick);
     }
 
     loadImage(key, src) {
@@ -313,6 +425,18 @@
       return { img, frames, frameW, frameH, fps };
     }
 
+    // 站姿统一用全套待机帧的可见范围。原生裁切图集直接用帧高。
+    _idleScale(clip, scale) {
+      return scale * 1.18 * (clip.visibleBox ? Math.min(1, 80 / clip.visibleBox.h) : 1);
+    }
+
+    idleHeight(unitId, scale) {
+      const clip = this.initKit()?.unit(unitId, 'idle');
+      if (!clip) return (this.getFrameInfo(unitId, 'idle')?.frameH || 80) * scale * .89;
+      // 脚底锚点内收 2 像素，头顶描边外扩 1 像素。
+      return ((clip.visibleBox?.h || clip.height) - 1) * this._idleScale(clip, scale);
+    }
+
     drawUnit(ctx, unitId, anim, timeSec, x, y, opts = {}) {
       // 1. Check Duelyst H5 Kit unit first (honors exact frame timing & original canvas-center anchorX/anchorY!)
       const dc = this.getDuelystClip(unitId, anim);
@@ -340,9 +464,11 @@
         if (!cell) return;
 
         // Normalize Duelyst kit unit scale relative to legacy ~80px tall units
-        const kitScale = scale * 1.18;
+        const bounds = idleClip.visibleBox;
+        const kitScale = this._idleScale(idleClip, scale);
         // Invariant foot-to-center offset derived from idle clip so idle <-> attack never jumps vertically!
-        const idleFootFromAnchorY = (idleClip.height - idleClip.anchorY) - 2;
+        const idleBottom = bounds ? bounds.y + bounds.h : idleClip.height;
+        const idleFootFromAnchorY = (idleBottom - idleClip.anchorY) - 2;
 
         ctx.save();
         ctx.imageSmoothingEnabled = false;
@@ -430,6 +556,29 @@
       ctx.restore();
     }
 
+    _loadDomSheet(item, attempt = 0) {
+      const { unitId, anim, key, canvas } = item;
+      item.loading = true;
+      const clip = this.kit.unit(unitId, anim === 'attack' ? 'attack' : 'idle') || this.kit.unit(unitId, 'idle');
+      this.kit.image(clip).then(img => {
+        item.loading = false;
+        this.duelystImages.set(key, img);
+        this.startDomCanvasTicker();
+      }, () => {
+        if (attempt < 2 && canvas.isConnected) {
+          setTimeout(() => {
+            if (canvas.isConnected) this._loadDomSheet(item, attempt + 1);
+            else { item.loading = false; this.startDomCanvasTicker(); }
+          }, 500 * (attempt + 1));
+        } else {
+          // Only a fresh appearance may restart the bounded retry sequence.
+          item.loading = false;
+          item.failed = true;
+          this.startDomCanvasTicker();
+        }
+      });
+    }
+
     createDomSprite(unitId, anim = 'idle', size = 72) {
       // 1. Duelyst H5 Kit animated DOM canvas preview
       const kit = this.initKit();
@@ -447,7 +596,14 @@
         canvas.style.height = `${ch}px`;
         canvas.style.imageRendering = 'pixelated';
         wrap.appendChild(canvas);
-        this.domCanvases.push({ canvas, ctx: canvas.getContext('2d'), unitId, anim, t0: performance.now() });
+        const action = anim === 'attack' && kit.unit(unitId, 'attack') ? 'attack' : 'idle';
+        const key = unitId + ':' + action;
+        const item = { canvas, ctx: canvas.getContext('2d'), unitId, anim, key, t0: performance.now() };
+        this.domCanvases.push(item);
+        this._domSizes?.observe(canvas);
+        // Late sprites after a slow preload should wake exactly once on decode.
+        if (!this.duelystImages.has(key)) this._loadDomSheet(item);
+        else this.startDomCanvasTicker();
         return wrap;
       }
 

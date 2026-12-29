@@ -2,6 +2,8 @@
 // three-person demonstration animate, including when opened during combat.
 (function(MT){
   'use strict';
+  const visualFrame = window.MT.perf?.requestVisualFrame || (fn => requestAnimationFrame(fn));
+  const cancelVisual = window.MT.perf?.cancelVisualFrame || (id => cancelAnimationFrame(id));
   const D=MT.V14_DATA,art=MT.FrostArt;
   const {dot,line,star,glow,crystal}=MT.FrostScene;
   const {themeFor,accent,landscape,motes}=MT.AtlasScene;
@@ -22,21 +24,26 @@
   };
   const note={
     t_frz_lord:'放在叠冰队友之后，用掉冰霜换取更高伤害。',
-    t_frz_shatter:'先冻结，再让巨犀命中，触发增伤和永久成长。',
+    t_frz_shatter:'冰冻持续到下一手结束。趁敌人冰冻，让巨犀出手增伤并成长。',
     t_frz_bridge:'放在最右侧 1 号位，先拿护盾再叠冰。',
     u_frz_lancer:'让队友先叠冰，最后出手就能吃到更多加攻。',
-    u_frz_queen:'冰剑姬在场，第一次冻结只需 4 层冰霜。',
-    u_frz_avalanche:'观察冻结瞬间的额外伤害，女巫无需先出手。',
+    u_frz_queen:'冰剑姬在场，第一次冰冻只需 4 层冰霜。',
+    u_frz_avalanche:'岩魔冰冻首领时，女巫立即打出自身攻击力 4 倍的真实伤害。',
     u_frz_wisp:'白翼霜龙留在手中，每次队友命中多叠 1 层。',
-    u_frz_whisper:'让岩魔先冻结，冰小鬼再出手。',
+    u_frz_whisper:'让岩魔先冰冻，冰小鬼再出手。',
     r_frz_scale:'观察后续队友的伤害，每次施加冰霜都会加攻。',
     r_frz_mult:'先叠冰再出手，观察全队增伤。',
     r_frz_keep:'演武后对比装备前后在回合末保留的冰霜层数。',
     r_frz_armor:'首领将发动 100 点重击，演武后对比装备前后的掉血量。',
-    r_frz_nova:'首领有 1000 生命，冻结时八芒星额外造成 200 伤害。',
-    r_frz_retrig:'冻结后，让巨岩卫的再动获得增伤。',
+    r_frz_nova:'岩魔触发冰冻的这一击就能获得加成，观察它的伤害变化。',
+    r_frz_retrig:'冰冻后，让巨岩卫的再动获得增伤。',
     r_duo_iceknife:'观察飞刀命中时额外叠加的冰霜。',
-    r_duo_frostvenom:'让短鳄先挂毒，冻结时立刻结算剧毒。'
+    r_duo_frostvenom:'让短鳄先挂毒，触发冰冻时立刻结算剧毒。',
+    r_snow_mirror:'雪狼先加盾再叠冰，观察雪镜额外提供的护盾。',
+    r_ice_pick:'树妖和雪狼叠冰，魔将在 3 号位清空冰霜。',
+    r_snow_globe:'首领已有 8 层冰霜，直接出击，让巨犀攻击冰冻中的首领。',
+    r_thaw_lamp:'手中留一名霜角巨犀，岩魔冰冻后等它追打。',
+    r_blood_ice:'首领已有 2 层冰霜，噬蟹和武僧各扣一次血，再让岩魔冰冻。'
   };
   let order=[];
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -58,17 +65,19 @@
     const lead='合计 '+s.report.damage+' 伤害　';
     const steps=s.report.steps;
     if(s.report.endText)return lead+'装备前后　'+s.report.endText;
-    if(id==='u_frz_wisp'&&st.frozen)return lead+'霜龙留手追加冰霜，冻结成功。';
+    if(id==='r_ice_pick')return lead+(steps[2].bonusDamage?'清空冰霜造成 '+steps[2].bonusDamage+' 点真伤。':'3 号位命中时冰霜不足。');
+    if(id==='r_snow_mirror')return lead+'连同雪镜的护盾，现有 '+st.shield+' 盾。';
+    if(id==='u_frz_wisp'&&st.frozen)return lead+'霜龙留手追加冰霜，冰冻成功。';
     if(id==='t_frz_lord'){
       const i=s.ids.indexOf(id);
       return lead+(i&&steps[i-1].frost?'巨剑骑消耗了 '+steps[i-1].frost+' 层冰霜。':'巨剑骑出手前缺少冰霜。');
     }
     if(st.frozen){
       const extra=steps.reduce((n,e)=>n+e.bonusDamage,0);
-      return lead+(extra?'已冻结，含 '+extra+' 点附伤。':'冻结成功，首领跳过行动。');
+      return lead+(extra?'已冰冻，含 '+extra+' 点附伤。':'首领跳过本回合行动。冰冻持续到下一手结束。');
     }
-    if(!s.ids.includes(rock))return lead+'剩余 '+st.frost+' 层冰霜，配合冻结卡可控场。';
-    return lead+(st.frost>=st.threshold?'岩魔出手太早，试试把它放到 3 号位。':'冻结时层数不足，换个顺序试试。');
+    if(!s.ids.includes(rock))return lead+'剩余 '+st.frost+' 层冰霜，配合冰冻卡可控场。';
+    return lead+(st.frost>=st.threshold?'岩魔出手太早，试试把它放到 3 号位。':'岩魔出手时冰霜不足，换个顺序试试。');
   }
   function describeStep(step){
     if(!step)return '从右侧 1 号位开始出手';
@@ -83,7 +92,8 @@
     if(!root.isConnected||document.querySelector('#roster-modal.hidden'))return close();
     const playing=s.started!=null;
     if(!playing&&reduced.matches&&s.ready&&s.drawn)return;
-    s.raf=requestAnimationFrame(t=>renderStage(s,t));
+    s.raf=visualFrame(t=>renderStage(s,t),root);
+    if(MT.perf?.visualBlocked?.(root))return;
     if(time-s.last<(playing?30:65))return;
     s.last=time;
     const g=s.g,t=reduced.matches?0:time/1000;
@@ -151,10 +161,10 @@
         find('[data-state]').replaceChildren(...fields.map(text=>{
           const span=document.createElement('span');span.textContent=text;return span;
         }));
-      }else find('[data-state]').innerHTML='<span>护盾 '+st.shield+'</span><span>冰霜 '+st.frost+' / '+st.threshold+'</span>'+(s.h.id==='r_duo_frostvenom'?'<span>剧毒 '+st.poison+'</span>':'')+'<b>'+(st.frozen?'已冻结':st.frost>=st.threshold?'冰霜达标':'未冻结')+'</b><span>首领 '+st.hp+' / 1000</span>';
+      }else find('[data-state]').innerHTML='<span>护盾 '+st.shield+'</span><span>冰霜 '+st.frost+' / '+st.threshold+'</span>'+(s.h.id==='r_duo_frostvenom'?'<span>剧毒 '+st.poison+'</span>':'')+'<b>'+(st.frozen?'已冰冻':st.frost>=st.threshold?'冰霜达标':'未冰冻')+'</b><span>首领 '+st.hp+' / 1000</span>';
       const step=s.report.steps[progress];
       find('[data-log]').textContent=s.finished?verdict(s,st):act?describeStep(step):
-        s.note||note[s.h.id]||'叠满冰霜后，让冰晶岩魔出手触发冻结。';
+        s.note||note[s.h.id]||'叠满冰霜后，让冰晶岩魔出手触发冰冻。';
       s.buttons.forEach((b,i)=>b.classList.toggle('is-acting',acting===i));
     }
     s.drawn=s.ready;
@@ -164,7 +174,7 @@
     const serial=++s.serial;
     s.pending=null;s.started=null;s.ready=false;s.drawn=false;s.finished=false;
     s.current=null;s.shown=null;s.last=-Infinity;
-    s.report=s.frost?MT.FrostDemo.run(s.ids,s.h.unitId?null:s.h.id,s.ice,s.h.id==='u_frz_wisp'?s.h.id:null)
+    s.report=s.frost?MT.FrostDemo.run(s.ids,s.h.unitId?null:s.h.id,s.ice,s.heldId)
       :MT.AtlasDemo.run(s.h.id,s.ids);
     s.originalDamage ??= s.report.damage;
     s.changed=s.ids.some((id,i)=>id!==s.original[i]);
@@ -177,14 +187,14 @@
       b.disabled=false;b.className='';b.setAttribute('aria-pressed','false');
       b.innerHTML='<em>'+(i+1)+'</em>'+(unit(s.ids[i])?.shortName||'空位');
     });
-    cancelAnimationFrame(s.raf);
+    cancelVisual(s.raf);
     s.idles=null;s.attacks=null;
     renderStage(s,performance.now());
     try{
       const [idles,attacks,enemy]=await Promise.all([
-        Promise.all(s.ids.map(id=>id&&art.load(unit(id).unitId))),
-        Promise.all(s.ids.map(id=>id&&art.load(unit(id).unitId,'attack'))),
-        art.load('boss_antiswarm')
+        Promise.all(s.ids.map(id=>id&&art.load(unit(id).unitId,'idle',true))),
+        Promise.all(s.ids.map(id=>id&&art.load(unit(id).unitId,'attack',true))),
+        art.load('boss_antiswarm','idle',true)
       ]);
       if(active!==s||s.serial!==serial)return;
       Object.assign(s,{ready:true,idles,attacks,enemy});
@@ -209,17 +219,18 @@
   }
   function show(id){
     const h=art.cards.get(id);
-    if(active)cancelAnimationFrame(active.raf);
+    if(active)cancelVisual(active.raf);
     const spec=arrangement(h),index=order.indexOf(id);
     const theme=themeFor(h),ink=accent(theme);
-    const s=active={h,theme,original:spec.ids,frost:art.isFrost(id),note:spec.note,ids:spec.ids.slice(),ice:spec.initialFrost||0,serial:0};
+    const s=active={h,theme,original:spec.ids,frost:art.isFrost(id),note:spec.note,ids:spec.ids.slice(),ice:spec.initialFrost||0,
+      heldId:id==='u_frz_wisp'?id:spec.heldId||null,serial:0};
     root.style.setProperty('--ink',ink);
     const title=h.theme.split('+').map(key=>D.themeOf(key).short).join(' × ')+'典藏';
     root.setAttribute('aria-label',title+' · '+h.shortName);
     const rare=D.unitTierLabel(h.tier);
     const stat=h.unitId?'攻击　'+h.atk:'售价　'+h.cost+' G';
     const label=h.unitId?h.tag:'星界秘宝';
-    const description=h.desc.replace(/Boss/g,'首领').replace(/冰霜|冻结|护盾|剧毒|留手|再动|退场|换牌|飞刀|运势|厄运|[+×−]?\d+(?:\.\d+)?%?/g,v=>'<mark>'+v+'</mark>');
+    const description=h.desc.replace(/Boss/g,'首领').replace(/冰霜|冰冻|护盾|剧毒|留手|再动|退场|换牌|飞刀|运势|厄运|[+×−]?\d+(?:\.\d+)?%?/g,v=>'<mark>'+v+'</mark>');
     root.innerHTML=`
       <header class="fg-nav">
         <button data-back>←　返回图鉴</button>
@@ -265,7 +276,7 @@
       s.buttons.forEach(b=>{b.disabled=true;b.setAttribute('aria-pressed','false')});
       find('[data-play]').disabled=true;
       find('[data-play]').textContent='演武中…';
-      cancelAnimationFrame(s.raf);s.drawn=false;s.last=-Infinity;
+      cancelVisual(s.raf);s.drawn=false;s.last=-Infinity;
       renderStage(s,s.started);
     };
     find('[data-back]').onclick=close;
@@ -319,7 +330,7 @@
   }
   function close(){
     if(!root)return;
-    cancelAnimationFrame(active.raf);active=null;
+    cancelVisual(active.raf);active=null;
     window.removeEventListener('keydown',onKey,true);
     root.remove();root=null;order=[];
     if(opener?.isConnected)opener.focus({preventScroll:true});

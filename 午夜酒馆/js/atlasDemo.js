@@ -104,6 +104,46 @@
   add('r_l2_bulwark',['u_core_vanguard',twin,fin],'骑将出手加盾，留意守值与额外护盾的区别。');
   add('r_l2_engrave',[twin,recruit,fin],'巨岩卫带铁壁纹，观察两次出手的额外护盾。');
 
+  // 演武中的预设只还原本手之前的条件。装备、卸下各打一遍，读实际的差值。
+  const knight='u_core_vanguard', soldier='u_core_peddler', monk='t_bld_bridge';
+  add('r_gap_bow',[legacy,null,fin],'中间留空，弓手借用骨剑骑的攻击。交换首尾试试。');
+  add('r_solo_drum',[null,recruit,null],'梦灵单守中路，两次命中都能成长。');
+  add('r_relay_baton',[marker,recruit,fin],'冰弓手先打易伤，让后两人接力。');
+  add('r_shield_anvil',[knight,monk,fin],'骑将和武僧先攒盾，留给弓手熔盾加攻。');
+  add('r_coin_purse',[twin,recruit,execution],'只剩 4 金，巨岩卫第一击施加易伤，赤巾客收尾。',{gold:4});
+  add('r_counter_spike',[knight,monk,fin],'首领本轮重击 60，先叠盾，再看格挡反击。',{incoming:60});
+  add('r_rest_banner',base,'保留全部手牌直接出击，巨岩卫第一击得盾、增伤。');
+  add('r_last_lance',[null,recruit,fin],'空出最右侧的 1 号位，让弓手在 3 号位连射。');
+  add('r_twin_blade',[legacy,recruit,execution],'梦灵比骨剑骑攻击低，借力打出易伤，赤巾客再动。');
+  add('r_book',base,'手中留一名 48 攻的骨剑骑，巨岩卫先出手。',{held:[legacy]});
+  add('r_needle',base,'只换掉战猪，观察剩余换牌次数和护盾。',{out:[boar]});
+  add('r_fan_blade',base,'换掉三张牌，手里最左边的骨剑骑收尾。',{out:[boar,knife,marker],held:[legacy]});
+  add('r_return_hook',base,'换掉战猪与绯披风，看看谁回到手里。',{out:[boar,knife]});
+  add('r_discard_flint',[boar,recruit,fin],'恰好换掉两张，梦灵在 2 号位多打一次。',{out:[knife,marker]});
+  add('r_asp',[fang,'u_bld_pact',fin],'首领已有 12 层毒，黑影犬让弓手的吞毒一击翻倍。',{toxin:12});
+  add('r_venom_bell',[fang,dart,poison],'沼兽和短鳄分别施加至少 6 层毒，观察护盾。');
+  add('r_toxin_sieve',[fang,dart,poison],'本回合先叠毒，结算后看下一手全队加攻。');
+  add('r_viper_spear',[recruit,fang,dart],'首领已有 16 层毒，梦灵第一击引爆，再补毒。',{toxin:16});
+  add('r_page',base,'骨剑骑放在手牌最左侧，梦灵命中后为下一手蓄力。',{held:[legacy,soldier]});
+  add('r_quiver',base,'手里两张牌已留过一回合，弓手在末位收尾。',{held:[legacy,soldier],keep:1});
+  add('r_bench_horn',[twin,null,fin],'只上两人，手里的骨剑骑成长后再追打。',{held:[legacy,soldier]});
+  add('r_kept_seed',base,'白霜晶豹、金轮机偶都留在手里，观察护盾。',{held:['t_hnd_steel','u_hnd_reserve']});
+  add('r_bone_flute',[legacy,eat,fin],'影巫吞噬骨剑骑，留下 24 攻给下一手。');
+  add('r_funeral_mask',[legacy,eat,fin],'骨剑骑退场，48 点攻击化为护盾。');
+  add('r_ash_urn',base,'红镰女和骨剑骑已退场，回合开始取回攻击更高的一人。',{exited:[ash,legacy]});
+  add('r_wraith_hook',[null,recruit,fin],'前一回合已有队员退场，空出 1 号位让梦灵再动。',{exited:[legacy]});
+  add('r_scar_ring',[slash,monk,fin],'噬蟹先扣 8 血，第二次扣血来自武僧。');
+  add('r_vein_knife',base,'小队剩 65 血，观察巨岩卫两次攻击的总伤害。');
+  add('r_suture',[slash,monk,fin],'噬蟹和武僧先扣血，弓手在末位命中后回血。');
+  add('r_red_scale',[heal,twin,fin],'裂爪紫魔先回 16 血，巨岩卫接连打两次。');
+  add('r_tails',[coin,twin,execution],'石碑先抛出反面，易伤让赤巾客多打一击。',{loss:true});
+  add('r_lead_die',[marker,recruit,fin],'梦灵站 2 号位，本轮固定抛出正面。');
+  add('r_luck_bag',[coin,twin,fin],'本场已失利两次，石碑再抛出反面，弓手收尾。',{loss:true,losses:2});
+  add('r_oracle_eye',[coin,twin,fin],'起手已有 3 层厄运，石碑触发必中。',{badLuck:3});
+  add('r_poison_fang',[legacy,eat,poison],'影巫吞噬骨剑骑，石魔借新挂的毒增伤。');
+  add('r_ghost_coin',[legacy,eat,fin],'影巫吞噬骨剑骑，固定抛出正面，为下一手加攻。');
+  add('r_ink_vial',[slash,monk,fin],'噬蟹扣血，手里的梦灵成长后手末追打。',{held:[recruit]});
+
   function example(id) {
     const spec = setups.get(id);
     if (!spec) return null;
@@ -130,23 +170,26 @@
     }
     const slots = ids.map(k=>demoUnit(k)), hand = spec.held.map(k=>demoUnit(k)), out = spec.out.map(k=>demoUnit(k));
     const drawPile = (spec.draw || [marker, twin]).map(k=>demoUnit(k));
-    const roster = [...slots,...hand,...out,...drawPile].filter(Boolean);
+    const exhaustPile = (spec.exited || []).map(k=>demoUnit(k));
+    const roster = [...slots,...hand,...out,...drawPile,...exhaustPile].filter(Boolean);
     const relics = [!card.unitId && equipped && id, spec.second].filter(Boolean).map(key=>{
       const r = cards.get(key);
       return {...r, uid:'atlas_'+key, state:r.initState ? r.initState() : {}};
     });
     const focus = roster.find(h=>h.tplId===id);
     const b = {
-      _bUid:'atlas', wave:1, round:1, heroPassive:null, bossCfg:{traits:[]},
+      _bUid:'atlas', wave:1, round:spec.exited||spec.badLuck||spec.losses?2:1, heroPassive:null, bossCfg:{traits:[]},
       bossHp:1000,bossMaxHp:1000,bossShield:0,bossPoison:spec.toxin || 0,bossFrost:0,bossFrozen:false,
-      intent:{kind:'prep',cat:'prep',dmg:0}, squadHp:65,squadMaxHp:100,squadShield:0,
-      hand,slots,relics,drawPile,discardPile:[],exhaustPile:[],gold:10,
-      discardsLeft:3 + E.relicMod(relics,'换牌次数'),waveBadLuck:E.relicMod(relics,'开局厄运'),demoRng,demoUnit
+      intent:spec.incoming ? {kind:'heavy',cat:'hit',dmg:spec.incoming} : {kind:'prep',cat:'prep',dmg:0},
+      squadHp:65,squadMaxHp:100,squadShield:0,
+      hand,slots,relics,drawPile,discardPile:[],exhaustPile,gold:spec.gold ?? 10,
+      waveExhaustCount:exhaustPile.length,waveGambleLosses:spec.losses || 0,
+      discardsLeft:3 + E.relicMod(relics,'换牌次数'),waveBadLuck:spec.badLuck ?? E.relicMod(relics,'开局厄运'),demoRng,demoUnit
     };
     if (id==='r_l2_engrave') roster.find(h=>h.tplId===twin).weaponRune='w_iron';
     if (id==='r_spend_scale'||id==='c_gold_broker') E.onShopSpend(relics,roster,10);
     if (id==='r_wave_scale') E.onWaveClear(relics,b,roster);
-    if (id==='r_sac_bridge') E.onRoundStart(b,roster);
+    if (id==='r_sac_bridge'||id==='r_ash_urn') E.onRoundStart(b,roster);
     const fortune = slots.find(h=>h?.fortune);
     if (id==='r_dic_astrolabe'||id==='r_duo_starstay') {
       fortune.fortune=2;
@@ -200,8 +243,8 @@
     }
     while (steps.length<3) record(steps.length,true);
     const last = [...steps].reverse().find(s=>!s.skipped);
-    const poisonBefore = b.bossPoison;
-    if (b.squadHp>0 && b.bossHp>0 && poisonBefore) E.onBossActAndRoundEnd(b,slots,hand,b.intent,roster);
+    const poisonBefore = b.bossPoison, shieldBefore = b.squadShield;
+    if (b.squadHp>0 && b.bossHp>0 && (poisonBefore || spec.incoming)) E.onBossActAndRoundEnd(b,slots,hand,b.intent,roster);
     const extra = prevHp-b.bossHp;
     if (last) {
       last.damage+=extra;
@@ -213,10 +256,11 @@
     const knives=hits.filter(e=>e.isKnife).length;
     const handGain=hand.reduce((n,h)=>n+gain(h),0);
     return {initial,steps,damage:1000-b.bossHp,extra,poisonBefore,focusGain:focus?gain(focus):0,
-      swapShield,ownHits,knives,bonusAtk:b.fightTeamAtkBonus||0,exits:b.waveExhaustCount||0,
+      swapShield,shieldBefore,ownHits,knives,bonusAtk:b.fightTeamAtkBonus||0,exits:b.waveExhaustCount||0,
       handGain, stats:relics[0]?.state, gold:b.gold,
       growth:roster.reduce((n,h)=>n+gain(h),0), bonus:id==='u_core_peddler'?E.onWaveClear(relics,b,roster):0,
       left:b.discardsLeft, hp:b.squadHp, shield:b.squadShield,poison:b.bossPoison,fortune:fortune?.fortune,
+      nextAtk:b.nextRoundTeamAtk||0,lastCard:hand.at(-1)?.shortName,
       wins:b.waveGambleWins||0,losses:b.waveGambleLosses||0, hand:hand.length};
   }
 
@@ -229,8 +273,13 @@
     if (id==='u_hnd_hiddenking'||id==='u_hnd_mentor'||id==='u_disc_gambit'||id==='r_dic_bridge'||id==='r_hnd_grow') return '手牌合计成长 +'+r.handGain+' 攻。';
     if (id==='u_hnd_purse'||id==='u_dic_luckycat'||id==='t_dic_bridge'||id==='u_dic_highroller') return '金币 10 → '+r.gold+'G。';
     if (id==='r_bld_immortal') return '致命后锁血，演武结束剩余 '+r.hp+' 血。';
-    if (id==='r_bld_heal') return '装备前后血量 '+baseRun.hp+' → '+r.hp+'。';
-    if (id==='r_disc_extra') return '剩余换牌 '+baseRun.left+' → '+r.left+' 次。';
+    if (id==='r_bld_heal'||id==='r_suture') return '装备前后血量 '+baseRun.hp+' → '+r.hp+'。';
+    if (id==='r_disc_extra'||id==='r_needle') return '剩余换牌 '+baseRun.left+' → '+r.left+' 次。';
+    if (['r_toxin_sieve','r_bone_flute','r_page','r_ghost_coin'].includes(id)) return '下回合全队加攻 '+baseRun.nextAtk+' → '+r.nextAtk+'。';
+    if (id==='r_return_hook'||id==='r_ash_urn') return r.hand>baseRun.hand?'取回'+r.lastCard+'。':'本手没有可取回的队员。';
+    if (id==='r_counter_spike') return '格挡反击造成 '+(r.damage-baseRun.damage)+' 点伤害。';
+    if (id==='r_venom_bell') return '反击前护盾 '+baseRun.shieldBefore+' → '+r.shieldBefore+'。';
+    if (id==='r_book') return '装备后多成长 '+(r.growth-baseRun.growth)+' 攻，护盾 +'+(r.shield-baseRun.shield)+'。';
     if (id==='r_hnd_scale') return '留手三张，累计加攻 '+(r.stats['攻']||0)+'。';
     if (id==='r_poi_furnace') return '回合末毒伤 '+r.extra+'，下次加攻 '+r.bonusAtk+'。';
     if (id==='r_poi_keep'||id==='u_poi_venomlord') return '结算前后毒层 '+r.poisonBefore+' → '+r.poison+'。';

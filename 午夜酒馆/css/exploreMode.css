@@ -1,0 +1,109 @@
+/* The hero gallery and theme picker share a toolbar style. Only the gallery
+   has a mode selector. Keep the currency and menu together on its right. */
+#explore-mode {
+  display: flex;
+  align-items: stretch;
+  margin: 0 auto 0 14px;
+  pointer-events: auto;
+  background: #100e18f2;
+  border: 1px solid #937346;
+  box-shadow: 0 4px 12px #08061180;
+}
+#explore-mode button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #f3e9d8;
+  font: 20px/1 var(--font-px);
+  white-space: nowrap;
+  cursor: pointer;
+}
+#explore-mode button + button { border-left: 1px solid #735b40; }
+#explore-mode button:hover { background: #352838; color: #fff5d2; }
+#explore-mode button[aria-pressed="true"] {
+  background: linear-gradient(#ffe4a0, #e7b562);
+  color: #261923;
+  box-shadow: inset 0 -3px #b78041;
+}
+#explore-mode small {
+  background: #214e4c;
+  border: 1px solid #7bc6b8;
+  color: #b7ffdf;
+  padding: 4px 5px;
+  font-size: 16px;
+}
+#explore-mode #mode-explain { min-width: 48px; font-size: 25px; }
+#explore-mode button:focus-visible { outline: 3px solid white; outline-offset: -3px; }
+#stage.mobile-compact #explore-mode button {
+  font-family: var(--font-ui-mobile);
+  padding-inline: 11px;
+}
+#mode-rewards:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  background: #15252a;
+  border-left: 1px solid #937346;
+  color: #bbf5ed;
+  font: 19px/1.14 var(--font-ui-mobile);
+  white-space: nowrap;
+}
+#mode-rewards strong { color: #ffda8d; font-size: 21px; }
+#mode-rewards span span { display: block; color: #ffe3ac; font-size: 17px; }
+
+#player-confirm.explore-mode-help section {
+  width: 1080px;
+  padding: 22px 34px 26px;
+  background: linear-gradient(140deg, #282236, #11111f 65%);
+}
+#player-confirm.explore-mode-help .run-theme-options:empty { display: none; }
+#player-confirm.explore-mode-help p {
+  max-height: none;
+  overflow: visible;
+  margin: 14px 0 18px;
+  text-align: left;
+  text-wrap: wrap;
+  white-space: normal;
+  font: 22px/1.4 var(--font-ui-mobile);
+  color: #f2ecdf;
+}
+#player-confirm.explore-mode-help p > span:not(.em-rewards) {
+  display: grid;
+  grid-template-columns: 124px 1fr;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid #d7bb8242;
+}
+#player-confirm.explore-mode-help strong { color: #ffda8d; }
+.explore-mode-help .em-rewards {
+  display: block;
+  margin: 4px 0 12px;
+  background: #0b101d;
+  border-block: 1px solid #d7bb825c;
+  font-variant-numeric: tabular-nums;
+}
+.explore-mode-help .em-rewards > span {
+  display: grid;
+  grid-template-columns: 136px repeat(6, 1fr);
+  line-height: 36px;
+}
+.explore-mode-help .em-rewards > span:nth-child(odd) { background: #ffffff08; }
+.explore-mode-help .em-rewards > span > span { text-align: center; }
+.explore-mode-help .em-rewards strong { padding-left: 10px; }
+.explore-mode-help .em-rewards .current { color: #b7ffdf; background: #204740; }
+.explore-mode-help .em-rewards > span:first-child .current { background: #ffda8d; color: #241522; }
+#player-confirm.explore-mode-help small {
+  display: block;
+  background: #113030;
+  padding: 10px 14px;
+  color: #b1e9d5;
+  font-size: 21px;
+  text-align: center;
+}

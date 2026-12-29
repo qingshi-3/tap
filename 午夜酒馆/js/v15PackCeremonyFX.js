@@ -7,6 +7,8 @@
 //   - Card Reveal: bespoke rarity light pillars + floor perspective halos + gentle ascending star glints
 (function () {
   window.MT = window.MT || {};
+  const visualFrame = window.MT.perf?.requestVisualFrame || (fn => requestAnimationFrame(fn));
+  const cancelVisual = window.MT.perf?.cancelVisualFrame || (id => cancelAnimationFrame(id));
 
   const W = 1280;
   const H = 720;
@@ -241,7 +243,7 @@
       this.running = false;
       this.mode = 'idle';
       if (this.rafId) {
-        cancelAnimationFrame(this.rafId);
+        cancelVisual(this.rafId);
         this.rafId = 0;
       }
       this.burstInstances = [];
@@ -258,9 +260,9 @@
         this.lastTs = now;
         this._update(dt);
         this._render();
-        this.rafId = requestAnimationFrame(tick);
+        this.rafId = visualFrame(tick, this.canvas);
       };
-      this.rafId = requestAnimationFrame(tick);
+      this.rafId = visualFrame(tick, this.canvas);
     }
 
     _update(dt) {

@@ -132,7 +132,17 @@
       ctx.fillStyle='#060512aa';ctx.fillRect(x-w*.32,y-2,w*.64,4);
       MT.AceArt.drawUnit(ctx,dc,kit.frame(dc.clip,0),x,y,w,h,x>160);
     }
-    if(actor){
+    const skin=MT.Skins?.resolve(run.hero.id);
+    let drawn=false;
+    if(skin?.battle.renderMode==='hd_spine2d'){
+      ctx.save();
+      try{
+        skin.battle.createRigAdapter().draw(ctx,{x:W/2,y:241,groundY:241,unitScale:.96});
+        drawn=true;
+      }catch(_){ /* A lost canvas can still use the original cast strip. */ }
+      finally{ctx.restore();}
+    }
+    if(!drawn && actor){
       ctx.save();ctx.translate(W/2,241);MT.HeroActors.drawFrame(ctx,actor,0);ctx.restore();
     }
     scene.classList.add('assembled');

@@ -1,7 +1,6 @@
 // v15.4 HD-2D Midnight Tavern Interior Stage + Full-Bleed Boss Monolith + Pure-VFX Packs
 // Single unified 60fps loop driving:
-//   1. #altar-bg-canvas (1280x720): native 16-bit pixel tavern interior, window night rain,
-//      breathing torches/candles, rising embers, reactive landlady, and live resting Duelyst squad.
+//   1. #altar-bg-canvas (1280x720): bridge camp and the resting squad.
 //   2. #shop-boss-fx-canvas (362x188): Full-bleed HD-2D Boss Encounter Monolith with 4 distinct
 //      theatrical threat ranks (Ember Forge / Blood Moon / Elemental Rift / Abyssal Eclipse),
 //      heroic normalized Boss scaling (~134-158px tall!), and click-to-roar attack burst!
@@ -9,6 +8,8 @@
 //      — Holographic 3-Card Celestial Fan for Booster Sachet & Counter-Rotating Arcane Sigil for Rune Coffer.
 (function () {
   window.MT = window.MT || {};
+  const visualFrame = window.MT.perf?.requestVisualFrame || (fn => requestAnimationFrame(fn));
+  const cancelVisual = window.MT.perf?.cancelVisualFrame || (id => cancelAnimationFrame(id));
 
   const W = 1280;
   const H = 720;
@@ -17,13 +18,6 @@
   const CAMP_BRIDGE_Y = 416 - CAMP_SHIFT;
   const CAMP_LAKE_Y = 448 - CAMP_SHIFT;
   const CAMP_BOSS_X = 1092;
-
-  const ROOM_ASSETS = {
-    1: './assets/tavern/room_lv1.png',
-    2: './assets/tavern/room_lv2.png',
-    3: './assets/tavern/room_lv3.png'
-  };
-  const LANDLADY_ASSET = './assets/tavern/landlady_pixel.png';
 
   const THEME_FOOT_COLORS = {
     core: '#ffd966',
@@ -115,8 +109,6 @@
       this.ctx = canvas ? canvas.getContext('2d') : null;
       this.sprites = sprites || null;
 
-      this.rooms = {};
-      this.landladyImg = null;
       this.wave = 1;
       this.roster = [];
 
@@ -150,25 +142,6 @@
       this.sparkles = [];
 
       this._initParticles();
-      this._preloadImages();
-    }
-
-    _preloadImages() {
-      // Lazy-load tavern room backdrops on demand in _getRoomImg() so initial startup saves ~6MB!
-      this.landladyImg = null;
-    }
-
-    _ensureRoomTierLoaded(tier) {
-      if (!this.rooms[tier] && ROOM_ASSETS[tier]) {
-        const img = new Image();
-        img.src = ROOM_ASSETS[tier];
-        this.rooms[tier] = img;
-      }
-      if (!this.landladyImg) {
-        const ll = new Image();
-        ll.src = LANDLADY_ASSET;
-        this.landladyImg = ll;
-      }
     }
 
     _initParticles() {
@@ -272,6 +245,8 @@
     }
 
     triggerCelebrate(color = '#ffd966') {
+      // Static mode has no update loop to expire particles. Keep the latest snapshot.
+      if (this.reducedMotion) this.sparkles.length = 0;
       this.celebrateTime = 0.85;
       this.celebrateColor = color || '#ffd966';
       const origins = [
@@ -309,22 +284,22 @@
       }
       const tick = (now) => {
         if (!this.running) return;
-        if (window.MT.perf && !window.MT.perf.gate(this, 'bg')) { this.rafId = requestAnimationFrame(tick); return; }
+        if (window.MT.perf && !window.MT.perf.gate(this, 'bg')) { this.rafId = visualFrame(tick, this.canvas); return; }
         const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTs) / 1000));
         this.lastTs = now;
         this._update(dt);
         this._render(this.time);
         this._renderBossShrine(this.time);
         this._renderPackCanvases(this.time);
-        this.rafId = requestAnimationFrame(tick);
+        this.rafId = visualFrame(tick, this.canvas);
       };
-      this.rafId = requestAnimationFrame(tick);
+      this.rafId = visualFrame(tick, this.canvas);
     }
 
     stop() {
       this.running = false;
       if (this.rafId) {
-        cancelAnimationFrame(this.rafId);
+        cancelVisual(this.rafId);
         this.rafId = 0;
       }
     }
@@ -390,18 +365,6 @@
         if (m.x < 4) m.x = 180;
         if (m.x > 180) m.x = 4;
       }
-    }
-
-    _getRoomImg() {
-      const tier = this.wave >= 6 ? 3 : this.wave >= 3 ? 2 : 1;
-      this._ensureRoomTierLoaded(tier);
-      const primary = this.rooms[tier];
-      if (primary && primary.complete && primary.naturalWidth > 0) return primary;
-      for (const k of [1, 2, 3]) {
-        const fb = this.rooms[k];
-        if (fb && fb.complete && fb.naturalWidth > 0) return fb;
-      }
-      return null;
     }
 
     // Compute heroic normalized draw scale so compact pixel Bosses (e.g. 42px) and tall Bosses (e.g. 90px)
@@ -788,13 +751,29 @@
       this.campWeather = weather || 'drizzle';
       this.campBoss = { unitId: bossUnitId, tier: bossTier, isOutpost: Boolean(isOutpost), aura };
       this.campBossScale = null;
+      const scene = this.campBoss;
+      const repaint = () => {
+        if (!this.reducedMotion || !this.running || this.campBoss !== scene || this.rafId) return;
+        this.rafId = visualFrame(() => {
+          this.rafId = 0;
+          if (this.running) this._render(this.time);
+        }, this.canvas);
+      };
       if (mapId && window.MT.getBattleMapImage) {
         window.MT.getBattleMapImage(mapId, () => {
+          if (this.campMapId !== mapId) return;
           this._campStatic = null;
+          repaint();
         });
       }
       const spots = TavernShopStage.squadSpots(roster.length);
       this.campSquad = roster.slice(0, spots.length).map((h, i) => ({ unitId: h.unitId, redSeal: Boolean(h.redSeal), spot: spots[i], phase: i * 0.47 }));
+      if (bossUnitId) this.sprites?.getDuelystClip?.(bossUnitId, 'idle', repaint);
+      if (this.reducedMotion) {
+        for (const id of new Set(this.campSquad.map(h => h.unitId))) {
+          this.sprites?.getDuelystClip?.(id, 'idle', repaint);
+        }
+      }
       if (this.running && this.reducedMotion) this._render(this.time);
     }
 
@@ -1065,42 +1044,6 @@
         ctx.fillText(label, lx, ly);
         ctx.restore();
       }
-    }
-
-    _drawLandlady(ctx, t) {
-      const img = this.landladyImg;
-      if (!img || !img.complete || img.naturalWidth <= 0) return;
-
-      const cx = 404;
-      const baseY = 672;
-      const bob = Math.sin(t * 2.5) * 2.2;
-      const celebBounce = this.celebrateTime > 0
-        ? Math.sin((1 - this.celebrateTime / 0.85) * Math.PI * 2) * -9
-        : 0;
-
-      const drawH = 88;
-      const drawW = Math.round((img.naturalWidth / img.naturalHeight) * drawH);
-      const dx = Math.round(cx - drawW / 2);
-      const dy = Math.round(baseY - drawH + bob + celebBounce);
-
-      ctx.save();
-      ctx.fillStyle = 'rgba(8, 4, 2, 0.68)';
-      ctx.beginPath();
-      ctx.ellipse(cx, baseY + 2, 24, 7, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      if (this.celebrateTime > 0) {
-        const ringAlpha = Math.min(0.75, this.celebrateTime);
-        ctx.strokeStyle = `rgba(255, 217, 102, ${ringAlpha.toFixed(3)})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.ellipse(cx, baseY + 2, 26 + (1 - this.celebrateTime) * 14, 8 + (1 - this.celebrateTime) * 4, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(img, dx, dy, drawW, drawH);
-      ctx.restore();
     }
   }
 

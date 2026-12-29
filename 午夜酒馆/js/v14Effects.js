@@ -191,6 +191,8 @@
     s1: '1 号位有人=1', s2: '2 号位有人=1', s3: '3 号位有人=1',
     striker: '当前出手者所在位置 1~3', self: '当前出手者就是拥有者=1', main: '本次是出战位的正常/再动出手（非飞刀、召灵、追打）=1',
     left_atk: '当前出手者右侧队友的攻击', striker_atk: '当前出手者攻击',
+    lead_atk: '1 号位攻击', reserve_count: '手牌队员数，跳过厄咒', reserve_atk: '手牌最左队员攻击，跳过厄咒',
+    can_recall: '退场区有可取回的非临时队员',
     act_slot: '「出手次数」时机里正在询问的位置 1~3',
     hand: '剩余手牌数（未上阵）', hand1_atk: '手牌最左侧队员攻击', hand_max_atk: '手牌中最高攻击',
     empty: '本手空出战位数', hit: '本手第几次出手', retrig: '本次是再动/跟打=1', knife: '本次是飞刀=1', ghost: '本次是场下追打=1',
@@ -210,7 +212,7 @@
     heal_raw: '[回血] 本次想回复的量（含血满溢出的部分）',
     dealt: '[命中] 本次造成的伤害', spend: '[商店花费] 金额', stacks: '[获得护盾/施毒/叠冰] 数量', tick: '[毒结算] 实际扣血',
     cards: '[换牌] 本次弃牌数', win: '[抛币/掷骰之后] 是否正面 1/0', roll: '[掷骰之后] 点数 1~6',
-    flip_wins: '[连抛之后] 本次连续正面次数',
+    rolled: '本次效果链已抛币', flip_wins: '[连抛之后] 本次连续正面次数',
     last: '同一拥有者本次触发里，上一个动作的返回值（耗盾量、吞毒量、连抛正面数……）'
   };
 
@@ -253,7 +255,7 @@
   };
 
   // 表中‘左’/‘右’为历史 DSL 参数，分别指前一号位/后一号位。桥面从右向左出手，手牌和秘宝仍从左向右。
-  const TARGET_WORDS = ['自身', '左', '右', '1号', '2号', '3号', '全队', '手牌', '手牌最左', '手牌最高攻', '随机手牌', '出战', '首张弃牌'];
+  const TARGET_WORDS = ['自身', '左', '右', '1号', '2号', '3号', '全队', '手牌', '手牌最左', '最左队员', '出手者', '手牌最高攻', '随机手牌', '出战', '首张弃牌'];
 
   // ---------------------------------------------------------------------------
   // 3. 计数器与限次（惰性按时间戳归零）
@@ -323,6 +325,7 @@
     for (const t of list || []) TPL[t.id] = t;
   }
   function tplOf(ref) {
+    if (ref.journeyTrained) { const t=window.MT.JourneyCamp?.trainedTemplate(ref); if(t)return t; }
     return TPL[ref.tplId || ref.id] || ref;
   }
   function effectsOf(ref) {
@@ -388,6 +391,10 @@
         case 'main': return sk && sk.main ? 1 : 0;
         case 'left_atk': return sk && sk.leftHero ? (sk.leftHero.atk || 0) : 0;
         case 'striker_atk': return sk && sk.hero ? (sk.hero.atk || 0) : 0;
+        case 'lead_atk': return slots[0]?.atk || 0;
+        case 'reserve_count': return hand.filter(h => h && !h.isCurse).length;
+        case 'reserve_atk': return hand.find(h => h && !h.isCurse)?.atk || 0;
+        case 'can_recall': return st.exhaustPile?.some(h => h && !h.isTemporary && !h.isCurse) ? 1 : 0;
         case 'act_slot': return ev && ev.act_slot ? ev.act_slot : 0;
         case 'hand': return hand.length;
         case 'hand1_atk': return hand[0] ? (hand[0].atk || 0) : 0;
@@ -475,6 +482,11 @@
       case '3号': return slots[2] ? [slots[2]] : [];
       case '出战': return slots.filter(Boolean);
       case '手牌': return hand.slice();
+      case '出手者': return bv.strike?.hero ? [bv.strike.hero] : [];
+      case '最左队员': {
+        const first = hand.find(h => h && !h.isCurse);
+        return first ? [first] : [];
+      }
       case '手牌最左': return hand[0] ? [hand[0]] : [];
       case '手牌最高攻': {
         let best = null;
@@ -523,7 +535,12 @@
       if (bv.strike) bv.strike.cancelled = true; return 1;
     } },
     '护盾': { desc: '小队获得护盾', run(bv, o, v) { const n = Math.round(v); bv.api.addShield(n, ownerName(o)); return n; } },
-    '挂毒': { desc: '给 Boss 挂剧毒', run(bv, o, v) { const n = Math.round(v); bv.api.addPoison(n); return n; } },
+    '挂毒': { desc: '给 Boss 挂剧毒', run(bv, o, v, param, ev, chain, row) {
+      const n = Math.round(v);
+      // 只有按当前毒层原样追加的效果才标倍率，固定数值碰巧相同仍显示加法。
+      bv.api.addPoison(n, String(row?.value).trim() === 'poison');
+      return n;
+    } },
     '叠冰': { desc: '给 Boss 挂冰霜', run(bv, o, v) { const n = Math.round(v); bv.api.addFrost(n); return n; } },
     '冻结': { desc: '主动冻结（冰封时间）：冰霜达到阈值 × 数值（默认 1）时，消耗这么多层冻结 Boss，返回 1；不够返回 0（下一行可用 last==0 改为叠冰）', run(bv, o, v) {
       if (!bv.api.freezeBoss) return 0;
@@ -537,12 +554,14 @@
     '本回合增伤': { desc: '本回合全队之后每次出手 +数值（小数，0.1 = +10%；规则 4 并入「+X%」）', run(bv, o, v) {
       const n = +Number(v).toFixed(3); if (!n) return 0;
       bv.state.roundTeamPct = (bv.state.roundTeamPct || 0) + n;
-      pushEv(bv, { type: 'toast', text: `${ownerName(o)}：本回合全队 +${Math.round(n * 100)}%` }); return n;
+      pushEv(bv, { type: 'team_atk', scope: 'round', pct: n });
+      pushEv(bv, { type: 'toast', text: `${ownerName(o)}：本回合全队伤害 +${Math.round(n * 100)}%` }); return n;
     } },
     '本场增伤': { desc: '本场战斗内全队之后每次出手 +数值（小数；规则 2：全队按事件的成长只在本场）', run(bv, o, v) {
       const n = +Number(v).toFixed(3); if (!n) return 0;
       bv.state.fightTeamPct = (bv.state.fightTeamPct || 0) + n;
-      pushEv(bv, { type: 'toast', text: `${ownerName(o)}：本场全队 +${Math.round(n * 100)}%` }); return n;
+      pushEv(bv, { type: 'team_atk', scope: 'fight', pct: n });
+      pushEv(bv, { type: 'toast', text: `${ownerName(o)}：本场全队伤害 +${Math.round(n * 100)}%` }); return n;
     } },
     '易伤强化': { desc: '本次挂上的易伤倍率额外 +数值（易伤结束时清零；斥候升级）', run(bv, o, v) {
       const st = bv.state; const n = Number(v) || 0;
@@ -552,6 +571,7 @@
     '本场加攻': { desc: '本场战斗内，全队之后每次出手 +数值 攻击（规则 2：全队按事件的成长只在本场）', run(bv, o, v) {
       const n = Math.round(v); if (!n) return 0;
       bv.state.fightTeamAtkBonus = (bv.state.fightTeamAtkBonus || 0) + n;
+      pushEv(bv, { type: 'team_atk', scope: 'fight', amount: n });
       return n;
     } },
     '取回': { desc: '从离场区（参数填 弃牌堆 则从弃牌堆）取回 数值 张牌到手里（攻击最高的优先；临时卡不取）', run(bv, o, v, p) {
@@ -586,6 +606,12 @@
     } },
     '金币': { desc: '获得金币（过波时机里计入过波收入）', run(bv, o, v) {
       const n = Math.round(v); if (!n) return 0;
+      // Only passive, recurring payouts are limited. Paid wagers still charge and return their stakes.
+      if (bv.state.story && ['u_hnd_purse','u_dic_luckycat'].includes(o.ref.tplId || o.ref.id)) {
+        const paid=bv.state.story.paid, uid=o.ref.storyOwner || o.ref.uid;
+        if (paid.includes(uid)) return 0;
+        paid.push(uid);
+      }
       bv.state.gold = (bv.state.gold || 0) + n;
       pushEv(bv, { type: 'gold_gain', amount: n, heroUid: o.kind === 'unit' ? o.ref.uid : undefined, label: ownerName(o) });
       return n;
@@ -606,7 +632,8 @@
       if (queryMod(bv, '血誓') > 0) { if (!toFloor) want *= 2; if (bv.strike) bv.strike.bloodOath = true; } // 第 2 层·血誓
       const hfx = (st.heroPassive && st.heroPassive.evoFx) || {};
       if (hfx.bloodMult > 1) { if (!toFloor) want = Math.round(want * (hfx.bloodCostMult || hfx.bloodMult)); if (bv.strike) bv.strike.bloodHero = hfx.bloodMult; } // 红叶·燃血凝刃（2026-12-07：扣血 ×1.25、伤害仍 ×1.5）
-      const cost = Math.min(Math.max(0, st.squadHp - 1), want);
+      let cost = Math.min(Math.max(0, st.squadHp - 1), want);
+      if (cost && st.story) cost=window.MT.JourneyStories.blood(bv,cost);
       if (cost > 0) { st.squadHp -= cost; bv.api.hpLoss(cost); fire(bv, '自扣血', { lost: cost }); }
       if (cost > 0 && hfx.bloodShield) bv.api.addShield(cost, '血盾'); // 红叶 Ⅲ·血盾
       if (cost > 0 && hfx.bloodMult > 1) {
@@ -635,7 +662,9 @@
       for (const h of st.hand) if (h && !h.isTemporary && h !== o.ref && (!best || (h.atk || 0) > (best.atk || 0))) best = h;
       if (!best) return 0;
       const c = (st.demoUnit || D.makeHeroInstance)(best.tplId || best.id, { weaponRune: best.weaponRune || null });
-      c.atk = best.atk; c.isTemporary = true; c.isShadow = true; c.shortName = (best.shortName || best.name) + '·影';
+      c.atk = best.atk; D.inheritJourneySkill?.(best,c);
+      if (st.story) c.storyOwner=best.storyOwner||best.uid;
+      c.isTemporary = true; c.isShadow = true; c.shortName = (best.shortName || best.name) + '·影';
       st.hand.push(c);
       pushEv(bv, { type: 'toast', text: `${ownerName(o)}：复制【${best.shortName || best.name}】的影子` });
       return 1;
@@ -664,34 +693,42 @@
       st.bossPoison = poisonAfter;
       return dmg;
     } },
-    '耗盾': { desc: '消耗 数值 比例的小队护盾，返回消耗量（给下一行用 last）', run(bv, o, v) {
-      const st = bv.state; const n = Math.floor((st.squadShield || 0) * Math.min(1, v || 0));
+    '耗盾': { desc: '消耗 数值 比例的小队护盾，返回消耗量（给下一行用 last）。参数可限定最多消耗点数', run(bv, o, v, cap) {
+      const st = bv.state; const n = Math.min(Number(cap) || Infinity, Math.floor((st.squadShield || 0) * Math.min(1, v || 0)));
       if (n <= 0) return 0; st.squadShield -= n;
       pushEv(bv, { type: 'shield_consume', amount: n, total: st.squadShield }); return n;
     } },
-    '吞毒': { desc: '吞掉 数值 比例的 Boss 剧毒（至少 1 层），返回吞掉层数', run(bv, o, v) {
+    '吞毒': { desc: '吞掉 数值 比例的 Boss 剧毒（至少 1 层），返回吞掉层数。参数可限定最多吞掉层数', run(bv, o, v, cap) {
       const st = bv.state; if (!(st.bossPoison > 0)) return 0;
-      const n = Math.max(1, Math.floor(st.bossPoison * Math.min(1, v || 0))); st.bossPoison -= n; return n;
+      const n = Math.min(Number(cap) || Infinity, Math.max(1, Math.floor(st.bossPoison * Math.min(1, v || 0)))); st.bossPoison -= n;
+      if (st.story) window.MT.JourneyStories.swallow(st,n);
+      pushEv(bv, { type: 'boss_status', poison: st.bossPoison, poisonSpent: n, heroUid: o.ref?.uid });
+      return n;
     } },
     '清冰': { desc: '清空 Boss 冰霜（解除冻结），返回清掉层数', run(bv) {
       const st = bv.state; const n = st.bossFrost || 0; if (!n) return 0;
-      st.bossFrost = 0; st.bossFrozen = false; pushEv(bv, { type: 'ach_trigger', id: 'ach_freeze_boss' }); return n;
+      st.bossFrost = 0; st.bossFrozen = false;
+      pushEv(bv, { type: 'boss_status', frost: 0, frozen: false });
+      pushEv(bv, { type: 'ach_trigger', id: 'ach_freeze_boss' }); return n;
     } },
     '成长': { desc: '永久 +攻击。参数=目标：自身/左/右/1号/2号/3号/出战/手牌/手牌最左/随机手牌/全队（默认自身）', run(bv, o, v, param) {
       const n = Math.round(v); if (!n) return 0;
       const targets = resolveUnits(bv, o, param);
       for (const h of targets) {
         h.atk = (h.atk || 0) + n;
-        pushEv(bv, (bv.hand || []).some((x) => x.uid === h.uid)
-          ? { type: 'hand_grow', heroUid: h.uid, amount: n }
-          : { type: 'hero_grow', heroUid: h.uid, text: `+${n}永久攻` });
+        const held = (bv.hand || []).some((x) => x.uid === h.uid);
+        pushEv(bv, {
+          type: held ? 'hand_grow' : 'hero_grow', heroUid: h.uid, amount: n,
+          name: h.shortName || h.name, isTemporary: !!h.isTemporary, text: `+${n}永久攻`
+        });
       }
       return n * targets.length;
     } },
     '本回合加攻': { desc: '本回合全队之后每次出手 +数值 攻击', run(bv, o, v) {
       const n = Math.round(v); if (!n) return 0;
       bv.state.roundTeamAtkBonus = (bv.state.roundTeamAtkBonus || 0) + n;
-      pushEv(bv, { type: 'toast', text: `${ownerName(o)}：本回合全队出手 +${n} 战力` }); return n;
+      pushEv(bv, { type: 'team_atk', scope: 'round', amount: n });
+      pushEv(bv, { type: 'toast', text: `${ownerName(o)}：本回合全队 +${n} 攻` }); return n;
     } },
     '下回合位加攻': { desc: '下回合 参数 号位每次出手 +数值 攻击（参数填 1/2/3）', run(bv, o, v, param) {
       const slot = Math.max(1, Math.min(3, Number(String(param).replace('号', '')) || 3));
@@ -704,7 +741,17 @@
       const name = String(param || 'n').trim() || 'n';
       const nv = getCounter(o, name, bv.state) + (Number(v) || 0);
       setCounter(o, name, nv, bv.state);
-      if (o.kind === 'relic' && v) pushEv(bv, { type: 'relic_grow', relicUid: o.ref.uid, text: `${ownerName(o)} ${v > 0 ? '+' : ''}${+Number(v).toFixed(2)}` });
+      if (!bv.isDryRun && o.kind === 'unit' && !o.ref.isTemporary && v > 0 && (name === '刀' || name === '毒')) {
+        // 按牌表里的蓄刀或命中挂毒公式显示下次基础值，和本次已获得的层数分开。
+        const action = name === '刀' ? '飞刀' : '挂毒';
+        const effect = effectsOf(o.ref).find(e => e.action === action && String(e.value).includes(name));
+        if (effect) {
+          const total = Math.round(compile(effect.value).fn(makeGetter(bv, o, null, {})));
+          pushEv(bv, { type: 'stack_growth', kind: name === '刀' ? 'knife' : 'poison',
+            heroUid: o.ref.uid, name: ownerName(o), amount: v, total });
+        }
+      }
+      if (o.kind === 'relic' && v) pushEv(bv, { type: 'relic_grow', relicUid: o.ref.uid, counter: name, amount: v, text: `${ownerName(o)} ${v > 0 ? '+' : ''}${+Number(v).toFixed(2)}` });
       return nv;
     } },
     '设定': { desc: '把计数器设为数值。参数=计数名', run(bv, o, v, param) {
@@ -761,7 +808,7 @@
     } },
     '抛币': { desc: '奇运判定（正面概率 0.5 + 修正 幸运概率；厄运满了必中）。之后的行用 win 判断。模拟预估时除必中外按反面算', run(bv, o, v, p, ev, chain) {
       const win = bv.api.rollWin ? bv.api.rollWin(gambleRate(bv)) : (bv.state.demoRng || RNG()).chance(gambleRate(bv), { dryRun: bv.isDryRun });
-      chain.win = win ? 1 : 0; bv.api.gamble(win);
+      chain.rolled = 1; chain.win = win ? 1 : 0; bv.api.gamble(win);
       if (bv.isDryRun && bv.forecastFlags) bv.forecastFlags.gamble = true;
       return chain.win;
     } },
@@ -778,7 +825,7 @@
     } },
     '掷骰': { desc: '掷 1~6 点（幸运概率修正 ≥0.25 时掷两次取高），5~6 点算幸运正面。之后的行用 roll 判断', run(bv, o, v, p, ev, chain) {
       const adv = queryMod(bv, '幸运概率') >= 0.25 || queryMod(bv, '概率翻倍') > 0;
-      let roll = bv.isDryRun ? (bv.state._fcLuck === 'win' ? 6 : 1) : (bv.state.demoRng || RNG()).rollInt(1, 6, { advantage: adv }); // 预估：反面按 1 点、正面按 6 点
+      let roll = bv.isDryRun ? (bv.previewRoll ? bv.previewRoll(6) : bv.state._fcLuck === 'win' ? 6 : 1) : (bv.state.demoRng || RNG()).rollInt(1, 6, { advantage: adv }); // 预估：反面按 1 点、正面按 6 点
       // 厄运满了：必定 6 点（预估也算）
       const pityAt = bv.api.badLuckThreshold ? bv.api.badLuckThreshold() : 99;
       if ((bv.state.waveBadLuck || 0) >= pityAt) { bv.state.waveBadLuck = 0; roll = 6; pushEv(bv, { type: 'pity', dice: true }); fire(bv, '厄运必中', {}); }
@@ -798,6 +845,7 @@
         const fb = Math.round(queryMod(bv, '运势加成')) + cloudy; if (fb) f = Math.max(1, Math.min(6, f + fb));
         // 2026-12-07 奇运子资源接通：每次掷运势算 1 次判定——4~6 算正面、1~3 算反面（反面照常 +1 厄运）；
         // 厄运满了时，这次运势必定 6 点并清空厄运（触发「厄运必中」）
+        if (bv.state.story) f=window.MT.JourneyStories.fortune(bv.state,f);
         const pityAt = bv.api.badLuckThreshold ? bv.api.badLuckThreshold() : 99;
         if ((bv.state.waveBadLuck || 0) >= pityAt) { bv.state.waveBadLuck = 0; f = 6; pushEv(bv, { type: 'pity', dice: true }); fire(bv, '厄运必中', {}); }
         if (bv.api.gamble) bv.api.gamble(f >= 4);
@@ -860,7 +908,13 @@
     return Boolean(t && t.scope === 'all');
   }
 
-  function runOwner(bv, owner, trigLabel, ev) {
+  // 这五件的累计值还会在出手时按轮值次数读取。每个真实事件只写一次，
+  // 保留存档里的原值、取整时点和每件仿品各自的计数。
+  const rotationReadBoost = new Set([
+    'r_retrig_scale', 'r_wave_scale', 'r_frz_scale', 'r_hnd_scale', 'r_bld_beat'
+  ]);
+
+  function runOwner(bv, owner, trigLabel, ev, rotationRepeat = false) {
     const effs = effectsOf(owner.ref);
     if (!effs.length) return;
     const chain = { last: 0 };
@@ -868,6 +922,7 @@
       const e = effs[i];
       if (e.trigger !== trigLabel) continue;
       if (e.action === '修正') continue;
+      if (rotationRepeat && e.action === '计数' && rotationReadBoost.has(tplOf(owner.ref).id)) continue;
       // 抽牌和开局掷运势时没有出手队列，保留追打次数给出手阶段。
       if (e.action === '再动' && !bv.api.strikeSlot) continue;
       const get = makeGetter(bv, owner, ev, chain);
@@ -895,7 +950,9 @@
         if (t > 0 && limitKey && getCounter(owner, limitKey, bv.state) >= limMax) break;
         let v = e.value === '' || e.value == null ? 1 : compile(e.value).fn(get);
         if (solar) v = solarAmp(e.action, v);
-        const ret = act.run(bv, owner, v, e.param, ev, chain);
+        // 只限制轮值追加的直接倍率。原触发、双镜复制、普通增伤和单位共鸣照常。
+        if (rotationRepeat && e.action === '倍率') v = Math.min(v, 2);
+        const ret = act.run(bv, owner, v, e.param, ev, chain, e);
         if (ret === HALT) { halted = true; break; }
         chain.last = typeof ret === 'number' ? ret : 0;
         if (limitKey) setCounter(owner, limitKey, getCounter(owner, limitKey, bv.state) + 1, bv.state);
@@ -944,7 +1001,7 @@
           }
           // 单位的共鸣已在 runOwner 内逐行处理，整卡重播会让光环翻四倍，还会重复发金币。
           const rk = o.kind === 'relic' ? rotationK(bv, o) : 1;
-          for (let t = 0; t < rk; t++) runOwner(bv, o, trigLabel, ev);
+          for (let t = 0; t < rk; t++) runOwner(bv, o, trigLabel, ev, t > 0);
         } finally {
           if (ownerKey) _firingOwners.delete(ownerKey);
         }
@@ -958,7 +1015,7 @@
   // ---------------------------------------------------------------------------
   // 8. 修正查询
   // ---------------------------------------------------------------------------
-  // 艾达·轮值：被选中的秘宝本回合效果 ×K（触发 K 次；修正值按 K 倍算）
+  // 艾达·轮值：包含原触发在内共 K 次，各次共享效果行的限次。
   function rotationK(bv, o) {
     const st = bv.state; const fx = st && st.heroPassive && st.heroPassive.evoFx;
     if (!fx || fx.skill !== 'rotation' || o.rackIdx == null) return 1;
@@ -1026,6 +1083,15 @@
     } catch (err) { return null; }
   }
 
+  // Resolve level-only values for a single instance, never mutate the shared template.
+  function unitDisplayUi(h, ui) {
+    if (!ui.freezeFallback || ui.frost) return ui;
+    const fallback = effectsOf(h).find(e => e.action === '叠冰' && /^last\s*==\s*0$/.test(e.cond));
+    if (!fallback) return ui;
+    const value = compile(fallback.value);
+    if (value.vars.some(k => k !== 'lv')) return ui;
+    return { ...ui, frost: value.fn(() => h.baseLv || 1) };
+  }
   function deriveUi(tpl) {
     const ui = { shield: 0, poison: 0, frost: 0, gold: 0, vuln: false, retrigLeft: false, ampRight: 0, follow: false, devour: false,
       emptyScale: 0, handScale: false, handAura: false, handGrow: false, selfHp: 0, heal: 0, knives: 0, onDiscard: false, noAttack: false, marksLeftmost: false,
@@ -1058,6 +1124,8 @@
       if (a === '叠冰') ui.sources.frost = true;
       if (t === '被弃') ui.sources.discard = true;
     }
+    ui.freezeFallback = (tpl.effects || []).some((e, i, all) =>
+      e.action === '叠冰' && /^last\s*==\s*0$/.test(e.cond) && all[i - 1]?.action === '冻结');
     return ui;
   }
 
@@ -1106,7 +1174,7 @@
 
   window.MT.V14_FX = {
     TRIGGERS, TRIGGER_BY_ID, VARS, ACTIONS, MODS, TARGET_WORDS,
-    compile, register, tplOf, effectsOf, fire, fireOwner, ownerFromUnit, ownerFromRelic, listOwners,
+    compile, register, unitDisplayUi, tplOf, effectsOf, fire, fireOwner, ownerFromUnit, ownerFromRelic, listOwners,
     queryMod, unitHasMod, unitModValue, getCounter, setCounter, limitPips, deriveUi, statusText, initCounters, validateEffect, gambleRate,
     SOLAR_ACT, solarRow, inResonanceScope
   };

@@ -1,0 +1,66 @@
+#gift-modal {
+  position: fixed;
+  inset: 0 0 auto;
+  margin: 0;
+  padding: 4px max(12px, env(safe-area-inset-right)) 4px max(12px, env(safe-area-inset-left));
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  background: #04040bba;
+  color: #f6e7c4;
+  font: 16px/1.25 var(--font-px);
+  z-index: 99999;
+  overscroll-behavior: contain;
+  overflow: auto;
+  touch-action: pan-y;
+}
+#gift-modal::backdrop { background: transparent; }
+#gift-modal:not([open]) { display: none; }
+#gift-modal[open] { display: flex; }
+#gift-form {
+  flex: none;
+  width: min(100%, 420px);
+  margin: auto;
+  padding: 10px 20px 14px;
+  border: 1px solid #ad864c;
+  background: linear-gradient(130deg, #2b2123, #141221 66%);
+  box-shadow: inset 0 0 0 3px #171320, inset 0 0 0 4px #76583180, 0 12px 36px #0009;
+}
+#gift-form header, #gift-form .gift-entry { display: flex; align-items: center; gap: 10px; }
+#gift-form header { justify-content: space-between; margin-bottom: 8px; }
+#gift-label { font-size: 21px; color: #ffda92; letter-spacing: 2px; }
+#gift-label::before { content: '◆'; margin-right: 8px; font-size: 14px; color: #e5aa54; }
+#gift-form button { cursor: pointer; font: inherit; height: 44px; touch-action: manipulation; }
+#gift-close { margin-right: -10px; width: 44px; color: #f5deb6; font-size: 26px !important; border: 0; background: none; }
+#gift-code {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid #766047;
+  border-radius: 0;
+  color: #fff6e8;
+  background: #0c0b14;
+  font: 17px/1.25 system-ui, sans-serif;
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+  touch-action: auto;
+}
+#gift-code::placeholder { color: #aca6b5; font-size: 16px; }
+#gift-code:focus, #gift-form button:focus-visible { outline: 2px solid #f3c171; outline-offset: 1px; }
+#gift-submit { padding: 0 18px; color: #2a1506; border: 1px solid #ffe3a6; background: linear-gradient(#ffde96,#dea24a); }
+#gift-submit:disabled { opacity: .6; }
+#gift-submit:active { filter: brightness(.85); }
+#gift-message { margin-top: 10px; min-height: 20px; color: #ded6c6; overflow-wrap: anywhere; }
+#gift-message[data-state="error"] { color: #ffac98; }
+#gift-message[data-state="success"] { color: #ffdc87; }
+#gift-modal.gift-compact #gift-form { position: relative; padding: 8px 12px; }
+#gift-modal.gift-compact header { position: absolute; top: 8px; right: 12px; margin: 0; }
+#gift-modal.gift-compact #gift-label { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+#gift-modal.gift-compact .gift-entry { margin-right: 44px; }
+#gift-modal.gift-compact #gift-message { margin-top: 4px; }
+#gift-modal.gift-compact #gift-message:empty { display: none; }
+#gift-sync { display: block; margin-top: 8px; color: #b6afbf; font-size: 13px; }
+#gift-modal.gift-compact #gift-sync { margin-top: 4px; }

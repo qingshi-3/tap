@@ -5,6 +5,8 @@
 // Also exports ThemeSanctumStage for the 8-Theme-Pack Sanctum.
 (function () {
   window.MT = window.MT || {};
+  const visualFrame = window.MT.perf?.requestVisualFrame || (fn => requestAnimationFrame(fn));
+  const cancelVisual = window.MT.perf?.cancelVisualFrame || (id => cancelAnimationFrame(id));
 
   const W = 1280;
   const H = 720;
@@ -139,9 +141,17 @@
 
     attach(canvas, heroes, selectedHeroId) {
       this.canvas = canvas;
+      // Scale only the decorative overlay. CSS still lays out the portraits and HUD at full size.
+      if (canvas && window.MT.perf?.low) {
+        canvas.width = 960;
+        canvas.height = 540;
+      }
       this.ctx = canvas ? canvas.getContext('2d') : null;
+      if (this.ctx) this.ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+      this.modal = document.getElementById('deck-select-modal');
       this._applyHeroAccent(selectedHeroId || 'hero_01');
-      this.syncSeamBoundsFromDom(true);
+      this.seamsReady = false;
+      this.markSeamsDirty();
       if (this.ctx) this.start();
     }
 
@@ -152,7 +162,14 @@
     setHeroAccent(hero) {
       if (!hero) return;
       this._applyHeroAccent(hero.id);
+      this.markSeamsDirty(350);
       if (this.ctx && !this.running) this.start();
+    }
+
+    // Width transitions and scroll move the seams. Their logical coordinates are stable at rest.
+    markSeamsDirty(duration = 0) {
+      this.seamsDirty = true;
+      if (duration) this.seamsMovingUntil = performance.now() + duration;
     }
 
     setSeamBounds(leftScreenX, rightScreenX, snap = false) {
@@ -284,20 +301,21 @@
       this.lastTs = performance.now();
       const tick = (now) => {
         if (!this.running) return;
-        if (window.MT.perf && !window.MT.perf.gate(this, 'bg')) { this.rafId = requestAnimationFrame(tick); return; }
+        if (!this.canvas.isConnected || this.modal?.classList.contains('hidden')) return this.stop();
+        if (window.MT.perf && !window.MT.perf.gate(this, 'bg')) { this.rafId = visualFrame(tick, this.canvas); return; }
         const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTs) / 1000));
         this.lastTs = now;
         this._update(dt);
         this._render();
-        this.rafId = requestAnimationFrame(tick);
+        this.rafId = visualFrame(tick, this.canvas);
       };
-      this.rafId = requestAnimationFrame(tick);
+      this.rafId = visualFrame(tick, this.canvas);
     }
 
     stop() {
       this.running = false;
       if (this.rafId) {
-        cancelAnimationFrame(this.rafId);
+        cancelVisual(this.rafId);
         this.rafId = 0;
       }
       this.slashes = [];
@@ -312,7 +330,10 @@
 
     _update(dt) {
       this.time += dt;
-      this.syncSeamBoundsFromDom(false);
+      if (this.seamsDirty) {
+        this.syncSeamBoundsFromDom(false);
+        this.seamsDirty = this.lastTs < this.seamsMovingUntil;
+      }
 
       const lerpK = Math.min(1, dt * 16);
       this.seamLeftS += (this.targetSeamLeftS - this.seamLeftS) * lerpK;
@@ -399,12 +420,17 @@
       const surge = this.railSurge;
       const mainCol = this.accent.main;
       const secCol = this.accent.sec;
+      const busy = window.MT.perf?.busy;
+      const low = window.MT.perf?.low;
+      // player-menus.css fades the layer to transparent by 51% height.
+      // Keep a margin for the wide glows, but skip geometry entirely below the mask.
+      const visibleBottom = H * .57;
 
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
 
       const drawAuroraFlow = (seamS, sideSign, flowDir, primaryCol, accentCol, phaseSeed) => {
-        const steps = 40;
+        const steps = busy ? 16 : low ? 26 : 40;
         const yStart = 20;
         const yEnd = H - 20;
         const t = this.time;
@@ -418,6 +444,7 @@
           for (let i = 0; i <= steps; i++) {
             const u = i / steps;
             const py = yStart + (yEnd - yStart) * u;
+            if (py > visibleBottom) break;
             const edgeFade = Math.sin(u * Math.PI);
             const wave =
               Math.sin(py * rb.f1 - t * rb.spd1 + rb.ph) * rb.amp1 +
@@ -449,14 +476,16 @@
       drawAuroraFlow(this.seamRightS,  1,  1, secCol,  '#ffd9e8', 2.8);
 
       for (const st of this.edgeStreams) {
+        if (busy && st.bright < .9) continue;
         const headNorm = st.u;
         const tailNorm = st.u - st.tailLen;
         if (tailNorm >= 1.02 || headNorm <= -0.02) continue;
+        if ((st.dir < 0 ? 1 - headNorm : tailNorm) * H > visibleBottom) continue;
 
         const seamS = st.side === 0 ? this.seamLeftS : this.seamRightS;
         const sideSign = st.side === 0 ? -1 : 1;
         const col = st.side === 0 ? mainCol : secCol;
-        const segs = 22;
+        const segs = busy ? 8 : low ? 13 : 22;
         const pts = [];
 
         for (let i = 0; i <= segs; i++) {
@@ -536,6 +565,7 @@
 
       if (this.seamsReady) {
         for (const e of this.starMotes) {
+          if (e.y > H * .54) continue;
           const lx = this._sxAtY(this.seamLeftS, e.y);
           const rx = this._sxAtY(this.seamRightS, e.y);
           const ex = lx + (rx - lx) * e.u + Math.sin(this.time * e.swayFreq + e.phase) * e.swayAmp;
@@ -622,6 +652,7 @@
       }
 
       for (const s of this.sparks) {
+        if (s.y > H * .57) continue;
         const a = Math.max(0, Math.min(1, s.life / (s.maxLife * 0.55)));
         const spd = Math.hypot(s.vx, s.vy) || 1;
         const nx = s.vx / spd;
@@ -746,20 +777,20 @@
       this.lastTs = performance.now();
       const tick = (now) => {
         if (!this.running) return;
-        if (window.MT.perf && !window.MT.perf.gate(this, 'bg')) { this.rafId = requestAnimationFrame(tick); return; }
+        if (window.MT.perf && !window.MT.perf.gate(this, 'bg')) { this.rafId = visualFrame(tick, this.canvas); return; }
         const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTs) / 1000));
         this.lastTs = now;
         this._update(dt);
         this._render();
-        this.rafId = requestAnimationFrame(tick);
+        this.rafId = visualFrame(tick, this.canvas);
       };
-      this.rafId = requestAnimationFrame(tick);
+      this.rafId = visualFrame(tick, this.canvas);
     }
 
     stop() {
       this.running = false;
       if (this.rafId) {
-        cancelAnimationFrame(this.rafId);
+        cancelVisual(this.rafId);
         this.rafId = 0;
       }
       this.rings = [];

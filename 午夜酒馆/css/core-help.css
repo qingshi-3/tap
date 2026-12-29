@@ -1,0 +1,71 @@
+/* All measurements use the same 1280 × 720 stage as the highlighted controls. */
+#stage .tip-bubble .tip-ok {
+  color: #ffdf9c;
+  font-size: 26px !important;
+  box-shadow: inset 0 0 0 2px #936e40;
+}
+#stage:has(#tavern-view:not(.hidden) #market-main-stage:not(.hidden)) .tip-bubble {
+  max-width: 590px;
+}
+#stage:has(#pr-root:not(.hidden)) .tip-bubble {
+  max-width: 450px;
+  left: 19%;
+}
+#player-confirm section {
+  width: 760px;
+  max-width: 94%;
+  max-height: 650px;
+  padding: 28px 34px 30px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#player-confirm h2 { font-size: 34px; line-height: 1.25; text-wrap: balance; }
+#player-confirm p {
+  margin: 18px auto 26px;
+  font-size: 27px;
+  line-height: 1.45;
+  white-space: pre-line;
+  text-wrap: balance;
+  max-height: 280px;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+#player-confirm p b { color: #ffda83; font-size: 29px; }
+#player-confirm button {
+  min-width: 0;
+  height: auto;
+  min-height: 68px;
+  padding: 8px 14px;
+  font-size: 27px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+#player-confirm .run-theme-options button { font-size: 26px; }
+#player-confirm #player-confirm-ok { font-size: 28px; }
+
+/* 维奥拉的投资入口独立于随机货架。 */
+#btn-rain-invest {
+  display:inline-flex; align-items:center; gap:12px; height:46px; padding:0 14px;
+  border:2px solid #d7aa5c; background:linear-gradient(#492d2b,#211a26);
+  color:#ffe5ac; font-size:22px; text-shadow:0 2px #180b13; cursor:pointer;
+}
+#btn-rain-invest.hidden { display:none; }
+#btn-rain-invest small { font-size:20px; color:#e5cba4; }
+#btn-rain-invest b { color:#ffcf66; font-size:22px; }
+#btn-rain-invest:disabled { border-color:#736051; filter:saturate(.5); cursor:default; }
+#player-confirm.rain-options .run-theme-options {
+  display:flex; justify-content:center;
+}
+#player-confirm.rain-options .run-theme-options button {
+  background:linear-gradient(#412c2c,#211a27); max-width:300px; padding:16px 6px;
+  font-size:30px; white-space:nowrap;
+}
+#player-confirm.rain-options .run-theme-options button[aria-pressed=true] {
+  background:#61402a; border-color:#ffda82;
+}
+#player-confirm.rain-options .run-theme-options small {
+  display:block; margin-top:7px; color:#fff0d1; font-size:22px;
+  line-height:1.36; white-space:pre-line;
+}

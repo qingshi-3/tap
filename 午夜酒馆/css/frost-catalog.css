@@ -57,6 +57,8 @@
 }
 #stage #roster-modal .frost-entry .fc-landscape {
   position:relative;isolation:isolate;overflow:hidden;height:auto;
+  /* The stage is sized by the grid and its ratio, independent of lazy art. */
+  contain:strict;
   margin:3px 3px 0; aspect-ratio:2; background:#0b2341;
   border:0;border-bottom:1px solid var(--fc-rim);
 }
@@ -126,3 +128,6 @@
   position:absolute; left:4px;bottom:4px;z-index:1;
   background:#060c1ee6;padding:0 6px;
 }
+
+/* Preserve the icon glow outside the fixed slot while isolating SVG layout. */
+#stage #roster-modal .fc-grid [data-catalog-ins] {contain:size layout style}

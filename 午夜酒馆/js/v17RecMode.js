@@ -47,7 +47,7 @@
   // ── 样式：隐藏录制时不该出现的东西，手指点击圈 ─────────────────────
   const css = document.createElement('style');
   css.textContent = `
-    .rec-mode .v14-ad-btn, .rec-mode #btn-shop-ad-reroll, .rec-mode #meta-sync-badge,
+    .rec-mode .v14-ad-btn, .rec-mode #btn-shop-ad-reroll, .rec-mode #bt-speed4-btn, .rec-mode #meta-sync-badge,
     .rec-mode .tip-bubble, .rec-mode [class*="tips-"], .rec-mode #v14-toast { display: none !important; }
     .rec-mode, .rec-mode * { cursor: none !important; }
     .rec-finger { position: fixed; left: 0; top: 0; width: 46px; height: 46px; margin: -23px 0 0 -23px;
@@ -118,14 +118,13 @@
   }
   function hideFinger() { if (finger) finger.classList.remove('on'); }
 
-  // 桥上出战位在屏幕上的位置（战斗画布是 1280 宽的逻辑坐标，见 v14Battle.js 的 SLOT_X / BRIDGE_Y）
-  const SLOT_X = [225, 405, 585];
+  // 录制脚本可能早于游戏数据加载，实际拖牌时再读取桥面坐标。
   const BRIDGE_Y = 416;
   function slotScreenPos(idx) {
     const cv = $('battle-canvas');
     const rc = cv.getBoundingClientRect();
     const k = rc.width / 1280;
-    return { x: rc.left + SLOT_X[idx] * k, y: rc.top + (BRIDGE_Y - 40) * k };
+    return { x: rc.left + window.MT.V14_DATA.SLOT_X[idx] * k, y: rc.top + (BRIDGE_Y - 40) * k };
   }
 
   // ── 场景 ───────────────────────────────────────────────────────
@@ -140,12 +139,13 @@
       const cfg = window.MT.getBattleMapConfig(scene.map);
       app.run.waveScene = { wave: scene.chapter, mapId: cfg.id, mapName: cfg.name, biome: cfg.biome, weather: scene.weather || 'drizzle' };
     }
+    app.run.speedUnlocked = true;
     app.startWaveBattle(scene.chapter, scene.stage);
     REC.applyBattle(app.battle, app.run, scene, D);
     if (FAST) {
       app.speed = 1.8;
       app.battleStage.setSpeed(app.speed);
-      $('bt-speed-btn').textContent = '2×';
+      $('bt-speed-value').textContent = '2×';
     }
     app.syncBattleUI();
   }
@@ -167,7 +167,7 @@
     if (scene.burst && skInfo && skInfo.enabled && !skInfo.armed) { // 录制：按一下主将技能
       const btn = $('btn-hero-burst');
       if (btn && !btn.classList.contains('hidden')) await tap(btn, BEAT * 0.4);
-      app.toggleHeroBurst();
+      app.toggleHeroBurst(skInfo.kind === 'goldRain' ? 12 : undefined);
       await wait(BEAT * 0.6);
     }
     await tap($('btn-bt-strike'), BEAT * 0.4);

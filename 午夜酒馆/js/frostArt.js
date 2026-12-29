@@ -10,24 +10,79 @@
   const {themeFor,accent,landscape,motes}=MT.AtlasScene;
   const isFrost=id=>cards.has(id)&&themeFor(cards.get(id))==='frost';
   const {sin,cos,PI,round:R}=Math;
-  const loaded=new Map();
-  function load(id,mode='idle'){
-    const key=id+':'+mode;
-    if(!loaded.has(key)){
-      const h=template(id);
-      const promise=(async()=>{
-        if(h&&!h.unitId){
-          const img=new Image();img.src=h.icon;await img.decode();
-          return {img,item:true};
-        }
-        const kit=MT.app.sprites.initKit(),clip=kit.unit(h?.unitId||id,mode);
-        if(!clip)throw Error('缺少动作 '+key);
-        return {kit,clip,img:await kit.image(clip)};
-      })();
-      loaded.set(key,promise);
-      promise.catch(()=>loaded.delete(key));
+  // Keep gallery browsing out of the hand and pack warm-up cache. Mounted
+  // entries retain their own dc, so eviction never invalidates live artwork.
+  const pending=new Map();
+  function buffer(){
+    const entries=new Map();
+    let bytes=0;
+    function remove(key){
+      const row=entries.get(key);
+      if(row){bytes-=row.bytes;entries.delete(key)}
     }
-    return loaded.get(key);
+    function trim(count,limit){
+      while(entries.size>count||bytes>limit)remove(entries.keys().next().value);
+    }
+    function take(key){
+      const row=entries.get(key);
+      if(row){entries.delete(key);entries.set(key,row)}
+      return row?.dc;
+    }
+    function put(key,dc,count,limit){
+      const size=dc.img.naturalWidth*dc.img.naturalHeight*4 || 0;
+      remove(key);
+      entries.set(key,{dc,bytes:size});bytes+=size;
+      trim(count,limit);
+    }
+    return {take,put,remove,trim};
+  }
+  const play=buffer(), catalog=buffer(), MiB=1024*1024;
+  let catalogEpoch=0;
+  function trimCatalog(){
+    ++catalogEpoch;
+    const low=MT.perf?.low;
+    catalog.trim(low?12:20,(low?2:4)*MiB);
+    MT.app?.sprites?.kit?.trimImages?.();
+  }
+  async function fetchArt(id,mode){
+    const h=template(id);
+    if(h&&!h.unitId){
+      const img=new Image();
+      img.src=(typeof h.icon==='string'&&/\/icons\/relic_[^?]+\.png$/.test(h.icon))?h.icon+'?v=styleA1':h.icon;
+      await img.decode();
+      return {img,item:true};
+    }
+    const kit=MT.app.sprites.initKit(),clip=kit.unit(h?.unitId||id,mode);
+    if(!clip)throw Error('缺少动作 '+id+':'+mode);
+    return {kit,clip,img:await kit.image(clip)};
+  }
+  function load(id,mode='idle',inCatalog=false){
+    const key=id+':'+mode;
+    const live=play.take(key);
+    if(live)return Promise.resolve(live);
+    const cached=catalog.take(key);
+    if(cached){
+      if(!inCatalog){
+        catalog.remove(key);
+        play.put(key,cached,MT.perf?.low?32:48,(MT.perf?.low?8:16)*MiB);
+      }
+      return Promise.resolve(cached);
+    }
+    const existing=pending.get(key);
+    if(existing){
+      if(!inCatalog)existing.play=true;
+      existing.epoch=catalogEpoch;
+      return existing.promise;
+    }
+    const job={play:!inCatalog,epoch:catalogEpoch,promise:fetchArt(id,mode)};
+    pending.set(key,job);
+    job.promise.then(dc=>{
+      pending.delete(key);
+      const low=MT.perf?.low;
+      if(job.play)play.put(key,dc,low?32:48,(low?8:16)*MiB);
+      else if(job.epoch===catalogEpoch)catalog.put(key,dc,low?48:72,(low?6:10)*MiB);
+    },()=>pending.delete(key));
+    return job.promise;
   }
   function drawActor(g,dc,t,x,y,w,h,flip=false,attack=null,progress=0){
     if(!dc)return;
@@ -98,8 +153,8 @@
     if(!e.dc)return;
     const {el,g,look}=e,w=el.width,h=el.height,wide=look==='mini';
     const size=R(.9*Math.min(w*.90,h*(wide ? .88 : .76)));
-    const d=Math.max(1,R(Math.min(w,h)/96)),side=size+4*d;
-    // The icon itself never changes pose. Float the finished cutout.
+    const d=Math.max(1,R(Math.min(w,h)/120)),side=size+4*d;
+    // The icon itself never changes pose. Float the finished cutout with subtle pixel VFX.
     if(e.icon?.width!==side){
       const out=surface(side,side);
       clearLayer(body,side,side);
@@ -107,7 +162,8 @@
       stamp(out,side,side,d,color);
       e.icon=out.canvas;
     }
-    g.drawImage(e.icon,R((w-side)/2),R(h*(wide ? .485 : .48)-side/2+2*sin(t*2)));
+    if(MT.RelicPixelFx)MT.RelicPixelFx.drawRelic(e,t,color,template(e.id));
+    else g.drawImage(e.icon,R((w-side)/2),R(h*(wide ? .485 : .48)-side/2+2*sin(t*2)));
   }
   function unitPortrait(e,front,t,color,x,y,width,height,playing,p){
     if(!e.dc)return;
@@ -396,9 +452,14 @@
       trim.style.left=-bleed+'%';
       trim.parentElement.classList.add('foil-bleed');
     }
-    e.foil.drawImage(e.metal,e.pad,0);
+    if(e.packCard)e.pendingTrim=true;
+    else e.foil.drawImage(e.metal,e.pad,0);
   }
   function polish(e,t){
+    if(e.pendingTrim){
+      e.foil.drawImage(e.metal,e.pad,0);
+      e.pendingTrim=false;
+    }
     if(!e.rank||e.look==='compact')return;
     const g=e.foil, gold=e.rank===2;
     const phase=(t/(gold?4.3:5.7)+e.offset)%1;
@@ -438,9 +499,28 @@
 
   const entries=new Map(),visible=new Set();
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const visualFrame=MT.perf?.requestVisualFrame || (fn=>requestAnimationFrame(fn));
   let raf=0;
-  function wake(){if(!raf&&visible.size)raf=requestAnimationFrame(tick)}
-  function drop(el){observer.unobserve(el);sizes.unobserve(el);visible.delete(el);entries.delete(el)}
+  function wake(){if(!raf&&visible.size)raf=visualFrame(tick)}
+  function drop(el){
+    const e=entries.get(el);
+    observer.unobserve(el);sizes.unobserve(el);visible.delete(el);entries.delete(el);
+    if(e?.mini){
+      // Release backing stores even while a pending image keeps its callback alive.
+      el.width=0;
+      if(e.icon)e.icon.width=0;
+      e.g=e.dc=e.icon=e.shade=e.light=null;
+    }
+  }
+  function loadPortrait(e){
+    if(e.loading)return;
+    e.loading=true;
+    load(e.id,'idle',e.catalog).then(dc=>{
+      if(entries.get(e.el)!==e||!e.el.isConnected)return;
+      e.dc=dc;e.last=-Infinity;
+      if(visible.has(e.el))wake();
+    }).catch(()=>{e.loading=false});
+  }
   // Drawing at the slot's aspect ratio keeps wide sprites undistorted as a
   // hand grows or a six-card pack makes space for longer rules.
   const sizes=new ResizeObserver(rows=>{
@@ -458,11 +538,19 @@
       if(!e)continue;
       if(!e.el.isConnected){drop(e.el);continue}
       if(!row.isIntersecting){visible.delete(e.el);continue}
-      visible.add(e.el);e.last=-Infinity;
-      if(!e.loading){
-        e.loading=true;
-        load(e.id).then(dc=>{e.dc=dc;e.last=-Infinity;wake()}).catch(()=>{e.loading=false});
+      if (!e.g) {
+        if(e.mini){
+          try{e.g=e.el.getContext('2d')}catch(_){}
+          if(!e.g||e.g.isContextLost?.()){
+            MT.RuntimeHealth?.record('canvas_failed',{phase:'catalog_card'});
+            e.g=null;
+            continue;
+          }
+        }else e.g=e.el.getContext('2d');
+        if(e.deferFrame)mountFrame(e,template(e.id));
       }
+      visible.add(e.el);e.last=-Infinity;
+      loadPortrait(e);
     }
     wake();
   });
@@ -472,28 +560,40 @@
     for(const el of visible){
       if(!el.isConnected){drop(el);continue}
       const e=entries.get(el);
-      if((MT.FrostGallery?.isOpen()&&e.look!=='hero')||document.hidden)continue;
+      // A face-down card still intersects the viewport. Keep its art loaded
+      // for the flip, but don't animate the front or its foil until then.
+      if(e.packCard&&!e.packCard.classList.contains('flipped'))continue;
+      if((MT.FrostGallery?.isOpen()&&e.look!=='hero')||document.hidden||MT.perf?.visualBlocked?.(el))continue;
       // The tutorial hand is replaced on every action. Paint on mount,
       // asset readiness and resize, leaving the drag and battle layers live.
       const stillHand=e.look==='hand'&&MT.perf?.low&&MT.app?.tutorial?.active;
       const animate=(!reduced.matches&&!stillHand)||e.attackAt!=null;
       active=active||animate;
-      if(e.last===-Infinity||animate&&now-e.last>=(e.look==='hero'||e.attackAt!=null?32:e.look==='compact'?160:e.look==='hand'?100:70)){
+      if(e.last===-Infinity||animate&&now-e.last>=(e.look==='hero'||e.attackAt!=null?32:e.look==='compact'?(MT.perf?.low?160:80):e.look==='hand'?100:70)){
         e.last=now;paint(e,now);
       }
     }
     if(active)wake();
   }
-  function mount(root){
+  function prune(){
     for(const el of entries.keys())if(!el.isConnected)drop(el);
-    for(const el of root.querySelectorAll('canvas[data-frost-id]')){
+  }
+  function mount(root, canvases){
+    prune();
+    for(const el of canvases || root.querySelectorAll('canvas[data-frost-id]')){
       const id=el.dataset.frostId;
       if(!template(id)||entries.get(el)?.id===id)continue;
-      const e={el,g:el.getContext('2d'),id,look:el.dataset.look,last:-Infinity};
+      // The catalog can have hundreds of cards. Only visible cards need a context.
+      const mini=el.dataset.look==='mini' && el.parentElement.classList.contains('fc-landscape');
+      // 铭文、强化目标页可滚动，主图和边框都等首次进入视口才初始化。
+      const deferFrame=el.dataset.look==='compact' && !!el.closest('#pack-target-grid .pack-target-card[data-hidx]');
+      const e={el,g:mini||deferFrame?null:el.getContext('2d'),mini,catalog:mini||!!el.closest('#frost-gallery'),deferFrame,id,look:el.dataset.look,last:-Infinity};
+      e.packCard=el.closest('.pr-card');
       if(e.look==='hero')e.margin=el.parentElement.querySelector('.fg-shatter')?.getContext('2d');
       if(e.look==='hand')e.inscribed=!!el.closest('.v14-card')?.querySelector('.v14-card-badges');
-      mountFrame(e,template(id));
+      if(!deferFrame)mountFrame(e,template(id));
       entries.set(el,e);
+      if(mini)loadPortrait(e);
       observer.observe(el);
       if(e.look==='hand'||e.look==='portrait')sizes.observe(el);
     }
@@ -502,14 +602,15 @@
   async function replay(el){
     const e=entries.get(el);if(!e)return;
     try{
-      if(template(e.id).unitId)e.attack=await load(e.id,'attack');
+      if(template(e.id).unitId)e.attack=await load(e.id,'attack',e.catalog);
     }catch{
       return false;
     }
     if(el.isConnected){e.attackAt=performance.now();wake()}
     return true;
   }
-  document.addEventListener('visibilitychange',wake);
+  if(MT.perf?.onVisualChange)MT.perf.onVisualChange(wake);
+  else document.addEventListener('visibilitychange',wake);
   reduced.addEventListener?.('change',()=>{for(const el of visible)entries.get(el).last=-Infinity;wake()});
-  MT.FrostArt={cards,frame,portrait,isFrost,has:id=>cards.has(id),load,drawActor,mount,replay};
+  MT.FrostArt={cards,frame,portrait,isFrost,has:id=>cards.has(id),load,trimCatalog,drawActor,mount,prune,replay,wake};
 })(window.MT);

@@ -139,27 +139,35 @@ html.shogun-ui #bt-wave-banner .bwb-round.final-round {
 
 /* ── 战斗保留项 ②：Boss 头顶紧凑像素血条（配合 Canvas 赤红意图气泡牌，支持点击查看详情） ── */
 html.shogun-ui #battle-view #bt-boss-box.bt-boss-box {
-  left: 965px !important;
-  top: 82px !important;
-  width: 232px !important;
-  min-width: 232px !important;
+  left: 955px !important;
+  top: 80px !important;
+  width: 274px !important;
+  min-width: 274px !important;
   pointer-events: auto !important;
   cursor: pointer !important;
 }
 html.shogun-ui #battle-view #bt-boss-box .bt-boss-head {
-  padding: 0 0 4px !important;
+  justify-content: center !important;
+  height: 23px;
+  margin: 0 !important;
+  padding: 0 0 2px !important;
   font-size: 13px !important;
 }
 html.shogun-ui #battle-view #bt-boss-box #bt-boss-name {
-  font-size: 14px !important;
+  font: bold 18px/21px Arial, "PingFang SC", sans-serif !important;
   color: #f4ece0 !important;
 }
 html.shogun-ui #battle-view #bt-boss-box #bt-boss-hp-text {
-  font-size: 12.5px !important;
-  color: #e8b8be !important;
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 5;
+  font: bold 18px/24px Arial, "PingFang SC", sans-serif !important;
+  text-align: center;
+  text-shadow: 0 2px 1px #170611, 1px 0 2px #170611, -1px 0 2px #170611;
+  color: white !important;
 }
 html.shogun-ui #battle-view #bt-boss-box #bt-boss-hp-bar {
-  height: 12px !important;
+  height: 24px !important;
   padding: 0 !important;
   background: #14161c !important;
   border: 2px solid #9c3b3b !important;

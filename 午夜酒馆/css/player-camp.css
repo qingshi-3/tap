@@ -130,15 +130,40 @@ html.shogun-ui #tavern-view .camp-shelf-tools .camp-btn b { font-size: 16px !imp
 #stage #tavern-view .camp-pack-name { font-size: 17px; }
 #stage #tavern-view .relic-name { font-size: 17px; }
 #stage #tavern-view .camp-hit-tag { font-size: 16px; }
-/* 章数、金币与工具保留原宽，秘宝根据中间可用宽度等比缩小。 */
+/* 章数与工具保留原宽，秘宝栏使用中间的剩余空间。 */
 #stage #tavern-view .camp-relics { min-width:0; }
 #stage #tavern-view .camp-rslots {
-  width:100%; max-width:410px; gap:6px; justify-content:center;
+  width:100%; max-width:666px; gap:6px; justify-content:center;
 }
+/* 八格沿用紧凑模式的章节间距，给最长的五字状态留出内边。 */
+#stage #tavern-view .camp-rslots:has(> :nth-child(8)) { gap:4px; }
+#stage #tavern-view .camp-top:has(.camp-rslot:nth-child(8)) .camp-wave-pips { gap:3px; }
+#stage #tavern-view .camp-top:has(.camp-rslot:nth-child(8)) .camp-wave-pips i { width:8px; height:8px; }
 #stage #tavern-view .camp-rslots .camp-rslot {
-  flex:0 1 74px; min-width:0; width:auto !important; height:auto !important; aspect-ratio:1;
+  flex:0 1 78px; min-width:0; width:auto !important; height:78px !important;
 }
-#stage #tavern-view .camp-rslots .camp-rslot-icon {width:80%;height:80%;}
+#stage #tavern-view .camp-rslots .camp-rslot-icon {width:100%;height:56px;margin-bottom:18px;}
+#stage #top-relic-rack .camp-rslot.filled {
+  isolation:isolate; border:0 !important; background:none !important; box-shadow:none !important;
+}
+#top-relic-rack .camp-rslot-stat {
+  bottom:2px; background:none; text-shadow:0 1px #080714;
+}
+@media (prefers-reduced-motion:no-preference) {
+  #top-relic-rack .camp-rslot.filled::after {
+    content:""; position:absolute; pointer-events:none; top:12px; right:13%;
+    width:11px; height:15px; opacity:0;
+    background:radial-gradient(ellipse,#fff 0 24%,#fffacf 30%,var(--tc) 72%);
+    clip-path:polygon(43% 0,57% 0,57% 27%,71% 27%,71% 39%,100% 45%,100% 55%,71% 61%,71% 73%,57% 73%,57% 100%,43% 100%,43% 73%,29% 73%,29% 61%,0 55%,0 45%,29% 39%,29% 27%,43% 27%);
+    animation:rack-glint 4.8s steps(24) var(--rack-delay,0s) infinite;
+  }
+  #top-relic-rack .camp-rslot:nth-child(even)::after { right:auto; left:11%; top:28px; }
+}
+@keyframes rack-glint {
+  0%,22%,100% { opacity:0; transform:scale(.2); }
+  8% { opacity:1; transform:scale(1); }
+  13% { opacity:.94; transform:scale(.72); }
+}
 #stage #tavern-view .camp-tools {
   gap:0; background:#0f101cde; border:1px solid var(--ace-rim); box-shadow:0 3px #09090f88;
 }
@@ -161,6 +186,19 @@ html.shogun-ui #stage #tavern-view #boss-bounty-panel.camp-boss {
 html.shogun-ui #tavern-view #shop-detail-popover .shg-bubble-desc { font-size:16px !important; }
 html.shogun-ui #tavern-view #shop-detail-popover .shg-bubble-actions button { min-height:44px !important; font-size:16px !important; }
 html.shogun-ui #tavern-view #shop-detail-popover .sdp-note { font-size:14px !important; }
+/* 长词条优先横排，保留购买操作区和刷新栏之间的空隙。 */
+html.shogun-ui #tavern-view #shop-detail-popover.shg-dir-above:has(#sdp-btn-confirm) {
+  max-height:342px; gap:5px !important; padding:8px 14px !important;
+}
+html.shogun-ui #tavern-view #shop-detail-popover.shg-dir-above:has(.kw-notes, .shg-bubble-head .vignette-mini) {
+  width:520px !important; max-width:520px !important;
+}
+#shop-detail-popover.shg-dir-above:has(#sdp-btn-confirm) .shg-bubble-desc {
+  overflow-y:auto; touch-action:pan-y; overscroll-behavior:contain;
+}
+#shop-detail-popover.shg-dir-above .kw-note-row { flex-wrap:nowrap; text-align:left; align-items:baseline; }
+#shop-detail-popover.shg-dir-above .kw-badge { flex:none; }
+#shop-detail-popover.shg-dir-above .sdp-note { padding-block:3px; }
 #stage #roster-modal:has(.v16-roster-bar) .v16-roster-bar {font-size:16px;}
 #stage #roster-modal:has(.v16-roster-bar) .v16-cc-desc {font-size:15px !important; line-height:1.45 !important;}
 #stage #roster-modal .camp-unit-mods {color:#9dcac5; font-size:14px; line-height:1.4; margin:3px 0 1px; text-align:center;}
@@ -188,6 +226,13 @@ html.shogun-ui #tavern-view #shop-detail-popover .sdp-note { font-size:14px !imp
 #stage:has(#tavern-view:not(.hidden) #market-main-stage:not(.hidden)):not(:has(#pr-root:not(.hidden))) #toast-banner {
   top: 358px !important; left: 38%; max-width: 850px; font-size:16px;
 }
+/* 提示条会透传点击，广告入口可见时留出整个按钮行。 */
+#stage:has(#tavern-view:not(.hidden) #market-main-stage:not(.hidden) #btn-shop-ad-reroll:not(.hidden)):not(:has(#pr-root:not(.hidden))) #toast-banner {
+  top:auto !important; bottom:366px; left:27%; max-width:580px;
+}
+#stage:has(#tavern-view:not(.hidden) #market-main-stage:not(.hidden)):has(#shop-detail-popover:not(.hidden)):not(:has(#pr-root:not(.hidden))) #toast-banner {
+  top:78px !important; bottom:auto; left:50%;
+}
 #stage #shop-detail-popover .camp-boss-trait {font-size:15px; color:#e6dece; line-height:1.5;}
 #stage #shop-detail-popover .camp-boss-trait :is(b,em) { font-size:14px; }
 #stage #shop-detail-popover .camp-boss-pop-stats :is(.cbp-role,small,b) {font-size:14px;}
@@ -209,7 +254,36 @@ html.shogun-ui #tavern-view #shop-detail-popover .sdp-note { font-size:14px !imp
   background:url("../assets/ui/tavern_counter.png") center bottom/100% 100% no-repeat;
   image-rendering: pixelated;
 }
-#tavern-view .camp-shelf-head { height: 50px; flex-shrink:0; }
+/* 余额紧邻付费刷新。免费次数用尽后保持原点击区域。 */
+#tavern-view .camp-shelf-head {
+  height:50px; flex-shrink:0; display:grid; align-items:center; gap:18px;
+  grid-template-columns:max-content max-content minmax(0,1fr) max-content max-content 186px;
+}
+#tavern-view .camp-shelf-tools { display:contents; }
+#tavern-view #btn-shop-ad-reroll { grid-area:1 / 2; white-space:nowrap; }
+#tavern-view #btn-rain-invest { grid-area:1 / 4; }
+#tavern-view #btn-shop-reroll { grid-area:1 / 6; width:100%; white-space:nowrap; }
+#stage #tavern-view .camp-shelf-head .camp-gold {
+  grid-area:1 / 5; position:relative; justify-content:flex-end; gap:6px;
+  min-width:98px; padding:0 14px 0 0 !important; background:none !important;
+  border:0 !important; box-shadow:none !important;
+}
+#tavern-view .camp-shelf-head .camp-gold::after {
+  content:""; position:absolute; right:0; height:28px; width:1px;
+  background:linear-gradient(transparent,#be9554 25% 75%,transparent);
+}
+#shop-gold-icon {display:flex;}
+#shop-gold-icon svg {width:28px; height:28px;}
+#stage #tavern-view .camp-gold #hud-gold {
+  color:#ffda55 !important; font-size:26px !important; line-height:32px;
+  letter-spacing:0; transform-origin:right center;
+}
+#shop-gold-delta {
+  position:absolute; z-index:1220; translate:-50% 0; opacity:0; pointer-events:none;
+  font-size:23px; line-height:28px; color:#ffdc73; white-space:nowrap;
+  text-shadow:-1px 0 #321506,1px 0 #321506,0 -1px #321506,0 2px #321506;
+}
+#stage:has(#tavern-view.hidden) #shop-gold-delta {display:none;}
 #stage #tavern-view .camp-shop-title {
   display:inline-flex !important; border:none !important; background:transparent !important;
   padding:0 !important; font-size:21px; letter-spacing:5px; color:var(--ace-gold) !important;
@@ -219,14 +293,33 @@ html.shogun-ui #tavern-view #shop-detail-popover .sdp-note { font-size:14px !imp
   content:""; width:16px; height:16px; transform: rotate(45deg);
   background:#51352c; box-shadow: inset 0 0 0 2px #ad7c48, inset 0 0 0 5px #2c1e21, inset 0 0 0 8px #fddd90;
 }
-#tavern-view .camp-shop-title::after { content:""; width:100px; height:1px; background:linear-gradient(90deg,#b78b57,transparent); }
+#tavern-view .camp-shop-title::after { content:""; width:38px; height:1px; background:linear-gradient(90deg,#b78b57,transparent); }
 #stage #tavern-view .camp-shelf-tools .camp-btn {
+  transform:none;
   color:var(--ace-paper) !important; background:linear-gradient(#312b2c,#191519) !important;
   border:1px solid #776146 !important; box-shadow:inset 0 2px #694d3459,0 2px #0c0c13 !important;
   clip-path:var(--shelf-cut) !important; min-height:42px !important;
 }
 #stage #tavern-view .camp-shelf-tools .camp-btn.gold {
   background:linear-gradient(#705134,#44271c) !important; border-color:#f6b85e !important;
+}
+/* 两个广告入口共用亮黄底和胶片播放标记，保留原按钮的点击与隐藏逻辑。 */
+#stage :is(#btn-shop-ad-reroll, #btn-pack-ad-reroll, #pr-root .pr-btn[data-act="reroll"]):enabled {
+  display:inline-flex; align-items:center; justify-content:center; gap:10px;
+  color:#321c09 !important; text-shadow:none !important;
+  background:linear-gradient(#ffed83,#ffdb35 48%,#ffca20 52%,#ffb919) !important;
+  border:1px solid #ffed86 !important;
+  box-shadow:inset 0 2px #fff7b6,inset 0 -3px #d97a0e,0 3px #4a260e !important;
+}
+#stage :is(#btn-shop-ad-reroll, #btn-pack-ad-reroll, #pr-root .pr-btn[data-act="reroll"])::before {
+  content:""; flex:none; width:36px; height:28px; pointer-events:none;
+  background:center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 28'%3E%3Cpath fill='%232c1a0b' fill-rule='evenodd' d='M2 0H34V2H36V26H34V28H2V26H0V2H2Z M2 3h4v4H2z M2 9h4v4H2z M2 15h4v4H2z M2 21h4v4H2z M30 3h4v4h-4z M30 9h4v4h-4z M30 15h4v4h-4z M30 21h4v4h-4z'/%3E%3Cpath fill='%23fff39a' d='M13 6L26 14L13 22Z'/%3E%3C/svg%3E");
+}
+#stage :is(#btn-shop-ad-reroll, #btn-pack-ad-reroll, #pr-root .pr-btn[data-act="reroll"]):enabled:is(:hover,:focus-visible) {
+  filter:brightness(1.1);
+}
+#stage :is(#btn-shop-ad-reroll, #btn-pack-ad-reroll, #pr-root .pr-btn[data-act="reroll"]):enabled:active {
+  filter:brightness(.91);
 }
 #stage #tavern-view .camp-shelf-row,
 #stage #tavern-view #shop-packs-row,
@@ -357,3 +450,34 @@ html.shogun-ui #tavern-view #shop-detail-popover .sdp-note { font-size:14px !imp
 #stage #tavern-view .camp-shelf-row button:active:enabled { filter:brightness(1.2); }
 #stage #tavern-view .camp-shelf-row button:active:enabled :is(.camp-pack-foil,.relic-altar,.camp-contract-altar) { transform:translateY(0); }
 #stage:has(#tavern-view:not(.hidden) #market-main-stage:not(.hidden)):has(#roster-modal:not(.hidden)) :is(#toast-banner,.tip-bubble) { visibility:hidden; }
+
+/* 预览和操作留在滚动区外，选择前后按钮位置保持不变。 */
+#pack-target-preview, #pack-target-stage.is-inlay #pack-target-count { display:none; }
+#pack-target-stage.is-inlay .pack-target-actions {
+  display:grid; width:100%; grid-template-columns:190px minmax(0,1fr) 190px;
+  padding:0 12px; box-sizing:border-box; min-height:64px;
+}
+#pack-target-stage.is-inlay .pack-target-actions button {
+  width:100%; min-height:56px !important; font-size:20px !important; touch-action:manipulation;
+}
+#pack-target-stage.is-inlay #pack-target-preview {
+  display:grid; gap:3px; text-align:center; font-size:19px; color:#e4decd; line-height:1.22;
+}
+#pack-target-preview b { margin-right:16px; color:#ffdf96; }
+#pack-target-preview strong { color:#93ecc5; }
+#pack-target-preview small { color:#d1ccbf; font-size:16px; }
+#pack-target-preview.is-replacing strong { color:#ffb582; }
+#stage #pack-target-stage.is-inlay #btn-pack-target-confirm:enabled {
+  background:#286347 !important; border-color:#9ae4b7 !important; color:#fffbe8 !important;
+}
+#stage #pack-target-stage.is-inlay #pack-target-preview.is-replacing + #btn-pack-target-confirm:enabled {
+  background:#893f26 !important; border-color:#ffbb81 !important;
+}
+#stage #pack-target-stage.is-inlay #pack-target-grid .is-picked {
+  box-shadow:0 0 0 3px #ffdc83,inset 0 0 20px #efb43b30 !important;
+}
+#stage #pack-target-stage.is-inlay #pack-target-grid .is-picked .pack-slot-tag {
+  background:#ffdc83 !important; color:#261d12 !important; padding:5px 0 0;
+}
+#stage #pack-target-stage.is-inlay #pack-target-grid .is-picked .upgrade-delta :is(b,small) { color:inherit; }
+#pack-target-grid .pack-target-number { color:#c8c7d1; font-size:15px; margin-left:auto; }

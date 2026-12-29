@@ -1,0 +1,51 @@
+/* 商店与战斗共用品质色。仅裁切底板，图标、触发飘字和点击区保留各自的布局。 */
+#tavern-view .tier-C, #bt-relic-chain .v15-relic-tier-C { --tc: #c4ccde; }
+#tavern-view .tier-B, #bt-relic-chain .v15-relic-tier-B { --tc: #79d2ff; }
+#tavern-view .tier-A, #bt-relic-chain .v15-relic-tier-A { --tc: #c99cff; }
+#tavern-view .tier-S, #bt-relic-chain .v15-relic-tier-S { --tc: #ffd36b; }
+#tavern-view .tier-SSS, #bt-relic-chain .v15-relic-tier-SSS { --tc: #ff6b8b; }
+
+/* 内层盖住旋转的光带，露出 2px 阶梯边缘，底部留出 18px 显示数值。 */
+.relic-frame,
+.relic-frame::after {
+  clip-path:polygon(6px 0,calc(100% - 6px) 0,calc(100% - 6px) 3px,calc(100% - 3px) 3px,calc(100% - 3px) 6px,100% 6px,
+    100% calc(100% - 3px),calc(100% - 3px) calc(100% - 3px),calc(100% - 3px) 100%,3px 100%,3px calc(100% - 3px),0 calc(100% - 3px),0 6px,3px 6px,3px 3px,6px 3px);
+}
+.relic-frame {
+  --metal:color-mix(in srgb,var(--tc) 62%,#221a36);
+  --gleam:color-mix(in srgb,var(--tc) 47%,#fffae5);
+  position:absolute; inset:0; pointer-events:none; z-index:-1; overflow:hidden;
+  background:linear-gradient(var(--gleam),var(--metal) 12%,#433953 43%,var(--metal) 66%,var(--tc) 73%,var(--metal) 76%,#46364b 94%,var(--metal));
+}
+.relic-frame::after {
+  content:""; position:absolute; inset:2px;
+  background:
+    linear-gradient(transparent calc(100% - 20px),var(--metal) calc(100% - 20px) calc(100% - 19px),
+      #100c18 calc(100% - 19px) calc(100% - 18px),#1e192a calc(100% - 18px),#0c0a18 calc(100% - 6px)),
+    radial-gradient(ellipse 44% 8% at 50% 71%,var(--tc),transparent 100%),
+    radial-gradient(ellipse at 50% 46%,var(--metal),transparent 70%),
+    repeating-conic-gradient(from 12deg at 50% 55%,#120f1d 0 12deg,#1c192a 12deg 24deg);
+  box-shadow:inset 0 0 0 1px #100b19,inset 0 0 0 2px color-mix(in srgb,var(--tc) 32%,#171420),inset 0 3px 6px 3px #0a0915;
+}
+:is(.is-sel,.v15-related-glow,:focus-visible,:hover) > .relic-frame {
+  background:var(--gleam);
+}
+:is(.is-sel,.v15-related-glow,:focus-visible) > .relic-frame::after {
+  box-shadow:inset 0 0 0 1px #140e1b,inset 0 0 0 2px var(--tc),inset 0 0 12px var(--metal);
+}
+@media (prefers-reduced-motion:no-preference) {
+  :is(.camp-rslot,.v14-relic-chip):nth-child(2) { --rack-delay:-1.8s; }
+  :is(.camp-rslot,.v14-relic-chip):nth-child(3) { --rack-delay:-3.6s; }
+  :is(.camp-rslot,.v14-relic-chip):nth-child(4) { --rack-delay:-.6s; }
+  :is(.camp-rslot,.v14-relic-chip):nth-child(5) { --rack-delay:-2.4s; }
+  :is(.camp-rslot,.v14-relic-chip):nth-child(6) { --rack-delay:-4.2s; }
+  :is(.camp-rslot,.v14-relic-chip):nth-child(7) { --rack-delay:-1.2s; }
+  :is(.camp-rslot,.v14-relic-chip):nth-child(8) { --rack-delay:-3s; }
+  .relic-frame::before {
+    content:""; position:absolute; inset:calc(50% - 62px);
+    background:conic-gradient(transparent 0deg,var(--tc) 38deg,var(--gleam) 51deg,#fff 57deg 68deg,
+      var(--tc) 70deg,transparent 75deg 203deg,var(--gleam) 219deg,transparent 223deg);
+    animation:rack-rim 4.8s linear var(--rack-delay,0s) infinite;
+  }
+}
+@keyframes rack-rim { to { transform:rotate(1turn); } }

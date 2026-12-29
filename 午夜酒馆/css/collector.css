@@ -23,31 +23,51 @@
 }
 .vignette-hand::after {
   content:'';position:absolute;inset:0;z-index:1;
-  background:linear-gradient(#050612dd, #05061590 11%,transparent 24% 49%,#07081772 58%,#090914f7 68%,#0b0a16 100%)
+  background:linear-gradient(#050612dd, #05061590 11%,transparent 24% 38%,#070817aa 55%,#090914fc 65%,#0b0a16 100%)
 }
 #stage :is(#bt-cards-row,#bt-swap-fx-layer) .v14-card:has(.vignette-hand) .v14-card-top{
   width:100%;gap:2px !important;min-height:21px;text-shadow:1px 1px 1px #000;
   background:linear-gradient(90deg,#080818b8,#0c0c1b91,#080818b8);
 }
 #stage :is(#bt-cards-row,#bt-swap-fx-layer) .v14-card-hero-stage:has(.vignette-hand) .v14-card-def {
-  position:absolute;top:33px;right:9px;bottom:auto;background:#0a0d20db !important;
+  position:absolute;top:40px;right:9px;bottom:auto;background:#0a0d20db !important;
   color:#dcefff !important; padding:2px 4px;font-size:14px;line-height:15px
 }
 #stage :is(#bt-cards-row,#bt-swap-fx-layer) .v14-card:has(.vignette-hand) .v14-card-name {
-  position:absolute;top:60%;left:5px;right:5px;line-height:21px;width:auto;
+  position:absolute;top:114px;left:5px;right:5px;line-height:21px;width:auto;
+  background:linear-gradient(90deg,transparent,#080713e0 23% 77%,transparent);
   color:#fff4d8 !important;text-shadow:1px 1px 2px #000,0 0 4px #000 !important;
   font-size:16px !important;text-align:center;letter-spacing:1px
 }
 #stage :is(#bt-cards-row,#bt-swap-fx-layer) .v14-card:has(.vignette-hand) .v14-card-perk{
-  flex:0 0 51px !important;height:51px !important; min-height:0 !important;
-  padding:3px 0 1px !important;line-height:1.22 !important;color:#f4f1ff !important;
+  flex:0 0 66px !important;height:66px !important;min-height:0 !important;width:100% !important;
+  padding:0 !important;align-items:center !important;justify-content:center !important;
 }
-/* Reserve a third line even when both inscription slots are full. */
+#stage :is(#bt-cards-row,#bt-swap-fx-layer) .v14-card:has(.vignette-hand) .v14-perk-flow {
+  min-width:0;line-height:1.19 !important;font-size:var(--perk-size,18px) !important;
+  color:#fff6e9;text-align:center;text-wrap:balance
+}
+#stage :is(#bt-cards-row,#bt-swap-fx-layer) .perk-part {
+  display:inline-block;max-width:100%;vertical-align:middle
+}
+#stage :is(#bt-cards-row,#bt-swap-fx-layer) .perk-pair .perk-part {display:block}
+#stage :is(#bt-cards-row,#bt-swap-fx-layer) .v14-perk-flow .rt-num {
+  white-space:nowrap;font-size:1.15em !important;line-height:1 !important;text-shadow:0 1px 1px #000
+}
+.v14-perk-flow .rt-num.hand-value {color:#ffdb68}
+.v14-perk-flow .rt-num.hand-ice {color:#8feafa}
+#stage :is(#bt-cards-row,#bt-swap-fx-layer) .v14-perk-flow .kw-badge {
+  font-size:.94em !important;line-height:1 !important;padding:0 2px !important
+}
+/* An inscription row uses 19px including the gap. Keep the name above the divider. */
+#stage :is(#bt-cards-row,#bt-swap-fx-layer) .v14-card:has(.vignette-hand) .v14-card-badges {
+  flex:0 0 18px;align-items:center;padding-block:0
+}
 #stage :is(#bt-cards-row,#bt-swap-fx-layer) .v14-card:has(.vignette-hand):has(.v14-card-badges) .v14-card-perk {
-  flex-basis:46px !important;height:46px !important;padding:1px 0 !important;line-height:1.15 !important
+  flex-basis:57px !important;height:57px !important
 }
 #stage :is(#bt-cards-row,#bt-swap-fx-layer) .v14-card:has(.vignette-hand):has(.v14-card-badges) .v14-card-name {
-  top:55%
+  top:104px
 }
 #stage :is(#bt-cards-row,#bt-swap-fx-layer) .v14-card:has(.vignette-hand) .v14-limit-pips {
   left:10px;bottom:auto;top:36px;transform:none
@@ -147,3 +167,7 @@ html.shogun-ui #stage #battle-view #v14-card-tip.shg-pixel-bubble:has(.vignette-
 #frost-gallery .fg-card .fg-rarity {z-index:6;transform:translateX(-50%) translateZ(14px)}
 #frost-gallery .fg-card .fg-plate {z-index:6;transform:translateZ(14px)}
 #frost-gallery .fg-card .fg-shatter {mask-image:linear-gradient(#000 65%,transparent 78%)}
+/* Tokens and curses have the classic frame, without a vignette. */
+#stage #battle-view #bt-cards-row.fanned-hand .v14-card:not(:has(.vignette-hand)) {
+  padding-inline: 5px calc(5px + var(--covered, 0px)) !important;
+}

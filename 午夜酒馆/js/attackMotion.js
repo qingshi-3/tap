@@ -157,6 +157,42 @@
   assign('reap',   'rime', 'f6_3rdgeneral');
   assign('spike',  'rime', 'f6_ghostseraphim');
 
+  // 分路远征使用正身图集，按武器和施法方式匹配动作。
+  assign('bash',   'steel','boss_wolfpunch neutral_primusshieldmaster');
+  assign('beam',   'honey','boss_protector');
+  assign('cross',  'jade', 'boss_skurge');
+  assign('bolt',   'storm','boss_umbra');
+  assign('cleave', 'rime', 'boss_kane');
+  assign('wave',   'wine', 'boss_malyk');
+  assign('gun',    'honey','boss_sandpanther');
+  assign('pulse',  'jade', 'boss_taskmaster f5_unstableleviathan');
+  assign('punch',  'night','boss_wraith');
+  assign('column', 'ocean','boss_emp');
+  assign('reap',   'rime', 'boss_gol');
+  assign('spike',  'rime', 'boss_unhallowed');
+  assign('comet',  'coral','f2_flareslinger');
+  assign('orb',    'night','f2_twilightfox neutral_ashmephyt');
+  assign('cross',  'flame','neutral_merctwinbladewarmonger');
+  assign('fire',   'flame','neutral_monsterflamewing neutral_merccaster1');
+  assign('thrust', 'jade', 'f5_molokihuntress');
+  assign('claw',   'toxin','neutral_monstershreddingmantis');
+  assign('horn',   'rime', 'f6_elklodon');
+  assign('punch',  'steel','neutral_mechaz0rchassis');
+  assign('column', 'honey','f3_aymarahealer');
+  assign('cross',  'steel','f1_windbladecommander');
+  assign('cut',    'honey','neutral_mercpirate');
+  assign('twin',   'ocean','neutral_mirrormancer');
+  assign('crush',  'flame','neutral_moltengolem');
+  assign('pulse',  'honey','neutral_timekeeper');
+  assign('bash',   'honey','boss_valiant');
+  assign('bite',   'toxin','boss_serpenti');
+  assign('flurry', 'rose', 'f2_spellthief');
+  assign('claw',   'night','f4_arcanedevourer');
+  assign('crush',  'honey','boss_kron');
+  assign('cross',  'night','boss_shadowlord');
+  assign('swarm',  'storm','boss_legion');
+  assign('wave',   'night','f4_deathknell');
+
   // 同模型的不同前哨按遭遇 ID 选择不同的发力或弹道。
   const variants = {
     o_snowfiend: {kind:'frost',hue:'rime'}, o_seraphim: {kind:'icicle',hue:'rime'},

@@ -314,6 +314,18 @@
 .pr-card.revealed.tier-S .pr-card-glow { opacity: 0.5; }
 .pr-card.revealed.tier-SSS .pr-card-glow { opacity: 0.62; }
 
+.pr-recruit-refund {
+  flex: none;
+  padding: 1px 4px;
+  background: #ffda86;
+  color: #35200c;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-shadow: none;
+  white-space: nowrap;
+}
+
 .pr-stamp {
   position: absolute; left: 50%; top: -22px; z-index: 6;
   min-width: 46px; height: 28px; padding: 0 10px;
@@ -337,6 +349,13 @@
 .pr-card.chosen { z-index: 4; transform: translateY(-36px) scale(1.12); transition: transform 0.4s cubic-bezier(.2, 1.3, .4, 1); }
 .pr-card.dropped { transform: translateY(80px) scale(0.9); opacity: 0; transition: transform 0.45s ease-in, opacity 0.35s; }
 .pr-root.picking-out .pr-card.chosen { animation: prChosenOut 0.5s ease-in 0.18s forwards; }
+/* 铭文与强化直接进入目标页，收牌过渡与 160ms 切页同步。 */
+.pr-root.fast-target.picking-out .pr-card.chosen {
+  animation:none; transform:translateY(-18px) scale(1.06); transition:transform .15s ease-out;
+}
+.pr-root.fast-target.picking-out .pr-card.dropped {
+  transition:transform .15s ease-in, opacity .14s;
+}
 @keyframes prChosenOut { to { transform: translate(-380px, 260px) scale(0.3); opacity: 0; } }
 
 .pr-root .tier-C { --tc: #c4ccde; }
@@ -510,3 +529,33 @@
   #pr-root .pr-pack.torn {display:none;}
   #pr-root .pr-card.stamped .pr-stamp {opacity:1;transform:translateX(-50%);}
 }
+
+/* 招募包：封蜡拉近，裂开的两半和牌列从同一处退回桌面。
+   仅缩放演出层，保留牌列自适应 transform 与按钮的触控区域。 */
+@media (prefers-reduced-motion: no-preference) {
+  .kind-hero .pr-pack.charging {
+    transform-origin: 50% calc(50% - 26px);
+    animation: prSealClose var(--charge) cubic-bezier(.46,0,.75,.95) forwards;
+  }
+  .kind-hero .pr-pack.hitstop, .kind-hero.pr-release .pr-pack.torn {
+    transform-origin: 50% calc(50% - 26px);
+    transform: scale(1.57);
+  }
+  .kind-hero.pr-release .pr-pack.torn { animation: prSealAway .42s ease-out forwards; }
+  .kind-hero.pr-release .pr-cards {
+    transform-origin: 50% 50%;
+    animation: prFanOut .43s cubic-bezier(.19,.75,.24,1);
+  }
+  .kind-hero.pr-release .pr-pack.torn .pr-pack-leak {
+    background: radial-gradient(closest-side, #fff9dc, #ffc66888 46%, transparent);
+  }
+  .kind-hero.pr-release .pr-title { animation: prTitleReturn .47s ease-out; }
+}
+@keyframes prSealClose {
+  0% { transform: scale(1); }
+  18% { transform: scale(.96); }
+  100% { transform: scale(1.57); }
+}
+@keyframes prSealAway { from { transform: scale(1.57); } to { transform: scale(1); } }
+@keyframes prFanOut { from { scale: 1.57; } to { scale: 1; } }
+@keyframes prTitleReturn { from { opacity: .12; } to { opacity: 1; } }

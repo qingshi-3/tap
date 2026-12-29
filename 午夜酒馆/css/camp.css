@@ -17,18 +17,8 @@
   --c-mute: #9d9383;
   --c-dim: #6f675b;
   --c-red: #b8323f;
-  --t-B: #79d2ff;
-  --t-A: #c99cff;
-  --t-S: #ffd36b;
-  --t-SSS: #ff6b8b;
-  --t-C: #c4ccde;
   background: var(--c-ink);
 }
-#tavern-view .tier-C { --tc: var(--t-C); }
-#tavern-view .tier-B { --tc: var(--t-B); }
-#tavern-view .tier-A { --tc: var(--t-A); }
-#tavern-view .tier-S { --tc: var(--t-S); }
-#tavern-view .tier-SSS { --tc: var(--t-SSS); }
 
 /* ─── top bar: translucent floating pixel HUD matching battle sky ───────── */
 #stage #tavern-view #top-hud.camp-top {
@@ -101,11 +91,12 @@
 .camp-rslots:has(> :nth-child(6)) .camp-rslot { width: 66px !important; height: 66px !important; }
 .camp-rslots:has(> :nth-child(6)) .camp-rslot-icon { width: 50px; height: 50px; }
 .camp-rslot-stat {
-  position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%);
-  max-width: 50px; overflow: hidden; text-overflow: ellipsis;
-  padding: 0 4px; font-size: 10px; line-height: 13px; white-space: nowrap;
-  color: #10100c; background: var(--tc);
+  position:absolute; bottom:0; left:0; right:0; text-align:center;
+  font:14px/18px FusionPixel, monospace; letter-spacing:0; white-space:nowrap;
+  font-variant-numeric:tabular-nums; color:#91dfff; background:#0b0c17ed;
 }
+.camp-rslot-stat[data-kind="gain"] { color:#ffda79; }
+.camp-rslot-stat[data-kind="ready"] { color:#90f8ad; }
 
 .camp-gold {
   display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0;
@@ -953,7 +944,6 @@
   background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--tc) 38%, #1a140e), #0d0a07 78%) !important;
   border-color: color-mix(in srgb, var(--tc) 78%, #fff0c2) !important;
 }
-.frame-float .camp-rslot-stat { bottom: -6px; }
 
 /* ─── 16-fight chapter/outpost + mixed goods + contract shop layout ─── */
 .camp-vs-actions {

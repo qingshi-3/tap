@@ -1,0 +1,14 @@
+#explore-map.journey-v4 [data-kind=tavern] {--xm-tone:#f7cf79; color:#f7cf79}
+#explore-map.journey-v4 [data-kind=tavern] .xm-token {border-color:#dfaf70;color:#f8cd88;background:linear-gradient(#573020,#281719)}
+#battle-view #battle-top-bar .bt-tools-box #journey-supply {color:#fddd93!important;white-space:nowrap;background:#61391e!important}
+#journey-supply:disabled{opacity:.6}
+#player-confirm.explore-mode-help.journey-log p {max-height:418px;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;padding-right:10px}
+#player-confirm.journey-log strong {white-space:nowrap}
+#explore-map.journey-v4 .xm-head {gap:16px}
+#explore-map.journey-v4 .xm-journal {color:#a5f1dc;border-color:#659f94}
+#explore-map.journey-v4 .xj-gate .xj-standard {text-align:center}
+#player-confirm.journey-guide section {padding:16px 32px 20px;max-height:684px}
+#player-confirm.journey-guide p {margin:10px 0 14px;max-height:494px;overflow-y:auto;touch-action:pan-y}
+#player-confirm.journey-guide p > span:not(.em-rewards) {padding:6px 0;grid-template-columns:124px minmax(0,1fr)}
+#player-confirm.journey-guide .em-rewards > span {line-height:32px}
+#player-confirm.journey-guide small {padding:7px 12px}

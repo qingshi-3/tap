@@ -1,0 +1,135 @@
+/* Fixed 1280 × 720 stage, scaled together with the game. */
+#expedition-choice {
+  position:absolute; inset:0; z-index:1830; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:24px; isolation:isolate;
+  background:linear-gradient(#080611bd,#110e1a8f 58%,#080711e8),var(--exp-bg,none) center/cover,#0c0b16;
+  color:#fff1d3; font:400 24px/1.24 var(--font-px); letter-spacing:0;
+  text-align:center; touch-action:manipulation; outline:none;
+}
+#expedition-choice .exp-head {display:grid;gap:9px;justify-items:center;text-shadow:0 3px #0c0814}
+#expedition-choice .exp-title {
+  display:flex; align-items:center; gap:24px; color:#ffdf96;
+  font:400 40px/1.15 var(--font-px); letter-spacing:2px;
+}
+#expedition-choice .exp-title::before,#expedition-choice .exp-title::after {
+  content:''; width:122px; height:14px;
+  background:linear-gradient(90deg,transparent,#e6b969);
+  clip-path:polygon(0 44%,85% 44%,85% 56%,0 56%,0 44%,89% 44%,94% 0,100% 50%,94% 100%,89% 56%,0 56%);
+}
+#expedition-choice .exp-title::after {transform:scaleX(-1)}
+#expedition-choice .exp-caption {display:flex;gap:36px;color:#efe6d9}
+#expedition-choice .exp-row {display:flex; align-items:stretch; gap:24px}
+#expedition-choice .exp-card {
+  --exp-tone:#a7ebe5; --exp-shade:#17414a;
+  display:flex;flex-direction:column;align-items:stretch;position:relative;
+  border:2px solid #aa895e; background:linear-gradient(150deg,#26212d,#13111e 68%);
+  box-shadow:0 0 0 4px #100d17,0 10px 25px #06040cbd,inset 0 0 0 3px #ffffff09;
+  width:366px;height:530px;padding:0 19px 18px;color:inherit;
+  font:inherit;letter-spacing:0;text-align:center;cursor:pointer;appearance:none;
+  transition:transform .14s ease-out,border-color .14s ease-out;
+}
+#expedition-choice .exp-card[data-expedition-id="elite"] {
+  --exp-tone:#ffb094;--exp-shade:#642737;
+}
+#expedition-choice .exp-card:focus-visible {outline:3px solid white;outline-offset:5px}
+@media (hover:hover) {
+  #expedition-choice .exp-card:hover {border-color:#ffe395;transform:translateY(-5px)}
+  #expedition-choice .exp-card:hover .exp-action {filter:brightness(1.12)}
+}
+#expedition-choice .exp-card:active {transform:translateY(3px)}
+#expedition-choice .exp-banner {
+  display:flex;flex-direction:column;align-items:center;position:relative;isolation:isolate;
+  height:244px;margin:0 -19px;padding-top:8px;flex:none;border-bottom:1px solid #907557a6;
+  background:radial-gradient(ellipse at 50% 38%,var(--exp-shade),transparent 77%),#100f1b;
+}
+#expedition-choice .exp-banner::before {
+  content:'';position:absolute;inset:0;z-index:-1;
+  background:var(--exp-bg,none) center 36%/cover;mix-blend-mode:screen;opacity:.28;
+}
+#expedition-choice .exp-art {
+  display:block;flex:none;image-rendering:pixelated;filter:drop-shadow(0 6px 3px #080612be);
+}
+#expedition-choice .exp-info {display:flex;align-items:center;flex-direction:column;gap:7px;text-shadow:0 2px #0c0814}
+#expedition-choice .exp-kind {
+  color:var(--exp-tone);font-size:24px;
+  border-left:4px solid currentColor;padding:2px 11px;background:#100e1ce0;
+}
+#expedition-choice:is(.exp-starter,.exp-bonus) .exp-kind {position:absolute;top:13px;left:0}
+#expedition-choice.exp-bonus {gap:16px}
+#expedition-choice.exp-bonus .exp-card {height:496px}
+#expedition-choice .exp-skip {
+  min-width:236px;height:58px;cursor:pointer;color:#fff1d3;
+  background:#292634;border:2px solid #b9a383;font:inherit;
+}
+#expedition-choice .exp-skip:is(:hover,:focus-visible) {border-color:#ffe395;color:#ffe395}
+#expedition-choice .exp-bonus-label {
+  display:flex;align-items:center;flex:none;height:62px;margin-bottom:8px;
+  border-top:1px solid #9774506e;color:#9ff2c5;font-size:25px;
+}
+#expedition-choice .exp-name {font-size:31px;color:#fff1d3}
+#expedition-choice .exp-stats {display:flex;gap:28px;font-size:25px}
+#expedition-choice .exp-atk,#expedition-choice .exp-wallet {color:#ffda77}
+#expedition-choice .exp-def {color:#91daff}
+#expedition-choice .exp-hp {color:#ffab9c}
+#expedition-choice .exp-hint {
+  margin:12px 0;flex:1;min-height:0;line-height:1.28;text-align:left;overflow-wrap:anywhere;text-wrap:pretty;
+  align-content:center;color:#f5edf0;
+}
+#expedition-choice .exp-digit{color:#ffdb7d;white-space:nowrap;font-weight:400}
+#expedition-choice .exp-action {
+  flex:none;display:grid;place-items:center;height:64px;font-size:29px;
+  color:#31201b;background:linear-gradient(#ffe19d,#dfa54b);
+  border:2px solid #ffe6aa;box-shadow:inset 0 -4px #ab6e31,0 4px #08070c;
+}
+#expedition-choice.exp-route .exp-card {width:532px;height:476px;padding:0 24px 20px}
+#expedition-choice.exp-route .exp-row {gap:38px}
+#expedition-choice.exp-route .exp-hint {font-size:27px}
+#expedition-choice.exp-route .exp-banner {
+  margin:0 -24px;height:190px;flex-direction:row-reverse;justify-content:space-between;
+  padding:0 24px;background:radial-gradient(ellipse at 73% 65%,var(--exp-shade),transparent 82%),#100f1b;
+}
+#expedition-choice.exp-route .exp-info {align-items:flex-start;gap:6px;flex:1}
+#expedition-choice.exp-route .exp-kind {margin-left:-24px;padding-left:20px}
+#expedition-choice.exp-route .exp-name {font-size:34px}
+#expedition-choice .exp-traits {color:var(--exp-tone);font-size:21px;text-align:left}
+#expedition-choice .exp-loot {
+  display:flex;align-items:center;gap:15px;height:65px;border-top:1px solid #9774506e;
+  margin-bottom:8px;color:#ffda82;text-align:left;flex:none;
+}
+#expedition-choice .exp-label {color:#d9bf93;font-size:22px;flex:none}
+#expedition-choice .exp-prize {font-size:25px;line-height:1.16;max-height:60px}
+#expedition-choice.exp-route .exp-card[data-expedition-id="post"] .exp-action {
+  color:#cefbf6;background:linear-gradient(#22515b,#162934);
+  border-color:#8fc6bc;box-shadow:inset 0 -4px #122029,0 4px #08070c;
+}
+#expedition-choice .exp-note {color:#e8daca;font-size:22px;text-shadow:0 2px #080612}
+
+/* The ordinary route reserves a row above its action for the optional heal. */
+#expedition-choice.exp-route.exp-with-heal {gap:16px}
+#expedition-choice.exp-route .exp-post-wrap {
+  position:relative; --heal-height:80px; --action-height:64px; --card-bottom:22px;
+}
+#expedition-choice.exp-route.exp-with-heal .exp-card {height:536px}
+#expedition-choice.exp-route .exp-post-wrap .exp-card {transform:none}
+#expedition-choice.exp-route .exp-post-wrap .exp-action {height:var(--action-height)}
+#expedition-choice .exp-post-wrap .exp-loot {margin-bottom:0}
+#expedition-choice .exp-heal {
+  flex:none;height:var(--heal-height);margin-bottom:8px;border-top:1px solid #9774506e;
+  display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;
+  color:#9ff2c5;text-align:left;
+}
+#expedition-choice .exp-heal-label {font-size:22px;color:#cce4d9}
+#expedition-choice .exp-heal-preview {font-size:26px}
+#expedition-choice .exp-heal.is-skipped .exp-heal-preview {color:#ffceaa}
+#expedition-choice .exp-heal-toggle {
+  position:absolute;right:26px;bottom:calc(var(--card-bottom) + var(--action-height) + 8px + (var(--heal-height) - 60px) / 2);
+  width:158px;height:60px;border:2px solid #968b89;background:#292634;color:#fff0d5;
+  font:inherit;font-size:24px;cursor:pointer;touch-action:manipulation;
+}
+#expedition-choice .exp-heal-toggle:focus-visible {outline:3px solid white;outline-offset:3px}
+#expedition-choice .exp-heal-toggle:active {background:#43394a}
+@media (hover:hover) {
+  #expedition-choice .exp-heal-toggle:hover {border-color:#ffe395;color:#ffe395}
+}
+
+#stage:has(#expedition-choice, #expedition-loot) #toast-banner {visibility:hidden}

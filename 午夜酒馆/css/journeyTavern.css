@@ -1,0 +1,131 @@
+/* The game scales a 1280 x 720 landscape stage, including on phones. */
+#journey-tavern {
+  --jt-back:url("../assets/tavern/room_lv2.png");
+  --jt-text:#fff0d1; --jt-gold:#ffd885; --jt-edge:#936e4a;
+  isolation:isolate; position:absolute; inset:0; z-index:1840; outline:0;
+  display:grid; grid-template-rows:76px minmax(0,1fr) 72px; gap:14px; padding:10px 40px 15px;
+  background:linear-gradient(180deg,#100916f7,#130f19bb 17%,#150f19b3 63%,#0e0a16ef),var(--jt-back) center/cover,#160e19;
+  color:var(--jt-text); font:400 22px/1.23 var(--font-px); text-shadow:0 2px 1px #0e0613;
+  letter-spacing:0; touch-action:manipulation; text-align:left;
+}
+#journey-tavern,#journey-tavern * {box-sizing:border-box}
+#journey-tavern :is(header,footer) {
+  display:flex; align-items:center; gap:26px; border-bottom:2px solid #b98e587a;
+}
+#journey-tavern footer {border-top:2px solid #b98e587a; border-bottom:0; padding-top:9px; gap:16px}
+#journey-tavern h2 {font:400 36px/1.1 var(--font-px); color:var(--jt-gold); margin:0 auto 0 0; letter-spacing:3px}
+#journey-tavern .jt-chapter {font-size:20px; color:#dbbc96; padding-right:20px; border-right:1px solid #986c45}
+#journey-tavern :is(strong,.jt-gold) {color:var(--jt-gold);font-weight:400}
+#journey-tavern header strong {font-size:30px}
+#journey-tavern .jt-btn {
+  appearance:none; cursor:pointer; position:relative; margin:0; color:inherit; font:inherit; text-shadow:inherit;
+  min-width:0; border:2px solid var(--jt-edge); border-radius:3px; background:linear-gradient(#392c35,#231922);
+  box-shadow:0 3px #0d0710,inset 0 0 0 2px #140d18; padding:10px 18px; text-align:center;
+}
+#journey-tavern footer .jt-btn {font-size:24px; min-height:58px; min-width:150px}
+#journey-tavern .jt-btn.jt-yes {
+  background:linear-gradient(#a44a26,#62241d); color:#ffebba; border-color:#e7b064;
+  box-shadow:0 3px #110910,inset 0 0 0 2px #692b1e,inset 0 4px #e98c4e;
+}
+#journey-tavern .jt-btn:disabled {cursor:default;filter:saturate(.4);opacity:.62}
+#journey-tavern .jt-btn:enabled:active {transform:translateY(2px)}
+#journey-tavern .jt-btn:focus-visible {outline:3px solid #fff2b6; outline-offset:2px}
+@media(hover:hover){
+  #journey-tavern .jt-btn:enabled:hover {border-color:#ffd88a;filter:brightness(1.16)}
+}
+#journey-tavern .jt-hint {flex:1; color:#f2d9b6; text-align:center; text-wrap:balance}
+#journey-tavern .jt-body,#journey-tavern :is(.jt-shop,.jt-row,.jt-prize,.jt-panel,.jt-options,.jt-split) {min-width:0;min-height:0}
+#journey-tavern :is(.jt-shop,.jt-prizes,.jt-panel,.jt-split,.jt-prize,.jt-row) {display:grid; height:100%; gap:16px}
+#journey-tavern .jt-shop {grid-template-rows:minmax(0,1fr) 175px}
+#journey-tavern .jt-row {grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:13px}
+#journey-tavern .jt-card {
+  --jt-hue:#e9c690; --jt-wash:#674123;
+  display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:4px;
+  padding:12px 10px 8px; min-height:0; border-color:var(--jt-hue);
+  background:radial-gradient(ellipse 120% 70% at top,var(--jt-wash),transparent 90%),linear-gradient(#221e30,#18111e);
+  box-shadow:0 0 0 3px #100a15,0 7px 12px #07051299,inset 0 0 0 3px #0f0a1880,inset 0 0 0 4px #fff1d71a;
+}
+#journey-tavern .jt-B {--jt-hue:#92cfe5; --jt-wash:#284657}
+#journey-tavern .jt-A {--jt-hue:#e0a4ff; --jt-wash:#593375}
+#journey-tavern .jt-S {--jt-hue:#ffcf68; --jt-wash:#714321}
+#journey-tavern .jt-SSS {--jt-hue:#ff937e; --jt-wash:#812a3b}
+#journey-tavern .jt-tag {color:var(--jt-hue,#efc78b);font-size:19px}
+#journey-tavern b {color:var(--jt-text);font-size:26px;font-weight:400;line-height:1.18}
+#journey-tavern .jt-summary {
+  flex:1; display:grid; place-items:center; font-size:20px; line-height:1.15; text-wrap:balance; overflow-wrap:anywhere;
+}
+#journey-tavern .jt-art {display:flex; align-items:center; justify-content:center; flex:none}
+#journey-tavern .frost-vignette {position:relative; inset:auto; display:block; width:108px; height:137px; margin:0; flex:none}
+#journey-tavern .jt-art :is(svg,img),#journey-tavern .jt-crate img {width:86px; height:86px; image-rendering:pixelated; object-fit:contain}
+#journey-tavern .jt-price {
+  flex:none; display:flex; align-items:center; justify-content:center; gap:8px; min-height:37px;
+  width:100%; padding-top:4px; border-top:1px solid #cba35d55; font-size:25px; color:#d6bba1;
+}
+#journey-tavern em {padding:3px 7px; font:400 18px/1.15 var(--font-px); background:#97332a; color:#ffeda9}
+#journey-tavern .jt-price small {font-size:17px}
+#journey-tavern .jt-short {color:#ffac91}
+#journey-tavern :is(.jt-row-other,.jt-prize .jt-row-relics) .jt-card {
+  display:grid; grid-template-columns:78px minmax(0,1fr); grid-template-rows:24px 32px minmax(0,1fr) 36px;
+  grid-template-areas:"art tag" "art title" "art summary" "price price"; gap:2px 10px; text-align:left;
+}
+#journey-tavern .jt-row :is(.jt-relics,.jt-supply,.jt-farewell) .jt-art {grid-area:art}
+#journey-tavern .jt-row .jt-tag {grid-area:tag}
+#journey-tavern .jt-row b {grid-area:title}
+#journey-tavern .jt-row .jt-summary {grid-area:summary}
+#journey-tavern .jt-row .jt-price {grid-area:price}
+#journey-tavern .jt-row-other .jt-summary {font-size:18px; justify-items:start}
+#journey-tavern .jt-row-other b {font-size:23px}
+#journey-tavern .jt-row-other .frost-vignette {width:74px;height:94px}
+#journey-tavern .jt-card.jt-sold {opacity:.69;filter:grayscale(.87)}
+#journey-tavern .jt-sold .jt-price {color:#fff; background:#140b12}
+#journey-tavern .jt-dense b {font-size:22px}
+#journey-tavern .jt-dense .jt-summary {font-size:18px}
+#journey-tavern .jt-dense .jt-price {font-size:20px;gap:4px;flex-wrap:wrap}
+#journey-tavern .jt-dense .jt-price small {font-size:15px}
+#journey-tavern .jt-prizes {grid-template-rows:minmax(0,1fr) 175px}
+#journey-tavern .jt-prizes.jt-count-1 {grid-template-rows:minmax(0,1fr);padding:15px 60px}
+#journey-tavern .jt-prize,#journey-tavern .jt-panel {grid-template-rows:34px minmax(0,1fr);gap:6px}
+#journey-tavern .jt-caption {font-size:23px;color:var(--jt-gold);text-align:center;line-height:34px}
+#journey-tavern .jt-count-2 .jt-units .frost-vignette {width:85px;height:108px}
+#journey-tavern .jt-count-2 .jt-relics .frost-vignette {width:74px;height:94px}
+#journey-tavern .jt-prize .jt-row-relics .jt-card {
+  grid-template-columns:90px 1fr 90px; grid-template-rows:27px 35px minmax(0,1fr);
+  grid-template-areas:"art tag price" "art title price" "art summary price";
+}
+#journey-tavern .jt-row-relics .jt-price {border-top:0}
+#journey-tavern .jt-row-relics .jt-summary {justify-items:start}
+#journey-tavern .jt-count-1 .jt-prize .jt-row-relics .jt-card {
+  display:flex; justify-content:center; gap:10px; text-align:center; padding:24px;
+}
+#journey-tavern .jt-count-1 :is(.jt-card .frost-vignette,.jt-runes svg) {width:144px;height:183px}
+#journey-tavern .jt-count-1 .jt-card {padding:18px 15px;gap:9px}
+#journey-tavern .jt-count-1 .jt-summary {font-size:22px;line-height:1.3;flex:0 1 auto;margin:auto}
+#journey-tavern .jt-split {grid-template-columns:450px minmax(0,1fr);gap:25px}
+#journey-tavern :is(.jt-options,.jt-preview) {
+  overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; scrollbar-color:#c89962 #171021;
+}
+#journey-tavern .jt-preview {
+  min-height:0; padding:20px; background:linear-gradient(148deg,#402a29ed,#171322f7 55%); border:2px solid #b9915b;
+  box-shadow:inset 0 0 0 4px #150d15; font-size:22px; line-height:1.38;
+}
+#journey-tavern .jt-preview p {margin:14px 0 0}
+#journey-tavern .jt-banner {display:flex;align-items:center;gap:22px;padding-bottom:16px;border-bottom:1px solid #ba915e80}
+#journey-tavern .jt-banner .frost-vignette {width:133px;height:169px}
+#journey-tavern .jt-banner b {display:block; font-size:30px; color:var(--jt-gold); margin:9px 0}
+#journey-tavern .jt-roles {font-size:20px;line-height:1.4;color:#bfe5ee}
+#journey-tavern .jt-bonus {color:#a4eac5;font-size:20px}
+#journey-tavern .jt-options {
+  height:100%;display:grid;align-content:start;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(111px,auto);
+  padding:4px 7px 11px;gap:10px;
+}
+#journey-tavern .jt-option {
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;
+  background:linear-gradient(135deg,#332637,#161321);text-align:left;font-size:19px;line-height:1.2;
+  padding:10px 14px;touch-action:pan-y;
+}
+#journey-tavern .jt-option b {font-size:23px}
+#journey-tavern .jt-picked {border-color:#ffda89;box-shadow:0 0 0 2px #b5722c,inset 0 0 28px #ffe59926}
+#journey-tavern .jt-compare {grid-template-columns:1fr;grid-auto-rows:minmax(82px,auto)}
+#journey-tavern .jt-crate {display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:35px 75px}
+#journey-tavern .jt-crate .jt-option {align-items:center;gap:16px;text-align:center;padding:35px;font-size:23px}
+#journey-tavern .jt-crate b {font-size:28px;color:var(--jt-gold)}

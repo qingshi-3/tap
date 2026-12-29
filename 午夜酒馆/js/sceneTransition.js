@@ -106,7 +106,7 @@
       const canvas = this.canvas, slot = this.next;
       // No atlas needs to be held for the duration of a fight.
       this.next = null;
-      if (this.motion?.matches || document.hidden || !slot?.ready || slot.sheet !== sheet) return enter();
+      if (this.motion?.matches || document.hidden || MT.perf?.visualBlocked?.() || !slot?.ready || slot.sheet !== sheet) return enter();
       const c = canvas.getContext('2d');
       if (!c) return enter();
       const low = MT.perf?.low;
@@ -115,16 +115,21 @@
       c.imageSmoothingEnabled = false;
       let boss;
       if (encounter) {
-        const unit = MT.sprites.getDuelystClip(encounter.unitId, 'idle');
         const chapter = '一二三四五六七八'[encounter.wave-1] || encounter.wave;
         boss = {
-          id: encounter.id, name: encounter.name, chapter: '第' + chapter + '章 · 首领', img: unit?.img,
-          frame: unit && (t => unit.kit.frame(unit.clip, low ? 0 : t*900, { loop: true }))
+          id: encounter.id, name: encounter.name, chapter: encounter.kingNumber ? '十王连战 · '+encounter.kingNumber+'/10' : '第' + chapter + '章 · 首领'
         };
+        const attach = unit => {
+          boss.img = unit.img;
+          boss.frame = t => unit.kit.frame(unit.clip, low ? 0 : t*900, { loop: true });
+        };
+        const unit = MT.sprites.getDuelystClip(encounter.unitId, 'idle', attach);
+        if (unit) attach(unit);
         document.getElementById('transition-chapter').textContent = boss.chapter;
         document.getElementById('transition-boss-name').textContent = boss.name;
       }
       this.active = true;
+      MT.perf?.beginTransition?.();
       canvas.dataset.kind = kind;
       if (!boss) {
         document.getElementById('transition-chapter').textContent = '';
@@ -132,13 +137,16 @@
       }
       canvas.classList.add('playing');
       let raf, timeout, swapped = false, previous = -1, lastPaint = -Infinity;
-      const start = performance.now();
+      let start = performance.now(), coveredAt = null, done = false;
       const commit = () => {
         if (swapped) return;
         swapped = true;
         enter();
       };
       const finish = () => {
+        if (done) return;
+        done = true;
+        MT.perf?.endTransition?.();
         cancelAnimationFrame(raf);
         clearTimeout(timeout);
         document.removeEventListener('visibilitychange', visibility);
@@ -153,13 +161,28 @@
       const visibility = () => { if (document.hidden) finish(); };
       const block = e => { e.preventDefault(); e.stopImmediatePropagation(); };
       const tick = now => {
+        if (done) return;
+        if (MT.perf?.visualBlocked?.()) return finish();
+        // Present an opaque frame before building the next scene. On a slow first
+        // layout, spend the missed time under cover instead of skipping the reveal.
+        if (coveredAt !== null) {
+          if (!swapped) {
+            try { commit(); } catch (err) { finish(); throw err; }
+            if (!done) raf = requestAnimationFrame(tick);
+            return;
+          }
+          start += Math.min(120, Math.max(0, now - coveredAt - 32));
+          coveredAt = null;
+        }
         const t = clamp((now - start) / ms);
         if (t >= 1 || this.motion?.matches) return finish();
         let i = frameIndex(kind,t);
         // Force the opaque frame even when a slow WebView missed the intended swap.
         const cut = !swapped && i >= mid;
         if (cut) i = mid;
-        if (cut || ((i !== previous || boss) && now - lastPaint >= (low ? 39 : boss ? 30 : 0))) {
+        // The atlas already limits cadence. A second 39 ms gate used to drop
+        // more than half of the mobile wipe. Throttle only the live boss portrait.
+        if (cut || i !== previous || (boss && i === mid && now - lastPaint >= 31)) {
           previous = i; lastPaint = now;
           try {
             c.clearRect(0,0,canvas.width,canvas.height);
@@ -168,9 +191,7 @@
             console.warn('转场绘制失败，直接切换场景', err);
             return finish();
           }
-          if (cut) {
-            try { commit(); } catch (err) { finish(); throw err; }
-          }
+          if (cut) coveredAt = now;
         }
         raf = requestAnimationFrame(tick);
       };

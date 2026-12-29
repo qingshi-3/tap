@@ -12,6 +12,9 @@
  */
 (function () {
   window.MT = window.MT || {};
+  const visualFrame = window.MT.perf?.requestVisualFrame || (fn => requestAnimationFrame(fn));
+  const cancelVisual = window.MT.perf?.cancelVisualFrame || (id => cancelAnimationFrame(id));
+  const targetsRoster = kind => kind === 'ins' || kind === 'upgrade';
 
   const W = 1280;
   const H = 720;
@@ -120,9 +123,41 @@
     }
 
     _clearTimers() {
+      this._cancelWarm?.();
       this._timers.forEach((timer) => clearTimeout(timer));
       this._timers.clear();
       this._pendingFlips = 0;
+    }
+
+    // 只预热目标页前两行。解码完成后另等一个空闲时段再测轮廓，
+    // 重抽或选牌时让已发出的图片请求留在共享缓存，停止后续工作。
+    _warmTargets({kind, targetIds}) {
+      const mt = window.MT;
+      if (!targetsRoster(kind) || !targetIds?.length || !mt.FrostArt?.load) return;
+      const ids = [...new Set(targetIds.slice(0, 8).filter(Boolean))];
+      let timer, idleHandle, cancelled = false, retries = 10;
+      this._cancelWarm = () => {
+        cancelled = true;
+        clearTimeout(timer);
+        if (idleHandle != null) window.cancelIdleCallback?.(idleHandle);
+        this._cancelWarm = null;
+      };
+      const schedule = dc => {
+        if (cancelled) return;
+        const run = deadline => {
+          if (cancelled || this._blocked() || this.busy) return;
+          if (mt.perf?.busy || (deadline && deadline.timeRemaining() < 3)) {
+            if (retries-- > 0) timer = setTimeout(() => schedule(dc), 100);
+            return;
+          }
+          if (dc) mt.AceArt?.warm?.(dc);
+          if (ids.length) mt.FrostArt.load(ids.shift()).then(schedule, () => schedule());
+          else this._cancelWarm = null;
+        };
+        if (window.requestIdleCallback) idleHandle = window.requestIdleCallback(run);
+        else timer = setTimeout(run, 60);
+      };
+      schedule();
     }
 
     // ─── public ────────────────────────────────────────────────────────
@@ -130,6 +165,7 @@
       this._ensureRoot();
       this._clearTimers();
       this.opts = opts;
+      this.recruit = (opts.kind || 'hero') === 'hero' && !this.reduced;
       this.flipped = opts.cards.map(() => false);
       this.busy = false;
       this.parts = [];
@@ -153,7 +189,10 @@
       this.$('.pr-title span').textContent = opts.subtitle || '';
       this._renderCards();
       this._renderFoot();
-      this._loop();
+      this._unsubscribeFx ??= window.MT.perf?.onVisualChange?.(() => {
+        if (this._blocked()) this._pauseFx();
+        else this._loop();
+      });
 
       if (opts.skipSeal) {
         this.$('.pr-pack').classList.add('gone');
@@ -161,18 +200,23 @@
       } else {
         this._showPack();
       }
+      this._loop();
+      this._warmTargets(opts);
     }
 
     hide() {
+      this._cancelWarm?.();
       if (this.root) this.root.classList.add('hidden');
+      this._pauseFx();
     }
 
     show() {
       if (!this.root || !this.opts) return;
       this.root.classList.remove('hidden');
-      this.root.classList.remove('picking-out');
+      this.root.classList.remove('picking-out', 'fast-target');
       this.root.querySelectorAll('.pr-card').forEach((c) => c.classList.remove('chosen', 'dropped'));
       this.busy = false;
+      window.MT.FrostArt?.wake?.();
       this._loop();
     }
 
@@ -185,10 +229,12 @@
       this.root.classList.add('hidden');
       this.opts = null;
       this.phase = 'idle';
+      this._unsubscribeFx?.();
+      this._unsubscribeFx = null;
+      this._pauseFx();
       if (this.onClose) this.onClose();
-      cancelAnimationFrame(this.raf);
-      this.raf = 0;
-      if (this.ctx) this.ctx.clearRect(0, 0, W, H);
+      if (this.ctx && this._dirty) this.ctx.clearRect(0, 0, W, H);
+      this._dirty = false;
     }
 
     // ─── DOM ───────────────────────────────────────────────────────────
@@ -260,14 +306,10 @@
         const i = Number(el.dataset.i);
         const c = cards[i];
         if (el.querySelector('.vignette-pack')) el.classList.add('pr-portrait');
-        const sp = el.querySelector('.pr-front [data-unit]');
-        if (sp && this.sprites && this.sprites.createDomSprite) {
-          sp.appendChild(this.sprites.createDomSprite(sp.dataset.unit, 'idle', 68));
-        }
         this._bindCardInput(el, i, c.tier, wrapScale);
       });
       this.cardScale = wrapScale;
-      this.hasRare = cards.some(c => tierOf(c.tier).rank >= 3);
+      this.rareLeft = cards.filter(c => tierOf(c.tier).rank >= 3).length;
       this.cardEls = [...wrap.querySelectorAll('.pr-card')];
       this.cardX = this.cardEls.map((el) => parseFloat(el.style.left));
       // Keep all portraits aligned. Read intrinsic (unscaled) copy height so
@@ -375,6 +417,7 @@
       const h = this.$('.pr-hint');
       h.textContent = text;
       h.classList.remove('pop');
+      if (!text) return;
       void h.offsetWidth;
       h.classList.add('pop');
     }
@@ -404,15 +447,16 @@
         return;
       }
 
-      const chargeMs = bestRank >= 4 ? 540 : bestRank >= 3 ? 450 : 340;
-      const hitstopMs = bestRank >= 3 ? 135 : 90;
+      const chargeMs = this.recruit ? (bestRank >= 3 ? 310 : 245)
+        : bestRank >= 4 ? 540 : bestRank >= 3 ? 450 : 340;
+      const hitstopMs = this.recruit ? 75 : bestRank >= 3 ? 135 : 90;
       this.root.classList.add('pack-focus');
       pack.style.setProperty('--charge', chargeMs + 'ms');
       pack.classList.remove('drop');
       pack.classList.add('charging');
       this._setHint('');
       this._sfxCharge(chargeMs, bestRank);
-      this._flare(PACK_CX, PACK_CY - 26, bestCol, chargeMs, 215, 'draw');
+      this._flare(PACK_CX, PACK_CY - 26, bestCol, chargeMs, this.recruit ? 390 : 215, 'draw');
 
       // Beat 2: sudden dead-stop HITSTOP freeze at peak tension (the tactile 顿挫感)
       this._later(() => {
@@ -441,7 +485,14 @@
       const bestCol = tierOf(this.best).rgb;
       const y = PACK_CY - 26;
       const peak = bestRank >= 3;
-      this._flash(peak ? .21 : .12);
+      const tear = this.recruit && !fromReroll;
+      if (tear) {
+        this.root.classList.add('pr-release');
+        this._flare(PACK_CX, y, [255, 205, 107], 620, 680, 'foil');
+        this._tone(153, .26, 'sine', .15, 0, 49);
+        this._tone(1318, .35, 'sine', .046, .06, 1321);
+      }
+      this._flash(tear ? .29 : peak ? .21 : .12);
       this._shake(peak ? 8 : 5, 280);
       this._sfxTear(peak);
       if (!this.reduced) this._noise(.23, .075, 550, .08, {kind:'pink', filterType:'bandpass', endFreq:3200, Q:1.6});
@@ -451,9 +502,9 @@
 
       // 从裂口划弧扇出。触桌那一帧播放落牌声，尾段只做回弹。
       const cards = this.cardEls;
-      const start = this.reduced ? 0 : fromReroll ? 24 : 105;
-      const step = this.reduced ? 0 : 68;
-      const flight = this.reduced ? 0 : 480;
+      const start = this.reduced ? 0 : fromReroll ? 24 : tear ? 52 : 105;
+      const step = this.reduced ? 0 : tear ? 46 : 68;
+      const flight = this.reduced ? 0 : tear ? 380 : 480;
       this.$('.pr-cards').style.setProperty('--flight', flight + 'ms');
       cards.forEach((el, i) => {
         const launch = start + i * step;
@@ -471,9 +522,10 @@
         if (this.phase !== 'burst' || !cards[0]?.isConnected) return;
         cards.forEach(el => el.classList.remove('landing'));
         this.phase = 'dealt';
+        this._loop();
         this.root.classList.add('is-dealt');
         this.$('[data-act="all"]').disabled = false;
-        this._setHint('轻点翻开  ·  按住蓄力，松手揭晓');
+        this._setHint(this.reduced ? '轻点卡牌翻开  ·  也可点下方「全部翻开」' : '轻点翻开  ·  按住蓄力，松手揭晓');
       }, start + (cards.length - 1) * step + flight + 24);
     }
 
@@ -487,7 +539,12 @@
       order.sort((a, b) => rank(a) - rank(b));
       let delay = 0;
       order.forEach((i, k) => {
-        if (k) delay += this.reduced ? 45 : rank(order[k-1]) >= 3 ? 640 : rank(i) >= 3 ? 335 : 155;
+        if (k) {
+          const afterRare = rank(order[k-1]) >= 3;
+          if (this.reduced) delay += 45;
+          else if (this.recruit) delay += afterRare ? 515 : rank(i) >= 3 ? 245 : 134;
+          else delay += afterRare ? 640 : rank(i) >= 3 ? 335 : 155;
+        }
         this._later(() => this._flip(i, true), delay);
       });
     }
@@ -499,8 +556,10 @@
       const tier = this.opts.cards[i].tier;
       const { rank, rgb } = tierOf(tier);
       this.flipped[i] = true;
+      if (rank >= 3) this.rareLeft--;
       const p = this._center(i);
-      const windup = this.reduced ? 0 : rank === 4 ? 325 : rank === 3 ? 185 : 0;
+      const windup = this.reduced ? 0 : this.recruit && auto && rank >= 3 ? 222
+        : rank === 4 ? 325 : rank === 3 ? 185 : 0;
       if (windup) {
         el.classList.add('focus');
         this.root.classList.add('focus');
@@ -510,6 +569,12 @@
       }
       this._later(() => {
         el.classList.add('flipped');
+        // Start the face as the turn begins, before it passes edge-on.
+        const sp = el.querySelector('.pr-front [data-unit]');
+        if (sp && this.sprites?.createDomSprite) {
+          sp.appendChild(this.sprites.createDomSprite(sp.dataset.unit, 'idle', 68));
+        }
+        window.MT.FrostArt?.wake?.();
         this._sfxFlip();
         // 翻到窄边时切换声光，取 prTurn 的 41% 处。
         this._later(() => this._revealFx(el, tier, p, this.revealCount++), this.reduced ? 0 : 156);
@@ -534,6 +599,11 @@
       el.classList.add('revealed');
       if (this.audio && this.audio.playCardReveal) this.audio.playCardReveal(tier, i);
       const power = this.cardScale;
+      if (this.recruit) {
+        const rare = t.rank >= 3;
+        this._flare(p.x, p.y, rare ? [255, 208, 111] : energy,
+          rare ? 490 : 315, (rare ? 320 : 153) * power, 'foil');
+      }
       if (t.rank >= 3) {
         const legend = t.rank === 4;
         this._shake(legend ? 7 : 4, 260);
@@ -562,7 +632,7 @@
           button.type = 'button';
           button.className = 'pr-btn ad';
           button.dataset.act = 'reroll';
-          button.textContent = '看广告重抽 · 与货架共用 1 次';
+          button.textContent = reroll.label || '看广告重抽本包';
           button.onclick = () => { if (!this.busy && this.phase === 'pick') reroll.onClick(); };
           allBtn.after(button);
         }
@@ -572,18 +642,24 @@
     _pick(i) {
       const o = this.opts;
       if (!o || !o.onPick) return;
+      this._cancelWarm?.();
       this.busy = true;
       const cards = [...this.root.querySelectorAll('.pr-card')];
       cards.forEach((c, k) => c.classList.add(k === i ? 'chosen' : 'dropped'));
+      // 仅有独立确认步骤的目标页提速，避免秘卷切换后原位置连点直接生效。
+      const fastTarget = o.kind === 'upgrade' || o.cards[i].fastTarget;
+      this.root.classList.toggle('fast-target', !!fastTarget);
       this.root.classList.add('picking-out');
       const t = tierOf(o.cards[i].tier);
       const p = this._center(i);
       this._spray(p.x, p.y, 60, [t.rgb, [255, 236, 190]], 420);
-      this._sfxPick();
+      // Recruitment gets its resolving chime only after the roster changes.
+      if (o.kind === 'hero') this._tone(440, .054, 'triangle', .042, 0, 540);
+      else this._sfxPick();
       this._later(() => {
         const keep = o.onPick(i);
         if (keep === false) this.show();
-      }, this.reduced ? 60 : 520);
+      }, this.reduced ? 60 : fastTarget ? 160 : 520);
     }
 
     // ─── FX: CSS hooks ─────────────────────────────────────────────────
@@ -624,17 +700,20 @@
           star: Math.random() < 0.12
         });
       }
+      this._loop();
     }
 
     _ring(x, y, rgb, power) {
       if (this.reduced) return;
       this.rings.push({ x, y, r: 10, v: power * 1.4, life: 0.55, max: 0.55, rgb });
+      this._loop();
     }
 
     // 用同一条时间轴控制吸入、封蜡开裂、放射碎光和落牌反光。
     _flare(x, y, rgb, ms, radius, kind) {
       if (this.reduced) return;
       this.flares.push({x, y, rgb, start: performance.now(), ms, radius, kind});
+      this._loop();
     }
 
     _drawFlares(g, now) {
@@ -647,6 +726,41 @@
         const radius = f.radius;
         g.save();
         g.translate(f.x, f.y);
+        if (f.kind === 'foil') {
+          // 封蜡和翻面共用一道斜扫光，星点沿卡边散开，中心让给卡图。
+          g.rotate(-.075);
+          const reach = radius * (1 - (1 - u) ** 5);
+          g.globalAlpha = Math.sin(Math.min(1, u * 1.7) * Math.PI) * .86;
+          const band = g.createLinearGradient(-reach, 0, reach, 0);
+          band.addColorStop(0, 'transparent');
+          band.addColorStop(.5, 'rgb(' + f.rgb + ')');
+          band.addColorStop(1, 'transparent');
+          g.fillStyle = band;
+          g.fillRect(-reach, -4, reach * 2, 8);
+          g.fillStyle = '#fff6cd';
+          g.fillRect(-reach * .72, -1, reach * 1.44, 2);
+          const count = window.MT.perf?.low ? 6 : radius > 400 ? 36 : 12;
+          for (let j = 0; j < count; j++) {
+            const q = (j * .618 + .13) % 1;
+            const age = Math.max(0, (u - q * .28) / (1 - q * .28));
+            const angle = j * 2 * Math.PI / count;
+            const r = radius * (.46 + .59 * q) * (1 - (1 - age) ** 3);
+            const x = Math.cos(angle) * r, y = Math.sin(angle) * r * .74;
+            const shine = Math.sin(Math.PI * age);
+            const s = (4 + q * 11) * shine;
+            g.globalAlpha = shine;
+            g.fillStyle = j % 2 ? '#fffbe5' : 'rgb(' + f.rgb + ')';
+            g.beginPath();
+            g.moveTo(x - s, y);
+            g.quadraticCurveTo(x, y, x, y - s);
+            g.quadraticCurveTo(x, y, x + s, y);
+            g.quadraticCurveTo(x, y, x, y + s);
+            g.quadraticCurveTo(x, y, x - s, y);
+            g.fill();
+          }
+          g.restore();
+          continue;
+        }
         const size = radius * (pull ? .38 : burst ? .3 + u * .65 : .24);
         const glow = g.createRadialGradient(0, 0, 0, 0, 0, size);
         glow.addColorStop(0, '#fff8dd');
@@ -686,32 +800,39 @@
       }
     }
 
+    _blocked() {
+      return !this.root || this.root.classList.contains('hidden') || window.MT.perf?.visualBlocked?.(this.root);
+    }
+
+    _pauseFx() {
+      if (this.raf) cancelVisual(this.raf);
+      this.raf = 0;
+    }
+
+    _needsFx() {
+      return this._dirty || this.parts.length || this.rings.length || this.flares.length ||
+        (this.phase === 'dealt' && this.rareLeft > 0 && !this.reduced);
+    }
+
     _loop() {
-      if (this.raf) return;
+      if (this.raf || this._blocked() || !this._needsFx()) return;
       this.last = performance.now();
       const tick = (now) => {
-        if (!this.root || this.root.classList.contains('hidden')) { this.raf = 0; return; }
+        this.raf = 0;
+        if (this._blocked()) return;
         // 首次回调可能仍使用开包这一帧的起始时间，早于上面的 performance.now()。
         const dt = Math.max(0, Math.min(0.05, (now - this.last) / 1000));
         this.last = now;
         this._step(dt, now / 1000);
-        this.raf = requestAnimationFrame(tick);
+        if (this._needsFx()) this.raf = visualFrame(tick, this.root);
       };
-      this.raf = requestAnimationFrame(tick);
+      this.raf = visualFrame(tick, this.root);
     }
 
     _step(dt, t) {
       const g = this.ctx;
-      if (!this.parts.length && !this.rings.length && !this.flares.length && (this.phase !== 'dealt' || !this.hasRare || this.reduced)) {
-        if (this._dirty) { g.clearRect(0, 0, W, H); this._dirty = false; }
-        return;
-      }
-      this._dirty = true;
-      g.clearRect(0, 0, W, H);
-      g.globalCompositeOperation = 'lighter';
-      this._drawFlares(g, t * 1000);
       // ambient motes rising behind face-down rare cards only (once face-up, the card settles)
-      if (!this.reduced && this.phase === 'dealt' && this.opts && this.cardX) {
+      if (!this.reduced && this.phase === 'dealt' && this.rareLeft && this.opts && this.cardX) {
         this.opts.cards.forEach((c, i) => {
           if (this.flipped[i]) return;
           const rank = tierOf(c.tier).rank;
@@ -725,6 +846,14 @@
         });
       }
       const drag = Math.pow(.934, dt * 60);
+      if (!this.parts.length && !this.rings.length && !this.flares.length) {
+        if (this._dirty) { g.clearRect(0, 0, W, H); this._dirty = false; }
+        return;
+      }
+      this._dirty = true;
+      g.clearRect(0, 0, W, H);
+      g.globalCompositeOperation = 'lighter';
+      this._drawFlares(g, t * 1000);
       for (let k = this.parts.length - 1; k >= 0; k--) {
         const p = this.parts[k];
         p.life -= dt;

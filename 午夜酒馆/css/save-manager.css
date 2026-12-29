@@ -1,0 +1,33 @@
+#stage #title-screen-view #btn-title-save.requires-choice{color:#ffd078!important}
+#btn-title-save.requires-choice::before{content:"";display:inline-block;width:9px;height:9px;transform:rotate(45deg);margin:0 9px 2px 0;background:#ffc76a}
+#meta-sync-badge[role=button]{cursor:pointer;pointer-events:auto}
+#save-manager{position:absolute;inset:0;z-index:10000;display:grid;place-items:center;background:#030914da;outline:none;color:#fff1ce;text-align:left;font-size:22px;line-height:1.35;letter-spacing:0}
+#save-manager *{box-sizing:border-box}
+#save-manager [hidden]{display:none!important}
+#save-manager section{width:min(1040px,94%);padding:22px 32px 24px;background:linear-gradient(115deg,#182538,#0c1524 65%);border:2px solid #a68953;box-shadow:0 0 0 5px #080f1d,0 12px 48px #000a,inset 0 0 0 5px #101d2b}
+#save-manager header,#save-manager h3,#save-manager footer,#save-manager dl div{display:flex;align-items:center;gap:14px}
+#save-manager h2,#save-manager h3{margin:0;color:#ffdfa0;letter-spacing:2px}
+#save-manager h2{font-size:34px}
+#save-state{margin-right:auto;color:#d2dce9;font-size:22px}
+#save-manager button{border:1px solid #967d54;color:#ffe3b1;background:#202c3e;padding:0 22px;height:54px;min-width:150px;font:inherit;font-weight:bold;cursor:pointer;border-radius:4px}
+#save-manager button:is(:focus-visible,:hover){outline:2px solid #ffe8a3;outline-offset:2px}
+#save-manager button:disabled{opacity:.55;cursor:wait}
+#save-manager #save-close{min-width:54px;padding:0;font:36px/1 sans-serif;border:none;background:transparent}
+#save-manager .save-pair{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:15px}
+#save-manager article{padding:16px 22px 20px;border:1px solid #526075;border-top:3px solid #d9b47a;background:linear-gradient(155deg,#263246,#101a29);min-width:0}
+#save-manager #save-cloud{border-top-color:#8ac4e7}
+#save-manager #save-cloud h3{color:#a6dcff}
+#save-manager h3{font-size:27px;gap:10px}
+#save-manager .save-date{font-size:19px;color:#bac9dd;margin:10px 0 1px}
+#save-manager time{font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums;font-weight:600;display:block;color:white;font-size:27px;white-space:pre}
+#save-manager dl{margin:12px 0 0;padding-top:9px;border-top:1px solid #90aaca4d;font-size:21px}
+#save-manager dl div{justify-content:space-between;line-height:1.65;gap:4px}
+#save-manager dt{color:#bdccdf;white-space:nowrap}
+#save-manager dd{margin:0;font-weight:600;white-space:nowrap;color:#f8ecd2}
+#save-manager article button{width:100%;margin-top:14px}
+#save-manager[data-choice=local] #save-local,#save-manager[data-choice=cloud] #save-cloud{outline:3px solid #ffda89;background:#333034}
+#save-manager #save-confirm{color:#321f14;background:linear-gradient(#ffe7b0,#e6b66b);border-color:#fff1c8}
+#save-manager footer{justify-content:center}
+#save-manager #save-note{text-align:center;font-size:22px;margin:17px auto;color:#f9deb0;max-width:900px}
+#save-manager.resolved .save-pair{display:none}
+#save-manager.resolved #save-note{font-size:26px;margin:48px 0}

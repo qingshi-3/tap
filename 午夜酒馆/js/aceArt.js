@@ -227,6 +227,7 @@
   }
   MT.AceArt={
     drawUnit,
+    warm(dc){if(dc?.clip)measure(dc)},
     upgrade(id){return icon(id.replace(/^uu_/,''))},
     choice(id){const src=motif[id]||'hand';return src.startsWith('./')?src:icon(src)}
   };

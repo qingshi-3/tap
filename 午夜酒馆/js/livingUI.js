@@ -17,6 +17,7 @@
  */
 (function () {
   window.MT = window.MT || {};
+  const visualFrame = window.MT.perf?.requestVisualFrame || (fn => requestAnimationFrame(fn));
 
   const TIER_RANK = { C: 0, B: 1, A: 2, S: 3, SSS: 4 };
   const TIER_RGB = { C: [196, 204, 222], B: [121, 210, 255], A: [201, 156, 255], S: [255, 211, 107], SSS: [255, 107, 139] };
@@ -389,15 +390,22 @@
   const entries = new Map();
   let raf = 0;
   let last = 0;
-  let scanAt = 0;
+  let dirty = true;
   let nextFlareAt = 0;
   const gateKey = {};
+  // Stop scheduling frames while the shelf is hidden. Layout resumption
+  // wakes a previously hidden canvas even if its DOM node was reused.
+  const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(rows => {
+    if (rows.some(row => !row.target.isConnected ||
+      (row.contentRect.width && row.contentRect.height && entries.has(row.target)))) start();
+  }) : null;
 
   function scan() {
     const live = new Set();
     document.querySelectorAll('canvas.lv-fx').forEach((cv) => {
       live.add(cv);
       if (!entries.has(cv)) {
+        sizes?.observe(cv);
         const tier = cv.dataset.tier || 'B';
         entries.set(cv, {
           cv, g: cv.getContext('2d'), painter: PAINTERS[cv.dataset.painter] || paintRelic,
@@ -407,7 +415,10 @@
         });
       }
     });
-    for (const [cv, e] of entries) { if (!live.has(cv)) entries.delete(cv); else e.float = Boolean(cv.closest('.frame-float')); }
+    for (const [cv, e] of entries) {
+      if (!live.has(cv)) { sizes?.unobserve(cv); entries.delete(cv); }
+      else e.float = Boolean(cv.closest('.frame-float'));
+    }
   }
 
   function visible(e) {
@@ -415,17 +426,25 @@
   }
 
   function tick(now) {
+    raf = 0;
+    if (document.getElementById?.('expedition-choice')) return;
     const isLow = Boolean(window.MT.perf && window.MT.perf.low);
-    if (!isLow) raf = requestAnimationFrame(tick);
-    if (!isLow && window.MT.perf && !window.MT.perf.gate(gateKey, 'fx')) return;
+    if (!isLow && window.MT.perf && !window.MT.perf.gate(gateKey, 'fx')) {
+      raf = visualFrame(tick, 'base');
+      return;
+    }
     const dt = Math.min(0.06, (now - (last || now)) / 1000);
     last = now;
-    if (isLow || now - scanAt > 500) { scanAt = now; scan(); }
-    if (!entries.size) { if (raf) cancelAnimationFrame(raf); raf = 0; return; }
+    if (dirty) { dirty = false; scan(); }
     const t = now / 1000;
     const vis = [];
     for (const e of entries.values()) {
-      if (!visible(e)) continue;
+      if (!e.cv.isConnected) {
+        sizes?.unobserve(e.cv);
+        entries.delete(e.cv);
+        continue;
+      }
+      if (!visible(e) || window.MT.perf?.visualBlocked?.(e.cv)) continue;
       if (isLow && e._staticPainted) continue;
       vis.push(e);
       const host = e.host || e.cv;
@@ -434,18 +453,10 @@
       e.flare = Math.max(0, e.flare - dt / 1.3);
       e.g.imageSmoothingEnabled = false;
       e.painter(e.g, e.cv.width, e.cv.height, t, dt, e);
-      if (isLow) e._staticPainted = true;
+      e._staticPainted = isLow;
     }
-    if (isLow) {
-      const pending = Array.from(entries.values()).some((e) => e.cv.isConnected && !e._staticPainted);
-      if (pending && (tick._lowRetry = (tick._lowRetry || 0) + 1) < 60) {
-        raf = requestAnimationFrame(tick);
-      } else {
-        tick._lowRetry = 0;
-        raf = 0;
-      }
-      return;
-    }
+    if (isLow || !vis.length) return;
+    raf = visualFrame(tick, 'base');
     // spotlight: one idle element at a time gets a flare
     if (now > nextFlareAt && vis.length) {
       nextFlareAt = now + rnd(2600, 4200);
@@ -469,8 +480,7 @@
   function start() {
     if (raf) return;
     last = 0;
-    scanAt = 0;
-    raf = requestAnimationFrame(tick);
+    raf = visualFrame(tick, 'base');
   }
 
   // press feedback for touch (no hover on phones)
@@ -482,5 +492,6 @@
   document.addEventListener('pointerup', clearPress, true);
   document.addEventListener('pointercancel', clearPress, true);
 
-  window.MT.livingUI = { start, rescan: () => { scanAt = 0; start(); }, PAINTERS };
+  window.MT.perf?.onVisualChange?.(() => { if (entries.size) start(); });
+  window.MT.livingUI = { start, rescan: () => { dirty = true; start(); }, PAINTERS };
 })();

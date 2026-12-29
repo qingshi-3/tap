@@ -1,0 +1,126 @@
+#btn-expedition-sign { color:#bddaf6; }
+#btn-expedition-sign.available { color:#ffe197; }
+#btn-expedition-sign.available::after {
+  content:""; position:absolute; top:10px; right:24px; width:9px; height:9px;
+  background:#ff4e52; border:1px solid #ffd49b; box-shadow:0 0 10px #ec593dbb; transform:rotate(45deg);
+}
+#exp-sign:not([open]), #exp-sign [hidden] {display:none}
+#exp-sign {
+  --gold:#ffdc91; --edge:#917650;
+  font:400 min(1.55vw,3.33vh,24px)/1.2 var(--font-px),monospace;
+  color:#f4edda; padding:0; margin:auto; position:fixed; inset:0; width:60em;
+  max-width:96vw; max-height:96vh; overflow:auto; background:#101b30;
+  border:1px solid #efd090; outline:2px solid #170f0c;
+  box-shadow:0 0 0 .22em #926f40,0 1em 4em #000b; text-align:left; overscroll-behavior:contain;
+  display:grid;grid-template-columns:29% 1fr;
+}
+#exp-sign::backdrop {background:#030712ce}
+#exp-sign * {box-sizing:border-box}
+#exp-sign :is(p,ol,h2) {margin:0;padding:0}
+#exp-sign :is(button,a) {
+  display:inline-flex; justify-content:center; align-items:center; flex:none; padding:0 .82em;
+  min-height:2.6em; background:linear-gradient(#273d59,#182739); color:#e1f5ff; border:1px solid #6385a6;
+  border-radius:0; font:inherit; cursor:pointer; text-decoration:none; text-shadow:none;
+  box-shadow:inset 0 -.18em 0 #0a152580; white-space:nowrap;
+}
+#exp-sign :is(button:enabled,a):hover {filter:brightness(1.16)}
+#exp-sign :is(button:enabled,a):active {transform:translateY(1px)}
+#exp-sign :focus-visible {outline:2px solid #fff;outline-offset:2px}
+#exp-sign header {
+  position:relative; overflow:hidden; isolation:isolate; text-align:center;
+  display:flex;flex-direction:column;justify-content:space-between;align-items:center;
+  border-right:1px solid var(--edge);padding:1.12em 0 .9em;
+  background:linear-gradient(#08101ef5,#1e2e4570 45%,#131626),url('../assets/ui/honor-bg.png') 31% 50% / cover;
+}
+#exp-sign .exp-painting {
+  position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(#061125 0%,#101a3200 30%,transparent 63%,#0c1122ef 88%,#080f20),
+    url('../assets/heroes/cutout/hero_09.webp') 50% 6.2em / 145% auto no-repeat,
+    radial-gradient(ellipse at 50% 52%,#e8ac5380,transparent 62%);
+}
+#exp-sign header::after {content:'';position:absolute;inset:.36em;border:1px solid #e9be6f5e;pointer-events:none}
+#exp-sign .exp-title,#exp-sign .exp-total {text-shadow:0 .12em .15em #030410,0 0 .6em #000}
+#exp-sign .exp-season {display:flex;align-items:center;justify-content:center;gap:.6em;color:#ffd892;letter-spacing:.2em;font-size:.94em}
+#exp-sign .exp-season::before,#exp-sign .exp-season::after {content:'';width:3.2em;height:1px;background:linear-gradient(to right,transparent,#ffdc90)}
+#exp-sign .exp-season::after {transform:scaleX(-1)}
+#exp-sign h2 {font:400 2.1em/1.2 var(--font-px),monospace;color:#ffe5a9;text-shadow:0 .08em #6b4122,0 0 .44em #a76324;letter-spacing:.035em;margin:.1em 0}
+#exp-sign header p {color:#e6efff;font-size:1em}
+#exp-sign .exp-total div {display:flex;align-items:center;justify-content:center;gap:.35em;color:#ffe6aa;font-size:1.3em}
+#exp-sign .exp-total svg {width:1.65em;height:1.65em;filter:drop-shadow(0 0 .4em #41cfff9c)}
+#exp-sign .exp-total b {font-size:2em;color:var(--gold);font-weight:400}
+#exp-sign section {
+  padding:0 1.18em;min-width:0;
+  background:radial-gradient(ellipse at 55% 0%,#27406080,transparent 68%),linear-gradient(125deg,#13233a,#0a1326);
+}
+#exp-sign :is(.exp-summary,.exp-action,footer) {display:flex;align-items:center;gap:.65em}
+#exp-sign .exp-summary {min-height:3.5em}
+#exp-sign .exp-summary div {font-size:1.14em}
+#exp-sign .exp-summary b {color:var(--gold);font-weight:400;margin-left:.22em}
+#exp-sign #exp-gaps {margin-left:auto;color:#9adcf1}
+#exp-sign #exp-close {width:1.66em;height:1.66em;min-height:0;padding:0;background:none;color:#f6e3be;font:1.5em/1 sans-serif;border-color:transparent;box-shadow:none}
+#exp-sign #exp-close:hover {background:#ffffff10}
+#exp-sign ol {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.44em;list-style:none}
+#exp-sign li {
+  height:6.5em; position:relative;text-align:center;
+  border:1px solid #506587; background:radial-gradient(ellipse at center,#324f72,#172940 85%);
+  box-shadow:inset 0 0 0 .14em #122138,inset 0 0 0 .2em #97c8ff30;
+}
+#exp-sign li span {display:block;line-height:1.84;color:#cfdef2;background:#081a304f;font-size:1em}
+#exp-sign li div {display:grid;justify-items:center;gap:.08em;margin-top:.28em}
+#exp-sign li svg {height:2.58em;width:2.58em;filter:drop-shadow(0 .15em .16em #0009) drop-shadow(0 0 .4em #45cfff48)}
+#exp-sign li b {font-size:1.08em;font-weight:400}
+#exp-sign li.milestone {background:radial-gradient(ellipse at 55% 63%,#a36533,#482934 85%);border-color:#e5ab5c;box-shadow:inset 0 0 0 .15em #351f29,inset 0 0 0 .22em #ffca705e}
+#exp-sign li.milestone :is(b,span) {color:var(--gold)}
+#exp-sign li.milestone svg {filter:drop-shadow(0 0 .42em #ffd462aa)}
+#exp-sign li.locked:not(.milestone) div {opacity:.72}
+#exp-sign li.locked i {position:absolute;bottom:.48em;right:.42em;width:.63em;height:.53em;background:#95acc7;opacity:.8;border-radius:1px}
+#exp-sign li.locked i::before {content:"";position:absolute;bottom:80%;left:14%;width:72%;height:87%;border:1px solid #b9c9da;border-radius:.22em .22em 0 0;box-sizing:border-box}
+#exp-sign li:is(.current,.makeup-next) {
+  border-color:#fff5b5;box-shadow:0 0 .7em #ffbb4b82,inset 0 0 0 .1em #ffcf66,inset 0 0 1.5em #ffb83b44;
+  background:radial-gradient(ellipse at center,#92603b,#44314a);
+}
+#exp-sign li:is(.current,.makeup-next) span {background:linear-gradient(#fff1bc,#f2bc61);color:#45220c}
+#exp-sign li.received {background:#10263a;border-color:#335360;box-shadow:none}
+#exp-sign li.received div {opacity:.43}
+#exp-sign li.received span {color:#92b8c0}
+#exp-sign li.received i {position:absolute;right:.1em;bottom:.04em;color:#7ff7bc;font:bold 1.5em sans-serif;text-shadow:0 1px 2px #001018}
+#exp-sign .exp-action {min-height:5.15em;padding:.5em 0;justify-content:space-between}
+#exp-sign .exp-feedback {flex:1;min-width:0;line-height:1.42;color:#fff0cb}
+#exp-sign #exp-info {font-size:1.04em}
+#exp-sign #exp-rule:not(:empty) {display:block;color:#a2c4e0;font-size:1em;margin-top:.08em}
+#exp-sign .exp-action button {
+  font-size:1.08em;min-width:11.25em;min-height:3em;background:linear-gradient(#ffe9ab,#f0b65d);
+  color:#3b210e;border-color:#fff1bd;box-shadow:inset 0 -.2em #b77138,0 0 .85em #ffaf3d26;
+}
+#exp-sign .exp-action button:disabled {background:#1c3346;color:#a6c8bd;border-color:#415e6d;box-shadow:none;cursor:default}
+#exp-sign footer {border-top:1px solid #a6895466;min-height:4.75em;margin:0 -1.18em;padding:.65em 1.18em;background:#050d1c7d}
+#exp-sign footer div {margin-right:auto}
+#exp-sign footer strong {font-weight:400;color:#79e5ff}
+#exp-sign footer span {font-size:.86em;color:#93e1c4;margin-left:.5em}
+#exp-sign footer p {font-size:.93em;color:#b6c7e1;margin-top:.36em}
+#exp-sign footer :is(a,button) {min-width:5.4em}
+#exp-sign #exp-visit[inert] {pointer-events:none;opacity:.55}
+@media (orientation:portrait) {
+  #exp-sign {display:block;font-size:min(3.1vw,1.63vh);width:30em}
+  #exp-sign header {height:10.7em;align-items:flex-start;padding:1em 1.25em;text-align:left;border-right:none;border-bottom:1px solid var(--edge)}
+  #exp-sign .exp-painting {background:linear-gradient(90deg,#071323 5%,#071323d9 38%,transparent 67%),url('../assets/heroes/cutout/hero_09.webp') right -3.5em top -.5em / 22em auto no-repeat}
+  #exp-sign .exp-total {text-align:left}
+  #exp-sign .exp-total div {justify-content:flex-start;font-size:1.08em;gap:.22em}
+  #exp-sign .exp-total b {font-size:1.5em}
+  #exp-sign .exp-total svg {display:none}
+  #exp-sign .exp-summary {font-size:.92em;gap:.25em}
+  #exp-sign #exp-close {position:absolute;top:.3em;right:.3em;background:#111829cf}
+  #exp-sign ol {grid-template-columns:repeat(4,1fr)}
+  #exp-sign li.milestone {grid-column:span 2}
+  #exp-sign .exp-action {flex-wrap:wrap;gap:.5em;padding:.85em 0}
+  #exp-sign .exp-action button {width:100%}
+  #exp-sign footer {flex-wrap:wrap;padding-block:.95em}
+  #exp-sign footer div {flex-basis:100%}
+  #exp-sign footer :is(a,button) {flex:1}
+}
+/* Keep the pixel display type for the illustrated panel and reward amounts. */
+#exp-sign :is(.exp-feedback,footer,footer :is(a,button),.exp-summary,li span,.exp-action button,header p,.exp-season) {
+  font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif !important;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+#exp-sign :is(.exp-action button,footer strong,.exp-summary b) {font-weight:600}

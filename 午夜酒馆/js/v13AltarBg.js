@@ -3,6 +3,8 @@
 // inlaid brass astrolabe felt, subtle tabletop storytelling props, and live animated Duelyst squad sprites roaming freely.
 (function () {
   window.MT = window.MT || {};
+  const visualFrame = window.MT.perf?.requestVisualFrame || (fn => requestAnimationFrame(fn));
+  const cancelVisual = window.MT.perf?.cancelVisualFrame || (id => cancelAnimationFrame(id));
 
   const W = 1280, H = 720, VW = 320, VH = 180;
   // Spacious lower-left open walnut promenade bounds (keeps tall heads cleanly below the squad strip!)
@@ -239,20 +241,20 @@
       this.lastTs = performance.now();
       const tick = (ts) => {
         if (!this.running) return;
-        if (window.MT.perf && !window.MT.perf.gate(this, 'bg')) { this.rafId = requestAnimationFrame(tick); return; }
+        if (window.MT.perf && !window.MT.perf.gate(this, 'bg')) { this.rafId = visualFrame(tick, this.canvas); return; }
         const dt = Math.min(0.05, Math.max(0.001, (ts - this.lastTs) / 1000));
         this.lastTs = ts;
         this.time += dt;
         this.updateRoamers(dt);
         this.render(dt);
-        this.rafId = requestAnimationFrame(tick);
+        this.rafId = visualFrame(tick, this.canvas);
       };
-      this.rafId = requestAnimationFrame(tick);
+      this.rafId = visualFrame(tick, this.canvas);
     }
 
     stop() {
       this.running = false;
-      if (this.rafId) { cancelAnimationFrame(this.rafId); this.rafId = null; }
+      if (this.rafId) { cancelVisual(this.rafId); this.rafId = null; }
     }
 
     shake(amp = 6, dur = 0.2) {
@@ -657,15 +659,229 @@
         });
       }
 
-      // 3-Hero Eclipse Warband Vanguard standing on the obsidian stone bridge beneath the Eclipse!
-      // Clean breathing spacing between all 3 silhouettes so weapons & staves never collide!
-      this.warband = [
-        { unitId: 'f1_spellbladeadept', x: 742, y: 440, scale: 1.76, flipX: true,  phase: 0.2, rim: 'rgba(255, 206, 110, 0.72)' },
-        { unitId: 'f1_3rdgeneral',      x: 896, y: 440, scale: 1.86, flipX: true,  phase: 1.4, rim: 'rgba(255, 190, 92, 0.78)' },
-        { unitId: 'f3_allomancer',      x: 1066, y: 440, scale: 1.72, flipX: true, phase: 2.6, rim: 'rgba(255, 176, 86, 0.72)' }
-      ];
-
+      this.warband = [];
+      this.bridgeButtons = [];
+      this.eclipseAt = -Infinity;
       this._bakeStaticBackdrop();
+    }
+
+    _bridgeButton(label, x, y, width, height, onClick) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'bridge-target';
+      button.setAttribute('aria-label', label);
+      Object.assign(button.style, {
+        left: (x - width / 2) + 'px', top: y + 'px',
+        width: width + 'px', height: height + 'px'
+      });
+      button.onclick = () => {
+        if (this.running && !this.covers?.size) onClick();
+      };
+      this.canvas.closest('#title-screen-view').append(button);
+      this.bridgeButtons.push(button);
+      return button;
+    }
+
+    async prepareWarband() {
+      const sprites = this.sprites;
+      if (!sprites?.initKit() || !this.canvas.closest('#title-screen-view')) return [];
+      // Same source as the full card catalogue. Do not include commanders,
+      // starter cards, tokens or units with missing idle artwork.
+      const data = window.MT.V14_DATA;
+      const pool = [];
+      for (const card of data.SHOP_HEROES) {
+        const id = card.unitId;
+        const guest = window.MT.BridgeGuests?.[card.id];
+        if (!guest) continue;
+        const clip = sprites.kit.unit(id, 'idle');
+        if (!clip) continue;
+        // Two pairs share an idle silhouette. Keep both cards eligible.
+        const shape = id === 'f3_zodiac02' ? 'f3_zodiac' :
+          id === 'neutral_xyle03' ? 'neutral_xyle01' : id;
+        pool.push({ card, guest, clip, shape });
+      }
+      if (!pool.length) return [];
+      const key = 'mt_bridge_guests';
+      let last = this.lastGuests;
+      if (!last) {
+        try { last = sessionStorage.getItem(key)?.split(','); } catch {}
+      }
+      const fresh = pool.filter(h => !last?.includes(h.shape));
+      let bag = new Set(fresh.map(h => h.shape)).size >= 3 ? fresh : pool;
+      // Draw before loading so cached units never get better odds. If a
+      // strip is missing, only replace that slot, with bounded retries.
+      const take = async () => {
+        for (let attempt = 0; attempt < 3 && bag.length; attempt++) {
+          const pick = bag[Math.floor(Math.random() * bag.length)];
+          bag = bag.filter(h => h.shape !== pick.shape);
+          try {
+            const img = await sprites.kit.image(pick.clip);
+            sprites.duelystImages.set(pick.card.unitId + ':idle', img);
+            return pick;
+          } catch {}
+        }
+      };
+      return (await Promise.all([take(), take(), take()])).filter(Boolean);
+    }
+
+    _showWarband(guests) {
+      if (!guests.length) return;
+      const sprites = this.sprites, data = window.MT.V14_DATA;
+      for (const { card, guest, clip, shape } of guests) {
+        const i = this.warband.length;
+        const unitId = card.unitId, name = card.shortName;
+        const accent = data.themeOf(card.theme).color;
+        const x = 904 + (i - 1) * 158, y = 440;
+        // Match visual mass across body types. The same sprite always has the
+        // same size, regardless of its slot, weapon length or transparent margin.
+        const massScale = Math.sqrt(4050 / guest.area);
+        const zoom = Math.min(144 / clip.width, 133 / guest.height,
+          Math.pow(massScale, .72) * Math.pow(104 / guest.height, .28));
+        const scale = zoom * (clip.height - 1) / sprites.idleHeight(unitId, 1);
+        const offset = Math.round((clip.width / 2 - clip.anchorX) * zoom);
+        const foot = Math.round(guest.below * zoom);
+        const height = Math.round(guest.height * zoom);
+        const h = { unitId, cardId: card.id, shape, x, y, scale, offset, foot,
+          height, phase: i * 1.2 + .2, accent, lines: guest.lines,
+          at: -Infinity, duration: sprites.getAttackDurationSec(unitId) };
+        h.speed = sprites.getAttackSpeedMult(unitId, h.duration);
+        const area = Math.max(height + 20, 108);
+        h.button = this._bridgeButton(name + '，换句话并展示招式', x, y + 10 - area, 146, area,
+          () => {
+            this._speak(h);
+            this._perform(h, 0, true);
+          });
+        h.button.style.setProperty('--hero-ink', accent);
+        const label = document.createElement('span');
+        label.textContent = name;
+        h.button.append(label);
+        this.warband.push(h);
+        sprites.getDuelystClip(unitId, 'attack');
+      }
+      this.lastGuests = this.warband.map(h => h.shape);
+      try { sessionStorage.setItem('mt_bridge_guests', this.lastGuests.join(',')); } catch {}
+      this.nextTalk = this.time + this._speechGap();
+      this.speaker = null;
+      const sun = this._bridgeButton('日蚀，三人连携', this.EX * 4, (this.EY - this.ER) * 4,
+        this.ER * 8, this.ER * 8, () => {
+          if (this.time - this.eclipseAt < 1.2) return;
+          this._quietBridge();
+          this.nextTalk = this.time + this._speechGap();
+          this.eclipseAt = this.time;
+          this.warband.forEach((h, i) => this._perform(h, i * .18, false));
+        });
+      sun.style.borderRadius = '50%';
+    }
+
+    _speechGap() {
+      // Quiet time excludes reading time. Never chain two short pauses.
+      this.shortSpeechGap = !this.shortSpeechGap && Math.random() < .15;
+      return this.shortSpeechGap ? 5 + Math.random() * 3 : 8 + Math.random() * 8;
+    }
+
+    _quietBridge() {
+      this.bubble?.remove();
+      this.bubble = null;
+      this.speaker?.button.classList.remove('speaking');
+    }
+
+    _speak(h) {
+      if (!h.lines.length) return;
+      this._quietBridge();
+      this.speaker = h;
+      // Four jokes and one skill quip. Start each round with two jokes,
+      // even if the player taps faster than the attack animation can play.
+      if (!h.remaining?.length) h.remaining = h.lines.slice();
+      const quip = h.lines[4];
+      const jokesOnly = h.remaining.length > 3 || this.lastWasQuip;
+      const options = h.remaining.filter(line =>
+        line !== h.lastLine && (!jokesOnly || line !== quip));
+      const choices = options.length ? options : h.remaining;
+      h.lastLine = choices[Math.floor(Math.random() * choices.length)];
+      h.remaining.splice(h.remaining.indexOf(h.lastLine), 1);
+      this.lastWasQuip = h.lastLine === quip;
+      const bubble = document.createElement('div');
+      bubble.className = 'bridge-speech';
+      bubble.setAttribute('role', 'status');
+      // Break at punctuation when possible. Keep balanced lines snug otherwise.
+      const cut = h.lastLine.search(/[，。？！；]/) + 1;
+      if (h.lastLine.length > 11 && cut >= 4 && cut <= 11 && h.lastLine.length - cut <= 11) {
+        bubble.append(h.lastLine.slice(0, cut), document.createElement('br'), h.lastLine.slice(cut));
+      } else {
+        if (h.lastLine.length > 11) bubble.classList.add('wrap');
+        bubble.textContent = h.lastLine;
+      }
+      // Keep the longest bubble between the title and the right stage edge.
+      const center = Math.max(805, Math.min(1050, h.x));
+      bubble.style.left = center + 'px';
+      bubble.style.bottom = (H - h.y + Math.max(118, h.height) + 16) + 'px';
+      bubble.style.setProperty('--tail', (h.x - center) + 'px');
+      h.button.classList.add('speaking');
+      h.button.after(bubble);
+      this.bubble = bubble;
+      this.talkUntil = this.time + 2.6 + .085 * h.lastLine.length;
+      this.nextTalk = this.talkUntil + this._speechGap();
+    }
+
+    _updateSpeech(t) {
+      if (this.bubble && t >= this.talkUntil) this._quietBridge();
+      if (t < this.nextTalk || !this.warband.length) return;
+      if (document.getElementById('deploy-settings')?.open) {
+        this.nextTalk = t + this._speechGap();
+        return;
+      }
+      const others = this.warband.filter(h => h !== this.speaker && h.lines.length);
+      const next = others[Math.floor(Math.random() * others.length)] || this.warband.find(h => h.lines.length);
+      if (next) this._speak(next);
+      else this.nextTalk = Infinity;
+    }
+
+    _perform(h, delay, solo) {
+      if (solo && this.time - h.at < h.duration) return;
+      h.at = this.time + delay;
+      h.pending = true;
+      h.solo = solo;
+      h.button.classList.toggle('performing', solo);
+    }
+
+    _drawGuest(ctx, h, t) {
+      const elapsed = t - h.at;
+      if (elapsed >= 0 && h.pending) {
+        h.pending = false;
+        window.MT.audio?.playDashWhoosh?.(Math.round(h.phase));
+      }
+      if (elapsed > 1.25 && h.solo) {
+        h.solo = false;
+        h.button.classList.remove('performing');
+      }
+      const casting = elapsed >= 0 && elapsed < h.duration;
+      const attack = casting && this.sprites.duelystImages.has(h.unitId + ':attack');
+      ctx.fillStyle = 'rgba(5, 4, 12, 0.78)';
+      ctx.fillRect(h.x - 28, h.y - 2, 56, 6);
+      // Sparks and footlight are drawn into the same buffer as the lake reflection.
+      if (elapsed >= 0 && elapsed < .8) {
+        const p = elapsed / .8;
+        ctx.save();
+        ctx.globalAlpha = 1 - p;
+        ctx.fillStyle = h.accent;
+        const r = Math.round(18 + 49 * Math.sqrt(p));
+        ctx.fillRect(h.x - r, h.y + 1, r * 2, 3);
+        for (let n = 0; n < 14; n++) {
+          const dx = ((n * 17) % 29 - 14) * (2 + 3 * p);
+          const dy = (46 + (n * 43) % 89) * (2 * p - p * p);
+          const x = Math.round(h.x + dx), y = Math.round(h.y - dy);
+          ctx.fillStyle = n % 3 ? h.accent : '#fff3be';
+          ctx.fillRect(x, y, 3, 5);
+          if (n % 3 === 0) ctx.fillRect(x - 2, y + 1, 7, 2);
+        }
+        ctx.restore();
+      }
+      this.sprites.drawUnit(ctx, h.unitId, attack ? 'attack' : 'idle',
+        attack ? elapsed : t + h.phase, h.x + h.offset, h.y + h.foot, {
+          scale: h.scale, flipX: true, loop: !attack,
+          speedMult: attack ? h.speed : 1,
+          outlineColor: casting ? h.accent : 'rgba(255, 203, 113, .74)'
+        });
     }
 
     _bayerPick(x, y, t, colA, colB) {
@@ -864,25 +1080,53 @@
       }
     }
 
-    start() {
+    // Full-screen halls can overlap. Keep the last painted frame, and let
+    // the normal scene start/stop calls decide whether to resume on close.
+    cover(panel, covered) {
+      this.covers ||= new Set();
+      if (covered) this.covers.add(panel);
+      else this.covers.delete(panel);
+      this.canvas?.closest?.('#title-screen-view')?.classList.toggle('title-covered', !!this.covers.size);
+      if (this.covers.size) {
+        if (this.rafId) cancelVisual(this.rafId);
+        this.rafId = null;
+      } else if (this.running && !this.rafId) this._animateTitle();
+    }
+
+    start(prepared) {
       if (!this.ctx || this.running) return;
       this.running = true;
+      const pending = this.pendingGuests = prepared || this.prepareWarband();
+      pending.then(guests => {
+        if (this.pendingGuests === pending && this.running) this._showWarband(guests);
+      });
+      if (!this.covers?.size) this._animateTitle();
+    }
+
+    _animateTitle() {
       this.lastTs = performance.now();
       const tick = (ts) => {
         if (!this.running) return;
-        if (window.MT.perf && !window.MT.perf.gate(this, 'bg')) { this.rafId = requestAnimationFrame(tick); return; }
+        if (window.MT.perf && !window.MT.perf.gate(this, 'bg')) { this.rafId = visualFrame(tick, this.canvas); return; }
         const dt = Math.min(0.05, Math.max(0.001, (ts - this.lastTs) / 1000));
         this.lastTs = ts;
         this.time += dt;
         this.render(dt);
-        this.rafId = requestAnimationFrame(tick);
+        this.rafId = visualFrame(tick, this.canvas);
       };
-      this.rafId = requestAnimationFrame(tick);
+      this.rafId = visualFrame(tick, this.canvas);
     }
 
     stop() {
+      this.pendingGuests = null;
+      this._quietBridge();
+      this.speaker = null;
+      for (const button of this.bridgeButtons) button.remove();
+      this.bridgeButtons = [];
+      this.warband = [];
+      this.eclipseAt = -Infinity;
       this.running = false;
-      if (this.rafId) { cancelAnimationFrame(this.rafId); this.rafId = null; }
+      if (this.rafId) { cancelVisual(this.rafId); this.rafId = null; }
       if (this.ctx) this.ctx.clearRect(0, 0, W, H);
     }
 
@@ -942,6 +1186,7 @@
       const ey = this.EY;
       const r = this.ER;
 
+      const flare = Math.max(0, 1 - (t - this.eclipseAt) / .92);
       // 1. Subtle diagonal pixel crepuscular rays radiating behind the Eclipse
       for (let i = 0; i < 8; i++) {
         const ang = (i / 8) * Math.PI * 2 + t * 0.06;
@@ -968,7 +1213,7 @@
             Math.sin(ang * 5 + t * 0.9) * 2.4 +
             Math.sin(ang * 11 - t * 1.55) * 1.6 +
             Math.cos(ang * 17 + t * 2.2) * 0.9;
-          const rimExtent = 4.6 + Math.max(0, wave) * 1.35;
+          const rimExtent = 4.6 + flare * 6 + Math.max(0, wave) * 1.35;
           const dr = dist - r;
           if (dr < 0 || dr > rimExtent) continue;
 
@@ -1003,7 +1248,7 @@
       const fx = Math.round(ex + Math.cos(flareAng) * r);
       const fy = Math.round(ey + Math.sin(flareAng) * r);
       const pulse = 0.72 + 0.28 * Math.sin(t * 2.6);
-      const arm = Math.round(5 + pulse * 4);
+      const arm = Math.round(5 + pulse * 4 + flare * 13);
       pctx.fillStyle = '#ffd978';
       pctx.fillRect(fx - arm, fy, arm * 2 + 1, 1);
       pctx.fillRect(fx, fy - Math.round(arm * 0.75), 1, Math.round(arm * 1.5) + 1);
@@ -1117,21 +1362,8 @@
       }
       uctx.restore();
 
-      // Live Animated Duelyst Eclipse Warband standing heroically on the bridge!
-      const sprites = this.sprites || window.MT.sprites;
-      if (sprites && sprites.drawUnit) {
-        for (const h of this.warband) {
-          // Crisp dark pixel ground contact shadow on bridge slabs
-          uctx.fillStyle = 'rgba(5, 4, 12, 0.78)';
-          uctx.fillRect(Math.round(h.x - 28), Math.round(h.y - 2), 56, 6);
-          sprites.drawUnit(uctx, h.unitId, 'idle', t + h.phase, h.x, h.y, {
-            scale: h.scale,
-            flipX: h.flipX,
-            alpha: 1,
-            outlineColor: h.rim
-          });
-        }
-      }
+      this._updateSpeech(t);
+      for (const h of this.warband) this._drawGuest(uctx, h, t);
 
       // ═══ STEP 3: Blit Upper World + Real-Time Shimmering Pixel Mirror Lake Reflection! ═══
       ctx.clearRect(0, 0, W, H);

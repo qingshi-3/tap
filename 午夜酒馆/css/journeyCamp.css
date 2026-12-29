@@ -1,0 +1,98 @@
+/* 探索远征营地。与战场同处 1280 × 720 横屏舞台，触控只在队伍区纵向滚动。 */
+#journey-camp {
+  position:absolute; inset:0; z-index:1840; isolation:isolate; outline:0;
+  color:#fff3d9; font:400 24px/1.32 var(--font-px); letter-spacing:0;
+  background:linear-gradient(#120d19e8,#100e1da8 39%,#0f0a16f7),var(--jc-scene,none) center/cover,#130f1d;
+  display:grid; grid-template-rows:78px minmax(0,1fr) 162px; gap:16px;
+  padding:14px 44px 28px; touch-action:manipulation;
+}
+#journey-camp,#journey-camp * {box-sizing:border-box}
+#journey-camp button {
+  display:block; position:relative; margin:0; padding:0; border:2px solid #937351;
+  color:inherit; font:inherit; text-align:center; cursor:pointer; appearance:none; border-radius:3px;
+  background:#201b27; box-shadow:0 4px #0a0611,inset 0 0 0 2px #190f17; outline-offset:-6px;
+}
+#journey-camp button:disabled {cursor:default}
+#journey-camp button:focus-visible {outline:3px solid #fffae5}
+#journey-camp .jc-head {
+  display:grid; grid-template-columns:1fr auto 1fr; align-items:center; padding:0 8px 8px;
+  border-bottom:2px solid #daa76288; text-shadow:0 3px 2px #140914;
+}
+#journey-camp .jc-title {font:inherit; font-size:42px; color:#ffe3a0; letter-spacing:4px; margin:0}
+#journey-camp .jc-title::before,#journey-camp .jc-title::after {
+  content:''; display:inline-block; width:12px; height:12px; margin:0 22px 8px 18px;
+  transform:rotate(45deg); background:#ffe698; border:2px solid #dc9c55;
+  outline:1px solid #ba8f5e; outline-offset:4px; box-shadow:0 0 22px #ffb03687;
+}
+#journey-camp .jc-limit {text-align:right; color:#ffdb98}
+#journey-camp .jc-main {display:grid; grid-template-columns:254px minmax(0,1fr); gap:20px; min-height:0}
+#journey-camp .jc-heal {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px;
+  background:radial-gradient(ellipse at top,#37614b,#142f36 61%,#111723);
+  border-color:#77b397; box-shadow:inset 0 0 0 5px #122628,0 4px #090713;
+}
+#journey-camp .jc-heal:disabled {filter:saturate(.45)}
+#journey-camp .jc-heart {width:96px;height:96px;image-rendering:pixelated;filter:drop-shadow(0 5px 2px #030e1399)}
+#journey-camp .jc-heal b {font-size:34px; font-weight:400; color:#ddffdb}
+#journey-camp .jc-current {font-size:23px}
+#journey-camp .jc-heal strong {font-size:32px; font-weight:400; color:#bdf8be}
+#journey-camp .jc-heal-note {font-size:22px; color:#c1e5dc}
+#journey-camp .jc-life {position:relative; width:192px; height:18px; background:#120f1d; border:2px solid #131223; outline:1px solid #a2cbaa91}
+#journey-camp .jc-life i {position:absolute;inset:0 auto 0 0;box-shadow:inset 0 3px #ffffff38,inset 0 -3px #170e1738}
+#journey-camp .jc-now {background-color:#da6062}
+#journey-camp .jc-recovery {background-color:#9fe497}
+#journey-camp .jc-train {
+  display:grid; grid-template-rows:56px minmax(0,1fr); min-height:0; padding:0 10px 10px;
+  background:linear-gradient(165deg,#322737fa,#15111ef5); border:2px solid #987350; box-shadow:0 4px #090713;
+}
+#journey-camp .jc-label {display:flex; gap:22px; align-items:center; color:#ead1af; padding:0 6px; font-size:22px}
+#journey-camp .jc-label b {font-size:30px; font-weight:400; color:#ffdb98}
+#journey-camp .jc-count {margin-left:auto; color:#d6bfaa}
+#journey-camp .jc-list {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); grid-auto-rows:104px; align-content:start;
+  gap:7px; padding:3px 5px 6px; overflow-y:auto; overscroll-behavior:contain;
+  touch-action:pan-y; scrollbar-color:#c99754 #191320;
+}
+#journey-camp .jc-member {
+  display:grid; grid-template-columns:64px minmax(0,1fr); grid-template-rows:36px 30px 26px;
+  align-items:center; text-align:left; min-width:0; padding:4px 4px 4px 2px;
+  border-color:#735c50; border-left:4px solid var(--jc-accent);
+  background:linear-gradient(110deg,#403040,#201b28 75%); text-shadow:0 2px #0d0810;
+}
+#journey-camp .jc-member:disabled {background:#17151d; border-color:#64535b; color:#b7b0bc}
+#journey-camp .jc-art {grid-column:1;grid-row:1/3;width:62px;height:62px;image-rendering:pixelated;filter:drop-shadow(0 2px 1px #07040c)}
+#journey-camp .jc-name {grid-column:2;grid-row:1; font-size:22px;white-space:nowrap}
+#journey-camp .jc-mark {grid-column:1;grid-row:3; color:var(--jc-accent);text-align:center;font-size:19px}
+#journey-camp .jc-member:disabled .jc-mark {color:#bddebf}
+#journey-camp .jc-stats {grid-column:2;grid-row:2;color:#e0c7a5;font-size:19px;white-space:nowrap}
+#journey-camp .jc-runes {grid-column:2;grid-row:3;color:#f2d486;font-size:16px;white-space:nowrap}
+#journey-camp button[aria-pressed=true] {
+  border-color:#ffda84; background:radial-gradient(ellipse at top,#664328,#30202a 89%);
+  box-shadow:0 0 0 2px #e49d49,inset 0 0 0 3px #1d1220,inset 0 0 23px #ffcf6a4a;
+}
+#journey-camp .jc-foot {
+  display:grid;grid-template-columns:minmax(0,1fr) 212px;align-items:center;gap:22px;
+  padding:12px 20px 12px 22px;border:2px solid #b89061;background:linear-gradient(110deg,#271e28f5,#161320fa);
+  box-shadow:inset 0 0 0 4px #110d19,0 5px #0c0910;
+}
+#journey-camp .jc-info {min-width:0}
+#journey-camp .jc-caption {display:flex;gap:26px;align-items:center;color:#ffda91;font-size:27px;margin-bottom:5px}
+#journey-camp .jc-caption b,#journey-camp .jc-caption strong {font-weight:400}
+#journey-camp .jc-caption strong {color:#99eadb;font-size:23px}
+#journey-camp .jc-change {font-size:23px;line-height:1.35;text-wrap:pretty}
+#journey-camp .jc-change strong {font-weight:400;color:#a3f3bb;background:#23584a66;padding:0 4px}
+#journey-camp .jc-confirm {
+  height:80px;color:#301b10;background:linear-gradient(#ffe4a4,#e8ab50);border-color:#ffe1a5;
+  box-shadow:inset 0 -6px #b16a34,0 4px #0b0710; font-size:29px;
+}
+#journey-camp .jc-confirm:disabled {background:#37303b;box-shadow:none;border-color:#766050;color:#bba992}
+#journey-camp button:enabled:active {transform:translateY(2px)}
+@media (hover:hover) {
+  #journey-camp button:enabled:hover {border-color:#ffdf99;filter:brightness(1.15)}
+}
+#stage.mobile-compact #journey-camp :is(.jc-change,.jc-stats,.jc-runes,.jc-label,.jc-current,.jc-heal-note) {
+  font-family:var(--font-ui-mobile,var(--font-px)) !important;
+}
+#stage:has(#journey-camp) #toast-banner[data-gain] {visibility:hidden}
+#journey-camp :is(.jc-name,.jc-stats,.jc-runes) {min-width:0;overflow:hidden;text-overflow:ellipsis}
+#journey-camp .jc-info {max-height:134px;overflow-y:auto;touch-action:pan-y}

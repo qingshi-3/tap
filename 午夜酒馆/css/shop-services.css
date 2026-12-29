@@ -1,0 +1,67 @@
+#tavern-view .shop-services {
+  grid-area:1 / 3; display:flex; align-items:center; justify-content:center; gap:16px;
+  color:#d6c0a2; white-space:nowrap; font-size:16px;
+}
+#shop-lock-hint { overflow:hidden; text-overflow:ellipsis; }
+#stage #shop-dismiss, #stage #shop-detail-popover .shop-lock-btn {
+  flex:none; min-height:42px; padding:0 16px; font:inherit; font-size:18px; color:#a5f7ef;
+  border:1px solid #599e99; background:linear-gradient(#234144,#172629); box-shadow:inset 0 -2px #101a20;
+}
+#stage #shop-dismiss:disabled { color:#b4a994; background:#211c22; border-color:#685851; cursor:default; }
+#stage #shop-detail-popover .sdp-actions:has(.shop-lock-btn) {
+  display:grid; grid-template-columns:66px 104px minmax(0,1fr) !important;
+}
+#stage #shop-detail-popover .sdp-actions:has(.shop-lock-btn) button { padding-inline:4px !important; white-space:nowrap; }
+#stage .shop-held-label {
+  position:absolute; top:6px; left:3px; z-index:6; background:#3b241b; color:#ffe089;
+  border:1px solid #ffcf67; padding:3px 8px; font-size:16px; line-height:20px; box-shadow:0 2px 3px #000a;
+}
+#stage #tavern-view .shop-held :is(.camp-pack-banner,.relic-plate) { outline:2px solid #e7b958; outline-offset:-3px; }
+#dismiss-dialog {
+  position:absolute; inset:0; z-index:2000; display:grid; place-items:center;
+  background:#07050ede; color:#eadfc8; font-size:19px;
+}
+#dismiss-dialog section {
+  width:1050px; padding:26px; background:linear-gradient(#2a2126,#17151c); border:2px solid #bf9056;
+  box-shadow:inset 0 0 0 5px #100f15,0 10px 32px #000b;
+}
+#dismiss-dialog header, #dismiss-dialog footer { display:flex; align-items:center; gap:22px; }
+#dismiss-dialog header strong { color:#ffe3ac; font-size:28px; }
+#dismiss-dialog header b { margin-left:auto; color:#ffdc6f; }
+#dismiss-dialog .dismiss-grid {
+  margin:20px 0 12px; display:grid; grid-template-columns:repeat(4,1fr); gap:10px;
+  max-height:340px; overflow:auto; touch-action:pan-y; scrollbar-color:#998061 #161318;
+}
+#dismiss-dialog button {
+  background:#28242c; border:1px solid #716051; color:inherit; font:inherit; text-align:left;
+}
+#dismiss-dialog [data-dismiss-index] { display:flex; gap:10px; align-items:center; height:106px; padding:8px; }
+#dismiss-dialog .vignette-mini { width:78px; height:86px; flex:none; position:relative; }
+#dismiss-dialog small { display:block; margin-top:5px; color:#d8c5aa; font-size:16px; }
+#dismiss-dialog [aria-pressed=true] { border-color:#ffd17b; background:#503820; box-shadow:inset 0 0 0 2px #cb9252; }
+#dismiss-dialog .dismiss-info {
+  border-top:1px solid #5a493e; padding:12px 0; min-height:84px; line-height:1.5; color:#e9c9ae;
+}
+#dismiss-dialog .dismiss-info b { color:#ffb593; }
+#dismiss-dialog footer { justify-content:flex-end; }
+#dismiss-dialog footer button { padding:13px 38px; font-size:22px; }
+#dismiss-dialog #dismiss-confirm:enabled { color:#291205; background:#ecac64; border-color:#ffe6b3; }
+#dismiss-dialog button:disabled { opacity:.52; }
+#dismiss-dialog button:enabled:hover, #stage #shop-dismiss:enabled:hover, #stage .shop-lock-btn:hover { filter:brightness(1.18); }
+#stage #tavern-view .camp-group.relics:has(.cols-5) { flex:5 1 0 !important; }
+#stage #tavern-view .camp-relics-row.cols-5 { grid-template-columns:repeat(5,minmax(0,1fr)) !important; }
+#stage #tavern-view .cols-5 .relic-meta-row { white-space:nowrap; gap:3px; }
+#stage #tavern-view .cols-5 .slot-lv-inline { font-size:13px; }
+#stage #tavern-view .camp-shelf-row .is-premium .slot-pill { color:#ffda83; }
+#stage:has(#dismiss-dialog) #toast-banner { visibility:hidden; }
+#dismiss-dialog [data-dismiss-index] b { font-size:17px; line-height:19px; }
+#stage .shop-chain {
+  position:absolute; top:0; left:50%; margin-left:-90px;
+  width:180px; height:160px; pointer-events:none; z-index:0;
+}
+#stage .shop-chain.chain-front { z-index:4; filter:drop-shadow(0 3px 1px #030513a6); }
+#stage .chain-back { filter:brightness(.75); }
+#stage .camp-shelf-row button:has(.shop-chain) :is(.relic-altar,.camp-pack-foil) { z-index:1; }
+#stage .camp-shelf-row button:has(.shop-chain):is(:hover,:focus-visible,.is-inspected):enabled .shop-chain {
+  transform:translateY(-6px); transition:transform .16s;
+}

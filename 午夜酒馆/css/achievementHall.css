@@ -1,0 +1,77 @@
+:host([hidden]){display:none!important}
+header strong{white-space:nowrap}
+nav button{width:150px;gap:11px}
+nav button svg{width:27px;height:27px}
+.scene .painting{width:422px;height:422px;top:78px;left:-4px;mask-image:linear-gradient(90deg,#000 78%,transparent),linear-gradient(#000 62%,transparent 99%)}
+section .scene:after{background:linear-gradient(0deg,#070d18 0%,#080e19f7 31%,transparent 55%),linear-gradient(90deg,transparent 18%,#0a111e99 36%,#080d17aa 100%)}
+aside{width:394px;bottom:39px}
+.orn svg{width:34px;height:34px;fill:none;stroke-width:1.5}
+.orn:before,.orn:after{width:106px}
+h1{font-size:48px;letter-spacing:6px;margin:9px 0}
+.cat{color:#ffe3b1;font-size:21px;letter-spacing:3px}
+.total{width:318px;margin:37px auto 0;text-align:left;color:#e6dbcc;font-size:19px}
+.total>div,.earned span,.payout span,.bene span{display:flex;align-items:center;justify-content:space-between}
+.total b{color:#ffdc8b;font:600 34px Georgia,serif}
+.total b span{font-size:24px;color:#dfceaf}
+.track{height:11px;padding:2px;margin:9px 0 21px;border:1px solid #8c7451;background:#08090c;transform:skewX(-22deg)}
+.track i{height:100%;background:linear-gradient(90deg,#bc692c,#ffe8a2);box-shadow:0 0 7px #ffa54590}
+.earned{font-size:17px;letter-spacing:0}
+.earned span,.payout span,.bene span{gap:7px;color:#ffdf9c}
+.orb,.shard{display:inline-block;width:20px;height:20px;flex:none}
+.orb{border-radius:50%;background:radial-gradient(circle at 30% 22%,white 3%,#ffe38c 13%,#ff996c 29%,#c92743 62%,#670b33 66%,#ff934a 83%);border:1px solid #ffe5a2;box-shadow:0 0 8px #ff63354a}
+.shard{background:linear-gradient(75deg,#692f9f 30%,#b890ff 31% 49%,#fff 50% 55%,#d3aaff 56% 68%,#925ce2 69%);clip-path:polygon(74% 0,91% 51%,28% 100%,11% 51%)}
+main{left:396px;right:35px;top:104px;bottom:22px}
+.bar{height:53px;margin-bottom:17px}
+.bar>button{width:130px;font-size:22px}
+.pager,.pager button{display:flex;align-items:center;justify-content:center}
+.pager{margin-left:auto;gap:14px;color:#f6dfb5;font:22px Georgia,serif}
+.pager button{width:55px;height:48px;border:1px solid #907853;background:#1a2333}
+.pager button:disabled{opacity:.38;cursor:default}
+.tiles{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);gap:14px;height:476px}
+.tiles .empty{grid-area:1/1/-1/-1;border:1px solid #77664f;background:#101b2ada}
+article{position:relative;min-width:0;display:flex;align-items:center;gap:14px;padding:14px 18px 14px 14px;color:#e8e4da;border:1px solid #6b6970;background:linear-gradient(113deg,#283548fa,#131e30f7 56%,#141b29fa);box-shadow:inset 0 0 0 3px #0e1521,0 4px 10px #03081780}
+article:before{content:"";position:absolute;inset:4px;border:1px solid #b7c3ca14;pointer-events:none}
+.won{border-color:#c99c59;background:radial-gradient(circle at 14% 47%,#81511f77,transparent 30%),linear-gradient(120deg,#45342afa,#29232afa 60%,#312323fa)}
+.won:before{border-color:#f9c28426}
+.secret{background:radial-gradient(circle at 17% 48%,#453074a8,transparent 35%),linear-gradient(120deg,#292343fa,#191a32fa);border-color:#8f7ba6}
+.badge{flex:none;width:94px;height:94px;filter:drop-shadow(0 4px 4px #05091292)}
+.achievement-badge{width:100%;height:100%;display:block}
+.info{display:flex;flex-direction:column;align-self:stretch;justify-content:center;min-width:0;flex:1;gap:6px}
+.name{font:800 26px/1.2 "Songti SC",STSong,serif;letter-spacing:2px}
+.won .name{color:#ffdc91}
+.desc{font-size:19px;line-height:1.28;color:#d2d4db;letter-spacing:0;text-wrap:pretty}
+.won .desc{color:#e8dace}
+.bene{font-size:18px;display:flex;align-items:center;justify-content:space-between;letter-spacing:0;margin-top:auto}
+.bene small{font:18px Georgia,serif;font-variant-numeric:tabular-nums;color:#ced5e5;border:0;padding:0}
+.state{position:absolute;top:12px;right:14px;color:#abb6ca}
+.state svg{display:block;width:24px;height:24px}
+.won .state{background:#e7c78a;border-radius:50%;color:#452813}
+.won .state svg{stroke-width:3}
+.size-4,.size-3{grid-template-rows:repeat(2,1fr)}
+.size-4 article,.size-3 article{padding:24px 20px;gap:16px}
+.size-4 .badge,.size-3 .badge{width:112px;height:112px}
+.size-4 .info,.size-3 .info{gap:13px;align-self:center}
+.size-2,.size-1{grid-template-rows:1fr}
+.size-2 article,.size-1 article{flex-direction:column;padding:46px 18px 26px;gap:28px}
+.size-2 .badge,.size-1 .badge{width:183px;height:183px}
+.size-2 .info,.size-1 .info{text-align:center;gap:18px}
+.size-2 .name,.size-1 .name{font-size:32px}
+.size-2 .desc,.size-1 .desc{font-size:21px}
+.size-2 .bene,.size-1 .bene{padding:15px 18px 0;border-top:1px solid #cfb17a57;font-size:22px}
+.size-1 article{grid-column:1/-1}
+footer{margin-top:18px}
+.receipt{position:absolute;inset:0;margin:auto;display:flex;align-items:center;flex-direction:column;justify-content:center;text-align:center;background:linear-gradient(#03091338,#070d19eb),url(../assets/ui/honor-bg.png) center/cover}
+.receipt h1{font-size:54px}
+.receipt p{margin:2px 0 14px;font-size:22px;color:#fff1de}
+.payout,.actions{display:flex;gap:38px}
+.payout span{font-weight:bold;font-size:29px;gap:12px}
+.payout i{width:30px;height:30px}
+.granted{display:grid;grid-template-columns:repeat(3,1fr);width:896px;max-height:294px;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;margin:24px auto;scrollbar-color:#c6a573 #111827;background:#0b1424ed;border-block:1px solid #987747}
+.granted div{display:flex;align-items:center;font-size:23px;color:#ffe0a6;gap:14px;padding:8px 22px;border-bottom:1px solid #fff2}
+.granted svg{width:56px;height:56px}
+.actions button{width:202px;height:60px;font-size:24px;background:#1e2534;color:#ffe7af;border:1px solid #c89955}
+.actions [data-gallery]{background:linear-gradient(#ffedbb,#d29e55);color:#381b0c;font-weight:bold}
+.sync-actions{display:flex;gap:14px;position:relative;top:-11px}
+.sync-actions button{border:1px solid #9e794c;color:#ffdf99;background:#282233;min-height:44px;padding:0 18px}
+.sync-actions button[hidden]{display:none}
+.sync-actions button:disabled{color:#e0ccab;border-color:transparent;background:none}

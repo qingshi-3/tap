@@ -3,6 +3,8 @@
 // with true Color + Additive Light dual-buffer compositing, deterministic seeded PRNG, and bespoke per-unit palettes!
 (function () {
   window.MT = window.MT || {};
+  const visualFrame = window.MT.perf?.requestVisualFrame || (fn => requestAnimationFrame(fn));
+  const cancelVisual = window.MT.perf?.cancelVisualFrame || (id => cancelAnimationFrame(id));
 
   // Curated themed color ramps (dark -> bright) for per-archetype palette swaps
   const RAMPS = {
@@ -441,16 +443,16 @@
       };
       const tick = (now) => {
         // 不在屏幕上（界面切走、父元素隐藏）就不画，省电
-        if (!canvas.isConnected || canvas.offsetParent === null || (window.MT.perf && !window.MT.perf.gate(ui, 'fx'))) { ui.lastTs = now; ui.rafId = requestAnimationFrame(tick); return; }
+        if (!canvas.isConnected || canvas.offsetParent === null || (window.MT.perf && !window.MT.perf.gate(ui, 'fx'))) { ui.lastTs = now; ui.rafId = visualFrame(tick, canvas); return; }
         const dt = Math.min(0.1, Math.max(0, (now - (ui.lastTs || now)) / 1000));
         ui.lastTs = now;
         fx.update(dt);
         if (live.flash > 0) live.flash = Math.max(0, live.flash - dt / flashDecay);
         ui.render();
-        ui.rafId = requestAnimationFrame(tick);
+        ui.rafId = visualFrame(tick, canvas);
       };
-      ui.start = () => { if (!ui.rafId) { ui.lastTs = 0; ui.rafId = requestAnimationFrame(tick); } };
-      ui.stop = () => { if (ui.rafId) cancelAnimationFrame(ui.rafId); ui.rafId = 0; };
+      ui.start = () => { if (!ui.rafId) { ui.lastTs = 0; ui.rafId = visualFrame(tick, canvas); } };
+      ui.stop = () => { if (ui.rafId) cancelVisual(ui.rafId); ui.rafId = 0; };
       ui.render();
       return ui;
     }

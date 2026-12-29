@@ -6,6 +6,8 @@
   window.MT = window.MT || {};
   const FX = () => window.MT.V14_FX;
   const RNG = () => window.MT.V14_RNG;
+  // 无尽首战（含旧存档）与层间继承使用同一上限，战斗中的叠毒照常。
+  const ENDLESS_POISON_CARRY_CAP = 4000;
 
   // ---------------------------------------------------------------------------
   // 战斗视图
@@ -36,6 +38,182 @@
   function ownerOf(bv, h) { return FX().ownerFromUnit(h, bv); }
 
   function pushEv(bv, e) { if (!bv.isDryRun) bv.events.push(e); }
+
+  // All encounter state belongs to the current battle. Forecast runs on its own
+  // copy of the counters and never lends, removes or returns a real card.
+  const lampCount = mask => [0,1,1,2,1,2,2,3][mask ?? 7];
+  const spellBonus = s => Math.max(0, Math.min(3, (s.swapActions || 0) - 1)) * 20;
+  const reviveHp = s => Math.max(1, Math.round(s.bossMaxHp * .25));
+  const canRevive = s => s.bossCfg?.elite === 11 && !s.revivedAt;
+  const resting = s => !!s.revivedAt && s.revivedAt === s.round;
+  // 只读战斗面板。保留队员自身攻击，供成长、选最高攻、吞噬和洗牌等效果取值。
+  function climaxAttack(b) {
+    return b?.roundClimax && b.roundExileAtk > 0 ? Math.round((heroFx(b).climaxPct || 0) * b.roundExileAtk) : 0;
+  }
+  function roundSlotAttack(h, b) {
+    if (!h || !b?.curSlotAtk || !b.slots) return 0;
+    const slot = b.slots.findIndex(u => u && u.uid === h.uid);
+    if (slot < 0) return 0;
+    return b.curSlotAtk[b.intent?.kind === 'mirror' ? 2 - slot : slot] || 0;
+  }
+  function battleAttack(h, b) {
+    if (!h || h.isCurse) return 0;
+    return Math.max(0, (h.atk || 0) + (b?.fightTeamAtkBonus || 0) + (b?.roundTeamAtkBonus || 0)
+      + (b?.story?.bonus[h.uid] || 0) + climaxAttack(b) + roundSlotAttack(h, b) - (h.fightAtkPenalty || 0));
+  }
+  function teamDamagePct(b) {
+    return Math.round(((b?.fightTeamPct || 0) + (b?.roundTeamPct || 0)) * 100);
+  }
+  function pushGrowth(bv, type, h, amount, text) {
+    if (bv.isDryRun) return;
+    pushEv(bv, { type, heroUid: h.uid, name: h.shortName || h.name, isTemporary: !!h.isTemporary, amount, text });
+  }
+  function cardThreat(h, b) {
+    if (!h) return '';
+    if (b?.hunted && b.hunted === h.uid) return '追猎 +50%';
+    if (h.pressCount) return '威压' + h.pressCount + ' −' + (15 * h.pressCount) + '%';
+    return h.fightAtkPenalty ? '攻−' + h.fightAtkPenalty : '';
+  }
+  function eliteHint(s) {
+    if (!s || s.bossCfg?.elite == null) return '';
+    if (s.eliteHint != null) return s.eliteHint; // animation snapshot
+    const odd = s.round % 2;
+    switch (s.bossCfg.elite) {
+      case 0: return s.round > 3 ? '攻击 +30%' : '夺回 ' + (s.escrow || 0) + ' 金 · 剩 ' + (4-s.round) + ' 回合';
+      case 1: return odd ? '记录最高伤阵位' : s.echoIndex >= 0 ? (s.echoIndex+1) + ' 号位伤害减半' : '未照影';
+      case 2: return s.plates > 0 ? '熔甲 ' + s.plates + ' · 减伤 ' + 20*s.plates + '%' : '熔甲已破';
+      case 3: return s.round % 3 ? '钟震倒计时 ' + (3-s.round%3) : '钟震 ×1.5';
+      case 4: return s.round <= 2 ? (s.round === 1 ? 1 : 3) + ' 号位伤害减半' : '霸体已解除';
+      case 5: return s.round % 3 ? (3-s.round%3) + ' 回合后蜕皮' : '回合末余毒减半';
+      case 6: return !s.swapActions ? '首换安全' : spellBonus(s) ? '追击 +' + spellBonus(s) + '%' : '再换追击 +20%';
+      case 7: return s.captive ? '吞牌 · ' + (s.captive.shortName || s.captive.name) : '吞牌解除';
+      case 8: return odd ? '下轮震盾' : '震散 40% 盾';
+      case 9: return odd ? '下轮追猎' : s.hunted && s.hand?.some(x => x.uid === s.hunted) ? '猎物上场 +50%' : '追猎落空';
+      case 10: return odd ? '中灯 ' + Math.min(2,s.midHits||0) + '/2' : '余灯 ' + lampCount(s.lamps) + ' · 两侧灭灯';
+      case 11: return resting(s) ? '还魂 · 恢复 25% 生命' : s.revivedAt ? '还魂已用' : '还魂 25%';
+      default: return '';
+    }
+  }
+  function releaseCard(s, events) {
+    const h = s.captive;
+    if (!h) return;
+    const full = s.hand.length >= s.handLimit;
+    (full ? s.drawPile : s.hand).push(h);
+    s.captive = null;
+    events.push({type:'toast', text:'【'+ (h.shortName || h.name) +'】回到' + (full ? '牌堆顶' : '手中')});
+  }
+  function prepareElite(s) {
+    const cfg = s.bossCfg;
+    if (cfg?.elite == null) return;
+    const odd = s.round % 2;
+    switch (cfg.elite) {
+      case 0:
+        if (s.round === 1 && s.escrow == null) {
+          s.escrow = Math.max(0, Math.min(3, s.gold || 0));
+          s.gold -= s.escrow;
+        }
+        break;
+      case 1: if (odd) s.mirror0 = s.mirror1 = s.mirror2 = 0; break;
+      case 2: if (odd) s.plates = 3; break;
+      case 6: if (odd) s.swapActions = 0; break;
+      case 7:
+      case 9: {
+        s.hunted = null;
+        if (cfg.elite === 7 ? !odd || s.captive : odd) break;
+        const best = s.hand.reduce((a,h)=>!h.isCurse && (!a || h.atk > a.atk) ? h : a, null);
+        if (!best) break;
+        if (odd) {
+          s.captive = best;
+          s.hand.splice(s.hand.indexOf(best), 1);
+        } else s.hunted = best.uid;
+        break;
+      }
+      case 10: if (odd) { s.lamps = 7; s.midHits = 0; } break;
+    }
+    if (cfg.eliteActions && s.intent) {
+      const label = cfg.elite === 11 ? (s.intent.kind === 'drain' ? '吸血斩' : '招魂') : cfg.eliteActions[s.cyclePos];
+      if (label) {
+        s.intent.skillName = label;
+        s.intent.label = label + ' · ' + eliteHint(s);
+        if (s.intent.cat !== 'hit') s.intent.compact = label;
+      }
+    }
+  }
+  function eliteAttack(s, ctx, damage) {
+    const odd = s.round % 2;
+    const idx = ctx.noSlot || ctx.isKnife ? -1 : ctx.slotIdx;
+    let k = 1;
+    switch (s.bossCfg.elite) {
+      case 1:
+        if (idx >= 0 && idx <= 2) {
+          if (odd) s['mirror'+idx] += damage;
+          else if (idx === s.echoIndex) k = 0.5;
+        }
+        break;
+      case 2: if (s.plates > 0) k -= 0.2 * s.plates--; break;
+      case 4:
+        if ((s.round === 1 && idx === 0) || (s.round === 2 && idx === 2)) k = 0.5;
+        break;
+      case 10:
+        if (odd && idx === 1 && ++s.midHits < 2) break;
+        if (odd ? idx === 1 : idx === 0 || idx === 2) s.lamps &= ~(1<<idx);
+        break;
+    }
+    return Math.max(1, Math.round(damage * k));
+  }
+  function eliteAfterDamage(s, dry, events) {
+    if (s.bossCfg.elite === 7 && !dry && s.captive && s.roundDealt >= s.bossMaxHp * 0.15) releaseCard(s, events);
+    if (!canRevive(s) || s.bossHp > 0) return;
+    s.bossHp = reviveHp(s);
+    s.revivedAt = s.round;
+    // After the pause, the next turn must be prep, regardless of the old cycle position.
+    if (s.round % 2) {
+      const cycle = ['drain','prep'];
+      s.bossCfg = {...s.bossCfg,cycle,pattern:cycle};
+    }
+  }
+  function eliteHit(s, dmg) {
+    switch (s.bossCfg?.elite) {
+      case 0: return s.round > 3 ? dmg * 1.3 : dmg;
+      case 6: return dmg * (1 + spellBonus(s) / 100);
+      case 9: return s.huntActive ? dmg * 1.5 : dmg;
+      case 10: return dmg * (1 + lampCount(s.lamps) * 0.25);
+      default: return dmg;
+    }
+  }
+  function mirrorTarget(s) {
+    const a = [s.mirror0,s.mirror1,s.mirror2];
+    const best = Math.max(...a);
+    return best ? a.indexOf(best) : -1;
+  }
+  function shedPoison(st, before) {
+    const floor = st.heroPassive?.evoFx?.poisonFloor || 0;
+    return Math.min(before, Math.max(floor, Math.ceil(before / 2)));
+  }
+  function eliteRoundEnd(s, events) {
+    switch (s.bossCfg?.elite) {
+      case 0: if (s.round === 3 && s.bossHp > 0) s.escrow = 0; break;
+      case 1:
+        if (s.round % 2) s.echoIndex = mirrorTarget(s);
+        break;
+      case 7: if (!(s.round % 2)) releaseCard(s, events); break;
+    }
+  }
+  function hitShield(s) {
+    const shield = s.squadShield || 0;
+    return s.bossCfg?.elite === 8 ? Math.floor(shield * .6) : shield;
+  }
+  function applyPressure(state, hand, events) {
+    if (state.pressureRound === state.round) return;
+    state.pressureRound = state.round;
+    let n = 0;
+    for (const h of hand || []) {
+      if (!h || h.isCurse || h.pressCount >= 3) continue;
+      h.pressCount = (h.pressCount || 0) + 1;
+      n++;
+    }
+    if (n) events.push({type:'toast', text:'威压 · ' + n + ' 张留手牌攻击再降 15%'});
+  }
 
   // ---- 敌人特性（docs/设计-敌人与Boss池.md）----
   function bossHasTrait(state, id) {
@@ -99,6 +277,7 @@
     state.bossHp = Math.max(0, state.bossHp - remaining);
     // 按比例削弱类动作（蓄力斩 / 读条回复 / 蓄怒 / 破绽反击）记账：本回合打出去的伤害
     state.roundDealt = (state.roundDealt || 0) + remaining;
+    if (state.bossCfg?.elite != null) eliteAfterDamage(state, isDryRun, events);
     const ik = state.intent && state.intent.kind;
     // v2 蓄力斩按比例削弱。达到阈值只消掉下一次蓄力斩，和旧版眩晕分开。
     if (ik === 'charge' && !opts.skipCharge) {
@@ -127,6 +306,8 @@
     return (window.MT.V14_DATA.BASE_POISON_PER_STACK || 10) + FX().queryMod(bv, '单层毒伤');
   }
 
+  // 常规追加只计入本次刀数。读档、齐射换队列或原地删减后首次蓄刀重新求和。
+  const knifeTotals = new WeakMap();
   function baseApi(bv) {
     const st = bv.state;
     return {
@@ -144,27 +325,38 @@
         }
         FX().fire(bv, '获得护盾', { stacks: n });
       },
-      addPoison(n) {
+      addPoison(n, copiesPoison = false) {
         if (!(n > 0)) return;
-        if (FX().queryMod(bv, '负面翻倍') > 0) n *= 2; // 第 2 层·深寒剧毒
-        st.bossPoison = (st.bossPoison || 0) + n;
+        const amplified = FX().queryMod(bv, '负面翻倍') > 0;
+        if (amplified) n *= 2; // 第 2 层·深寒剧毒
+        const before = st.bossPoison || 0;
+        st.bossPoison = before + n;
         FX().fire(bv, '施毒', { stacks: n });
-        pushEv(bv, { type: 'poison_apply', stacks: n, total: st.bossPoison });
+        const gain = { type: 'poison_apply', stacks: n, total: st.bossPoison };
+        // 用命中编号区分本击施毒和下一位的出手前铭文，回放无需猜测事件归属。
+        const hit = bv.strike;
+        if (hit?.phase === 'hit' && !hit.isKnife && !hit.isHeroSlash) gain.poisonHit = hit.hitIndex;
+        if (copiesPoison && before > 0 && gain.total === before + n && n === before * (amplified ? 2 : 1)) {
+          gain.poisonBefore = before;
+          gain.poisonFactor = amplified ? 3 : 2;
+          if (!amplified) gain.poisonDouble = true;
+        }
+        pushEv(bv, gain);
       },
       addFrost(n) {
         if (!(n > 0)) return;
         if (FX().queryMod(bv, '负面翻倍') > 0) n *= 2; // 第 2 层·深寒剧毒
         st.bossFrost = (st.bossFrost || 0) + n;
         FX().fire(bv, '叠冰', { stacks: n });
-        pushEv(bv, { type: 'toast', text: `❄ Boss 冰霜 +${n}（共 ${st.bossFrost} 层）` });
+        pushEv(bv, { type: 'toast', frost: st.bossFrost, frostGain: n, text: `❄ Boss 冰霜 +${n}（共 ${st.bossFrost} 层）` });
         // 体系重做（极寒第三版）：叠冰到阈值不再自动冻结，冻结由冻结卡主动执行（freezeBoss）
       },
       // 主动冻结（冰封时间，docs/设计-流派重写-极寒.md 1.3b 节）：
       // 消耗 阈值 × costRatio 层冰霜；Boss 跳过本回合行动（出伤回合被冻结 = 这次出伤落空）；冰封持续到下一手结束。
       freezeAtNow() { return freezeAt(st, bv); },
-      frostReady(costRatio = 1) { return !st.bossFrozen && (st.bossFrost || 0) >= Math.max(1, Math.ceil(freezeAt(st, bv) * (costRatio > 0 ? costRatio : 1))); },
+      frostReady(costRatio = 1) { return !(st.round <= (st.bossCfg?.frostGuardRounds || 0)) && !st.bossFrozen && (st.bossFrost || 0) >= Math.max(1, Math.ceil(freezeAt(st, bv) * (costRatio > 0 ? costRatio : 1))); },
       freezeBoss(costRatio = 1) {
-        if (st.bossFrozen || !(st.bossHp > 0)) return false;
+        if (st.round <= (st.bossCfg?.frostGuardRounds || 0) || st.bossFrozen || !(st.bossHp > 0)) return false;
         const need = Math.max(1, Math.ceil(freezeAt(st, bv) * (costRatio > 0 ? costRatio : 1)));
         if ((st.bossFrost || 0) < need) return false;
         st.bossFrost -= need;
@@ -174,8 +366,9 @@
         pushEv(bv, { type: 'ach_trigger', id: 'ach_freeze_boss' });
         const brokeCharge = Boolean(st.bossCharging);
         if (brokeCharge) st.bossCharging = false;
-        pushEv(bv, { type: 'freeze', brokeCharge, timeFrozen: true, nextAt: freezeAt(st, bv) });
+        pushEv(bv, { type: 'freeze', frost: st.bossFrost, brokeCharge, timeFrozen: true, nextAt: freezeAt(st, bv) });
         FX().fire(bv, '冻结', {});
+        if (st.story) window.MT.JourneyStories.freeze(st);
         return true;
       },
       hpLoss(n) {
@@ -213,7 +406,7 @@
         } else {
           const r2 = FX().queryMod(bv, '概率翻倍') > 0 ? Math.min(0.9, rate * 2) : rate; // 第 2 层·天命
           // 预估：默认按反面算；forecast(…, { luck: 'win' }) 时按正面算，用来给出「反面 ~ 正面」的区间
-          win = bv.isDryRun ? st._fcLuck === 'win' : (st.demoRng || RNG()).chance(r2);
+          win = bv.isDryRun ? (bv.previewRoll ? bv.previewRoll(2) === 2 : st._fcLuck === 'win') : (st.demoRng || RNG()).chance(r2);
           // 洛蒂·星骰：本回合下一次反面重掷一次
           if (!win && st.roundRerollArmed && !bv.isDryRun) {
             st.roundRerollArmed = false;
@@ -233,9 +426,18 @@
       poisonPerStack() { return poisonPerStackBV(bv); },
       // 换牌阶段也能排队（飞刀 / 首击后追打 / 手末追打），出手阶段会覆盖为直接执行版本
       queueKnives(unit, n) {
-        st.pendingKnives = st.pendingKnives || [];
-        st.pendingKnives.push({ hero: { ...unit, fx: { ...(unit.fx || {}) } }, shots: n });
-        pushEv(bv, { type: 'toast', text: `飞刀蓄势 +${n} 把（队员出手后或手末齐射）` });
+        const pending = st.pendingKnives || (st.pendingKnives = []);
+        pending.push({ hero: { ...unit, fx: { ...(unit.fx || {}) } }, shots: n });
+        if (bv.isDryRun) return;
+        let cached = knifeTotals.get(pending);
+        if (cached && cached.length === pending.length - 1) {
+          cached.length++;
+          cached.total += n;
+        } else {
+          cached = { length: pending.length, total: pending.reduce((sum, pk) => sum + pk.shots, 0) };
+          knifeTotals.set(pending, cached);
+        }
+        pushEv(bv, { type: 'knife_gain', amount: n, total: cached.total, heroUid: unit.uid, name: unit.shortName });
       },
       queueAfterFirst(unit, src) {
         st.pendingScavengers = st.pendingScavengers || [];
@@ -245,7 +447,7 @@
       queueHandEnd(unit, src) {
         st.pendingHandEnd = st.pendingHandEnd || [];
         st.pendingHandEnd.push({ ...unit });
-        pushEv(bv, { type: 'toast', text: `${src}：【${unit.shortName}】本手末从场下补打！` });
+        pushEv(bv, { type: 'toast', text: `${src}：【${unit.shortName}】已选为追打目标` });
       },
       // 出手阶段以外的召灵（换牌、回合开始时的退场）：剑灵排到下一手末尾补砍。出手阶段会覆盖为立即执行版本
       summon(owner, ratio) {
@@ -312,6 +514,7 @@
   function cloneStateForDryRun(state) {
     ensureBattleUid(state);
     const c = { ...state };
+    if (state.story) c.story = JSON.parse(JSON.stringify(state.story));
     c.slotLevels = { ...(state.slotLevels || {}) };
     c.slotMods = state.slotMods ? {
       slot1: (state.slotMods.slot1 || []).slice(),
@@ -386,8 +589,10 @@
     }
     const D = window.MT.V14_DATA;
     const intent = state.intent;
+    prepareElite(state);
     // 焚手：烧掉随机手牌（进弃牌堆，不触发弃牌技）
-    if (intent && intent.kind === 'burn' && Array.isArray(state.hand) && state.hand.length > 0) {
+    if (intent && intent.kind === 'burn' && Array.isArray(state.hand) && state.hand.length > 0 &&
+        !window.MT.JourneyStories?.preventBurn(state,events)) {
       const n = Math.min(state.hand.length, (D.INTENT_NUM && D.INTENT_NUM.burnCards) || 2);
       const burned = [];
       for (let i = 0; i < n; i++) {
@@ -407,7 +612,7 @@
         events.push({ type: 'toast', text: `⛓ 缴械：【${best.shortName || best.name}】本回合不能上场` });
       }
     }
-    // 抢夺（核心循环 v2 动作 10）：抢走手里攻击最高的牌，下次出伤 +30%，出伤后归还
+    // 抢夺（核心循环 v2 动作 10）：抢走手里攻击最高的牌，下次常规攻击 +30%，该回合结束归还
     if (intent && intent.kind === 'rob' && Array.isArray(state.hand) && state.hand.length > 0 && !state.robbedCard) {
       let best = null;
       for (const h of state.hand) if (!h.isCurse && (!best || (h.atk || 0) > (best.atk || 0))) best = h;
@@ -415,7 +620,7 @@
         state.hand = state.hand.filter((h) => h !== best);
         state.robbedCard = best;
         state.nextHitBonusPct = (state.nextHitBonusPct || 0) + ((D.RHYTHM && D.RHYTHM.robPct) || 0.3);
-        events.push({ type: 'toast', text: `🖐 抢夺：【${best.shortName || best.name}】被 Boss 抢走，下次出伤 +${Math.round(((D.RHYTHM && D.RHYTHM.robPct) || 0.3) * 100)}%，出伤后归还` });
+        events.push({ type: 'toast', text: `🖐 抢夺：【${best.shortName || best.name}】被 Boss 抢走，下次常规攻击 +${Math.round(((D.RHYTHM && D.RHYTHM.robPct) || 0.3) * 100)}%，该回合结束归还` });
       }
     }
     state.pendingKnives = [];
@@ -449,7 +654,7 @@
   function executeSingleStrike(bv, hero, ctx) {
     const state = bv.state;
     const isDryRun = bv.isDryRun;
-    if (state.bossHp <= 0 && !isDryRun) return 0;
+    if (state.bossHp <= 0 && !bv.previewOverkill) return 0;
 
     const isKnife = Boolean(ctx.isKnife);
     if (!isKnife && FX().unitHasMod(hero, '不攻击')) {
@@ -465,12 +670,12 @@
     const lv2 = ((state.slotLevels && state.slotLevels.slot2) || 1) - 1;
     const lv3 = ((state.slotLevels && state.slotLevels.slot3) || 1) - 1;
 
-    let extraHeroAtk = -(hero.fightAtkPenalty || 0); // 威压的本场减攻
-    let heroMult = 1;
+    let extraHeroAtk = (state.story?.bonus[hero.uid] || 0) - (hero.fightAtkPenalty || 0); // 威压的本场减攻
+    let heroMult = state.story && !isKnife && ctx.main && ctx.slotIdx === 2 && state.round === 1 && state.story.fx.some(f=>f.bait) ? 1.6 : 1;
     // 塞拉·刻位：站在出战位上的队员，自身同类槽空着时享受刻在这个位置上的铭文
     const slotR = (!isKnife && !ctx.isGhost && !ctx.isHeroUnit && ctx.slotIdx >= 0 && state.slotRunes) ? state.slotRunes[ctx.slotIdx] : null;
     const slotRuneUsed = Boolean(slotR && ((!hero.weaponRune && slotR.w) || (!hero.soulSeal && slotR.s)));
-    const wRune = hero.weaponRune || (slotR && slotR.w) || (hero.glassBlade ? 'w_glass' : hero.ironPlated ? 'w_iron' : null);
+    const wRune = state.story?.loan?.[hero.uid] || hero.weaponRune || (slotR && slotR.w) || (hero.glassBlade ? 'w_glass' : hero.ironPlated ? 'w_iron' : null);
     const sSeal = hero.soulSeal || (slotR && slotR.s) || (hero.redSeal ? 's_double' : hero.greedBadge ? 's_bounty' : null);
     const preVuln = Boolean(state.bossVuln);
 
@@ -495,7 +700,7 @@
       bv.api.gamble(win);
       if (win) {
         insPct += (IN.luckyPct || 0.8) * insK;
-        pushEv(bv, { type: 'toast', text: `🎲 幸运纹：【${hero.shortName || hero.name}】本次 +80%！` });
+        pushEv(bv, { type: 'toast', text: `🎲 幸运纹：【${hero.shortName || hero.name}】本次 +${Math.round((IN.luckyPct || 0.8) * insK * 100)}%！` });
       }
     }
     let higanBloodFed = false;
@@ -528,6 +733,7 @@
         if (sm.rally > 0 && ctx.slotIdx < 2) {
           state.curSlotAtk = state.curSlotAtk || [0, 0, 0];
           for (let j = ctx.slotIdx + 1; j <= 2; j++) state.curSlotAtk[j] = (state.curSlotAtk[j] || 0) + sm.rally;
+          if (!isDryRun) pushEv(bv, { type:'team_atk', scope:'slots', slots:state.curSlotAtk.slice() });
         }
         if (sm.bloodPct > 0) {
           const before = state.squadHp || 0;
@@ -549,6 +755,7 @@
           state.curSlotAtk = state.curSlotAtk || [0, 0, 0];
           state.curSlotAtk[1] = (state.curSlotAtk[1] || 0) + IN.vanguardAtk;
           state.curSlotAtk[2] = (state.curSlotAtk[2] || 0) + IN.vanguardAtk;
+          if (!isDryRun) pushEv(bv, { type:'team_atk', scope:'slots', slots:state.curSlotAtk.slice() });
           pushEv(bv, { type: 'toast', text: `⚔ 先锋印：2、3 号位本回合 +${IN.vanguardAtk} 攻击！` });
         }
       }
@@ -586,7 +793,7 @@
       // —— 体系重做第二版英雄 ——
       if (evoFx.teamDmgPctAdd) { insPct += evoFx.teamDmgPctAdd; proc(`深渊 +${Math.round(evoFx.teamDmgPctAdd * 100)}%`); }
       if (evoFx.climaxPct && state.roundClimax && (state.roundExileAtk || 0) > 0) {
-        const g = Math.round(evoFx.climaxPct * state.roundExileAtk);
+        const g = climaxAttack(state);
         extraHeroAtk += g; proc(`洗牌高潮 +${g}攻`);
       }
       if (ctx.isHeroUnit && evoFx.lynnLonePct && emptySlots > 0) { insPct += emptySlots * evoFx.lynnLonePct; proc(`孤狼 +${Math.round(emptySlots * evoFx.lynnLonePct * 100)}%`); }
@@ -611,7 +818,7 @@
           const t = FX().tplOf(owner.ref);
           this.steps.push({
             relicUid: shown.ref.uid,
-            label: `${this.copyFrom ? '复制:' : ''}+${Math.round(p * 100)}% ${t.short || t.name || ''}`,
+            label: `${this.copyFrom ? '复制:' : ''}+${Math.round(p * 100)}% ${t.shortName || t.short || t.name || ''}`,
             fx: t.vfx || null, addAtk: 0, mult: 1 + p, isMult: true, isPct: true,
             afterBase: Math.round(this.dmg), afterMult: Number((this.mult * (1 + this.pct)).toFixed(2))
           });
@@ -626,10 +833,10 @@
           const lbl = a ? `+${a}` : `×${+m.toFixed(2)}`;
           this.steps.push({
             relicUid: shown.ref.uid,
-            label: `${this.copyFrom ? '复制:' : ''}${lbl} ${t.short || t.name || ''}`,
+            label: `${this.copyFrom ? '复制:' : ''}${lbl} ${t.shortName || t.short || t.name || ''}`,
             fx: t.vfx || null,
             addAtk: a, mult: m, isMult: m !== 1,
-            afterBase: Math.round(this.dmg), afterMult: Number(this.mult.toFixed(2))
+            afterBase: Math.round(this.dmg), afterMult: Number((this.mult * (1 + this.pct)).toFixed(2))
           });
         }
       }
@@ -651,8 +858,10 @@
     sk.mult = heroMult * sk.selfMult;
     insPct += (state.roundTeamPct || 0) + (state.fightTeamPct || 0); // 本回合 / 本场全队 +X%（学徒）
     sk.pct = sk.selfPct + insPct;
+    // 金币雨只强化各阵位这手的首次普通攻击，和同类增伤相加。
+    if (bv.rainPct && sk.main && !sk.isRetrigger) sk.pct += bv.rainPct / 100;
     const initBaseAtk = Math.round(sk.dmg);
-    const initBaseMult = Number(sk.mult.toFixed(2));
+    const initBaseMult = Number((sk.mult * (1 + sk.pct)).toFixed(2));
 
     // 3) 场上其他人与秘宝的加成
     FX().fire(bv, '任意出手', {}, { excludeUid: hero.uid });
@@ -667,6 +876,9 @@
     if (state.bossVuln && FX().queryMod(bv, '负面翻倍') > 0) sk.pct = (sk.pct || 0) + 0.2; // 第 2 层·深寒剧毒：易伤额外 +20%
     if (sk.bloodOath) sk.mult *= 2; // 第 2 层·血誓：自扣血的出手收益翻倍
     if (sk.bloodHero) sk.mult *= sk.bloodHero; // 红叶·燃血凝刃：自扣血的出手收益 ×1.5
+    if (state.bossCfg?.expedition && hero.pressCount && !isKnife && !ctx.isHeroSlash && !ctx.isHeroUnit) {
+      sk.dmg *= 1 - Math.min(.45, hero.pressCount * .15);
+    }
     let finalDmg = Math.max(1, Math.round(sk.dmg * sk.mult * (1 + (sk.pct || 0))));
     // 灵巧：每回合第一段攻击落空；铁皮：每段减伤
     state.roundStrikesTaken = (state.roundStrikesTaken || 0) + 1;
@@ -686,9 +898,14 @@
     const bossAliveBefore = state.bossHp > 0;
     // 薇洛·催化：本手直接伤害改为挂剧毒（每 N 点 1 层，手末一次挂上）
     const catalyzed = Boolean(bv.catalyze) && !dodged;
+    if (!dodged && !catalyzed && state.bossCfg?.elite != null) finalDmg = eliteAttack(state, ctx, finalDmg);
     if (catalyzed) bv.catalyzeStacks = (bv.catalyzeStacks || 0) + finalDmg / (bv.catalyzeDiv || 15);
     const {damage:dealt, broke} = (dodged || catalyzed) ? {damage:0, broke:false} : dealDamageToBoss(state, finalDmg, { ignoreShield: false }, bv.events, isDryRun);
     bv.totalDealt += dealt;
+    if (isKnife && isDryRun) {
+      bv.knifeCount = (bv.knifeCount || 0) + 1;
+      bv.knifeDamage = (bv.knifeDamage || 0) + dealt;
+    }
     // 时间轴上的「上一段」（剑客·跟斩读 prev_dealt）：飞刀、追斩不更新
     if (!isKnife && !ctx.isHeroSlash) bv.prevDealt = dealt; // 这一段的伤害（被 Boss 护盾吸收的也算）
 
@@ -763,12 +980,15 @@
         const rHero = bv.roster.find((x) => x.uid === hero.uid);
         if (rHero && rHero !== hero) rHero.atk = (rHero.atk || 0) + fz;
       }
-      pushEv(bv, { type: 'hero_grow', heroUid: hero.uid, text: `战狂+${fz}永久攻` });
+      pushGrowth(bv, 'hero_grow', hero, fz, `战狂+${fz}永久攻`);
     }
 
     // Boss 荆棘（系统规则）
     if (state.bossThorns && !isKnife) {
-      let tDmg = 4;
+      const baseThorns = state.bossCfg?.thornDamage || 4;
+      const thorns = state.story ? window.MT.JourneyStories.thorns(state, baseThorns) : baseThorns;
+      bv.thornDamage = (bv.thornDamage || 0) + thorns;
+      let tDmg = thorns;
       const before = state.squadHp;
       if (state.squadShield > 0) {
         const blk = Math.min(state.squadShield, tDmg);
@@ -778,11 +998,12 @@
       if (tDmg > 0) state.squadHp = Math.max(1, state.squadHp - tDmg);
       const lost = before - state.squadHp;
       bv.thornLost = (bv.thornLost || 0) + lost;
-      bv.thornBlocked = (bv.thornBlocked || 0) + 4 - tDmg;
-      pushEv(bv, { type: 'thorns_hit', dmg: 4, lost, blocked: 4-tDmg });
+      bv.thornBlocked = (bv.thornBlocked || 0) + thorns - tDmg;
+      pushEv(bv, { type: 'thorns_hit', dmg: thorns, lost, blocked: thorns-tDmg });
     }
 
     if (state.pendingBreak) { state.pendingBreak = false; FX().fire(bv, '破招', {}); }
+    if (state.story && !isKnife && dealt > 0 && state.story.real.includes(hero.uid)) state.story.hits.push(hero.uid);
     // 5) 命中后效果
     sk.phase = 'hit';
     if (!isKnife) FX().fireOwner(bv, '自身命中', ownerOf(bv, hero), { dealt });
@@ -846,8 +1067,10 @@
     const events = [];
     if (!discardedHeroes || discardedHeroes.length === 0) return { totalDmg: 0, events, exhaustedUids: [] };
     const bv = makeBV(state, state.slots, remainingHand, roster, events, dryRun);
+    if (state.story) window.MT.JourneyStories.discard(bv,discardedHeroes);
 
     state.roundUsedDiscard = true;
+    if (state.bossCfg?.elite === 6) state.swapActions = (state.swapActions || 0) + 1;
     const triggersPerCard = 1 + Math.max(0, Math.round(FX().queryMod(bv, '换牌触发')));
     const cards = discardedHeroes.length;
 
@@ -861,6 +1084,7 @@
       for (let t = 0; t < triggersPerCard + heldExtra; t++) {
         if (hero.soulSeal === 's_tactic') {
           state.fightTeamAtkBonus = (state.fightTeamAtkBonus || 0) + 10;
+          pushEv(bv, { type: 'team_atk', scope: 'fight', amount: 10 });
           pushEv(bv, { type: 'toast', text: `📜 弃策印：【${hero.shortName || hero.name}】被弃，本场全队 +10 攻！` });
         }
         FX().fireOwner(bv, '被弃', { kind: 'unit', ref: hero, slotIdx: -1, handIdx: -1 }, { cards });
@@ -932,6 +1156,7 @@
       const pile = result.exhaustedUids.includes(h.uid) ? state.exhaustPile : state.discardPile;
       pile.push(h);
     }
+    if (state.story?.recall) window.MT.JourneyStories.place(state);
   }
 
   // ---------------------------------------------------------------------------
@@ -944,6 +1169,7 @@
     const workState = isDryRun ? cloneStateForDryRun(state) : state;
     if (isDryRun) workState._fcLuck = (fcOpts && fcOpts.luck) || 'lose';
     const workSlots = isDryRun ? slots.map(cloneUnit) : slots.slice();
+    if (workState.bossCfg?.elite === 9) workState.huntActive = workSlots.some(h => h && h.uid === workState.hunted);
     // 扰阵（核心循环 v2 动作 13）：本回合号位左右翻转后出手
     if (state.intent && state.intent.kind === 'mirror') workSlots.reverse();
     const workHand = isDryRun ? remainingHand.map(cloneUnit) : remainingHand;
@@ -959,7 +1185,16 @@
     bv.hitIndex = 0;
     let safetyCap = 0;
 
-    const canContinue = () => isDryRun || workState.bossHp > 0;
+    // 分支只在反击预估中枚举。每次重算从同一路径开头读，避免提前斩杀时错位。
+    if (isDryRun && fcOpts?.path) {
+      let index = 0;
+      bv.previewRoll = sides => {
+        (bv.rollSides ||= []).push(sides);
+        return fcOpts.path[index++] || 1;
+      };
+    }
+    bv.previewOverkill = isDryRun && !fcOpts?.stopOnKill;
+    const canContinue = () => bv.previewOverkill || workState.bossHp > 0;
     const fireRetrig = () => FX().fire(bv, '再动', {});
 
     // 出手阶段专用 API
@@ -996,7 +1231,7 @@
       const saved = triggerExhaustInBV(bv, victim, lastWords);
       if (saved) savedBySubUids.push(victim.uid); else devouredUids.push(victim.uid);
       links.push(`${i + 1}号吞噬${i}号 (+${gain}永久攻)`);
-      pushEv(bv, { type: 'hero_grow', heroUid: owner.ref.uid, text: `吞噬+${gain}永久攻` });
+      pushGrowth(bv, 'hero_grow', owner.ref, gain, `吞噬+${gain}永久攻`);
       pushEv(bv, { type: 'ach_trigger', id: 'ach_sac_eat' });
       return gain;
     };
@@ -1011,6 +1246,7 @@
 
     // --- 上阵 ---
     const initialSlotted = workSlots.filter(Boolean);
+    if (workState.story) window.MT.JourneyStories.strike(bv,slots);
     for (let i = 0; i < 3; i++) {
       if (workSlots[i]) {
         const times = 1 + Math.min(1, Math.round(FX().queryMod(bv, '开打时触发'))); // 第 2 层·鸣响
@@ -1052,7 +1288,7 @@
       const h = workSlots[i];
       if (!h) continue;
       const ui = h.ui || FX().deriveUi(FX().tplOf(h));
-      if ((ui.vuln || h.weaponRune === 'w_vuln') && i === 0 && (workSlots[1] || workSlots[2])) links.push('1号挂易伤×1.4 → 后续增伤');
+      if ((ui.vuln || h.weaponRune === 'w_vuln') && i === 0 && (workSlots[1] || workSlots[2])) links.push('1号施加易伤 → 后续出手增伤');
       if (h.soulSeal === 's_vanguard' && i === 0 && (workSlots[1] || workSlots[2])) links.push(`1号先锋印 → 2/3号+${window.MT.V14_DATA.INS_NUM.vanguardAtk}攻`);
       if (ui.ampRight && i < 2 && workSlots[i + 1]) links.push(`${i + 1}号增幅 → ${i + 2}号伤害×${ui.ampRight}`);
       if (ui.retrigLeft && i > 0 && workSlots[i - 1]) links.push(`${i + 1}号复读 → ${i}号再出手`);
@@ -1123,12 +1359,17 @@
       const pending = workState.pendingKnives;
       if (!pending || !pending.length) return;
       workState.pendingKnives = [];
-      for (const pk of pending) {
+      // 只在回放事件上标记范围。一次命中的前后都可能穿插秘宝、毒冰或成长事件。
+      const batchStart = events.length;
+      volley: for (const pk of pending) {
         for (let k = 0; k < pk.shots; k++) {
-          if (workState.bossHp <= 0 && !isDryRun) return;
+          if (!canContinue()) break volley;
+          const start = events.length;
           executeSingleStrike(bv, pk.hero, { slotIdx, isKnife: true, isRetrigger: k > 0 });
+          if (events.length > start) events[start].knifeStrikeLength = events.length - start;
         }
       }
+      if (events.length > batchStart) events[batchStart].knifeBatchLength = events.length - batchStart;
     };
     let hero06Fired = false;
     for (let i = 0; i < 3; i++) {
@@ -1177,7 +1418,7 @@
           const queued = workState.pendingScavengers.slice();
           workState.pendingScavengers = [];
           for (const target of queued) {
-            if (workState.bossHp <= 0 && !isDryRun) break;
+            if (!canContinue()) break;
             fireRetrig();
             executeSingleStrike(bv, target, { slotIdx: i, isRetrigger: true });
           }
@@ -1199,19 +1440,20 @@
         }
       }
       // 本位的命中、再动、追打均已结算。演武在此读取自己的临时战局，避免从提示文案还原数值。
+      if (workState.story && canContinue()) window.MT.JourneyStories.acted(bv,i);
       if (onSlotEnd) onSlotEnd(i, events.length);
     }
 
     // --- 琳恩·补位：每个空出战位，由琳恩本人从场下出手 1 次（Ⅱ 孤狼 / 狼群，Ⅲ 独行 / 头狼）---
     const lynnFx = workState.heroPassive && workState.heroPassive.evoFx;
-    if (lynnFx && lynnFx.lynn && emptySlots > 0 && (workState.bossHp > 0 || isDryRun)) {
+    if (lynnFx && lynnFx.lynn && emptySlots > 0 && canContinue()) {
       const emptyIdx = [0, 1, 2].filter((k) => !workSlots[k]);
       const wv = workState.wave || 1;
       const lynn = { uid: '__hero_lynn', id: '__hero_lynn', shortName: '琳恩', name: '琳恩', atk: (lynnFx.lynnBase || 40) + (lynnFx.lynnPerWave || 24) * (wv - 1),
         unitId: workState.heroPassive.unitId, vfx: 'pfx_ace_eclipse_pounce', fx: {}, isHeroUnit: true };
       const n = (lynnFx.lynnSoloTriple && emptySlots === 2) ? 3 : emptySlots;
       for (let k = 0; k < n; k++) {
-        if (workState.bossHp <= 0 && !isDryRun) break;
+        if (!canContinue()) break;
         const si = emptyIdx[k % emptyIdx.length];
         fireRetrig();
         if (safetyCap++ > 48) break;
@@ -1231,7 +1473,7 @@
 
     // --- 露西娅 Ⅲ·一闪：整手的剑势攒到最后一次斩出 ---
     const flashFx = workState.heroPassive && workState.heroPassive.evoFx;
-    if (flashFx && flashFx.bladeDance && flashFx.bladeHandEnd && (workState.bladePower || 0) > 0 && (workState.bossHp > 0 || isDryRun)) {
+    if (flashFx && flashFx.bladeDance && flashFx.bladeHandEnd && (workState.bladePower || 0) > 0 && canContinue()) {
       workState.bladeCount = 0;
       heroSlash(bv, 1, 1 + 0.2 * (bv.hitIndex || 0));
     }
@@ -1257,7 +1499,7 @@
 
     // --- 手末：手牌区升级（系统规则）+ 铭文（援护纹 / 蓄锐印 / 残影印）+ 数据效果 ---
     for (const h of workHand) {
-      if (h && (h.weaponRune === 'w_volley' || h.soulSeal === 's_volley') && (workState.bossHp > 0 || isDryRun)) {
+      if (h && (h.weaponRune === 'w_volley' || h.soulSeal === 's_volley') && canContinue()) {
         const vDmg = Math.max(1, Math.round((h.atk || 0) * window.MT.V14_DATA.INS_NUM.volleyPct));
         bv.api.damage(vDmg, { label: `${h.shortName || h.name}·援护` });
       }
@@ -1271,7 +1513,7 @@
       for (const h of workHand) {
         if (!h || h.isCurse) continue;
         h.atk += hm.handAtk;
-        pushEv(bv, { type: 'hand_grow', heroUid: h.uid, amount: hm.handAtk });
+        pushGrowth(bv, 'hand_grow', h, hm.handAtk);
       }
     }
     const validHand = workHand.filter((h) => h && !h.isCurse);
@@ -1285,13 +1527,13 @@
       if (h.soulSeal === 's_temper') {
         const ta = window.MT.V14_DATA.INS_NUM.temperAtk;
         h.atk = (h.atk || 0) + ta;
-        pushEv(bv, { type: 'hand_grow', heroUid: h.uid, amount: ta });
+        pushGrowth(bv, 'hand_grow', h, ta);
       }
       if (Array.isArray(h.unitMods) && h.unitMods.length > 0 && D_HAND && D_HAND.aggregateHeroUnitMods) {
         const um = D_HAND.aggregateHeroUnitMods(h);
         if (um.handSelfAtk > 0) {
           h.atk = (h.atk || 0) + um.handSelfAtk;
-          pushEv(bv, { type: 'hand_grow', heroUid: h.uid, amount: um.handSelfAtk });
+          pushGrowth(bv, 'hand_grow', h, um.handSelfAtk);
         }
       }
     }
@@ -1305,7 +1547,7 @@
     for (let i = 0; i < 3; i++) {
       const h = workSlots[i];
       if (!h) continue;
-      const isGlass = h.weaponRune === 'w_glass' || h.glassBlade;
+      const isGlass = !workState.story?.loan?.[h.uid] && (h.weaponRune === 'w_glass' || h.glassBlade);
       if (isGlass || exitAfterHand.has(h.uid)) {
         workSlots[i] = null;
         const saved = triggerExhaustInBV(bv, h);
@@ -1327,6 +1569,7 @@
         workState.phantomSpawnedUids[orig.uid] = (Number(workState.phantomSpawnedUids[orig.uid]) || 0) + 1;
         if (!isDryRun && workState.bossHp > 0 && D && D.makePhantomInstance) {
           const ph = D.makePhantomInstance(orig);
+          if (workState.story) ph.storyOwner=orig.storyOwner||orig.uid;
           workState.pendingPhantoms = workState.pendingPhantoms || [];
           workState.pendingPhantoms.push(ph);
           pushEv(bv, { type: 'toast', text: `👻 残影印：下回合生成【${ph.shortName}】入手！` });
@@ -1334,9 +1577,20 @@
       }
     }
 
+    if (workState.story) window.MT.JourneyStories.endHand(bv);
     // 仅在本次出手与敌人行动之间保存实际场上阵容。原始部署另用于点名、弃牌和退场归堆。
     if (!isDryRun) workState.roundActingSlots = workSlots;
     const willDirectKill = workState.bossHp <= 0;
+    // 常规预估保留整队输出潜力。提前斩杀时，后续虚拟出手的反刺与燃血
+    // 会影响危险提示，仅在此类回合按实际停止点再推演一次小队损耗。
+    if (bv.previewOverkill && willDirectKill && (state.bossThorns || state.intent?.kind === 'weak')) {
+      const actual = simulateOrExecuteStrike(state, slots, remainingHand, true, null, {...fcOpts, stopOnKill:true});
+      workState.squadHp = actual.beforeHitHp;
+      workState.squadShield = actual.shieldTotal;
+      bv.thornDamage = actual.thornDamage;
+      bv.thornLost = actual.thornLost;
+      bv.thornBlocked = actual.thornBlocked;
+    }
     const bossHitPv = previewBossHit(bv, slots);
     const poisonEval = estimatePostBossPoison(bv, bossHitPv);
     const poisonEndDmg = poisonEval.poisonEndDmg;
@@ -1344,8 +1598,9 @@
     // 回合末毒跳在蓄力斩前入账，和读条回复、破绽反击的时点不同。
     const chargeAfter = (workState.chargeDealt || 0) + poisonEndDmg;
 
-    return {
+    const result = {
       directDmg: bv.totalDealt,
+      ...(isDryRun && bv.knifeCount ? { knifeCount: bv.knifeCount, knifeDamage: bv.knifeDamage } : {}),
       catalyzed: Boolean(bv.catalyze), catalyzeGain,
       poisonEndDmg,
       shieldTotal: workState.squadShield,
@@ -1354,10 +1609,13 @@
       defTotal: workState.roundDefTotal || 0,
       emptySlots,
       incomingDmg: bossHitPv.total,
+      thornDamage: bv.thornDamage || 0,
       thornLost: bv.thornLost || 0,
       thornBlocked: bv.thornBlocked || 0,
-      enemySkip: !!(workState.bossStunned || (workState.bossFrozen && workState.frozenSkip)),
+      enemySkip: !!(resting(workState) || workState.bossStunned || (workState.bossFrozen && workState.frozenSkip)),
       beforeHitHp: workState.squadHp,
+      afterHitHp: poisonEval.afterHitHp,
+      hitSaved: !!poisonEval.hitSaved,
       survivesHit: poisonEval.survivesHit,
       channelHeal: poisonEval.channelHeal || 0,
       incomingBlocked: bossHitPv.blocked,
@@ -1370,6 +1628,7 @@
       willDirectKill,
       willPoisonKill,
       hasGamble: Boolean(bv.forecastFlags.gamble),
+      rollSides: bv.rollSides,
       links,
       devouredUids,
       sacrificedUids: bv.sacrificedUids || [],
@@ -1377,6 +1636,180 @@
       evoProcs: Array.from(bv.evoProcs),
       events
     };
+    if (isDryRun) result.intel = previewIntel(bv, slots, result, bossHitPv, poisonEval);
+    return result;
+  }
+
+  // 情报只读本手的预估副本。入场时已生效的规则与敌人行动分开，避免把冻结当成解除反刺。
+  function previewIntel(bv, deployed, f, hit, end) {
+    const st = bv.state, intent = st.intent;
+    if (!intent) return [];
+    const D = window.MT.V14_DATA, R = D.RHYTHM, cfg = st.bossCfg || {};
+    const rows = [];
+    const add = (label, value) => rows.push([label, String(value)]);
+    const pct = n => Math.round(n * 100) + '%';
+    const bonus = n => '+' + pct(n);
+    const hand = bv.hand || [];
+    const held = hand.filter(h => h && !h.isCurse);
+    const kind = intent.kind;
+    const limit = chargeLimit(st);
+    if (st.story && st.round === 1) {
+      for (const effect of st.story.fx) {
+        if (effect.bolt) add('攻城弩车',st.story.last.size === 2 ? '射击 · 6%' : '恰好派两人');
+        if (effect.rescue) add('疏散街坊',!st.story.actions && held.filter(h=>st.story.real.includes(h.uid)).length >= 2 ? '+45 盾' : '不换牌，留两人');
+        if (effect.letter) add('未寄的信',D.getInscription(effect.ins)?.short || '送信 +2 金');
+      }
+    }
+    if (kind === 'thorns' && st.story?.fx.some(k=>k.thorn)) {
+      add('减免后反伤',f.thornDamage);
+    } else if (kind === 'thorns') {
+      const per = cfg.thornDamage || 4;
+      add('反刺次数', f.thornDamage / per + '次');
+      add('每次反伤', per);
+    }
+    if (f.willDirectKill) return rows;
+    if (!f.enemySkip) {
+      switch (kind) {
+        case 'weak':
+          add('敌方失血', st.roundDealt || 0);
+          break;
+        case 'sweep':
+          add('留手牌', hit.handCount + '张');
+          add('横扫增伤', bonus((R.sweepPerCard || .1) * hit.handCount));
+          break;
+        case 'multi':
+          if (hit.plan) {
+            add('连斩', new Set(hit.plan.segs).size > 1 ? hit.plan.segs.join(' + ') : hit.plan.segs[0] + ' × ' + hit.plan.segs.length + '段');
+            add('每段用盾', pct(hit.plan.share));
+          }
+          break;
+        case 'channel': {
+          // 首段结束的毒伤计入下一回合读条，末段先回复再跳毒。
+          const progress = (st.channelDealt || 0) + (intent.channelEnd ? 0 : f.poisonEndDmg);
+          add('打断还差', Math.max(0, limit - progress));
+          add('回复上限', Math.round(channelMax(st)));
+          add('本轮回复', f.channelHeal);
+          break;
+        }
+        case 'charge':
+        case 'chargehit': {
+          const left = f.chargeLeft ?? Math.max(0, limit - (st.chargeDealt || 0));
+          if (kind === 'charge') add('打断还差', left);
+          add('蓄力斩削弱', pct(1 - left / limit));
+          break;
+        }
+        case 'mark':
+          add('点名', (intent.markIdx + 1) + '号位');
+          add('承伤比例', hit.markOccupied ? pct(R.markDmgMult || .5) : '100%');
+          break;
+        case 'drain': add('敌方吸血', end.drainHeal || 0); break;
+        case 'shield':
+          add('新增魔盾', intent.shieldGain || 0);
+          add('回合末盾', (st.bossShield || 0) + (intent.shieldGain || 0));
+          break;
+        case 'siege': {
+          const count = siegeCount(st, deployed, f.emptySlots);
+          if (cfg.middleTrap) add('中路', count ? '有人' : '空位');
+          else add('空位', count + '个');
+          add('围堵增伤', bonus(count * (R.siegePct || .25)));
+          break;
+        }
+        case 'rage':
+          add('消怒还差', Math.max(0, limit - (st.roundDealt || 0)));
+          add('蓄怒后增伤', bonus(rageAfter(st)));
+          break;
+        case 'curse': add('混入诅咒', (D.INTENT_NUM.curseCards || 2) + '张'); break;
+      }
+      if (intent.cat === 'hit' && st.bossShieldGained > 0) {
+        add('魔盾增伤', bonus(shieldBonus(st)));
+      }
+      if (intent.cat === 'hit' && st.nextHitBonusPct > 0) add('额外增伤', bonus(st.nextHitBonusPct));
+    }
+    if ((!f.enemySkip && (kind === 'oppress' || (kind === 'curse' && cfg.pressureOnCurse))) || bossHasTrait(st,'oppress')) {
+      const count = cfg.expedition ? held.filter(h => !(h.pressCount >= 3)).length : held.length;
+      add('受威压', count + '张');
+    }
+    switch (kind) {
+      case 'rob':
+        if (st.robbedCard) {
+          add('被抢夺', st.robbedCard.shortName || st.robbedCard.name);
+          add('常规攻击', bonus(st.nextHitBonusPct || 0));
+        }
+        break;
+      case 'disarm': {
+        const target = hand.find(h => h && h.uid === st.disarmedUid);
+        if (target) add('被缴械', target.shortName || target.name);
+        break;
+      }
+      case 'burn': add('剩余手牌', hand.length + '张'); break;
+      case 'lock3': add('已部署', deployed.filter(Boolean).length + '/2'); break;
+      case 'mirror': add('阵位互换', '1 ↔ 3'); break;
+      case 'seal': add('本轮换牌', '封锁'); break;
+    }
+    const odd = st.round % 2;
+    switch (cfg.elite) {
+      case 0:
+        if (st.round <= 3) add('暂扣金币', st.escrow || 0);
+        else if (!f.enemySkip) add('没收后增伤', '+30%');
+        break;
+      case 1: {
+        const idx = odd ? mirrorTarget(st) : st.echoIndex;
+        add(odd ? '下轮减半' : '本轮减半', idx >= 0 ? (idx + 1) + '号位' : '无');
+        break;
+      }
+      case 2: add('剩余熔甲', (st.plates || 0) + '层'); break;
+      case 3: if (st.round % 3) add('距钟震', (3 - st.round % 3) + '回合'); break;
+      case 4: if (st.round <= 2) add('伤害减半', odd ? '1号位' : '3号位'); break;
+      case 5:
+        if (st.round % 3) add('距蜕皮', (3 - st.round % 3) + '回合');
+        else if (!f.willPoisonKill) add('蜕皮余毒', shedPoison(st, end.poisonLeft) + '层');
+        break;
+      case 6: if (!f.enemySkip) add('追击增伤', '+' + spellBonus(st) + '%'); break;
+      case 7:
+        if (st.captive) {
+          const left = Math.max(0, Math.ceil(st.bossMaxHp * .15) - (st.roundDealt || 0) - f.poisonEndDmg);
+          if (left && odd) add('取回还差', left);
+          else add('本轮取回', st.captive.shortName || st.captive.name);
+        }
+        break;
+      case 8: if (hit.total) add('震盾后', hitShield(st)); break;
+      case 9: if (hit.total) add('追猎增伤', st.huntActive ? '+50%' : '+0%'); break;
+      case 10:
+        add('剩余魂灯', lampCount(st.lamps) + '盏');
+        if (hit.total) add('齐射增伤', bonus(lampCount(st.lamps) * .25));
+        else if (odd) add('中路命中', Math.min(2, st.midHits || 0) + '/2');
+        break;
+      case 11:
+        if (resting(st) || end.revived) add('还魂回血', reviveHp(st));
+        else if (canRevive(st)) add('还魂上限', reviveHp(st));
+        break;
+    }
+    if (!rows.length && kind === 'heavy' && hit.total) add('重击基础', intent.dmg);
+    if (!rows.length && kind === 'prep' && D.BOSS_ACTIONS[st.nextIntentKind]) {
+      const next = cfg.elite === 11 ? '吸血斩' : cfg.eliteActions?.[(st.cyclePos + 1) % cfg.eliteActions.length];
+      add('下回合', next || D.BOSS_ACTIONS[st.nextIntentKind].name);
+    }
+    return rows.slice(0,3);
+  }
+
+  // 破绽反击可能在中间结果致命，而最高伤害直接斩杀。限制连抛的推演成本。
+  function counterRisk(state, slots, hand, low, high) {
+    if (!low.survivesHit) return { hit:low, label:'全反面' };
+    if (!high.survivesHit) return { hit:high, label:'全正面' };
+    const cap = Math.round(counterMax(state.intent));
+    if (cap < Math.min(low.beforeHitHp, high.beforeHitHp) || !cap) return null;
+    const path = [];
+    for (let n = 0; n < 12; n++) {
+      const f = simulateOrExecuteStrike(state, slots, hand, true, null, {path, stopOnKill:true});
+      if (!f.survivesHit) return { hit:f, label:'奇运风险' };
+      const sides = f.rollSides || [];
+      let i = sides.length - 1;
+      while (i >= 0 && (path[i] || 1) >= sides[i]) i--;
+      if (i < 0) return null;
+      path.length = i + 1;
+      path[i] = (path[i] || 1) + 1;
+    }
+    return { uncertain:true };
   }
 
   // ---------------------------------------------------------------------------
@@ -1395,9 +1828,31 @@
     const pacts = (hp.evoList || []).filter(e => e?.kind === 'contract' && e.fx?.contractCost).length;
     return { pacts, abyssPct: fx.atonement ? 0 : pacts * (fx.abyssPct || 0) };
   }
-  function goldRainAmount(state) {
-    const fx = heroFx(state);
-    return Math.max(0, Math.min(fx.rainMax || 6, (state.gold || 0) + (fx.rainDebt || 0)));
+  const RAIN_DAMAGE = [10, 15, 20, 30, 50, 120, 250, 500];
+  const RAIN_AMOUNTS = [4, 8, 12];
+  const RAIN_LEVELS = [
+    { cost: 5, bonus: 0, pct: 0 },
+    { cost: 8, bonus: 20, pct: 2 },
+    { cost: 12, bonus: 40, pct: 5 },
+    { cost: 0, bonus: 60, pct: 8 }
+  ];
+  function rainLevelOf(level) {
+    return Math.max(0, Math.min(RAIN_LEVELS.length - 1, Math.floor(Number(level) || 0)));
+  }
+  // cost 是升下一级的费用，bonus 和 pct 为当前等级的直伤加成、每金币首击增伤（百分数）。
+  function rainInvestment(level) {
+    return { ...RAIN_LEVELS[rainLevelOf(level)] };
+  }
+  // 预览和出击按相同规则结算。无尽沿用第八章，金币不足时按实际支付额生效。
+  function goldRainInfo(state, amount) {
+    const available = Math.floor((state.gold || 0) + (heroFx(state).rainDebt || 0));
+    // 选档后换牌有机会产金。出击最多扣掉确认时看到的金额。
+    const limit = amount === undefined ? (state.rainChoice || 12) : RAIN_AMOUNTS.includes(amount) ? amount : 0;
+    const gold = Math.max(0, Math.min(12, limit, available));
+    const chapter = Math.max(1, Math.min(RAIN_DAMAGE.length, state.chapter || state.wave || 1));
+    const { bonus, pct } = rainInvestment(state.rainLevel);
+    const perGold = Math.round(RAIN_DAMAGE[chapter - 1] * (100 + bonus) / 100);
+    return { gold, dmg: gold * perGold, pct: gold * pct };
   }
   // 星骰的目标和保底由预览与按下时共用。只读手牌，点下后才掷骰。
   function starDiceTarget(state) {
@@ -1418,9 +1873,12 @@
       return { kind, title: armed ? '壁垒就绪' : '壁垒', sub, enabled: left > 0, armed };
     }
     if (kind === 'goldRain') {
-      const n = goldRainAmount(state);
-      const dmg = Math.round(n * (fx.rainPct || 0.02) * (state.bossMaxHp || 0));
-      return { kind, title: '金币雨', sub: state.roundRainUsed ? '本回合已用' : state.skillArmed ? `已就绪 · 花 ${n}G` : `花 ${n}G → ${dmg} 伤害`, enabled: !state.roundRainUsed && n > 0, armed: Boolean(state.skillArmed) && !state.roundRainUsed };
+      const { gold, dmg, pct } = goldRainInfo(state);
+      const enabled = !state.roundRainUsed && gold > 0;
+      const armed = enabled && Boolean(state.skillArmed);
+      const sub = state.roundRainUsed ? '本回合已用' : !gold ? '金币不足'
+        : `${armed ? '已选' : '最多'} ${gold}G · ${dmg} 伤害${pct ? ` · 首击 +${pct}%` : ''}`;
+      return { kind, title: '金币雨', sub, enabled, armed, gold, dmg, pct };
     }
     if (kind === 'catalyze') {
       return { kind, title: state.skillArmed ? '催化中 · 蓄毒' : '催化', sub: state.skillArmed ? '伤害化毒 · 本回暂停毒伤结算' : `每${fx.catalyzeDiv || 15}伤→1毒 · 本回暂停毒结算`, enabled: true, armed: Boolean(state.skillArmed) };
@@ -1432,19 +1890,19 @@
         // 上一场轮值的槽位可能已在商店售出，保留原有点击切换入口。
         return { kind, title: '轮值', sub: n ? '原槽位已空 · 点击重新选定' : '尚无秘宝', enabled: n > 0, armed: false };
       }
-      const title = `${relicNames.length === 2 ? '双轮值' : '轮值'} ×${count}`;
+      const title = `${relicNames.length === 2 ? '双轮值' : '轮值'} ${count}次`;
       const sub = [...relicNames, n === 1 ? '自动生效' : '点击切换'].join(' · ');
       return { kind, title, sub, enabled: true, armed: true };
     }
     if (kind === 'starDice') {
       const armed = Boolean(state.roundRerollArmed);
       if (state.roundStarUsed) {
-        return { kind, title: '星骰已用', sub: armed ? '本回合有效 · 下次反面重掷' : '下回合可用', enabled: false, armed };
+        return { kind, title: '星骰已用', sub: armed ? '抛币/幸运纹 · 下次反面重掷' : '下回合可用', enabled: false, armed };
       }
       const { low, minF } = starDiceTarget(state);
       const range = minF === 6 ? '6' : `${minF}–6`;
       const target = low ? `${low.shortName || low.name} · ${low.fortune === 6 ? '运势已满' : `运势 ${low.fortune} → ${range}`}` : '本回合';
-      return { kind, title: '星骰 · 免费', sub: `${target} · 首次反面重掷`, enabled: true, armed };
+      return { kind, title: '星骰 · 免费', sub: `${target} · 抛币/幸运纹 · 首次反面重掷`, enabled: true, armed };
     }
     if (kind === 'echoPick') {
       const e = state.echoSlotIdx === 0 ? 0 : 1;
@@ -1453,11 +1911,19 @@
     return null;
   }
   // 按钮被按下：切换 / 立刻生效。返回事件
-  function heroSkillClick(state) {
+  function heroSkillClick(state, amount) {
     const events = [];
     const info = heroSkillInfo(state);
+    if (info?.kind === 'goldRain') {
+      const choice = amount === undefined ? (state.skillArmed ? 0 : 12) : amount;
+      if (choice === 0 || (info.enabled && RAIN_AMOUNTS.includes(choice))) {
+        state.rainChoice = goldRainInfo(state, choice).gold;
+        state.skillArmed = choice > 0;
+      }
+      return events;
+    }
     if (!info || !info.enabled) return events;
-    if (info.kind === 'shieldBash' || info.kind === 'goldRain' || info.kind === 'catalyze') state.skillArmed = !state.skillArmed;
+    if (info.kind === 'shieldBash' || info.kind === 'catalyze') state.skillArmed = !state.skillArmed;
     else if (info.kind === 'rotation') {
       const n = (state.relics || []).length;
       state.rotationIdx = n ? (((state.rotationIdx == null ? 0 : state.rotationIdx) + 1) % n) : 0;
@@ -1501,15 +1967,16 @@
       }
       st.skillArmed = false;
     } else if (fx.skill === 'goldRain') {
-      const n = goldRainAmount(st);
+      const { gold: n, dmg, pct } = goldRainInfo(st);
       if (n > 0 && !st.roundRainUsed) {
         st.gold = (st.gold || 0) - n;
         st.fightRainSpent = (st.fightRainSpent || 0) + n;
         st.roundRainUsed = true;
-        const dmg = Math.round(n * (fx.rainPct || 0.02) * (st.bossMaxHp || 0));
-        pushEv(bv, { type: 'hero_skill', kind: 'goldRain', dmg, gold: n, canBreak: Boolean(fx.rainBreak), debt: st.gold < 0 });
+        bv.rainPct = pct;
+        pushEv(bv, { type: 'hero_skill', kind: 'goldRain', dmg, gold: n, pct, canBreak: Boolean(fx.rainBreak), debt: st.gold < 0 });
         bv.api.damage(dmg, { label: `金币雨 ${n}G`, source: 'goldRain', ignoreShield: true, skipCharge: !fx.rainBreak, isEndPoison: !fx.rainBreak });
       }
+      st.rainChoice = 0;
       st.skillArmed = false;
     } else if (fx.skill === 'catalyze') {
       bv.catalyze = true;
@@ -1615,13 +2082,18 @@
   }
   // 战斗开始（主游戏和模拟器共用）：契约代价、带过来的毒、刻位
   function applyHeroBattleSetup(battle, run) {
+    for (const h of run.roster || []) if (h?.pressCount) h.pressCount = 0;
     const fx = heroFx(battle);
     battle.fightBashUsed = 0;
     battle.skillArmed = false;
+    if (fx.skill === 'goldRain') {
+      battle.rainLevel = rainLevelOf(run.rainLevel);
+      battle.rainChoice = 0;
+    }
     battle.echoSlotIdx = run.echoSlotIdx === 0 ? 0 : 1;
     battle.rotationIdx = run.rotationIdx || 0;
     battle.slotRunes = fx.slotEngrave ? (run.slotRunes || null) : null;
-    if (run.carryPoison > 0) { battle.bossPoison = (battle.bossPoison || 0) + run.carryPoison; run.carryPoison = 0; }
+    if (run.carryPoison > 0) { battle.bossPoison = (battle.bossPoison || 0) + Math.min(run.carryPoison, run.endless ? ENDLESS_POISON_CARRY_CAP : (fx.poisonCarryCap ?? Infinity)); run.carryPoison = 0; }
     const D = window.MT.V14_DATA;
     const M = window.MT && window.MT.V14_META;
     const asc = (!run || run.isTutorial || !M || !Array.isArray(M.ASCENSIONS))
@@ -1642,6 +2114,7 @@
       const picks = RNG().pickByTier(cands, 'shadowCopy', 2, { replace: true });
       for (const src of picks) {
         const shadow = D.makeShadowInstance(src);
+        if (run.explore?.version===4) shadow.storyOwner=src.uid;
         const pos = RNG().rollInt(0, battle.drawPile.length);
         battle.drawPile.splice(pos, 0, shadow);
       }
@@ -1650,7 +2123,7 @@
   // 战斗胜利（首领战）：薇洛 Ⅲ·蔓延
   function onHeroBattleWon(battle, run) {
     const fx = heroFx(battle);
-    if (fx.poisonCarry && !battle.isOutpost && (battle.bossPoison || 0) > 0) run.carryPoison = Math.floor(battle.bossPoison * fx.poisonCarry);
+    if (fx.poisonCarry && !battle.isOutpost && (battle.bossPoison || 0) > 0) run.carryPoison = Math.min(run.endless ? ENDLESS_POISON_CARRY_CAP : (fx.poisonCarryCap ?? Infinity), Math.floor(battle.bossPoison * fx.poisonCarry));
     run.echoSlotIdx = battle.echoSlotIdx;
     run.rotationIdx = battle.rotationIdx;
   }
@@ -1666,11 +2139,11 @@
   // 预估毒杀判定：Boss 在回合末毒跳前先出手（除非眩晕或当回合被主动冰封跳过），仅在我方能活过 Boss 攻击且跳毒足以击杀时返回 willPoisonKill = true（纯局部推演，绝不修改 state）
   function estimatePostBossPoison(bv, hp) {
     const st = bv.state;
-    if (!(st.bossHp > 0)) return { poisonEndDmg: 0, willPoisonKill: false, survivesHit:true };
-    const D = window.MT.V14_DATA || {};
-    const bossSkips = Boolean(st.bossStunned) || Boolean(st.bossFrozen && st.frozenSkip);
+    if (!(st.bossHp > 0)) return { poisonEndDmg: 0, willPoisonKill: false, survivesHit:true, afterHitHp:st.squadHp };
+    const bossSkips = resting(st) || Boolean(st.bossStunned) || Boolean(st.bossFrozen && st.frozenSkip);
     let simSquadHp = st.squadHp || 0;
-    let channelHeal = 0;
+    let hitSaved = false;
+    let channelHeal = 0, drainHeal = 0;
     let simBossHp = st.bossHp || 0;
     let simPoison = st.bossPoison || 0;
     const intent = st.intent;
@@ -1694,28 +2167,35 @@
             // 读取本场的真实触发次数。复活后的同场后续回合不能再次锁血。
             return FX().getCounter(FX().ownerFromRelic(r), '波.不灭', st) === 0;
           });
-          if (hasHeroSave || hasRelicSave) simSquadHp = 1;
+          hitSaved = hasHeroSave || hasRelicSave;
+          if (hitSaved) simSquadHp = 1;
         }
-        if (intent.kind === 'drain' && hp.total > 0 && simSquadHp > 0) {
-          const IN = D.INTENT_NUM || {};
-          const heal = Math.max(0, Math.min(Math.round((st.bossMaxHp || 0) * (IN.drainHealPct || 0.1) * (incoming / hp.total)), (st.bossMaxHp || 0) - simBossHp));
-          simBossHp += heal;
+        if (intent.kind === 'drain' && hp.total > 0) {
+          drainHeal = Math.max(0, Math.min(Math.round(drainAmount(st, incoming, hp.total)), st.bossMaxHp - simBossHp));
+          simBossHp += drainHeal;
         }
       }
     }
 
     const survivesHit = simSquadHp > 0;
     const healed = blockHeal(st, hp.blocked, simSquadHp);
-    if (!survivesHit || !(simPoison > 0) || st.roundCatalyzed) return { poisonEndDmg: 0, willPoisonKill: false, survivesHit, channelHeal, healed };
+    const hitResult = { survivesHit, channelHeal, drainHeal, healed, hitSaved, afterHitHp: simSquadHp + healed, poisonLeft:simPoison };
+    if (!survivesHit || !(simPoison > 0) || st.roundCatalyzed) return { poisonEndDmg: 0, willPoisonKill: false, ...hitResult };
     const ticks = 1 + (FX().queryMod(bv, '回合末触发') > 0 ? 1 : 0);
     const keep = FX().queryMod(bv, '毒保留');
     const tfx = st.heroPassive && st.heroPassive.evoFx;
     const pFloor = tfx && tfx.poisonFloor;
     let totalPoisonDmg = 0;
     let curStacks = simPoison;
+    let revive = canRevive(st);
     for (let pt = 0; pt < ticks; pt++) {
       if (!(curStacks > 0) || totalPoisonDmg >= simBossHp) break;
       totalPoisonDmg += withWeakness(st, calcEndPoison(bv, curStacks));
+      if (revive && totalPoisonDmg >= simBossHp) {
+        revive = false;
+        // The killing tick never spills over into the revived phase.
+        simBossHp = totalPoisonDmg + reviveHp(st);
+      }
       if (keep < 1) curStacks = Math.ceil(curStacks * keep);
       if (pFloor && curStacks > 0) curStacks = Math.max(curStacks, pFloor);
     }
@@ -1724,7 +2204,7 @@
       totalPoisonDmg = Math.min(totalPoisonDmg, left);
     }
     return {
-      survivesHit, channelHeal, healed, poisonEndDmg: totalPoisonDmg,
+      ...hitResult, poisonEndDmg: totalPoisonDmg, poisonLeft:curStacks, revived:canRevive(st) && !revive,
       willPoisonKill: survivesHit && totalPoisonDmg >= simBossHp
     };
   }
@@ -1733,10 +2213,29 @@
   // 核心循环 v2：出伤计划（主结算和预估共用，docs/设计-核心循环v2.md 1.1、3.2 节）
   // 只用小队血量尺度的数：意图伤害、加成百分比、冰霜减伤。不读任何我方伤害数值。
   // ---------------------------------------------------------------------------
+  function channelMax(st) {
+    return st.bossMaxHp * (st.bossCfg?.channelPct || window.MT.V14_DATA.RHYTHM.channelHealPct);
+  }
+  function counterMax(intent) {
+    return (intent.counterBase || 0) * (window.MT.V14_DATA.RHYTHM.weakCounterPct || .6);
+  }
+  function drainAmount(st, lost, total) {
+    return st.bossMaxHp * (window.MT.V14_DATA.INTENT_NUM.drainHealPct || .1) * (lost / total);
+  }
+  function rageAfter(st, keep = Math.max(0, 1 - (st.roundDealt || 0) / chargeLimit(st))) {
+    return Math.round(((st.bossRagePct || 0) + (window.MT.V14_DATA.RHYTHM.rageStep || .2)) * keep * 100) / 100;
+  }
+  function siegeCount(st, deployed, emptySlots) {
+    return st.bossCfg?.middleTrap ? Number(!!deployed?.[1]) : emptySlots || 0;
+  }
+  function shieldBonus(st) {
+    return st.bossShieldGained > 0 && st.bossShield > 0
+      ? Math.min(1, st.bossShield / st.bossShieldGained) * (window.MT.V14_DATA.RHYTHM.shieldBonusPct || .5) : 0;
+  }
   function channelRecovery(st) {
     const keep = Math.max(0, 1 - (st.channelDealt || 0) / chargeLimit(st));
     const max = st.bossMaxHp;
-    return Math.min(max - st.bossHp, Math.round(max * window.MT.V14_DATA.RHYTHM.channelHealPct * keep));
+    return Math.min(max - st.bossHp, Math.round(channelMax(st) * keep));
   }
   function bossHitPlan(st, bv, intent, opts = {}) {
     const D = window.MT.V14_DATA;
@@ -1745,15 +2244,13 @@
     // 破绽的反击按本回合实际掉血量计算，不叠加普通攻击倍率。
     if (intent?.kind === 'weak') {
       const frac = Math.min(1, (st.roundDealt || 0) / chargeLimit(st));
-      const total = Math.round((intent.counterBase || 0) * (R.weakCounterPct || .6) * frac);
+      const total = Math.round(counterMax(intent) * frac);
       return total > 0 ? { total, segs:[total], share:1, label:'破绽反击' } : null;
     }
     if (!intent || intent.cat !== 'hit' || !(intent.dmg > 0)) return null;
-    let dmg = intent.dmg;
+    let dmg = eliteHit(st, intent.dmg);
     if ((st.nextHitBonusPct || 0) > 0) dmg *= 1 + st.nextHitBonusPct; // 抢夺 / 围堵
-    if ((st.bossShieldGained || 0) > 0 && (st.bossShield || 0) > 0) { // 魔盾没打破的部分
-      dmg *= 1 + Math.min(1, st.bossShield / st.bossShieldGained) * (R.shieldBonusPct || 0.5);
-    }
+    dmg *= 1 + shieldBonus(st);
     if (intent.kind === 'sweep') dmg *= 1 + (R.sweepPerCard || 0.1) * (opts.handCount || 0);
     if (intent.kind === 'mark' && opts.markOccupied) dmg *= (R.markDmgMult || 0.5);
     if ((st.bossFrost || 0) > 0) {
@@ -1769,7 +2266,7 @@
     if (intent.kind === 'multi') {
       const n = R.multiSegs || 4;
       const seg = Math.max(1, Math.round(dmg * (R.multiTotal || 1.2) / n));
-      return { total: seg * n, segs: Array(n).fill(seg), share: R.multiShieldShare || 0.5 };
+      return { total: seg * n, segs: Array(n).fill(seg), share: st.bossCfg?.multiShare || R.multiShieldShare || 0.5 };
     }
     return { total: dmg, segs: [dmg], share: 1 };
   }
@@ -1800,8 +2297,7 @@
   }
   function resolveSquadHit(state, bv, plan, intent, events) {
     const D = window.MT.V14_DATA;
-    const IN = D.INTENT_NUM || {};
-    const sh0 = state.squadShield || 0;
+    const sh0 = hitShield(state);
     // 残血破绽：小队血量 ≤25% 时，护盾只能挡下一半伤害
     const breach = sh0 > 0 && state.squadHp <= (state.squadMaxHp || 100) * (((D.TRAIT_NUM || {}).breachHpPct) || 0.25);
     const r = applyPlanToShield(plan, sh0, breach);
@@ -1811,8 +2307,9 @@
     const rawIncoming = plan.total;
     if (breach && blocked > 0) {
       events.push({ type: 'breach', blocked });
-      if (incoming > 0) events.push({ type: 'toast', text: `💔 残血破绽：护盾只能挡一半，挡下 ${blocked}，仍受 ${incoming}` });
+      if (incoming > 0) events.push({ type: 'toast', text: `💔 残血减防 · 格挡 ${blocked}，承伤 ${incoming}` });
     }
+    const hpBefore = state.squadHp;
     let higanLocked = false;
     if (incoming > 0) {
       state.squadHp = Math.max(0, state.squadHp - incoming);
@@ -1830,7 +2327,7 @@
     const healed = blockHeal(state, blocked, state.squadHp);
     state.squadHp += healed;
     events.push({
-      type: 'boss_attack', rawDmg: rawIncoming, blocked, healed, hpLost: incoming,
+      type: 'boss_attack', rawDmg: rawIncoming, blocked, healed, hpBefore, hpLost: incoming,
       hpAfter: state.squadHp, shieldAfter: state.squadShield, saved: Boolean(bv.lethal?.saved),
       segs: plan.segs.length, label: plan.label || (intent && intent.skillName) || '', higanLock: higanLocked
     });
@@ -1838,7 +2335,7 @@
     FX().fire(bv, '受击', { dmg: rawIncoming, blocked, lost: incoming });
     // 吸血斩：按未被护盾挡住的比例回血
     if (intent && intent.kind === 'drain' && !plan.label && incoming > 0) {
-      healBoss(state, state.bossMaxHp * (IN.drainHealPct || 0.1) * (incoming / rawIncoming), '吸血', events, false);
+      healBoss(state, drainAmount(state, incoming, rawIncoming), '吸血', events, false);
     }
     // 偷金
     if (bossHasTrait(state, 'thief') && (state.gold || 0) > 0) {
@@ -1852,7 +2349,7 @@
   function previewBossHit(bv, deployed) {
     const st = bv.state;
     const intent = st.intent;
-    const bossSkips = Boolean(st.bossStunned) || Boolean(st.bossFrozen && st.frozenSkip) || !(st.bossHp > 0);
+    const bossSkips = resting(st) || Boolean(st.bossStunned) || Boolean(st.bossFrozen && st.frozenSkip) || !(st.bossHp > 0);
     if (bossSkips || !intent || (intent.cat !== 'hit' && intent.kind !== 'weak')) return { total: 0, blocked: 0, lost: 0 };
     const handCount = (bv.hand || []).filter((h) => h && !h.isCurse).length;
     const markOccupied = intent.kind === 'mark' && intent.markIdx >= 0 && Boolean(deployed[intent.markIdx]);
@@ -1860,10 +2357,11 @@
     const acting = st.bossFrozen && !st.frozenSkip ? { ...st, bossFrozen:false } : st;
     const plan = bossHitPlan(acting, bv, intent, { handCount, markOccupied, emptySlots: bv.emptySlots || 0, squadHp: st.squadHp });
     if (!plan) return { total: 0, blocked: 0, lost: 0 };
-    const sh = st.squadShield || 0;
+    if (st.story) window.MT.JourneyStories.incoming(st,plan,false);
+    const sh = hitShield(st);
     const breach = sh > 0 && st.squadHp <= (st.squadMaxHp || 100) * ((((window.MT.V14_DATA || {}).TRAIT_NUM) || {}).breachHpPct || 0.25);
     const r = applyPlanToShield(plan, sh, breach);
-    return { total: plan.total, blocked: r.blocked, lost: r.lost };
+    return { total: plan.total, blocked: r.blocked, lost: r.lost, plan, handCount, markOccupied };
   }
 
   // ---------------------------------------------------------------------------
@@ -1877,8 +2375,11 @@
     // 「在手里留过几回合」（厚积者）
     for (const h of remainingHand || []) if (h) h.heldRounds = (h.heldRounds || 0) + 1;
     // 威压：回合末每张留在手里的牌，本场攻击 −X
-    if (bossHasTrait(state, 'oppress') && state.bossHp > 0) {
-      const pen = (window.MT.V14_DATA.TRAIT_NUM || {}).oppressAtk || 8;
+    const scaledPressure = !!state.bossCfg?.expedition;
+    if (scaledPressure && bossHasTrait(state, 'oppress') && state.bossHp > 0) {
+      applyPressure(state, remainingHand, events);
+    } else if (bossHasTrait(state, 'oppress') && state.bossHp > 0) {
+      const pen = state.bossCfg?.oppressAtk || (window.MT.V14_DATA.TRAIT_NUM || {}).oppressAtk || 8;
       let n = 0;
       for (const h of remainingHand || []) if (h && !h.isCurse) { h.fightAtkPenalty = (h.fightAtkPenalty || 0) + pen; n++; }
       if (n > 0) events.push({ type: 'toast', text: `👁 威压：手里的 ${n} 张牌本场攻击 −${pen}` });
@@ -1887,7 +2388,8 @@
     // 冰封时间：冻结那一回合 Boss 跳过行动；冰封持续到玩家下一手结束，Boss 下一次行动前解冻
     if (state.bossFrozen && !state.frozenSkip) {
       state.bossFrozen = false;
-      events.push({ type: 'shatter', nextAt: freezeAt(state) });
+      events.push({ type: 'shatter', nextAt: freezeAt(state, bv) });
+      if (state.story) window.MT.JourneyStories.thaw(bv);
     }
     const frozenSkip = state.bossHp > 0 && Boolean(state.bossFrozen) && Boolean(state.frozenSkip);
     state.frozenSkip = false;
@@ -1898,7 +2400,7 @@
     const ik = intent && intent.kind;
     const isHit = Boolean(intent && intent.cat === 'hit');
     const thr = Math.max(1, state.bossBreakThreshold || (state.bossCfg && state.bossCfg.breakThreshold) || 1);
-    if (state.bossHp > 0 && !state.bossStunned && !frozenSkip && intent) {
+    if (!resting(state) && state.bossHp > 0 && !state.bossStunned && !frozenSkip && intent) {
       // —— 出题 / 自身动作：回合末效果（docs/设计-核心循环v2.md 3.3–3.5 节）——
       if (ik === 'shield' && intent.shieldGain) {
         state.bossShield += intent.shieldGain;
@@ -1913,23 +2415,25 @@
         }
         events.push({ type: 'toast', text: `☠ 诅咒：${n} 张诅咒牌混进了抽牌堆` });
       }
-      if (ik === 'oppress') {
-        const pen = (D.TRAIT_NUM || {}).oppressAtk || 8;
+      const castPressure = ik === 'oppress' || (ik === 'curse' && state.bossCfg?.pressureOnCurse);
+      if (castPressure && scaledPressure) {
+        applyPressure(state, remainingHand, events);
+      } else if (castPressure) {
+        const pen = state.bossCfg?.oppressAtk || (D.TRAIT_NUM || {}).oppressAtk || 8;
         let n = 0;
         for (const h of remainingHand || []) if (h && !h.isCurse) { h.fightAtkPenalty = (h.fightAtkPenalty || 0) + pen; n++; }
         if (n > 0) events.push({ type: 'toast', text: `👁 威压：手里的 ${n} 张牌本场攻击 −${pen}` });
       }
       if (ik === 'siege') {
-        const e = state.lastEmptySlots || 0;
+        const e = siegeCount(state, slots, state.lastEmptySlots);
         if (e > 0) {
           state.nextHitBonusPct = (state.nextHitBonusPct || 0) + (R.siegePct || 0.25) * e;
-          events.push({ type: 'toast', text: `🧱 围堵：空了 ${e} 个位置，下次出伤 +${Math.round((R.siegePct || 0.25) * e * 100)}%` });
+          events.push({ type: 'toast', text: `🧱 围堵：${state.bossCfg?.middleTrap ? '中路有人' : '空了 ' + e + ' 个位置'}，下次常规攻击 +${Math.round((R.siegePct || 0.25) * e * 100)}%` });
         }
       }
       if (ik === 'rage') {
-        const before = state.bossRagePct || 0;
         const keep = Math.max(0, 1 - (state.roundDealt || 0) / thr);
-        state.bossRagePct = Math.round((before + (R.rageStep || 0.2)) * keep * 100) / 100;
+        state.bossRagePct = rageAfter(state, keep);
         events.push({ type: 'toast', text: `😡 蓄怒：之后的出伤 +${Math.round(state.bossRagePct * 100)}%${keep < 1 ? `（本回合伤害消掉了 ${Math.round((1 - keep) * 100)}%）` : ''}` });
       }
       if (ik === 'channel' && intent.channelEnd) {
@@ -1943,6 +2447,7 @@
         const handCount = (remainingHand || []).filter((h) => h && !h.isCurse).length;
         const markOccupied = intent.kind === 'mark' && intent.markIdx >= 0 && Boolean((slots || [])[intent.markIdx]);
         const plan = bossHitPlan(state, bv, intent, { handCount, markOccupied, emptySlots: state.lastEmptySlots || 0, squadHp: state.squadHp });
+        if (plan && state.story) window.MT.JourneyStories.incoming(state,plan,true);
         if (plan) resolveSquadHit(state, bv, plan, intent, events);
         if (isHit) state.hitsLanded = (state.hitsLanded || 0) + 1;
       }
@@ -1983,16 +2488,19 @@
       const hpBefore = state.bossHp;
       const tfx = state.heroPassive && state.heroPassive.evoFx;
       const {damage:dmg, broke} = dealDamageToBoss(state, pDmg, { ignoreShield: true, isEndPoison: true }, events, false);
-      const actual = hpBefore - state.bossHp;
+      const actual = Math.min(hpBefore, dmg);
       const tick = {
-        type: 'poison_tick', dmg, stacks: state.bossPoison,
+        type: 'poison_tick', dmg, effectiveDmg: actual, stacks: state.bossPoison,
         isWillow: Boolean(state.heroPassive && state.heroPassive.id === 'hero_07'),
         temperAtk: tfx?.poisonTemper && actual > 0 ? Math.max(1, Math.round(actual * tfx.poisonTemper)) : 0
       };
       events.push(tick);
       if (broke) events.push(broke);
       FX().fire(bv, '毒结算', { tick: actual });
-      if (tick.temperAtk) state.fightTeamAtkBonus = (state.fightTeamAtkBonus || 0) + tick.temperAtk; // 薇洛 Ⅲ·淬炼
+      if (tick.temperAtk) { // 薇洛 Ⅲ·淬炼
+        state.fightTeamAtkBonus = (state.fightTeamAtkBonus || 0) + tick.temperAtk;
+        pushEv(bv, { type: 'team_atk', scope: 'fight', amount: tick.temperAtk });
+      }
       if (state.bossHp <= 0 && roster) FX().fire(bv, '毒杀', {});
       const keep = FX().queryMod(bv, '毒保留');
       if (keep < 1) state.bossPoison = Math.ceil(state.bossPoison * keep);
@@ -2004,6 +2512,15 @@
       tick.poisonAfter = state.bossPoison;
     }
 
+    // Once after all poison ticks, including a double tick. Respect the permanent floor.
+    eliteRoundEnd(state, events);
+    const shedding = state.bossCfg?.elite === 5 && state.round % 3 === 0;
+    if ((shedding || (state.bossCfg?.purgeOnBurn && ik === 'burn' && !frozenSkip && !state.bossStunned)) &&
+        state.bossHp > 0 && state.bossPoison > 0) {
+      const before = state.bossPoison;
+      state.bossPoison = shedPoison(state, before);
+      if (before !== state.bossPoison) events.push({type:'toast', text:(shedding ? '蜕皮' : '焚手清毒') + ' · 剩余 ' + state.bossPoison + ' 层'});
+    }
     // 回合末冰霜：按保留率衰减（冻结只消耗阈值层数，多出来的冰霜留着；解冻在 Boss 下一次行动前）
     if ((state.bossFrost || 0) > 0) {
       const keep = bossHasTrait(state, 'thaw') ? 0.5 : FX().queryMod(bv, '冰保留'); // 融冰：回合末冰霜减半（常规默认保留 80%）
@@ -2039,12 +2556,14 @@
     if (victim.soulSeal === 's_exit') {
       const add = (window.MT.V14_DATA.INS_NUM.exitAtk || 20) * Math.max(1, lastWords);
       st.fightTeamAtkBonus = (st.fightTeamAtkBonus || 0) + add;
+      pushEv(bv, { type: 'team_atk', scope: 'fight', amount: add });
       pushEv(bv, { type: 'toast', text: `🕯 退场印：全队本场 +${add} 攻` });
     }
     for (let k = 0; k < Math.max(1, lastWords); k++) {
       FX().fireOwner(bv, '自身退场', { kind: 'unit', ref: victim, slotIdx: -1, handIdx: -1 }, ev);
     }
     FX().fire(bv, '退场', ev, { excludeUid: victim.uid });
+    if (st.story && !ev.saved) window.MT.JourneyStories.exit(bv,victim);
     return ev.saved;
   }
 
@@ -2060,7 +2579,11 @@
     FX().fire(bv, '商店花费', { spend: amount });
     const notes = [];
     for (const e of events) {
-      if (e.type === 'relic_grow') notes.push(e.text);
+      // Only show the actual bonus, not intermediate spend-counter changes.
+      if (e.type === 'relic_grow' && e.counter === '攻') {
+        const relic = relics.find(r => r.uid === e.relicUid);
+        notes.push(`${relic?.shortName || '秘宝'} 全队 +${e.amount} 攻`);
+      } else if (e.type === 'relic_grow' && e.counter !== '花费') notes.push(e.text);
       if (e.type === 'hero_grow' || e.type === 'hand_grow') {
         const h = (roster || []).find((x) => x.uid === e.heroUid);
         notes.push(`${h ? h.shortName : ''} 永久+${e.amount || String(e.text || '').replace(/\D/g, '')}攻`);
@@ -2074,9 +2597,7 @@
     const st = { ...(battleState || {}), relics, gold: 0 };
     const bv = makeBV(st, [], [], roster || [], [], false);
     FX().fire(bv, '过波', {});
-    // 维奥拉·金币雨（2026-12-07）：本场花掉的金币，胜利后返还一半（雨是投资，不是纯消耗）
-    const rainBack = Math.floor(((battleState && battleState.fightRainSpent) || 0) / 2);
-    return (st.gold || 0) + rainBack;
+    return st.gold || 0;
   }
 
   // 只看秘宝的修正（开波时读换牌次数等）
@@ -2114,14 +2635,23 @@
   function freezeAtOf(state) {
     return freezeAt(state, makeBV(state, state.slots, state.hand, null, [], true));
   }
+  function poisonStatusOf(state) {
+    const bv = makeBV(state, state.slots, state.hand, null, [], true);
+    return {
+      keep: Math.round(100 * Math.min(1, FX().queryMod(bv, '毒保留'))),
+      floor: state.heroPassive?.evoFx?.poisonFloor || 0,
+      ticks: state.roundCatalyzed ? 0 : (FX().queryMod(bv, '回合末触发') > 0 ? 2 : 1)
+    };
+  }
   function badLuckThresholdOf(state) {
     return badLuckThreshold(makeBV(state, state.slots, state.hand, null, [], true));
   }
 
   window.MT.V14_ENGINE = {
-    freezeAt,
+    poisonStatusOf,
     badLuckThresholdOf,
     freezeAtOf,
+    battleAttack, climaxAttack, roundSlotAttack, teamDamagePct, cardThreat, eliteHint,
     bossHasTrait,
     freezeAt,
     getPoisonPerStack,
@@ -2134,6 +2664,7 @@
     placeDiscards,
     onCardsDrawn,
     // opts.luck：'lose'（默认，判定全按反面）/ 'win'（全按正面）
+    counterRisk,
     forecast: (state, slots, remainingHand, opts = null) => simulateOrExecuteStrike(state, slots, remainingHand, true, null, opts),
     executeStrike: (state, slots, remainingHand, roster, onSlotEnd = null) => simulateOrExecuteStrike(state, slots, remainingHand, false, roster, null, onSlotEnd),
     onBossActAndRoundEnd,
@@ -2141,6 +2672,8 @@
     onShopSpend,
     onWaveClear,
     countThemeSources,
+    rainInvestment,
+    goldRainInfo,
     heroSkillInfo,
     heroSkillClick,
     afterSwap,

@@ -1,0 +1,151 @@
+#stage.mobile-compact #battle-top-bar #btn-bt-deploy { min-width:74px !important; height:60px !important; }
+#stage #title-screen-view #btn-title-settings { display:inline-flex; align-items:center; gap:7px; color:#ffdb91 !important; }
+#btn-title-settings svg { width:1em; height:1em; }
+
+/* Add vertical finger room without widening into neighboring controls. */
+#stage.mobile-compact #btn-title-settings::before,
+#stage.mobile-compact #battle-top-bar #btn-bt-deploy::before {
+  content:""; position:absolute; inset:-13px 0; background:none; pointer-events:auto;
+}
+#stage.mobile-compact #battle-top-bar #btn-bt-deploy { position:relative; }
+
+/* Keep the dialog independent of manual battle zoom and stage position. */
+#deploy-settings {
+  --gold:#f5d28e;
+  --line:#ede7ff13;
+  --pad:32px;
+  --row:58px;
+  --control:38px;
+  --gap:12px;
+  --body:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  position:fixed; inset:0; margin:auto; padding:0;
+  width:min(576px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px));
+  max-width:none; max-height:calc(100vh - 18px); max-height:calc(100dvh - 18px);
+  overflow:auto; overscroll-behavior:contain;
+  color:#eeeaf1; background:linear-gradient(120deg,#1b1d2d,#111421 76%);
+  border:1px solid #ae905f; outline:3px solid #090b13; border-radius:5px;
+  box-shadow:0 14px 54px #0009;
+  font:500 17px/1.35 var(--body);
+  text-align:left; letter-spacing:0;
+  -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+}
+#deploy-settings:not([open]),#deploy-settings [hidden],#deploy-settings .hidden { display:none !important; }
+#deploy-settings::backdrop { background:#040510b8; }
+#deploy-settings button {
+  appearance:none; cursor:pointer; color:inherit; font:inherit; font-family:var(--body) !important;
+  padding:0; margin:0; letter-spacing:0; touch-action:manipulation; white-space:nowrap;
+  background:transparent; border:0; box-shadow:none; text-shadow:none;
+  -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+}
+#deploy-settings header {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:0 calc(var(--pad) - 12px) 0 var(--pad); height:72px;
+  background:linear-gradient(90deg,#111422 5%,#11142280 60%,#111422b8),url('../assets/battle/map_01_mirror_lake.jpg') center 29% / cover;
+  border-bottom:1px solid #ccaf7854;
+}
+#ds-title { font:26px/1 var(--font-px); color:#ffe0a5; letter-spacing:2px; text-shadow:0 2px #091020; }
+#deploy-settings [data-close] { display:grid; place-items:center; width:44px; height:44px; color:#e1ddec; }
+#deploy-settings .ds-content { padding:8px var(--pad) 10px; }
+#deploy-settings .ds-row {
+  display:flex; align-items:center; gap:var(--gap); width:100%; min-height:var(--row);
+  white-space:nowrap; text-align:left;
+}
+#deploy-settings .ds-row + .ds-row { border-top:1px solid var(--line); }
+#deploy-settings section + section { border-top:1px solid #a48b615c; margin-top:8px; padding-top:8px; }
+#deploy-settings .ds-icon { width:1.18em; height:1.18em; flex:none; color:#c9ad83; }
+#deploy-settings .ds-toggle span {
+  display:flex; align-items:center; justify-content:space-between; margin-left:auto;
+  width:60px; height:29px; box-sizing:border-box; padding:3px 9px 3px 3px;
+  background:#343749; color:#c3c6d3; border-radius:5px; font-size:13px;
+}
+#deploy-settings .ds-toggle span::before {
+  content:""; width:22px; height:100%; background:#888c9d; border-radius:3px;
+  box-shadow:0 1px 2px #090b1640;
+}
+#deploy-settings [aria-checked=true] span {
+  flex-direction:row-reverse; padding:3px 3px 3px 9px;
+  color:#ffe3aa; background:#5b482d;
+}
+#deploy-settings [aria-checked=true] span::before { background:#f1cb84; }
+#deploy-settings .ds-options {
+  display:grid; grid-template-columns:1fr 1fr; width:43%; flex:none; margin-left:auto;
+  background:#090c17; padding:3px; border-radius:6px; gap:2px; box-shadow:0 0 0 1px #34384a;
+}
+#deploy-settings .ds-options button {
+  position:relative; min-height:calc(var(--control) - 6px); border-radius:4px; color:#bdc0d2; font-size:.94em;
+}
+#deploy-settings .ds-options button::after { content:""; position:absolute; inset:-5px 0; }
+#deploy-settings .ds-options [aria-pressed=true] {
+  background:linear-gradient(#f4d694,#dfb370); box-shadow:inset 0 1px #ffe8b6; color:#2b2115; font-weight:600;
+}
+#deploy-settings #ds-listen,#deploy-settings #ds-guide {
+  display:flex; align-items:center; justify-content:center; position:relative; gap:6px;
+  min-height:40px; padding:0 6px; font-size:.83em; color:var(--gold);
+}
+#deploy-settings #ds-listen::before { content:""; border:5px solid transparent; border-left:8px solid currentColor; border-right:0; }
+#deploy-settings #ds-listen.playing::before { width:9px; height:9px; border:0; background:currentColor; }
+#deploy-settings #ds-listen:disabled { color:#80808e; cursor:default; }
+#deploy-settings #ds-guide { padding:0 10px; margin-left:-6px; color:#b0afc2; }
+#ds-guide span { display:grid; place-items:center; width:18px; height:18px; border:1px solid currentColor; border-radius:50%; font:600 13px/1 system-ui; }
+#btn-title-display span { margin-left:auto; font-size:.94em; color:#c5c4d2; }
+#btn-title-display span::after { content:""; display:inline-block; width:8px; height:8px; border:solid #aaa9bb; border-width:1.5px 1.5px 0 0; margin:0 5px 1px 14px; transform:rotate(45deg); }
+#ds-status:not(:empty) { text-align:center; color:var(--gold); padding:5px 0 10px; font-size:.9em; }
+#deploy-settings footer {
+  display:flex; align-items:center; justify-content:center; background:#0d0f1a; border-top:1px solid var(--line);
+}
+#deploy-settings footer button { min-height:50px; padding:0 22px; color:#bcbacb; font-size:.88em; }
+#deploy-settings #btn-title-tutorial:not(.hidden) + button { position:relative; }
+#deploy-settings #btn-title-tutorial:not(.hidden) + button::before {
+  content:""; position:absolute; left:0; top:calc(50% - 7px); width:1px; height:14px; background:#494855;
+}
+
+/* A dedicated help page keeps the illustrations legible without filling the settings list. */
+#ds-instructions { text-align:center; padding:var(--pad); }
+#ds-instructions .ds-examples { display:grid; grid-template-columns:1fr 1fr; gap:var(--gap); }
+#ds-instructions figure { min-width:0; margin:0; }
+#ds-instructions strong { font-weight:600; color:var(--gold); }
+#ds-instructions .ds-art {
+  display:block; width:100%; height:auto; margin:10px 0;
+  background:linear-gradient(#10132b35,#070c1885),url('../assets/battle/map_01_mirror_lake.jpg') center/cover;
+}
+#ds-instructions .ds-art image { image-rendering:pixelated; }
+#ds-instructions figcaption,#ds-instructions p { font-size:.87em; }
+#ds-instructions p { color:#bbbdca; margin:1.4em 0; }
+#deploy-settings #ds-back { border:1px solid #86714d; border-radius:4px; color:var(--gold); min-height:40px; padding:0 28px; }
+#deploy-settings button:focus-visible { outline:2px solid #ffe4aa; outline-offset:1px; }
+@media (hover:hover) {
+  #deploy-settings button:enabled:hover { filter:brightness(1.16); }
+  #deploy-settings .ds-options button[aria-pressed=false]:hover { background:#24273b; }
+}
+@media (max-height:545px) {
+  #deploy-settings { --row:clamp(40px,11vh,54px); --control:34px; --pad:24px; --gap:10px; font-size:16px; }
+  #deploy-settings header { height:clamp(44px,12.5vh,58px); }
+  #ds-title { font-size:21px; }
+  #deploy-settings .ds-content { padding-block:3px; }
+  #deploy-settings section + section { padding-top:3px; margin-top:3px; }
+  #deploy-settings footer button { min-height:40px; }
+  #ds-instructions { padding-block:14px; }
+  #ds-instructions p { margin:12px 0; }
+}
+@media (max-height:365px) {
+  #deploy-settings { --row:clamp(35px,10.85vh,40px); --control:30px; font-size:15px; }
+  #deploy-settings header, #deploy-settings [data-close] { height:39px; }
+  #deploy-settings #ds-listen,#deploy-settings #ds-guide,#deploy-settings footer button { min-height:var(--row); }
+  #deploy-settings .ds-toggle span { width:54px; height:25px; }
+  #deploy-settings .ds-toggle span::before { width:19px; }
+  #deploy-settings .ds-content { padding-block:2px; }
+  #deploy-settings section + section { padding-top:1px; margin-top:1px; }
+  #ds-instructions { padding-block:10px; }
+  #ds-instructions .ds-art { margin:6px 0; max-height:100px; }
+}
+@media (max-width:500px) {
+  #deploy-settings { --gap:8px; --pad:16px; font-size:15px; }
+  #deploy-settings .ds-options { width:45%; }
+  #ds-instructions .ds-examples { grid-template-columns:1fr; gap:20px; }
+}
+@media (max-width:380px) {
+  #deploy-settings .ds-icon { display:none; }
+  #deploy-settings .ds-options { width:49%; }
+}
+#deploy-settings.ds-legacy[open] { display:block; z-index:2147483647; height:fit-content; }
+#deploy-settings-backdrop { position:fixed; inset:0; z-index:2147483646; background:#050710b5; }

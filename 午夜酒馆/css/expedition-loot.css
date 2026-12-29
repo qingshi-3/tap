@@ -1,0 +1,11 @@
+#expedition-loot{position:absolute;inset:0;display:grid;place-items:center;z-index:6500;background:#070712da;color:#ffefcd;text-align:center}
+#expedition-loot section{padding:28px 38px 23px;background:linear-gradient(160deg,#32202b,#120f1b);border-block:2px solid #f3c873;box-shadow:0 14px 80px #0009}
+#expedition-loot small{font-size:19px;color:#f6cd7e;letter-spacing:5px}
+#expedition-loot h2{font-size:31px;margin:10px 0 24px}
+#expedition-loot section>div{display:flex;gap:13px;justify-content:center}
+#expedition-loot button{color:#ffe8be;display:grid;gap:20px;font:inherit;font-size:20px;border:1px solid #986b45;background:#241b29;cursor:pointer;padding:25px 12px;min-width:213px;max-width:254px}
+#expedition-loot button:hover{background:#493034;border-color:#ffe392}
+#expedition-loot button:disabled{opacity:.55}
+#expedition-loot b{font-size:26px}
+#expedition-loot strong{background:linear-gradient(#ffe499,#d79b49);padding:10px;color:#251522}
+#expedition-loot button.later{display:block;margin:24px auto 0;padding:10px 25px;min-width:150px}
