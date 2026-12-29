@@ -5441,6 +5441,1656 @@
           "anchorY": 93
         }
       }
+    },
+    "neutral_mercpirate": {
+      "name": "Silvertongue Corsair",
+      "grade": 1,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_mercpirate_idle.png",
+          "width": 37,
+          "height": 51,
+          "count": 15,
+          "ms": 100,
+          "cols": 15,
+          "anchorX": 19,
+          "anchorY": 51,
+          "visibleBox": {
+            "x": 0,
+            "y": 18,
+            "w": 37,
+            "h": 33
+          }
+        },
+        "attack": {
+          "path": "assets/units/neutral_mercpirate_attack.png",
+          "width": 61,
+          "height": 51,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 31,
+          "anchorY": 51
+        }
+      }
+    },
+    "neutral_mirrormancer": {
+      "name": "neutral_mirrormancer",
+      "grade": 0,
+      "group": "neutral",
+      "actions": {
+        "attack": {
+          "path": "assets/units/neutral_mirrormancer_attack.png",
+          "width": 80,
+          "height": 65,
+          "count": 35,
+          "ms": 100,
+          "cols": 35,
+          "anchorX": 40,
+          "anchorY": 65
+        },
+        "idle": {
+          "path": "assets/units/neutral_mirrormancer_idle.png",
+          "width": 56,
+          "height": 65,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 28,
+          "anchorY": 65,
+          "visibleBox": {
+            "x": 0,
+            "y": 2,
+            "w": 56,
+            "h": 63
+          }
+        }
+      }
+    },
+    "neutral_moltengolem": {
+      "name": "neutral_moltengolem",
+      "grade": 0,
+      "group": "neutral",
+      "actions": {
+        "attack": {
+          "path": "assets/units/neutral_moltengolem_attack.png",
+          "width": 119,
+          "height": 116,
+          "count": 28,
+          "ms": 100,
+          "cols": 28,
+          "anchorX": 60,
+          "anchorY": 116
+        },
+        "idle": {
+          "path": "assets/units/neutral_moltengolem_idle.png",
+          "width": 93,
+          "height": 116,
+          "count": 16,
+          "ms": 100,
+          "cols": 16,
+          "anchorX": 47,
+          "anchorY": 116,
+          "visibleBox": {
+            "x": 0,
+            "y": 45,
+            "w": 93,
+            "h": 68
+          }
+        }
+      }
+    },
+    "neutral_timekeeper": {
+      "name": "Timekeeper",
+      "grade": 0,
+      "group": "neutral",
+      "actions": {
+        "attack": {
+          "path": "assets/units/neutral_timekeeper_attack.png",
+          "width": 72,
+          "height": 94,
+          "count": 35,
+          "ms": 100,
+          "cols": 35,
+          "anchorX": 36,
+          "anchorY": 94
+        },
+        "idle": {
+          "path": "assets/units/neutral_timekeeper_idle.png",
+          "width": 46,
+          "height": 94,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 23,
+          "anchorY": 94,
+          "visibleBox": {
+            "x": 0,
+            "y": 32,
+            "w": 46,
+            "h": 50
+          }
+        }
+      }
+    },
+    "boss_valiant": {
+      "name": "boss_valiant",
+      "grade": 2,
+      "group": "boss",
+      "actions": {
+        "idle": {
+          "path": "assets/units/boss_valiant_idle.png",
+          "width": 42,
+          "height": 70,
+          "count": 11,
+          "ms": 100,
+          "cols": 11,
+          "anchorX": 21,
+          "anchorY": 70,
+          "visibleBox": {
+            "x": 0,
+            "y": 15,
+            "w": 42,
+            "h": 44
+          }
+        },
+        "attack": {
+          "path": "assets/units/boss_valiant_attack.png",
+          "width": 80,
+          "height": 70,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 40,
+          "anchorY": 70
+        }
+      }
+    },
+    "boss_serpenti": {
+      "name": "boss_serpenti",
+      "grade": 5,
+      "group": "boss",
+      "actions": {
+        "idle": {
+          "path": "assets/units/boss_serpenti_idle.png",
+          "width": 77,
+          "height": 89,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 39,
+          "anchorY": 89,
+          "visibleBox": {
+            "x": 0,
+            "y": 15,
+            "w": 77,
+            "h": 58
+          }
+        },
+        "attack": {
+          "path": "assets/units/boss_serpenti_attack.png",
+          "width": 111,
+          "height": 89,
+          "count": 22,
+          "ms": 100,
+          "cols": 22,
+          "anchorX": 56,
+          "anchorY": 89
+        }
+      }
+    },
+    "f2_spellthief": {
+      "name": "Scroll Bandit",
+      "grade": 0,
+      "group": "f2",
+      "actions": {
+        "attack": {
+          "path": "assets/units/f2_spellthief_attack.png",
+          "width": 69,
+          "height": 78,
+          "count": 24,
+          "ms": 100,
+          "cols": 24,
+          "anchorX": 35,
+          "anchorY": 78
+        },
+        "idle": {
+          "path": "assets/units/f2_spellthief_idle.png",
+          "width": 39,
+          "height": 78,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 20,
+          "anchorY": 78,
+          "visibleBox": {
+            "x": 0,
+            "y": 33,
+            "w": 39,
+            "h": 34
+          }
+        }
+      }
+    },
+    "f4_arcanedevourer": {
+      "name": "Arcane Devourer",
+      "grade": 0,
+      "group": "f4",
+      "actions": {
+        "attack": {
+          "path": "assets/units/f4_arcanedevourer_attack.png",
+          "width": 108,
+          "height": 107,
+          "count": 16,
+          "ms": 100,
+          "cols": 16,
+          "anchorX": 54,
+          "anchorY": 107
+        },
+        "idle": {
+          "path": "assets/units/f4_arcanedevourer_idle.png",
+          "width": 58,
+          "height": 107,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 29,
+          "anchorY": 107,
+          "visibleBox": {
+            "x": 0,
+            "y": 22,
+            "w": 58,
+            "h": 80
+          }
+        }
+      }
+    },
+    "boss_kron": {
+      "name": "boss_kron",
+      "grade": 5,
+      "group": "boss",
+      "actions": {
+        "idle": {
+          "path": "assets/units/boss_kron_idle.png",
+          "width": 70,
+          "height": 100,
+          "count": 15,
+          "ms": 100,
+          "cols": 15,
+          "anchorX": 35,
+          "anchorY": 100,
+          "visibleBox": {
+            "x": 0,
+            "y": 37,
+            "w": 70,
+            "h": 57
+          }
+        },
+        "attack": {
+          "path": "assets/units/boss_kron_attack.png",
+          "width": 97,
+          "height": 100,
+          "count": 23,
+          "ms": 100,
+          "cols": 23,
+          "anchorX": 49,
+          "anchorY": 100
+        }
+      }
+    },
+    "boss_shadowlord": {
+      "name": "boss_shadowlord",
+      "grade": 4,
+      "group": "boss",
+      "actions": {
+        "idle": {
+          "path": "assets/units/boss_shadowlord_idle.png",
+          "width": 49,
+          "height": 103,
+          "count": 16,
+          "ms": 100,
+          "cols": 16,
+          "anchorX": 25,
+          "anchorY": 103,
+          "visibleBox": {
+            "x": 0,
+            "y": 40,
+            "w": 49,
+            "h": 54
+          }
+        },
+        "attack": {
+          "path": "assets/units/boss_shadowlord_attack.png",
+          "width": 112,
+          "height": 103,
+          "count": 23,
+          "ms": 100,
+          "cols": 23,
+          "anchorX": 56,
+          "anchorY": 103
+        }
+      }
+    },
+    "boss_legion": {
+      "name": "boss_legion",
+      "grade": 3,
+      "group": "boss",
+      "actions": {
+        "idle": {
+          "path": "assets/units/boss_legion_idle.png",
+          "width": 52,
+          "height": 83,
+          "count": 11,
+          "ms": 100,
+          "cols": 11,
+          "anchorX": 26,
+          "anchorY": 83,
+          "visibleBox": {
+            "x": 0,
+            "y": 1,
+            "w": 52,
+            "h": 77
+          }
+        },
+        "attack": {
+          "path": "assets/units/boss_legion_attack.png",
+          "width": 94,
+          "height": 83,
+          "count": 26,
+          "ms": 100,
+          "cols": 26,
+          "anchorX": 47,
+          "anchorY": 83
+        }
+      }
+    },
+    "f4_deathknell": {
+      "name": "Death Knell",
+      "grade": 0,
+      "group": "f4",
+      "actions": {
+        "attack": {
+          "path": "assets/units/f4_deathknell_attack.png",
+          "width": 106,
+          "height": 110,
+          "count": 26,
+          "ms": 100,
+          "cols": 26,
+          "anchorX": 53,
+          "anchorY": 110
+        },
+        "idle": {
+          "path": "assets/units/f4_deathknell_idle.png",
+          "width": 47,
+          "height": 110,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 24,
+          "anchorY": 110,
+          "visibleBox": {
+            "x": 0,
+            "y": 34,
+            "w": 47,
+            "h": 63
+          }
+        }
+      }
+    },
+    "f1_backlinearcher": {
+      "name": "Solpiercer",
+      "grade": 0,
+      "group": "f1",
+      "actions": {
+        "attack": {
+          "path": "assets/units/f1_backlinearcher_attack.png",
+          "width": 107,
+          "height": 104,
+          "count": 24,
+          "ms": 100,
+          "cols": 24,
+          "anchorX": 54,
+          "anchorY": 104
+        },
+        "idle": {
+          "path": "assets/units/f1_backlinearcher_idle.png",
+          "width": 48,
+          "height": 104,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 24,
+          "anchorY": 104,
+          "visibleBox": {
+            "x": 0,
+            "y": 60,
+            "w": 48,
+            "h": 40
+          }
+        }
+      }
+    },
+    "f2_flareslinger": {
+      "name": "f2_flareslinger",
+      "grade": 0,
+      "group": "f2",
+      "actions": {
+        "attack": {
+          "path": "assets/units/f2_flareslinger_attack.png",
+          "width": 87,
+          "height": 53,
+          "count": 25,
+          "ms": 100,
+          "cols": 25,
+          "anchorX": 44,
+          "anchorY": 53
+        },
+        "idle": {
+          "path": "assets/units/f2_flareslinger_idle.png",
+          "width": 37,
+          "height": 53,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 19,
+          "anchorY": 53,
+          "visibleBox": {
+            "x": 0,
+            "y": 3,
+            "w": 37,
+            "h": 43
+          }
+        }
+      }
+    },
+    "f2_twilightfox": {
+      "name": "Twilight Fox",
+      "grade": 0,
+      "group": "f2",
+      "actions": {
+        "attack": {
+          "path": "assets/units/f2_twilightfox_attack.png",
+          "width": 83,
+          "height": 105,
+          "count": 22,
+          "ms": 100,
+          "cols": 22,
+          "anchorX": 42,
+          "anchorY": 105
+        },
+        "idle": {
+          "path": "assets/units/f2_twilightfox_idle.png",
+          "width": 52,
+          "height": 105,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 26,
+          "anchorY": 105,
+          "visibleBox": {
+            "x": 0,
+            "y": 49,
+            "w": 52,
+            "h": 44
+          }
+        }
+      }
+    },
+    "neutral_primusshieldmaster": {
+      "name": "Primus Shieldmaster",
+      "grade": 3,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_primusshieldmaster_idle.png",
+          "width": 48,
+          "height": 74,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 24,
+          "anchorY": 74,
+          "visibleBox": {
+            "x": 0,
+            "y": 9,
+            "w": 48,
+            "h": 53
+          }
+        },
+        "attack": {
+          "path": "assets/units/neutral_primusshieldmaster_attack.png",
+          "width": 71,
+          "height": 74,
+          "count": 18,
+          "ms": 100,
+          "cols": 18,
+          "anchorX": 36,
+          "anchorY": 74
+        }
+      }
+    },
+    "f6_snowman": {
+      "name": "Glacial Elemental",
+      "grade": 3,
+      "group": "f6",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f6_snowman_idle.png",
+          "width": 62,
+          "height": 68,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 31,
+          "anchorY": 68,
+          "visibleBox": {
+            "x": 0,
+            "y": 10,
+            "w": 62,
+            "h": 47
+          }
+        },
+        "attack": {
+          "path": "assets/units/f6_snowman_attack.png",
+          "width": 74,
+          "height": 68,
+          "count": 15,
+          "ms": 100,
+          "cols": 15,
+          "anchorX": 37,
+          "anchorY": 68
+        }
+      }
+    },
+    "neutral_merctwinbladewarmonger": {
+      "name": "Venom Toth",
+      "grade": 1,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_merctwinbladewarmonger_idle.png",
+          "width": 26,
+          "height": 34,
+          "count": 13,
+          "ms": 100,
+          "cols": 13,
+          "anchorX": 13,
+          "anchorY": 34,
+          "visibleBox": {
+            "x": 0,
+            "y": 0,
+            "w": 26,
+            "h": 33
+          }
+        },
+        "attack": {
+          "path": "assets/units/neutral_merctwinbladewarmonger_attack.png",
+          "width": 54,
+          "height": 34,
+          "count": 10,
+          "ms": 100,
+          "cols": 10,
+          "anchorX": 27,
+          "anchorY": 34
+        }
+      }
+    },
+    "neutral_monsterflamewing": {
+      "name": "Young Flamewing",
+      "grade": 3,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_monsterflamewing_idle.png",
+          "width": 55,
+          "height": 54,
+          "count": 10,
+          "ms": 100,
+          "cols": 10,
+          "anchorX": 28,
+          "anchorY": 54,
+          "visibleBox": {
+            "x": 0,
+            "y": 5,
+            "w": 55,
+            "h": 49
+          }
+        },
+        "attack": {
+          "path": "assets/units/neutral_monsterflamewing_attack.png",
+          "width": 74,
+          "height": 54,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 37,
+          "anchorY": 54
+        }
+      }
+    },
+    "neutral_merccaster1": {
+      "name": "Toiling Vassal",
+      "grade": 1,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_merccaster1_idle.png",
+          "width": 23,
+          "height": 42,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 12,
+          "anchorY": 42,
+          "visibleBox": {
+            "x": 0,
+            "y": 10,
+            "w": 23,
+            "h": 32
+          }
+        },
+        "attack": {
+          "path": "assets/units/neutral_merccaster1_attack.png",
+          "width": 29,
+          "height": 42,
+          "count": 8,
+          "ms": 100,
+          "cols": 8,
+          "anchorX": 15,
+          "anchorY": 42
+        }
+      }
+    },
+    "f4_bloodbaronette": {
+      "name": "Blood Baronette",
+      "grade": 0,
+      "group": "f4",
+      "actions": {
+        "attack": {
+          "path": "assets/units/f4_bloodbaronette_attack.png",
+          "width": 83,
+          "height": 93,
+          "count": 29,
+          "ms": 100,
+          "cols": 29,
+          "anchorX": 42,
+          "anchorY": 93
+        },
+        "idle": {
+          "path": "assets/units/f4_bloodbaronette_idle.png",
+          "width": 46,
+          "height": 93,
+          "count": 13,
+          "ms": 100,
+          "cols": 13,
+          "anchorX": 23,
+          "anchorY": 93,
+          "visibleBox": {
+            "x": 0,
+            "y": 9,
+            "w": 46,
+            "h": 69
+          }
+        }
+      }
+    },
+    "f5_silitharveteran": {
+      "name": "Veteran Silithar",
+      "grade": 3,
+      "group": "f5",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f5_silitharveteran_idle.png",
+          "width": 59,
+          "height": 76,
+          "count": 16,
+          "ms": 100,
+          "cols": 16,
+          "anchorX": 30,
+          "anchorY": 76,
+          "visibleBox": {
+            "x": 0,
+            "y": 24,
+            "w": 59,
+            "h": 39
+          }
+        },
+        "attack": {
+          "path": "assets/units/f5_silitharveteran_attack.png",
+          "width": 74,
+          "height": 76,
+          "count": 25,
+          "ms": 100,
+          "cols": 25,
+          "anchorX": 37,
+          "anchorY": 76
+        }
+      }
+    },
+    "neutral_monstershreddingmantis": {
+      "name": "Piercing Mantis",
+      "grade": 1,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_monstershreddingmantis_idle.png",
+          "width": 45,
+          "height": 53,
+          "count": 13,
+          "ms": 100,
+          "cols": 13,
+          "anchorX": 23,
+          "anchorY": 53,
+          "visibleBox": {
+            "x": 0,
+            "y": 1,
+            "w": 45,
+            "h": 52
+          }
+        },
+        "attack": {
+          "path": "assets/units/neutral_monstershreddingmantis_attack.png",
+          "width": 56,
+          "height": 53,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 28,
+          "anchorY": 53
+        }
+      }
+    },
+    "f2_pandabear02": {
+      "name": "Battle Panddo",
+      "grade": 3,
+      "group": "f2",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f2_pandabear02_idle.png",
+          "width": 44,
+          "height": 76,
+          "count": 10,
+          "ms": 100,
+          "cols": 10,
+          "anchorX": 22,
+          "anchorY": 76,
+          "visibleBox": {
+            "x": 0,
+            "y": 24,
+            "w": 44,
+            "h": 41
+          }
+        },
+        "attack": {
+          "path": "assets/units/f2_pandabear02_attack.png",
+          "width": 72,
+          "height": 76,
+          "count": 29,
+          "ms": 100,
+          "cols": 29,
+          "anchorX": 36,
+          "anchorY": 76
+        }
+      }
+    },
+    "f4_horror": {
+      "name": "Horror",
+      "grade": 0,
+      "group": "f4",
+      "actions": {
+        "attack": {
+          "path": "assets/units/f4_horror_attack.png",
+          "width": 107,
+          "height": 103,
+          "count": 15,
+          "ms": 100,
+          "cols": 15,
+          "anchorX": 54,
+          "anchorY": 103
+        },
+        "idle": {
+          "path": "assets/units/f4_horror_idle.png",
+          "width": 87,
+          "height": 103,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 44,
+          "anchorY": 103,
+          "visibleBox": {
+            "x": 0,
+            "y": 27,
+            "w": 87,
+            "h": 61
+          }
+        }
+      }
+    },
+    "f6_elklodon": {
+      "name": "f6_elklodon",
+      "grade": 0,
+      "group": "f6",
+      "actions": {
+        "attack": {
+          "path": "assets/units/f6_elklodon_attack.png",
+          "width": 94,
+          "height": 110,
+          "count": 13,
+          "ms": 100,
+          "cols": 13,
+          "anchorX": 47,
+          "anchorY": 110
+        },
+        "idle": {
+          "path": "assets/units/f6_elklodon_idle.png",
+          "width": 60,
+          "height": 110,
+          "count": 11,
+          "ms": 100,
+          "cols": 11,
+          "anchorX": 30,
+          "anchorY": 110,
+          "visibleBox": {
+            "x": 0,
+            "y": 49,
+            "w": 60,
+            "h": 51
+          }
+        }
+      }
+    },
+    "neutral_mechaz0rchassis": {
+      "name": "Chassis of MECHAZ0R",
+      "grade": 3,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_mechaz0rchassis_idle.png",
+          "width": 50,
+          "height": 78,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 25,
+          "anchorY": 78,
+          "visibleBox": {
+            "x": 0,
+            "y": 20,
+            "w": 50,
+            "h": 44
+          }
+        },
+        "attack": {
+          "path": "assets/units/neutral_mechaz0rchassis_attack.png",
+          "width": 70,
+          "height": 78,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 35,
+          "anchorY": 78
+        }
+      }
+    },
+    "f3_aymarahealer": {
+      "name": "Aymara Healer",
+      "grade": 1,
+      "group": "f3",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f3_aymarahealer_idle.png",
+          "width": 26,
+          "height": 60,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 13,
+          "anchorY": 60,
+          "visibleBox": {
+            "x": 0,
+            "y": 15,
+            "w": 26,
+            "h": 45
+          }
+        },
+        "attack": {
+          "path": "assets/units/f3_aymarahealer_attack.png",
+          "width": 80,
+          "height": 60,
+          "count": 19,
+          "ms": 100,
+          "cols": 19,
+          "anchorX": 40,
+          "anchorY": 60
+        }
+      }
+    },
+    "f4_skullcaster": {
+      "name": "Skullprophet",
+      "grade": 0,
+      "group": "f4",
+      "actions": {
+        "attack": {
+          "path": "assets/units/f4_skullcaster_attack.png",
+          "width": 89,
+          "height": 120,
+          "count": 28,
+          "ms": 100,
+          "cols": 28,
+          "anchorX": 45,
+          "anchorY": 120
+        },
+        "idle": {
+          "path": "assets/units/f4_skullcaster_idle.png",
+          "width": 41,
+          "height": 120,
+          "count": 20,
+          "ms": 100,
+          "cols": 20,
+          "anchorX": 21,
+          "anchorY": 120,
+          "visibleBox": {
+            "x": 0,
+            "y": 58,
+            "w": 41,
+            "h": 55
+          }
+        }
+      }
+    },
+    "f1_windbladecommander": {
+      "name": "Second Sun",
+      "grade": 1,
+      "group": "f1",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f1_windbladecommander_idle.png",
+          "width": 58,
+          "height": 72,
+          "count": 10,
+          "ms": 100,
+          "cols": 10,
+          "anchorX": 29,
+          "anchorY": 72,
+          "visibleBox": {
+            "x": 0,
+            "y": 16,
+            "w": 58,
+            "h": 44
+          }
+        },
+        "attack": {
+          "path": "assets/units/f1_windbladecommander_attack.png",
+          "width": 69,
+          "height": 72,
+          "count": 11,
+          "ms": 100,
+          "cols": 11,
+          "anchorX": 35,
+          "anchorY": 72
+        }
+      }
+    },
+    "neutral_ashmephyt": {
+      "name": "Ash Mephyt",
+      "grade": 3,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_ashmephyt_idle.png",
+          "width": 60,
+          "height": 90,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 30,
+          "anchorY": 90,
+          "visibleBox": {
+            "x": 0,
+            "y": 8,
+            "w": 60,
+            "h": 66
+          }
+        },
+        "attack": {
+          "path": "assets/units/neutral_ashmephyt_attack.png",
+          "width": 107,
+          "height": 90,
+          "count": 30,
+          "ms": 100,
+          "cols": 30,
+          "anchorX": 54,
+          "anchorY": 90
+        }
+      }
+    },
+    "neutral_deathblighter": {
+      "name": "Deathblighter",
+      "grade": 5,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_deathblighter_idle.png",
+          "width": 68,
+          "height": 94,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 34,
+          "anchorY": 94,
+          "visibleBox": {
+            "x": 0,
+            "y": 27,
+            "w": 68,
+            "h": 52
+          }
+        },
+        "attack": {
+          "path": "assets/units/neutral_deathblighter_attack.png",
+          "width": 98,
+          "height": 94,
+          "count": 19,
+          "ms": 100,
+          "cols": 19,
+          "anchorX": 49,
+          "anchorY": 94
+        }
+      }
+    },
+    "f6_whitewyvern": {
+      "name": "Whyte Drake",
+      "grade": 5,
+      "group": "f6",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f6_whitewyvern_idle.png",
+          "width": 63,
+          "height": 86,
+          "count": 10,
+          "ms": 100,
+          "cols": 10,
+          "anchorX": 32,
+          "anchorY": 86,
+          "visibleBox": {
+            "x": 0,
+            "y": 24,
+            "w": 63,
+            "h": 51
+          }
+        },
+        "attack": {
+          "path": "assets/units/f6_whitewyvern_attack.png",
+          "width": 86,
+          "height": 86,
+          "count": 21,
+          "ms": 100,
+          "cols": 21,
+          "anchorX": 43,
+          "anchorY": 86
+        }
+      }
+    },
+    "neutral_rook": {
+      "name": "Rook",
+      "grade": 5,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_rook_idle.png",
+          "width": 85,
+          "height": 109,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 43,
+          "anchorY": 109,
+          "visibleBox": {
+            "x": 0,
+            "y": 36,
+            "w": 85,
+            "h": 67
+          }
+        },
+        "attack": {
+          "path": "assets/units/neutral_rook_attack.png",
+          "width": 107,
+          "height": 109,
+          "count": 23,
+          "ms": 100,
+          "cols": 23,
+          "anchorX": 54,
+          "anchorY": 109
+        }
+      }
+    },
+    "neutral_whitewidow": {
+      "name": "White Widow",
+      "grade": 5,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_whitewidow_idle.png",
+          "width": 63,
+          "height": 92,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 32,
+          "anchorY": 92,
+          "visibleBox": {
+            "x": 0,
+            "y": 40,
+            "w": 63,
+            "h": 40
+          }
+        },
+        "attack": {
+          "path": "assets/units/neutral_whitewidow_attack.png",
+          "width": 88,
+          "height": 92,
+          "count": 21,
+          "ms": 100,
+          "cols": 21,
+          "anchorX": 44,
+          "anchorY": 92
+        }
+      }
+    },
+    "neutral_purgatos": {
+      "name": "Purgatos, The Realmkeeper",
+      "grade": 5,
+      "group": "neutral",
+      "actions": {
+        "idle": {
+          "path": "assets/units/neutral_purgatos_idle.png",
+          "width": 80,
+          "height": 98,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 40,
+          "anchorY": 98,
+          "visibleBox": {
+            "x": 0,
+            "y": 0,
+            "w": 80,
+            "h": 84
+          }
+        },
+        "attack": {
+          "path": "assets/units/neutral_purgatos_attack.png",
+          "width": 97,
+          "height": 98,
+          "count": 23,
+          "ms": 100,
+          "cols": 23,
+          "anchorX": 49,
+          "anchorY": 98
+        }
+      }
+    },
+    "f5_unstableleviathan": {
+      "name": "Unstable Leviathan",
+      "grade": 3,
+      "group": "f5",
+      "actions": {
+        "idle": {
+          "path": "assets/units/f5_unstableleviathan_idle.png",
+          "width": 62,
+          "height": 71,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 31,
+          "anchorY": 71,
+          "visibleBox": {
+            "x": 0,
+            "y": 6,
+            "w": 62,
+            "h": 49
+          }
+        },
+        "attack": {
+          "path": "assets/units/f5_unstableleviathan_attack.png",
+          "width": 78,
+          "height": 71,
+          "count": 28,
+          "ms": 100,
+          "cols": 28,
+          "anchorX": 39,
+          "anchorY": 71
+        }
+      }
+    },
+    "boss_wolfpunch": {
+      "name": "boss_wolfpunch",
+      "grade": 3,
+      "group": "boss",
+      "actions": {
+        "idle": {
+          "path": "assets/units/boss_wolfpunch_idle.png",
+          "width": 49,
+          "height": 72,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 25,
+          "anchorY": 72,
+          "visibleBox": {
+            "x": 0,
+            "y": 28,
+            "w": 49,
+            "h": 36
+          }
+        },
+        "attack": {
+          "path": "assets/units/boss_wolfpunch_attack.png",
+          "width": 75,
+          "height": 72,
+          "count": 13,
+          "ms": 100,
+          "cols": 13,
+          "anchorX": 38,
+          "anchorY": 72
+        }
+      }
+    },
+    "boss_protector": {
+      "name": "boss_protector",
+      "grade": 3,
+      "group": "boss",
+      "actions": {
+        "idle": {
+          "path": "assets/units/boss_protector_idle.png",
+          "width": 58,
+          "height": 52,
+          "count": 18,
+          "ms": 100,
+          "cols": 18,
+          "anchorX": 29,
+          "anchorY": 52,
+          "visibleBox": {
+            "x": 0,
+            "y": 3,
+            "w": 58,
+            "h": 49
+          }
+        },
+        "attack": {
+          "path": "assets/units/boss_protector_attack.png",
+          "width": 67,
+          "height": 52,
+          "count": 18,
+          "ms": 100,
+          "cols": 18,
+          "anchorX": 34,
+          "anchorY": 52
+        }
+      }
+    },
+    "boss_skurge": {
+      "name": "boss_skurge",
+      "grade": 4,
+      "group": "boss",
+      "actions": {
+        "idle": {
+          "path": "assets/units/boss_skurge_idle.png",
+          "width": 55,
+          "height": 56,
+          "count": 11,
+          "ms": 100,
+          "cols": 11,
+          "anchorX": 28,
+          "anchorY": 56,
+          "visibleBox": {
+            "x": 0,
+            "y": 13,
+            "w": 55,
+            "h": 43
+          }
+        },
+        "attack": {
+          "path": "assets/units/boss_skurge_attack.png",
+          "width": 75,
+          "height": 56,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 38,
+          "anchorY": 56
+        }
+      }
+    },
+    "boss_umbra": {
+      "name": "boss_umbra",
+      "grade": 3,
+      "group": "boss",
+      "actions": {
+        "idle": {
+          "path": "assets/units/boss_umbra_idle.png",
+          "width": 57,
+          "height": 55,
+          "count": 10,
+          "ms": 100,
+          "cols": 10,
+          "anchorX": 29,
+          "anchorY": 55,
+          "visibleBox": {
+            "x": 0,
+            "y": 16,
+            "w": 57,
+            "h": 39
+          }
+        },
+        "attack": {
+          "path": "assets/units/boss_umbra_attack.png",
+          "width": 71,
+          "height": 55,
+          "count": 22,
+          "ms": 100,
+          "cols": 22,
+          "anchorX": 36,
+          "anchorY": 55
+        }
+      }
+    },
+    "boss_kane": {
+      "name": "boss_kane",
+      "grade": 3,
+      "group": "boss",
+      "actions": {
+        "idle": {
+          "path": "assets/units/boss_kane_idle.png",
+          "width": 74,
+          "height": 95,
+          "count": 12,
+          "ms": 100,
+          "cols": 12,
+          "anchorX": 37,
+          "anchorY": 95,
+          "visibleBox": {
+            "x": 0,
+            "y": 34,
+            "w": 74,
+            "h": 52
+          }
+        },
+        "attack": {
+          "path": "assets/units/boss_kane_attack.png",
+          "width": 84,
+          "height": 95,
+          "count": 25,
+          "ms": 100,
+          "cols": 25,
+          "anchorX": 42,
+          "anchorY": 95
+        }
+      }
+    },
+    "boss_malyk": {
+      "name": "boss_malyk",
+      "grade": 4,
+      "group": "boss",
+      "actions": {
+        "idle": {
+          "path": "assets/units/boss_malyk_idle.png",
+          "width": 48,
+          "height": 99,
+          "count": 22,
+          "ms": 100,
+          "cols": 22,
+          "anchorX": 24,
+          "anchorY": 99,
+          "visibleBox": {
+            "x": 0,
+            "y": 22,
+            "w": 48,
+            "h": 62
+          }
+        },
+        "attack": {
+          "path": "assets/units/boss_malyk_attack.png",
+          "width": 94,
+          "height": 99,
+          "count": 21,
+          "ms": 100,
+          "cols": 21,
+          "anchorX": 47,
+          "anchorY": 99
+        }
+      }
+    },
+    "boss_sandpanther": {
+      "name": "boss_sandpanther",
+      "grade": 4,
+      "group": "boss",
+      "actions": {
+        "idle": {
+          "path": "assets/units/boss_sandpanther_idle.png",
+          "width": 74,
+          "height": 120,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 37,
+          "anchorY": 120,
+          "visibleBox": {
+            "x": 0,
+            "y": 59,
+            "w": 74,
+            "h": 47
+          }
+        },
+        "attack": {
+          "path": "assets/units/boss_sandpanther_attack.png",
+          "width": 112,
+          "height": 120,
+          "count": 26,
+          "ms": 100,
+          "cols": 26,
+          "anchorX": 56,
+          "anchorY": 120
+        }
+      }
+    },
+    "boss_taskmaster": {
+      "name": "boss_taskmaster",
+      "grade": 3,
+      "group": "boss",
+      "actions": {
+        "idle": {
+          "path": "assets/units/boss_taskmaster_idle.png",
+          "width": 72,
+          "height": 93,
+          "count": 17,
+          "ms": 100,
+          "cols": 17,
+          "anchorX": 36,
+          "anchorY": 93,
+          "visibleBox": {
+            "x": 0,
+            "y": 26,
+            "w": 72,
+            "h": 56
+          }
+        },
+        "attack": {
+          "path": "assets/units/boss_taskmaster_attack.png",
+          "width": 104,
+          "height": 93,
+          "count": 27,
+          "ms": 100,
+          "cols": 27,
+          "anchorX": 52,
+          "anchorY": 93
+        }
+      }
+    },
+    "boss_wraith": {
+      "name": "boss_wraith",
+      "grade": 3,
+      "group": "boss",
+      "actions": {
+        "idle": {
+          "path": "assets/units/boss_wraith_idle.png",
+          "width": 58,
+          "height": 107,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 29,
+          "anchorY": 107,
+          "visibleBox": {
+            "x": 0,
+            "y": 22,
+            "w": 58,
+            "h": 80
+          }
+        },
+        "attack": {
+          "path": "assets/units/boss_wraith_attack.png",
+          "width": 108,
+          "height": 107,
+          "count": 16,
+          "ms": 100,
+          "cols": 16,
+          "anchorX": 54,
+          "anchorY": 107
+        }
+      }
+    },
+    "boss_emp": {
+      "name": "boss_emp",
+      "grade": 4,
+      "group": "boss",
+      "actions": {
+        "idle": {
+          "path": "assets/units/boss_emp_idle.png",
+          "width": 59,
+          "height": 65,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 30,
+          "anchorY": 65,
+          "visibleBox": {
+            "x": 0,
+            "y": 1,
+            "w": 59,
+            "h": 64
+          }
+        },
+        "attack": {
+          "path": "assets/units/boss_emp_attack.png",
+          "width": 77,
+          "height": 65,
+          "count": 26,
+          "ms": 100,
+          "cols": 26,
+          "anchorX": 39,
+          "anchorY": 65
+        }
+      }
+    },
+    "boss_gol": {
+      "name": "boss_gol",
+      "grade": 5,
+      "group": "boss",
+      "actions": {
+        "idle": {
+          "path": "assets/units/boss_gol_idle.png",
+          "width": 56,
+          "height": 128,
+          "count": 18,
+          "ms": 100,
+          "cols": 18,
+          "anchorX": 28,
+          "anchorY": 128,
+          "visibleBox": {
+            "x": 0,
+            "y": 44,
+            "w": 56,
+            "h": 68
+          }
+        },
+        "attack": {
+          "path": "assets/units/boss_gol_attack.png",
+          "width": 136,
+          "height": 128,
+          "count": 29,
+          "ms": 100,
+          "cols": 29,
+          "anchorX": 68,
+          "anchorY": 128
+        }
+      }
+    },
+    "boss_unhallowed": {
+      "name": "boss_unhallowed",
+      "grade": 5,
+      "group": "boss",
+      "actions": {
+        "idle": {
+          "path": "assets/units/boss_unhallowed_idle.png",
+          "width": 47,
+          "height": 110,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 24,
+          "anchorY": 110,
+          "visibleBox": {
+            "x": 0,
+            "y": 34,
+            "w": 47,
+            "h": 63
+          }
+        },
+        "attack": {
+          "path": "assets/units/boss_unhallowed_attack.png",
+          "width": 106,
+          "height": 110,
+          "count": 26,
+          "ms": 100,
+          "cols": 26,
+          "anchorX": 53,
+          "anchorY": 110
+        }
+      }
+    },
+    "f5_molokihuntress": {
+      "name": "Moloki Huntress",
+      "grade": 0,
+      "group": "f5",
+      "actions": {
+        "attack": {
+          "path": "assets/units/f5_molokihuntress_attack.png",
+          "width": 91,
+          "height": 105,
+          "count": 22,
+          "ms": 100,
+          "cols": 22,
+          "anchorX": 46,
+          "anchorY": 105
+        },
+        "idle": {
+          "path": "assets/units/f5_molokihuntress_idle.png",
+          "width": 66,
+          "height": 105,
+          "count": 14,
+          "ms": 100,
+          "cols": 14,
+          "anchorX": 33,
+          "anchorY": 105,
+          "visibleBox": {
+            "x": 0,
+            "y": 33,
+            "w": 66,
+            "h": 65
+          }
+        }
+      }
     }
   },
   "effects": {

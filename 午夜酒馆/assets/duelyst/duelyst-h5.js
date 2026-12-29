@@ -35,7 +35,14 @@
     if (manifest?.version !== 1) throw new Error('Load the Duelyst H5 v1 asset manifest before creating the player.');
     const base = new URL(baseURL, document.baseURI);
     base.pathname = base.pathname.replace(/\/?$/, '/');
-    const loaded = new Map();
+    // The caller owns the lifetime of a displayed or preloaded image. Keep a
+    // single in-flight request per URL, then share surviving bitmaps weakly.
+    const pending = new Map(), recent = new Map();
+    const weak = typeof WeakRef === 'function';
+    function trimImages() {
+      if (!weak) { recent.clear(); return; }
+      for (const [url, ref] of recent) if (!ref.deref()) recent.delete(url);
+    }
 
     function assetURL(asset) {
       if (!asset?.path) throw new TypeError('An asset record with a path is required.');
@@ -44,18 +51,28 @@
 
     function image(asset) {
       const url = assetURL(asset);
-      if (!loaded.has(url)) {
-        const promise = new Promise((resolve, reject) => {
-          const bitmap = new Image();
-          bitmap.onload = () => resolve(bitmap);
-          bitmap.onerror = () => reject(new Error('Failed to load image: ' + url));
-          bitmap.src = url;
-        });
-        loaded.set(url, promise);
-        // A later preload can retry failures, including an interrupted deployment.
-        promise.catch(() => loaded.delete(url));
+      if (pending.has(url)) return pending.get(url);
+      const ref = recent.get(url);
+      const hit = weak ? ref?.deref() : ref;
+      if (hit) {
+        if (!weak) { recent.delete(url); recent.set(url, hit); }
+        return Promise.resolve(hit);
       }
-      return loaded.get(url);
+      const request = new Promise((resolve, reject) => {
+        const bitmap = new Image();
+        bitmap.onload = () => resolve(bitmap);
+        bitmap.onerror = () => reject(new Error('Failed to load image: ' + url));
+        bitmap.src = url;
+      });
+      pending.set(url, request);
+      request.then(bitmap => {
+        pending.delete(url);
+        bitmap.onload = bitmap.onerror = null;
+        recent.delete(url);
+        recent.set(url, weak ? new WeakRef(bitmap) : bitmap);
+        if (recent.size > (weak ? 384 : 8)) recent.delete(recent.keys().next().value);
+      }, () => pending.delete(url));
+      return request;
     }
 
     return {
@@ -63,7 +80,7 @@
       unit: (id, action) => lookup(lookup(manifest.units, id)?.actions, action),
       effect: key => lookup(manifest.effects, key),
       icon: id => lookup(manifest.icons, id),
-      duration, frame, draw, assetURL, image
+      duration, frame, draw, assetURL, image, trimImages
     };
   }
 
