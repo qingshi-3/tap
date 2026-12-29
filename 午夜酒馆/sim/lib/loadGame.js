@@ -57,7 +57,7 @@ function extractTopFunction(src, name) {
 }
 
 // 只保留「会影响数值」的行，滤掉 DOM / 动画 / 音效 / 提示，避免改 UI 也报警
-const UI_LINE = /\$\(|classList|innerHTML|textContent|\.style|audio|battleStage|tavernShopStage|packCeremonyFX|altarBg|heroMusterStage|themeSanctumStage|toast\(|tryUnlockAch|triggerHeroCutIn|sync\w*UI|syncBattleHudOnly|render\w*\(|setTimeout|await |_battleToken|token\)|document\.|getBoundingClientRect|querySelector|playEvents|snapshotBattleHud|Snap\b|schedulePo|closeShopInspector|_closePayoutModal|_stop\w+\(|_start\w+\(|onclick|onpointer|playRewardedAd|meta\.save|saveActiveRun|\bL\.(on|init|final)\w*\(|^\s*\/\//;
+const UI_LINE = /\$\(|classList|innerHTML|textContent|\.style|audio|MT\.tips\?\.clear|battleStage|tavernShopStage|packCeremonyFX|altarBg|heroMusterStage|themeSanctumStage|toast\(|tryUnlockAch|triggerHeroCutIn|sync\w*UI|syncBattleHudOnly|render\w*\(|setTimeout|await |_battleToken|token\)|document\.|getBoundingClientRect|querySelector|playEvents|snapshotBattleHud|Snap\b|schedulePo|closeShopInspector|_closePayoutModal|_stop\w+\(|_start\w+\(|onclick|onpointer|playRewardedAd|meta\.save|saveActiveRun|\bL\.(on|init|final)\w*\(|^\s*\/\//;
 function logicFingerprint(methodSrc) {
   if (!methodSrc) return 'MISSING';
   const kept = methodSrc
@@ -194,7 +194,7 @@ function loadGame(opts = {}) {
   sandbox.__rng = () => rng();
   vm.createContext(sandbox);
   vm.runInContext('Math.random = function () { return __rng(); };', sandbox);
-  for (const f of ['v14Rng.js', 'v14Meta.js', 'v14Effects.js', 'content.gen.js', 'v14Data.js', 'v14Engine.js']) {
+  for (const f of ['v14Rng.js', 'v14Meta.js', 'v14Effects.js', 'content.gen.js', 'v14Data.js', 'v14Engine.js', 'shopServices.js']) {
     vm.runInContext(readJs(f), sandbox, { filename: f });
   }
   const mainSrc = readJs('v14Main.js');

@@ -1,0 +1,78 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>秘宝传说 · 主线敌人改版对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10151e;color:#e6eaf0;font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1210px;margin:auto;padding:42px 4% 80px}header{border-top:2px solid #efc684;padding:24px 0 14px}
+h1,h2,h3,p{margin:0 0 12px}h1{letter-spacing:.03em;line-height:1.3;font-size:clamp(28px,4vw,42px)}h2{font-size:22px;color:#f3d6a1;margin-top:38px}h3{font-size:17px}p{color:#b9c4d4;max-width:67em}b,small{color:#9ee4cf}
+button,select,a{font:inherit;color:#daf1e9;border:1px solid #374458;background:#192234;padding:6px 12px;border-radius:6px;text-decoration:none;cursor:pointer}
+a{font-size:14px}button[aria-pressed=true],button:hover,a:hover{background:#9ee4cf;color:#102127}
+nav,.filters,.pair{display:flex;align-items:center;gap:8px;flex-wrap:wrap}nav{margin-top:18px}.filters{margin-bottom:10px}label{color:#b8c6dc;font-size:14px}
+.t{overflow:auto;border:1px solid #303d50;border-radius:8px;margin:14px 0 20px}
+table{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap}td,th{padding:9px 12px;text-align:right}th,td:first-child{background:#222c3f}th{font-weight:550;color:#c1cde2}td:first-child,th:first-child{position:sticky;left:0;text-align:left}tr:nth-child(odd){background:#171f2c}tr:hover{background:#273349}
+.track{height:8px;width:100%;margin-bottom:4px;background:#324256;border-radius:3px;overflow:hidden}.track i{display:block;height:100%;background:#799ac3}.track+i{display:block;height:8px;background:#9ee4cf;border-radius:3px}
+.down{color:#ffa78f}.up{color:#9ee4cf}.focus{padding:18px 20px;border-left:3px solid #d9b879;background:#1b2332;margin:18px 0}
+article{flex:1;align-self:stretch;border:1px solid #384660;padding:16px;min-width:min(320px,100%);border-radius:8px}
+article p{font-size:14px}section{scroll-margin-top:12px}.sub{font-size:14px}hr{border:none;border-top:1px solid #384660;margin:28px 0}
+@media(max-width:600px){main{padding-top:12px}button,select{font-size:14px;padding:6px 9px}td,th{padding:8px}h2{font-size:19px}}
+</style>
+<main>
+<header><small>秘宝传说：无尽之塔　/　主线平衡测试</small><h1>首领出招改版后，哪些阵容能过关？</h1>
+<p id="scope"></p>
+<nav><a href="#boss">首领对照</a><a href="#build">同店换购</a><a href="#field">前哨和精英</a><a href="#notes">改动与口径</a></nav></header>
+<div class="filters" id="levels"><button data-lv="0">标准难度</button><button data-lv="5">进阶 5</button></div>
+<div class="filters" id="bands"><button data-g="偏缺">缺核心</button><button data-g="常规">普通运气</button><button data-g="顺手">顺利成型</button><button data-g="全部">三档合计</button></div>
+<p class="sub">难度和采购档联动，成长与同价案例另有标注。选卡和成长均为独立测试条件。每局从目标战斗开始，初始生命为上限的 80%。</p>
+<section id="boss"><h2>01　主线首领 · 八章对照</h2><div class="filters" id="starts"><button data-start="current">现有起手牌组</button><button data-start="main">开局选卡草案</button></div>
+<div class="focus" id="key"></div><div id="stages"></div>
+<h2>02　九条构筑路线</h2><div class="filters"><label>查看章节　<select id="wave"></select></label></div>
+<p class="sub">每条路线对阵本章全部 8 位首领。悬停胜率可查看胜场数。原版和改版使用相同的阵容、词缀和战斗种子。</p><div id="teams"></div>
+<h3>本章每位首领的战果</h3><div id="enemies"></div>
+<h3>成长能补回多少</h3><p class="sub" id="gnote"></p><div id="growth"></div></section>
+<section id="build"><h2>03　同一家店，选什么才有用？</h2>
+<p>按开局选卡草案生成货架。初筛后固定采购选择，换一批战斗种子，各打同阶段 8 位首领。两列都采用改版后的敌人。候选方案经过一次试战筛选，可用来判断换购潜力。</p>
+<h3>同价换宝 · 固定案例</h3><p class="sub">标准难度第 8 章，选卡草案顺手档，种子 20281240。固定 15 张牌、前四件秘宝和 20 金余额。两种买法都卖掉双棱霜晶，花 5 金换一件。每位首领各换 12 组随机种子。腐疫孢囊能接上绿杖沼泽婆的叠毒和绿焰剑龙的吞毒加攻。</p><div id="isolated"></div><h3>按所选阶段与路线复测</h3><div id="shopfilter" class="filters"><label>阶段　<select id="phase"><option value="3">第 3 章</option><option value="5">第 5 章</option><option value="8" selected>第 8 章</option></select></label><label>路线　<select id="team"></select></label></div>
+<div id="potential"></div><div id="compare"></div></section>
+<section id="field"><h2>04　普通前哨和精英 · 设计草案</h2><p>本节单独比较前后两版草案。按第 3、5、8 章的商店进度取样。队伍和主将养成截止到进入前哨之前。精英均单独挑战，未预支本战奖励。</p>
+<div id="fields"></div></section>
+<section id="notes"><h2>05　改动与口径</h2>
+<p><b>主线节奏</b>　绯鞭女王把威压并入诅咒，天陨暴君保留被动威压。猩红伯爵、金角秘法师、霜翼剑使的读条缩至一轮，最多回复 6%。围堵改为中路站人时下一击加伤 25%。蓄力斩依然可被彻底打断。</p>
+<p><b>阶段应对</b>　砂金炮骑前两回合可叠霜、暂时免冻。灰烬女皇在焚手回合毒伤结算后减半余毒，冻结可阻止减毒。主线首领威压按章段扣 8、10、12 攻，反刺每两章多 1 点。第 4 章起，连斩每段可用护盾从 50% 调至 35%。章节血量和攻击表保持原值。</p>
+<p><b>草案敌人</b>　金盾禁卫轮流压制 1、3 号位。蜕鳞巨蛇改重击，保留每 3 回合蜕皮减毒。两者都去掉了无条件易伤。幽火军团要求在奇数回合用 2 号位命中两次。前哨围堵和中后期连斩也同步调整。</p>
+<p><b>采购</b>　每个方向按游戏价格和抽取权重生成 80 套购物记录，依据关键组件、关联配件与品级排序，分档抽取 8、16、8 套。分档仅描述物品获取情况。首领按每章实际商店次数及固定的普通前哨收入、首领速胜 2 金、利息等估算预算。维奥拉另扣已投入的金币。没有前序战斗筛选、精英掉落、复活或广告。</p>
+<p><b>开局和成长</b>　现有牌组使用游戏初始化逻辑。开局选卡草案用主流派普通队员替换一名剑士，正常洗牌。成长对照按购入后的战斗次数估算部分队员和秘宝的累计强化。每场重新开始，未继承上一场血量或连续触发的状态。</p>
+<p><b>解读结果</b>　每章的胜率都以已经到达该场为条件。固定主将进化、有限出牌搜索和购物偏好会影响结果。单路线样本较少，先看分子和分母，再看差异在不同章节是否反复出现。余血按败局为零计。完整种子和牌组可在同目录 CSV 中查看。</p></section>
+</main><script>
+const d=__STUDY__;
+const el=id=>document.getElementById(id),sum=(a,i)=>a.reduce((s,x)=>s+x[i],0),avg=(a,i)=>sum(a,i)/a.length;
+let lv=0,g='常规',start='current';
+const options=(id,arr,selected)=>el(id).innerHTML=arr.map(t=>'<option '+(t===selected?'selected':'')+'>'+t+'</option>').join('');
+options('wave',[1,2,3,4,5,6,7,8],8);
+const teams=Array.from(new Set(d.current.map(x=>x[2])));
+options('team',teams,teams[0]);
+el('scope').innerText=d.count.toLocaleString()+' 场本地单战　·　24 位首领　·　9 条构筑路线　·　'+d.market.toLocaleString()+' 种同店购买方案（含留金和单买）';
+const match=x=>x[1]===lv&&(x[3]===g||g==='全部'), by=(a,i)=>Array.from(new Set(a.map(x=>x[i]))).map(k=>[k,a.filter(x=>x[i]===k)]);
+const table=(head,rows)=>'<div class="t"><table><thead><tr>'+head.split(' ').map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+const pct=(a,i)=>'<span title="'+sum(a,i)+' 胜 / '+a.length+' 场">'+(100*avg(a,i)).toFixed(1)+'%</span>';
+const delta=(v)=>'<span class="'+(v<0?'down':v>0?'up':'')+'">'+(v>0?'+':'')+v.toFixed(1)+'</span>';
+const stats=(x)=>[x.length,pct(x,6),pct(x,7),delta((avg(x,7)-avg(x,6))*100)];
+el('isolated').innerHTML=table('购买方案 对照数 改前胜场 改后胜场 改后胜率',d.isolate.map(([label,n,a,b])=>[label,n,a,b,(100*b/n).toFixed(1)+'%']));
+function draw(){
+ for(const b of document.querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.lv!=null?Number(b.dataset.lv)===lv:b.dataset.g?b.dataset.g===g:b.dataset.start===start);
+ const all=d[start].filter(match),w=Number(el('wave').value),t=all.filter(x=>x[0]===w);
+ const line=by(all,0).map(([k,a])=>['第 '+k+' 章',...stats(a),'<div class="track"><i style="width:'+100*avg(a,6)+'%"></i></div><i style="width:'+100*avg(a,7)+'%"></i>',avg(a,9).toFixed(1),avg(a,11).toFixed(1)]);
+ const last=all.filter(x=>x[0]===8);
+ el('key').innerHTML='第八章　'+last.length+' 组对照，改前赢 '+sum(last,6)+' 场，改后赢 <b>'+sum(last,7)+' 场</b>。每章独立抽样，表内为对应首领战的胜率。';
+ el('stages').innerHTML=table('章节 组数 原胜率 新胜率 变化（百分点） 蓝为原版、绿为改版 改后余血 改后回合',line);
+ el('teams').innerHTML=table('路线 组数 原胜率 新胜率 变化（百分点） 新胜场 平均支出 牌数 秘宝数',by(t,2).map(([name,a])=>[name,...stats(a),sum(a,7)+' / '+a.length,...[12,13,14].map(i=>avg(a,i).toFixed(1))]));
+ el('enemies').innerHTML=table('首领 组数 原胜率 新胜率 变化（百分点） 由胜转败 由败转胜',by(t,4).map(([name,a])=>[name,...stats(a),a.filter(x=>x[6]>x[7]).length,a.filter(x=>x[6]<x[7]).length]));
+ el('gnote').textContent='固定使用开局选卡草案、普通运气档，与本页难度同步。两列都打改版后的首领。';
+ el('growth').innerHTML=table('章节 组数 无额外成长 估计成长后 变化（百分点）',by(d.growth.filter(x=>x[1]===lv),0).map(([k,a])=>{let b=d.main.filter(x=>x[1]===lv&&x[0]===k&&x[3]==='常规');return [k,a.length,pct(b,7),pct(a,7),delta((avg(a,7)-avg(b,7))*100)]}));
+ const shops=d.examples.filter(x=>match(x)&&x[0]===Number(el('phase').value));
+ el('potential').innerHTML=table('路线 商店数 常用采购胜场 候选采购胜场',by(shops,2).map(([k,a])=>[k,a.length,...[5,6].map(i=>a.reduce((n,r)=>n+r[i][5],0)+' / '+8*a.length)]));
+ el('compare').innerHTML=shops.filter(x=>x[2]===el('team').value).map(x=>'<h3>'+x[2]+' · '+x[3]+'档 · 采购种子 '+x[4]+'</h3><div class="pair">'+x.slice(5).map((a,i)=>'<article><b>'+(i?'候选采购':'常用采购')+'　'+a[5]+' / 8 胜</b><p>'+a[0]+'<br>累计净支出 '+a[1]+' 金，余 '+a[2]+' 金</p><p>队员　'+a[3].join('、')+'</p><p>秘宝　'+(a[4].join('、')||'无')+'</p><p>击败　'+(a[6].join('、')||'无')+'</p></article>').join('')+'</div><br>').join('');
+ const field=d.field.filter(match);
+ el('fields').innerHTML=table('草案敌人 组数 原胜率 新胜率 变化（百分点） 改后余血',by(field.filter(x=>x[5]==='post'),0).map(([k,a])=>['第 '+k+' 章前哨',...stats(a),avg(a,9).toFixed(1)]).concat(by(field.filter(x=>x[5]==='elite'),4).map(([k,a])=>[k,...stats(a),avg(a,9).toFixed(1)])));
+}
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.lv!=null)lv=Number(b.dataset.lv);else if(b.dataset.g)g=b.dataset.g;else start=b.dataset.start;draw()});
+document.querySelectorAll('select').forEach(s=>s.onchange=draw);draw();
+</script></html>

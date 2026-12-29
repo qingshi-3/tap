@@ -1,0 +1,53 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>固定构筑实测 · 秘宝传说</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f3ed;color:#172e36;font:15px/1.6 system-ui,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1160px;margin:auto;padding:24px 28px 64px}header{background:#142e34;color:#fff;padding:28px 32px;border-top:4px solid #dcb263}h1,h2,h3,p{margin:0 0 10px}h1{font-size:clamp(23px,4vw,34px)}h2{font-size:22px}h3{font-size:17px}header p{color:#d1e1de}small,.note{font-size:13px;color:#536669}header small{color:#f7cf84;letter-spacing:1px}section{border:1px solid #d9dfd9;background:#fff;padding:22px 24px;margin-top:16px}button{font:inherit;border:1px solid #cad6d4;color:#203c43;background:white;cursor:pointer;border-radius:4px;padding:5px 11px;margin:2px}button.active,button:hover{color:white;background:#165e58;border-color:#165e58}button:focus-visible{outline:3px solid #d19737}.actions,.line{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:6px 0 12px}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap;text-align:right}td,th{padding:7px 10px;border-bottom:1px solid #e8edea}th{font-weight:500;background:#eef3f1;color:#425d62}td:first-child,th:first-child{text-align:left}tr:last-child td{border-bottom:0}tr.chosen td:first-child{font-weight:750;color:#105e50}#matrix tbody tr{cursor:pointer}#matrix tbody tr:hover{outline:2px solid #245b57;outline-offset:-2px}td.focus{box-shadow:inset 0 0 0 2px #176a60;font-weight:750}td.positive{color:#136d52}td.negative{color:#9f3e29}.wrap{white-space:normal;text-align:left;min-width:192px}.grid{display:grid;grid-template-columns:1.35fr 1fr;gap:22px}.tag{color:#937040;font-size:13px;font-weight:600}.title{font-weight:650}.note{margin-top:10px}.inventory{padding:12px 16px;background:#f8f6f0}.inventory p{font-size:14px}.inventory b{color:#245d59}#swap p{max-width:960px}footer{margin-top:22px}a{color:#165e58} @media(max-width:780px){main{padding:8px}section,header{padding:15px 12px}.grid{grid-template-columns:1fr}table{font-size:13px}td,th{padding:6px 8px}h2{font-size:19px}button{font-size:14px;padding:4px 8px}}
+</style>
+<main>
+<header><small>秘宝传说 · 无尽之塔　 /　主线战斗研究</small>
+<h1>一套阵容，换掉几件还打得过？</h1>
+<p>11 个构筑方向　·　3 个章节　·　24 名首领　·　<span id="total"></span> 场本地单战</p>
+<p style="margin:0">先看同一阵容在不同打法下的差距，再用第八章进阶 5 检验哪些组件可以替换。</p></header>
+<section><span class="tag">01　固定牌组</span><h2>构筑完成度与单战胜率</h2>
+<div class="actions"><div id="chapters"></div><div id="levels"></div><div id="modes"></div></div>
+<div id="matrix"></div><p class="note">点击胜率数字查看详细阵容。预设由散装到完整，强度以实测为准。三种打法各自独立，右两列显示同一套完整候选的其他打法。各首领等权，颜色越深胜率越高。</p></section>
+<section id="detail"></section><section id="battles"></section>
+<section id="swap"></section><section id="joint"></section><section id="extra"></section>
+<footer><b>阅读方法</b><p class="note">采用本地新版主线规则。标准与进阶 5 使用同一批养成快照，进入战斗时生命取上限的 80%。初始队员随章升级，固定采购顺序。此前各战独立取最多三回合估计成长，保留永久数值和计数，不依赖此前各战是否获胜。金币、铭文和删牌按方案预置，费用为名义支出，未估算刷出整套的概率。各流派按自身主题过滤首领特性，同一方向内的对照保持一致。</p>
+<p class="note">每次复战都恢复原始快照。主表分开控制洗牌与技能随机，随机技能固定起始种子。顺序打法不换牌、不主动开技，攻防打法按攻防数值和留手效果选牌，联动打法依据组合优先布阵。另有少量有限搜索作交叉检查。单换时保留其他组件的养成，替换的单位按新模板或新铭文重新推算；同时换多件则整队重新推算。实际玩家的运营、获取与决策差异并未纳入胜率。</p></footer>
+</main>
+<script>
+const d=/*DATA*/;
+const el=id=>document.getElementById(id),num=x=>x==null?'—':(+x).toFixed(1),pct=x=>num(x)+'%',signed=x=>(x>0?'+':'')+num(x),table=(head,rows)=>'<div class="scroll"><table><thead><tr>'+head.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
+let w=6,l=5,m=2,i=3,t=2,kind=0;
+const rate=(x,a='')=>'<td style="background:rgba(39,147,113,'+(.02+x*.0031)+')" '+a+'>'+pct(x)+'</td>';
+function controls(id,arr,val,change){el(id).innerHTML=arr.map(([k,s])=>'<button aria-pressed="'+(k===val)+'" class="'+(k===val?'active':'')+'">'+s+'</button>').join('');[...el(id).children].forEach((b,j)=>b.onclick=()=>{change(arr[j][0]);render()})}
+function get(r,h,p){return d.table[[r,w,h,l,p].join('_')]}
+const tr=vals=>'<tr>'+vals.map(x=>'<td>'+x+'</td>').join('')+'</tr>';
+el('total').textContent=Object.values(d.counts).reduce((a,b)=>a+b).toLocaleString();
+function render(){
+ controls('chapters',[3,6,8].map(c=>[c,'第 '+c+' 章']),w,x=>w=x);
+ controls('levels',[[0,'标准'],[5,'进阶 5']],l,x=>l=x);
+ controls('modes',d.policy.slice(0,3).map((s,j)=>[j,s]),m,x=>m=x);
+ const other=[0,1,2].filter(x=>x!==m);
+ el('matrix').innerHTML=table(['流派',...d.tiers,...other.map(x=>'完整 · '+d.policy[x])],d.names.map((name,r)=>'<tr class="'+(r===i?'chosen':'')+'"><td>'+name+'</td>'+d.tiers.map((s,h)=>rate(get(r,h,m)[0][2],r===i&&h===t?'class="focus"':'')).join('')+other.map(p=>rate(get(r,4,p)[0][2])).join('')+'</tr>'));
+ el('matrix').querySelectorAll('tbody tr').forEach((a,r)=>[...a.children].forEach((c,j)=>{c.onclick=()=>{i=r;t=j===0?4:Math.min(4,j-1);if(j>5)m=other[j-6];render()}}));
+ const y=d.samples[[i,w,t,'base'].join('_')],b=get(i,t,m);
+ el('detail').innerHTML='<span class="tag">02　战前快照　 /　第 '+w+' 章 · '+(l?'进阶 5':'标准')+'</span><h2>'+d.names[i]+' · '+d.tiers[t]+'　'+pct(b[0][2])+'</h2><p>'+[y.hero,...y.evo].join(' · ')+'　｜　生命 '+y.hp+'　余额 '+y.gold+' 金　预计花费 '+y.cost+' 金'+(y.rain?'　金币雨投资 '+y.rain+' 级':'')+'</p><div class="grid">'+table(['队员','等级','原攻','战前攻击','兵纹','魂印','永久计数'],y.units.map(a=>tr([a[0],a[5]||'—',a[1],'<b>'+a[2]+'</b>',a[3]||'—',a[4]||'—',Object.entries(a[6]).map(([k,v])=>k+' '+v).join(' / ')||'—'])))+'<div class="inventory"><h3>秘宝</h3>'+y.relics.map(a=>'<p><b>'+a[0]+'</b>　'+a[1]+'</p>').join('')+'<h3>完整候选的联动思路</h3><p>'+d.spec[i].why+'</p><p class="note">表中列出整副牌组。起手从中抽取，部分主题和进阶另有影子牌、厄咒。</p></div></div>';
+ el('battles').innerHTML='<span class="tag">03　逐个首领</span><h2>'+d.names[i]+' · '+d.tiers[t]+' · '+d.policy[m]+'</h2>'+table(['首领','特性','获胜 / 对局','胜率','获胜回合','胜局余血','败局敌方余血','敌方出伤次数'],d.foes[w][i].map(([name,trait],j)=>{let a=b[j+1];return tr([name,trait||'—',a[1]+' / '+a[0],pct(a[2]),...a.slice(3,7).map(num)])}))+ '<p class="note">出伤次数取引擎记录，含被护盾完全吸收的攻击。空值表示没有对应的胜局或败局。</p>';
+ const arr=d.confirm[i],base=arr.find(x=>x[0]==='base'),single=arr.filter(x=>x[0].includes('-')&&!x[0].startsWith('m')),keep=single.filter(x=>x[7]).length;
+ const u=d.audit[i];
+ el('swap').innerHTML='<span class="tag">04　独立复测　 /　固定为第 8 章 · 进阶 5 · 按联动排阵</span><h2>'+d.names[i]+' · 单换队员或秘宝后，'+keep+' / 16 套保持表现</h2><p>完整候选复测胜率 '+pct(base[2])+'，胜局平均 '+num(base[3])+' 回合。初筛了 '+u[0]+' 种队员、'+u[1]+' 种秘宝和 '+u[2]+' 种铭文替换。每个位置优先取前两种，用新的 256 场复测。</p><div id="types"></div><div id="swaps"></div><p class="note">对照原套，胜率下降不超过 5 个百分点且计入失败后平均用时增加不超过 0.5 回合，标为保持。失败统一按 17 回合计。原套本身胜率低时，保持只表示接近原套。双换采用各位置初筛第一名，排除冲突组合。</p>';
+ controls('types',[[0,'队员与秘宝'],[1,'铭文'],[2,'同时换两件']],kind,x=>kind=x);
+ const sub=arr.filter(x=>kind===2?x[0].includes('+'):x[0].includes('-')&&x[0].startsWith('m')===(kind===1)).sort((a,b)=>a[5]-b[5]||b[6]-a[6]);
+ el('swaps').innerHTML=table(['替换内容','胜率','变化 / 百分点','胜局回合','胜转败','败转胜','表现'],sub.map(a=>'<tr><td class="wrap">'+a[1]+'</td><td>'+pct(a[2])+'</td><td class="'+(a[5]<-5?'negative':a[5]>5?'positive':'')+'">'+signed(a[5])+'</td><td>'+num(a[3])+'</td><td>'+a[8]+'</td><td>'+a[9]+'</td><td>'+(a[7]?'保持':'下降')+'</td></tr>'));
+ el('joint').innerHTML='<span class="tag">05　逐步拆掉联动　 /　第 8 章 · 进阶 5</span><h2>'+d.names[i]+' · 还需要几件原组件？</h2><p>在 3 名招募队员和 5 件秘宝中，逐个位置决定保留原件或换成固定散装件。保留主将、铭文、牌组厚度与血量，每套重新推算养成。每档复测初筛最强的一套。</p>'+table(['保留数量','保留的原件','胜场 / 400','胜率','含失败的回合'],d.joint[i].sort((a,b)=>a[0]-b[0]).map(a=>'<tr><td>'+a[0]+' / 8</td><td class="wrap">'+a[1]+'</td><td>'+a[4]+'</td>'+rate(a[2])+'<td>'+num(a[3])+'</td></tr>'))+'<p class="note">各档原件可能不同，缺档表示该组替代品无法满足解锁条件。此处与上表使用独立随机样本，胜率可能略有差异。</p>';
+ const plain=d.plain.filter(a=>a[0]===d.names[i]);
+ const growth=d.growth.filter(a=>a[0]===d.names[i]);
+ el('extra').innerHTML='<span class="tag">06　铭文与成长　 /　第 8 章 · 进阶 5</span><h2>'+d.names[i]+' · 拿掉全部铭文后</h2>'+table(['保留原件','原胜场','去铭文胜场','原胜率','去铭文胜率'],plain.map(a=>tr([a[1]+' / 8',a[4]+' / 400',a[5]+' / 400',pct(a[6]),pct(a[7])])))+'<p class="note">沿用上表同一批洗牌和技能种子，重新推算全队成长。额外测试保留原件最少、复测胜率达到 85% 的一档。</p><h3>改变此前每战的成长取样时长</h3>'+table(['组件选择','取样回合上限','三名招募队员攻击','胜场 / 320','胜率'],growth.map(a=>tr([a[2],a[1],a[3],a[5],pct(a[6])])))+'<p class="note">每个流派挑出复测表现最好的一个队员或秘宝替代方案，与原套各自重算全队成长。使用独立抽牌和技能种子。</p>'+(i===2?'<h3>二号位带战狂印和弃策印的差距</h3>'+table(['角色','魂印','养成','攻击','胜场 / 320','胜率'],d.blade.map(a=>tr([...a.slice(0,5),pct(a[5])]))):'');
+ if(i===0||i===3)el('extra').innerHTML+='<h3>无铭文 · 四件原组件再换掉一件</h3>'+table(['保留的三件原组件','胜场 / 400','胜率'],d.remove.filter(x=>x[0]===d.names[i]).map(a=>tr([a[1],a[2],pct(a[3])])));
+ if(i===3)el('extra').innerHTML+='<h3>无铭文 · 金轮扇影客、青刃绯披风、双韵音叉</h3><p>其余位置固定为沙骨荒兽、穿甲金箭、朱金鬼面、王牌冕冠、四芒星链。逐位从可用池初筛后，前三名再与原组各打同一批 400 场。允许招募同名单位。</p>'+table(['原组件','替换成','胜场','胜率'],d.three.filter(x=>x[3]===400).map(a=>tr([a[1],a[2],a[4],pct(a[5])])));
+}
+render();
+</script></html>

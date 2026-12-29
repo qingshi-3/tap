@@ -304,11 +304,21 @@ class HeuristicAI {
       b.hand = b.hand.filter((h) => !picked.has(h.uid));
       const remaining = b.hand.slice();
       b.discardsLeft -= 1;
-      const dr = sim.E.onDiscard(b, discarded, remaining, box.roster);
-      b.exhaustPile = b.exhaustPile || [];
-      b.exhaustPile.push(...discarded.filter((h) => h && !h.isCurse));
-      sim.drawToHandSize.call({ battle: b }, { noReshuffle: true }); // 与主流程一致：换牌不触发洗牌
-      if ((b.drawPile || []).length === 0) b.roundClimax = 1;
+      const before = new Set([...remaining, ...discarded].map(h => h.uid));
+      const discRes = sim.E.onDiscard(b, discarded, remaining, box.roster);
+      const rs0 = b.reshuffleCount || 0;
+      sim.E.placeDiscards(b, discarded, discRes);
+      const draw = () => sim.drawToHandSize.call({ battle: b, run: box });
+      draw();
+      if (b.extraDrawPending > 0) {
+        const limit = b.handLimit;
+        b.handLimit = Math.max(limit, b.hand.length) + b.extraDrawPending;
+        b.extraDrawPending = 0;
+        draw();
+        b.handLimit = limit;
+      }
+      if ((b.reshuffleCount || 0) > rs0) b.roundClimax = 1;
+      sim.E.afterSwap(b, discarded, before, box.roster);
       if (b.bossHp <= 0) { total += b.squadHp; continue; }
       total += this.bestPlay(sim, b, false).score;
     }
@@ -332,7 +342,19 @@ class HeuristicAI {
 
   chooseBattleAction(sim) {
     const b = sim.battle;
-    if (this.p.level === 'novice') return this.chooseGreedy(sim);
+    if (this.p.level === 'novice') {
+      const play = this.chooseGreedy(sim);
+      // 可选对照组：每场首次排阵时按一次实战的预选换牌，补抽后仍按最高伤害出牌。
+      if (this.p.openingSwap && this.lastOpening !== b) {
+        this.lastOpening = b;
+        const spare = sim.E.sparePicks(b, play.slots);
+        if (spare.length) {
+          b.slots = play.slots.slice();
+          return { type: 'discard', uids: spare.map(h => h.uid) };
+        }
+      }
+      return play;
+    }
     // 洛蒂·星骰：每回合免费重掷最低运势 + 下次反面重掷，直接触发
     if (sim.E.heroSkillInfo && sim.E.heroSkillClick) {
       const skInfo = sim.E.heroSkillInfo(b);
@@ -581,7 +603,8 @@ class HeuristicAI {
     const p = this.p;
     sim.pickLog = sim.pickLog || [];
     let rerolls = 0;
-    if (sim.run.adShopRerollLeft > 0 && sim.run.wave >= 3) sim.adRerollShop();
+    // 货架与卡包共享一次重抽。模拟策略将它留给第三章起的首次货架刷新。
+    if (sim.run.adRerollLeft > 0 && sim.run.wave >= 3) sim.adRerollShop();
     for (let guard = 0; guard < 40; guard++) {
       const gold = sim.run.gold;
       const spendable = gold - this.reserveFor(sim);

@@ -1,22 +1,22 @@
 {
-  "note": "2026-12-09 塞拉刻纹：首领后商店免费兵纹/魂印包（flow.openShop 已镜像）",
-  "updatedAt": "2026-12-09T04:56:23.209Z",
+  "note": "换牌入堆共用 placeDiscards，已同步 flow 与 AI。出手时仅调整界面演出，破招在命中后播放，模拟器仍调用同一 executeStrike。 速胜奖励按少承受的出伤次数显示，金币计算未变。 铭文目标过滤共用数据函数，模拟器同步传入站位状态。 通关新增小队合影，解锁条件与新主将移至奖励栏上方，奖励计算沿用原规则。 两场教学单独运行。换牌预选与战败复盘均为预估。首店招募、结算利息共用数据函数，模拟器同步加厚包装追加强化项。 全章结算返回选将时增加低频邀评，奖励和战斗规则未变。 末章跳前哨统一给现金，商店及跳关逻辑已同步。待复活恢复结算只在客户端触发。 第三章起每局仅可复活一次。广告重抽每局限一次，AI 只刷新普通货架，沿用游戏的去重逻辑。局内移除调度与换首领。 流派自选随实际指定的正式出征消耗，模拟仍采用传入的流派组合。",
+  "updatedAt": "2026-12-13T10:13:30.378Z",
   "methods": {
-    "startNewRun": "dc70d9e916c3",
-    "startWaveBattle": "248ebde3bf76",
-    "beginRound": "1d30c097e72d",
-    "handleDiscardButton": "7a6e098e3516",
-    "handleStrikeButton": "a0f4b133f389",
-    "finishBattle": "f80165b4c23f",
-    "openShop": "cf68d5199987",
+    "startNewRun": "3af8f8d64534",
+    "startWaveBattle": "43352fc8552a",
+    "beginRound": "1c4d4f743ea5",
+    "handleDiscardButton": "9adb7e4baf70",
+    "handleStrikeButton": "29c8e2d10658",
+    "finishBattle": "58bd843e988d",
+    "openShop": "ba8054bd059d",
     "rerollShop": "569c52acb510",
     "buyGoodsOffer": "62ed9a8f2681",
-    "buyContract": "ef5e6038144b",
-    "skipOutpost": "8a50c13619ca",
-    "_rollPackContents": "ef9f6d2a2391",
-    "openPack": "f2b7a9793515",
-    "selectInscriptionTarget": "231fcea63245",
+    "buyContract": "f5059d2baa22",
+    "skipOutpost": "87b2642c6d57",
+    "_rollPackContents": "3d8c8f914bcc",
+    "openPack": "5781366b53ef",
+    "selectInscriptionTarget": "dc905e81c1de",
     "spendGold": "33d74976983e",
-    "handleShopAdReroll": "229ae1107802"
+    "handleShopAdReroll": "da215f6a7d05"
   }
 }

@@ -1,0 +1,54 @@
+<!DOCTYPE html><html lang="zh-Hans"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>秘宝传说 · 分章强度对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101522;color:#eef2f8;font:15px/1.6 "PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;--line:#30394c;--accent:#8be2ce;--amber:#ffd18a;--muted:#b2bed5}main{max-width:1190px;padding:26px;margin:auto}h1,h2,p{margin:0}header{margin:8px 0 20px}h1{font-size:32px;line-height:1.4;margin:4px 0}h2{font-size:19px;color:var(--amber);margin:28px 0 8px}header b,small{color:var(--accent);letter-spacing:.08em}p,section,footer{color:var(--muted)}label{display:flex;gap:10px;align-items:center;flex-wrap:wrap}nav,.flex{display:flex;gap:20px;flex-wrap:wrap;align-items:center}nav{padding:16px;background:#1d263a;border:1px solid #424f6a;border-radius:9px}select{background:#111a2b;color:#fff;padding:7px 12px;font:inherit;border:1px solid #50607a;border-radius:6px}strong{color:var(--amber)}.wrap{overflow:auto;border-radius:8px;border:1px solid var(--line);margin:12px 0}table{border-collapse:collapse;text-align:center;min-width:875px;width:100%;background:#171e2e;font-size:14px;white-space:nowrap}td,th{padding:8px;border-bottom:1px solid var(--line)}th{font-weight:500;background:#252e42;color:#ced6e7}tr:last-child td{border-bottom:0}td:first-child,th:first-child{text-align:left;padding-left:16px;position:sticky;left:0;background:#20283c}tr.row{cursor:pointer}tr.active td:first-child,tr.row:hover td:first-child{box-shadow:inset 3px 0 var(--amber);color:var(--amber)}.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:13px}section{padding:15px 19px;background:#1b2336;border-radius:8px}section p{margin-top:7px}section b{color:var(--accent);margin-right:9px}footer{font-size:14px;padding-bottom:34px}footer p{margin:10px 0}button{cursor:pointer;border:none;color:inherit;font:inherit;background:transparent}button:hover{text-decoration:underline}.good{color:var(--accent)}.bad{color:#ffa595}#example{min-width:660px}#base{font-size:14px}#grid tr:last-child td{border-top:2px solid #657185;font-weight:600} @media(max-width:700px){main{padding:12px}.pair{grid-template-columns:1fr}h1{font-size:26px}nav{gap:11px;padding:12px}label{gap:6px}select{padding:5px}td,th{padding:7px 6px}td:first-child,th:first-child{padding-left:9px}.flex{gap:11px}}
+</style>
+<main><header><b>秘宝传说 · 无尽之塔　 /　单场模拟</b><h1>这一套阵容，能打到什么程度？</h1>
+<p>只测试选定章节的单场战斗。换一档运气，比较同一批敌人对不同阵容的压力。</p></header>
+<nav><label>难度<select id="lv"><option value="0">标准</option><option value="5">进阶 5</option></select></label>
+<label>章节<select id="chapter"></select></label>
+<label>运气<select id="luck"><option value="0">核心偏缺</option><option value="1" selected>常规</option><option value="2">顺利成型</option></select></label></nav>
+<h2>单场胜率</h2><p id="base"></p>
+<div class="wrap"><table id="grid"></table></div>
+<p>点击流派查看每套牌。首领单独补算本章前哨后的商店，按普通前哨基础赏金结算。临时牌和厄咒随战斗规则加入。</p>
+<div class="flex"><h2 id="title"></h2><label style="margin-top:18px">查看样例<select id="sample"></select></label></div>
+<p id="tag"></p><div class="pair" id="cards"></div><div class="wrap"><table id="example"></table></div>
+<p id="cores"></p>
+<h2>读表说明</h2><footer>
+<p><strong>三档怎么分</strong>　每个流派、难度各生成 80 份商店记录。每章战前按八件候选核心的命中数排序，同分时优先看同流派件数与稀有度。取第 8–17、31–50、64–73 名，排名从弱配到强配。核心偏缺是相对缺件，顺利成型也受货架限制。各档前十份按敌人、词缀和洗牌种子配对。胜率按该档全部样本算。</p>
+<p><strong>组队与预算</strong>　开局选本流派普通牌，替换一张剑客，首战随机抽牌。保留其余七张基础牌，每过一章提升基础牌等级。每章两店，前哨前已进 2×（章数−1）家。按基础赏金、首领速胜 2 金、实际余额利息、主将及过关效果计钱。商店每买一次都扣款，先买包再挑牌，每章约增一名队员。无广告、无契约、无前战精英奖励、无跨战残毒，维奥拉从第三章起预扣每次已过首领战 4 金，投资据实扣款。</p>
+<p><strong>单场设定</strong>　统一以 80 生命进入，主将按第 2、5 章后的专属进化，按当前手牌和意图尝试有限种出牌顺序，默认每回合最多换一次，莱拉两次。首领战同样独立从 80 生命起算。精英不带随机词缀。出手和意图沿用本地战斗引擎，新增敌人用模拟器内的草案规则。每局抽牌与打法都会影响结果。</p>
+<p><strong>永久成长</strong>　主表保留基础牌升级、商店和过关触发的成长。第 6、8 章常规档加测同一套牌在部分永久成长下的表现，按招募后经历的场次估算。两列对照用于观察养成敏感度。具体取值见随附说明。</p>
+</footer></main>
+<script>
+const data=/*DATA*/,teams=/*TEAMS*/;
+const $=id=>document.getElementById(id),v=id=>Number($(id).value),option=(n,t)=>'<option value="'+n+'">'+t+'</option>';
+let cur=0;
+$('chapter').innerHTML=Array.from({length:7},(_,i)=>option(i+2,'第 '+(i+2)+' 章')).join('');$('chapter').value=6;
+function table(head,body){return '<thead><tr>'+head.map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody>'}
+function td(x){return '<td>'+x+'</td>'}
+function cell(r){const t=Math.round(r*100);return '<td style="background:rgba('+(r<.5?'188,73,71,'+(1-r)*.36:'43,161,133,'+r*.37)+')">'+t+'%</td>'}
+function render(reset){
+ const rows=data.filter(x=>x[0]===v('lv')&&x[1]===v('chapter')&&x[3]===v('luck'));
+ const x=rows[0],el=x[8].slice(2,6).map(o=>o[0]),mean=(a,f)=>a.reduce((s,x)=>s+f(x),0)/a.length;
+ const growth=x[9]!==null;
+ $('base').textContent='每个流派 '+rows.length/9+' 套配置，均以 80 生命开战。牌库、秘宝为前哨前的平均数量。'+(growth?'右侧两列展示同配置加计部分养成后的胜率。':'');
+ const row=(list,i)=>'<tr '+(i<9?'class="row '+(i===cur?'active':'')+'" data-i="'+i+'"':'')+'>'+td(i<9?'<button>'+teams[i][0]+'</button>':'合计')+
+ td(mean(list,y=>y[6][0]).toFixed(1)+' / '+mean(list,y=>y[6][1]).toFixed(1))+
+ x[8].map((_,j)=>cell(mean(list,y=>y[8][j][1]))).join('')+
+ (growth?cell(mean(list,y=>y[9].slice(2,6).reduce((a,b)=>a+b)/4))+cell(mean(list,y=>y[9][6])):'')+'</tr>';
+ $('grid').innerHTML=table(['流派','牌库 / 秘宝','原前哨','新前哨',...el,'首领',...(growth?['养成·精英均值','养成·首领']:[])],teams.map((_,i)=>row(rows.filter(x=>x[2]===i),i)).join('')+row(rows,9));
+ document.querySelectorAll('tr.row').forEach(r=>r.onclick=()=>{cur=Number(r.dataset.i);render(true)});
+ const candidates=rows.filter(y=>y[2]===cur).sort((a,b)=>a[4]-b[4]);
+ if(reset)$('sample').innerHTML=candidates.map(x=>option(x[4],'第 '+(x[4]+1)+' 套')).join('');
+ const s=candidates[v('sample')],f=s[6];
+ $('title').textContent=teams[cur][0]+' · '+teams[cur][1];
+ $('tag').textContent='商店种子 '+s[5]+'　'+(f[8].join(' → ')||'尚未进化')+'　基础队员含 '+f[10].join('、');
+ const fmt=(o,title)=>'<section><strong>'+title+' · '+o[11]+' 家店 / 已花 '+o[2]+' 金 / 余 '+o[3]+' 金</strong><p><b>招募</b>'+o[4].join('、')+'</p><p><b>秘宝</b>'+(o[5].join('、')||'无')+'</p><p><b>命中核心</b>'+(o[6].join('、')||'无')+'</p><p><b>强化</b>'+([o[7].join('、'),o[12].join('、'),o[9]?'投资 '+o[9]+' 级':''].filter(Boolean).join('、')||'无')+'</p></section>';
+ $('cards').innerHTML=fmt(f,'前哨 / 精英')+fmt(s[7],'首领战前');
+ const won=z=>'<span class="'+(z?'good':'bad')+'">'+(z?'胜':'败')+'</span>';
+ $('example').innerHTML=table(['敌人','结果','回合','我方余血','敌方剩余','换牌','冻结','蜕皮清毒',...(growth?['加计成长']:[])],s[8].map((e,i)=>'<tr>'+[e[0]+(i===0?' · 原':i===1?' · 新':'')+(e[5]?'　'+e[5]:''),won(e[1]),e[2],e[3],e[4]+'%',e[6],e[7],e[8]||'—',...(growth?[won(s[9][i])]:[])].map(td).join('')+'</tr>').join(''));
+ $('cores').textContent='本组候选核心包含 '+teams[cur][2].join('、')+'。';
+}
+for(const x of ['chapter','luck','lv','sample'])$(x).onchange=()=>render(x!=='sample');render(true);
+</script></html>

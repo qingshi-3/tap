@@ -26,8 +26,7 @@ class SimRun {
   }
 
   getAscension(lv) {
-    const A = this.G.META.ASCENSIONS;
-    return A.find((a) => a.lv === lv) || A[0];
+    return this.G.META.battleAscension(lv, this.run?.wave || 1);
   }
 
   getHero(id) {
@@ -41,6 +40,7 @@ class SimRun {
     const evos = Array.isArray(this.run.heroEvolutions) ? this.run.heroEvolutions : [];
     const eff = M.buildEffectiveHero(baseHero, evos);
     this.run.hero = eff;
+    this.run.heroEvolutions = eff.evoList;
     this.run.maxRelicSlots = 5 + (eff.extraRelicSlots || 0) + (this.hasContract('c_relic_cabinet') ? 1 : 0);
     this.run.squadMaxHp = Math.max(40, this.D.SQUAD_MAX_HP + (eff.maxHpBonus || 0));
     if (typeof this.run.squadHp === 'number') this.run.squadHp = Math.min(this.run.squadHp, this.run.squadMaxHp); // 镜像 v14Main：降上限时压低当前血量
@@ -67,6 +67,7 @@ class SimRun {
       chapter: 1,
       stage: 'outpost',
       lastClearedStage: null,
+      earlyRecruitAvailable: true,
       maxWaves: 8,
       chaptersCleared: 0,
       phase: 'battle',
@@ -84,12 +85,8 @@ class SimRun {
       totalKills: 0,
       peakHit: 0,
       adReviveLeft: cfg.ads ? 1 : 0,
-      adShopRerollLeft: cfg.ads ? 1 : 0,
-      adShopRerollTier: 1,
-      adPackRerollLeft: 0,
-      adFilterLeft: 0,
-      adBossRerollLeft: 0,
-      encounterSeq: D.rollEncounterSeq ? D.rollEncounterSeq(8, this.G.random, { forceBoss: cfg.forceBoss, noAffix: cfg.noAffix, themes }) : null
+      adRerollLeft: cfg.ads ? 1 : 0,
+      encounterSeq: D.rollEncounterSeq ? D.rollEncounterSeq(8, this.G.random, { forceBoss: cfg.forceBoss, noAffix: cfg.noAffix, themes, newBossRules: cfg.newBossRules }) : null
     };
     // —— 模拟器专用：强制带卡 / 带秘宝（A/B 测试用）——
     for (const id of cfg.forceCards || []) {
@@ -256,7 +253,7 @@ class SimRun {
     const discRes = this.E.onDiscard(b, discarded, remainingHand, this.run.roster);
     // 核心循环 v2（镜像 v14Main 换牌）：换掉的非诅咒牌进弃牌堆（诅咒直接净化移除）；抽牌堆空了照常洗牌
     const rs0 = b.reshuffleCount || 0;
-    b.discardPile.push(...discarded.filter((h) => h && (!h.isCurse || h.unpurifiable)));
+    this.E.placeDiscards(b, discarded, discRes);
     this.drawToHandSize();
     if (b.extraDrawPending > 0) {
       const lim0 = b.handLimit;
@@ -286,14 +283,13 @@ class SimRun {
     const ws = this.waveStat;
     ws.rounds = b.round;
     if (b.intent && b.intent.cat === 'hit') ws.hitRounds = (ws.hitRounds || 0) + 1;
-    const wasCharging = b.bossCharging;
     const hpBefore = b.bossHp;
 
     const strikeRes = E.executeStrike(b, slotted, remainingHand, this.run.roster);
     this.run.gold = b.gold;
     if (strikeRes.directDmg > this.run.peakHit) this.run.peakHit = strikeRes.directDmg;
     if (strikeRes.directDmg > ws.peakHit) ws.peakHit = strikeRes.directDmg;
-    if (wasCharging && b.bossStunned) ws.breaks += 1;
+    if (strikeRes.willBreak) ws.breaks += 1;
 
     if (b.bossHp <= 0) { ws.dmgDealt += hpBefore; return this.finishBattle(true); }
 
@@ -341,8 +337,7 @@ class SimRun {
       if (!isOutpost) { this.run.chaptersCleared = (this.run.chaptersCleared || 0) + 1; if (D.levelUpBaseCards) D.levelUpBaseCards(this.run.roster); }
       const fxWaveGold = E.onWaveClear(this.run.relics, b, this.run.roster);
       const baseReward = Math.max(1, b.bossCfg.reward + (this.run.hero.rewardDelta || 0));
-      const maxInt = (this.run.hero.maxInterest || 5) + (this.hasContract('c_compound_ledger') ? 2 : 0);
-      const interest = Math.min(maxInt, Math.floor(this.run.gold / 5));
+      const { amount: interest } = D.interestOf(this.run.gold, this.run.hero, this.hasContract('c_compound_ledger'));
       const roundBonus = D.speedBonusOf ? D.speedBonusOf(b) : 0; // 速胜金（镜像 v14Main）
       const totalEarn = baseReward + interest + roundBonus + fxWaveGold;
       this.run.gold += totalEarn;
@@ -369,15 +364,12 @@ class SimRun {
         this.run.wave += 1;
         this.run.chapter = this.run.wave;
         this.run.stage = 'outpost';
-        if (this.run.chapter >= 5 && (this.run.adShopRerollTier || 1) < 2) {
-          this.run.adShopRerollTier = 2;
-          if (this.cfg.ads) this.run.adShopRerollLeft = (this.run.adShopRerollLeft || 0) + 1;
-        }
-        this.run.nextSkipTagId = D.rollSkipTag ? D.rollSkipTag().id : null;
+        this.run.nextSkipTagId = null;
+        this.run.nextSkipTagId = D.resolveSkipTag(this.run).id;
       }
       return 'win';
     }
-    if (this.run.adReviveLeft > 0) {
+    if (this.run.wave >= 3 && this.run.adReviveLeft > 0) {
       this.run.adReviveLeft -= 1;
       this.revivesUsed = (this.revivesUsed || 0) + 1;
       this.run.squadHp = Math.max(1, Math.round(b.squadMaxHp * D.REVIVE_HP_PCT));
@@ -417,12 +409,12 @@ class SimRun {
     if (engraveFx && engraveFx.bossEngravePack && this.run.lastClearedStage === 'boss' && packOffers.length > 0) {
       const pi = packOffers[0].free && packOffers.length > 1 ? 1 : 0;
       const scrollIds = D.INSCRIPTIONS.filter((x) => x.slot === 'scroll').map((x) => x.id);
-      const pickIds = D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, 3 + extraPackChoices, false, scrollIds);
+      const pickIds = D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, 3 + extraPackChoices, false, scrollIds, this.run);
       packOffers[pi] = { idx: pi, packId: 'pack_inscription', sold: false, free: true, contents: { type: 'inscription', pickIds } };
     }
     const isBossShop = (this.run.lastClearedStage === 'boss');
     let contractOffer = null;
-    if (isBossShop && Array.isArray(D.CONTRACTS)) {
+    if (isBossShop && !this.run.endless && Array.isArray(D.CONTRACTS)) {
       const owned = new Set(this.run.contracts || []);
       let cid = this.run.activeContractId;
       if (!cid || owned.has(cid) || !D.CONTRACTS.some((c) => c.id === cid)) {
@@ -435,8 +427,8 @@ class SimRun {
         if (tpl) contractOffer = { tpl, sold: false };
       }
     }
-    if (this.run.stage === 'outpost' && !this.run.nextSkipTagId && D.rollSkipTag) {
-      this.run.nextSkipTagId = D.rollSkipTag().id;
+    if (this.run.stage === 'outpost') {
+      this.run.nextSkipTagId = D.resolveSkipTag(this.run).id;
     }
     this.shop = {
       rerollCost: baseReroll,
@@ -449,6 +441,7 @@ class SimRun {
       contractOffer,
       isBossShop
     };
+    this.G.sandbox.MT.ShopServices.deliver(D, this.run, this.shop);
     this.rollShopOffers(false, tagHalfRelic);
   }
 
@@ -460,7 +453,7 @@ class SimRun {
     const pickCount = (pack.count || 2) + extraChoices;
     if (pack.kind === 'hero') {
       const heroPool = D.getActiveShopHeroes(this.run.activeThemes).filter((h) => !(this.cfg.banCards || []).includes(h.id));
-      const picks = D.weightedPick(heroPool, pickCount);
+      const picks = D.rollRecruits(heroPool, pickCount, this.run);
       const inscripRate = this.run.hero.bonusHeroInscripRate || 0.24;
       const instances = picks.map((tpl) => {
         const inst = D.makeHeroInstance(tpl);
@@ -480,7 +473,7 @@ class SimRun {
     const isBig = pack.size === 'big' || packId === 'pack_inscription_big';
     const insBonus = (this.run.hero && this.run.hero.evoFx && this.run.hero.evoFx.bonusInscripOption) || 0;
     const pickIds = D.rollInscriptionPackIds
-      ? D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, pickCount + insBonus, isBig)
+      ? D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, pickCount + insBonus, isBig, [], this.run)
       : this.G.shuffle(D.INSCRIPTIONS).slice(0, Math.min(D.INSCRIPTIONS.length, pickCount)).map((x) => x.id);
     return { type: 'inscription', pickIds };
   }
@@ -497,13 +490,13 @@ class SimRun {
     if (!isFree && this.run.gold < curCost) return false;
     if (isFree) this.shop.freeRerollLeft -= 1;
     else { this.spendGold(curCost); this.shop.rerollCost = curCost + 1; }
-    this.rollShopOffers(false, false);
+    this.rollShopOffers(true, false);
     return true;
   }
 
   adRerollShop() {
-    if (this.run.adShopRerollLeft <= 0) return false;
-    this.run.adShopRerollLeft -= 1;
+    if (this.run.phase !== 'shop' || this.run.isTutorial || !this.run.adRerollLeft) return false;
+    this.run.adRerollLeft = 0;
     this.rollShopOffers(true, false);
     return true;
   }
@@ -520,13 +513,21 @@ class SimRun {
     if (!offer) return 0;
     if (offer.kind === 'slot') {
       const lv = (this.run.slotLevels && this.run.slotLevels[offer.slotId]) || 1;
-      return this.D.getSlotUpgradeCost(offer.slotId, lv);
+      return this.D.getSlotUpgradeCost(offer.slotId, lv) + (offer.premium ? this.G.sandbox.MT.ShopServices.surcharge : 0);
     }
     const base = this.relicCost(offer.tpl);
     return offer.halfPrice ? Math.max(1, Math.floor(base / 2)) : base;
   }
 
   // ---- 镜像 v14Main.buyGoodsOffer（秘宝或站位强化）----
+  markPurchased(offer) {
+    offer.sold = true;
+    if (offer.locked) {
+      offer.locked = false;
+      this.G.sandbox.MT.ShopServices.reserve(this.run, this.shop);
+    }
+  }
+
   buyGoodsOffer(idx) {
     const offer = (this.shop.goodsOffers || [])[idx];
     if (!offer || offer.sold) return false;
@@ -540,13 +541,13 @@ class SimRun {
       const mod = (offer.modId && this.D.getSlotModById && this.D.getSlotModById(offer.modId))
         || (this.D.rollSlotMod ? this.D.rollSlotMod(offer.slotId) : null);
       if (mod) this.run.slotMods[offer.slotId].push(mod.id);
-      offer.sold = true;
+      this.markPurchased(offer);
       return true;
     }
     if (this.run.relics.length >= this.run.maxRelicSlots) return false;
     this.spendGold(cost);
     this.run.relics.push(this.D.makeRelicInstance(offer.tpl));
-    offer.sold = true;
+    this.markPurchased(offer);
     this.shop.firstRelicBought = true;
     return true;
   }
@@ -571,7 +572,7 @@ class SimRun {
     this.spendGold(c.cost);
     this.run.contracts.push(c.id);
     this.run.activeContractId = null;
-    offer.sold = true;
+    this.markPurchased(offer);
     if (c.id === 'c_relic_cabinet') {
       this.refreshEffectiveHero();
     } else if (c.id === 'c_regular_discount') {
@@ -582,14 +583,14 @@ class SimRun {
         if (po.sold || !po.contents) continue;
         if (po.contents.type === 'hero') {
           const usedIds = new Set(po.contents.instances.map((h) => h.tplId || h.id));
-          const extra = D.weightedPick(D.getActiveShopHeroes(this.run.activeThemes), 1, usedIds);
+          const extra = D.pickRecruits(D.getActiveShopHeroes(this.run.activeThemes), 1, this.run, usedIds);
           if (extra[0]) po.contents.instances.push(D.makeHeroInstance(extra[0]));
         } else if (po.contents.type === 'upgrade' && Array.isArray(po.contents.pickIds)) {
-          const avail = D.SLOT_UPGRADES.filter((x) => !po.contents.pickIds.includes(x.id));
+          const avail = D.UNIT_UPGRADES.filter((x) => !po.contents.pickIds.includes(x.id));
           if (avail.length > 0) po.contents.pickIds.push(avail[Math.floor(this.G.random() * avail.length)].id);
         } else if (po.contents.type === 'inscription' && Array.isArray(po.contents.pickIds)) {
           const extraIds = D.rollInscriptionPackIds
-            ? D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, 1, false, po.contents.pickIds)
+            ? D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, 1, false, po.contents.pickIds, this.run)
             : [];
           if (extraIds[0]) po.contents.pickIds.push(extraIds[0]);
         }
@@ -597,7 +598,7 @@ class SimRun {
     } else if (c.id === 'c_extra_shelf') {
       const usedRelicIds = new Set([...this.run.relics.map((r) => r.id), ...(this.shop.goodsOffers || []).filter((o) => o.kind === 'relic').map((o) => o.tpl.id)]);
       const usedSlotIds = new Set((this.shop.goodsOffers || []).filter((o) => o.kind === 'slot').map((o) => o.slotId));
-      const extra = this._rollSingleGoodsOffer(usedRelicIds, usedSlotIds, false, false);
+      const extra = this._rollSingleGoodsOffer(usedRelicIds, usedSlotIds);
       if (extra) this.shop.goodsOffers.push(extra);
     }
     return true;
@@ -607,7 +608,7 @@ class SimRun {
   skipOutpost() {
     const { D } = this;
     if (this.run.stage !== 'outpost') return false;
-    const tag = (D.SKIP_TAGS || []).find((t) => t.id === this.run.nextSkipTagId) || D.rollSkipTag();
+    const tag = D.resolveSkipTag(this.run);
     this.run.nextSkipTagId = null;
     const stayedInShop = Boolean(tag && tag.id === 'tag_cash');
     if (tag) {
@@ -625,11 +626,13 @@ class SimRun {
     const offer = (this.shop.packOffers || [])[slotIdx];
     if (!offer || offer.sold) return null;
     const pack = D.PACKS.find((p) => p.id === offer.packId);
-    const cost = offer.free ? 0 : this.getPackCost(pack);
+    const cost = this.getPackCost(pack, offer);
     if (this.run.gold < cost) return null;
     if (cost > 0) this.spendGold(cost);
-    offer.sold = true;
+    this.markPurchased(offer);
     const rolled = offer.contents || this._rollPackContents(offer.packId, this.hasContract('c_thick_pack') ? 1 : 0);
+    // 将原实付留在商店里。重抽、更换候选和序列化恢复都不依赖队员对象引用。
+    this.shop.pendingRecruitCost = rolled.type === 'hero' ? cost : null;
     if (rolled.type === 'hero') return { type: 'hero', instances: rolled.instances };
     if (rolled.type === 'upgrade') {
       const picks = (rolled.pickIds || []).map((id) => (D.getUnitUpgradeById && D.getUnitUpgradeById(id)) || D.SLOT_UPGRADES.find((u) => u.id === id)).filter(Boolean);
@@ -639,12 +642,15 @@ class SimRun {
     const validIds = [];
     for (const id of rawIds) {
       const ins = D.getInscription ? D.getInscription(id) : D.INSCRIPTIONS.find((x) => x.id === id);
-      if (ins && (!D.isInscriptionUsable || D.isInscriptionUsable(ins, this.run.roster, this.run.activeThemes)) && !validIds.includes(ins.id)) {
+      if (ins && (!D.isInscriptionUsable || D.isInscriptionUsable(ins, this.run.roster, this.run.activeThemes, this.run)) && !validIds.includes(ins.id)) {
         validIds.push(ins.id);
       }
     }
     if (validIds.length < rawIds.length && D.rollInscriptionPackIds) {
-      validIds.push(...D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, rawIds.length - validIds.length, false, validIds));
+      const replaceFirst = pack.size === 'big' && rawIds[0] !== validIds[0];
+      const refill = D.rollInscriptionPackIds(this.run.roster, this.run.activeThemes, rawIds.length - validIds.length, replaceFirst, validIds, this.run);
+      if (replaceFirst && refill.length) validIds.unshift(refill.shift());
+      validIds.push(...refill);
     }
     return { type: 'inscription', picks: validIds.map((id) => (D.getInscription ? D.getInscription(id) : D.INSCRIPTIONS.find((x) => x.id === id))).filter(Boolean) };
   }
@@ -663,13 +669,17 @@ class SimRun {
   }
 
   pickPackHero(inst) {
-    if (inst) this.run.roster.push(inst);
+    if (!inst || !this.shop || this.shop.pendingRecruitCost === null) return 0;
+    // 旧局已开的招募包没有实付记录，仍可入队，不追发返金。
+    const paidCost = this.shop.pendingRecruitCost ?? 0;
+    this.shop.pendingRecruitCost = null;
+    return this.D.recruitPackHero(this.run, inst, paidCost);
   }
 
   applyInscription(ins, target, extra = null) {
     const { D } = this;
     const roster = this.run.roster;
-    if (!ins || !D.isInscriptionUsable(ins, roster, this.run.activeThemes)) return false;
+    if (!ins || !D.isInscriptionUsable(ins, roster, this.run.activeThemes, this.run)) return false;
     if (ins.slot === 'weapon' || ins.slot === 'soul') {
       // 镜像 v14Main 塞拉·刻位：target = { engraveSlot: 0..2 } 时刻到出战位上
       if (target && target.engraveSlot !== undefined) {

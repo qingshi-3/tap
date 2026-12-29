@@ -106,7 +106,7 @@ function saveReport(name, md, json) {
 
 function cfgLabel(cfg) {
   const t = cfg.themes === 'random' ? '随机3流派' : typeof cfg.themes === 'string' ? (cfg.themes.startsWith('with:') ? `${cfg.themes.slice(5)} + 随机 2 个` : cfg.themes) : cfg.themes.join('/');
-  const bits = [(cfg.aiParams && cfg.aiParams.level === 'novice') ? '新手AI' : '老手AI', `英雄 ${cfg.heroId}`, `进阶 ${cfg.ascension}`, `流派 ${t}`, cfg.ads ? '含广告复活' : '零广告'];
+  const bits = [(cfg.aiParams && cfg.aiParams.level === 'novice') ? '新手AI' : '老手AI', `英雄 ${cfg.heroId}`, `进阶 ${cfg.ascension}`, `流派 ${t}`, cfg.ads ? '广告组（第三章起，复活与普通货架刷新各一次）' : '零广告'];
   if (cfg.forceCards.length) bits.push('强制带卡 ' + cfg.forceCards.join(','));
   if (cfg.forceRelics.length) bits.push('强制秘宝 ' + cfg.forceRelics.join(','));
   if (cfg.noEvo) bits.push('不进化');
@@ -687,7 +687,7 @@ async function cmdEconomy(args) {
     '# 局外经济节奏推算',
     '',
     `每批 ${runs} 局 · 英雄01 · 标准难度 · 三个免费流派。碎片公式：每过一波 ${EC.SHARDS_PER_WAVE}，通关 +${EC.CLEAR_BONUS}，每日首局 +${EC.DAILY_FIRST_RUN}，签到 ${EC.CHECKIN_MIN}~${EC.CHECKIN_MAX}，${EC.SHARDS_PER_ORB} 碎片 = 1 宝珠。`,
-    `玩家模型：前 ${RAMP} 局从新手 AI 线性过渡到老手 AI；看广告的玩家 ${Math.round(AD_RATE * 100)}% 的结算会翻倍，签到也翻倍，并能用 1 次复活和 1 次保底刷新。成就 ${ACH} 碎片在第一周内拿完；教程 ${TUTORIAL} 碎片；进阶首通宝珠 ${ASC.map((a) => a.orbs).join('/')}（按累计通关 ${ASC.map((a) => a.need).join('/')} 次估算拿到）。只按标准难度算局内碎片，不含随机流派 +25% 和难度加成。高手档是假设值（通关 60%、平均过 6.4 波，看广告 65% / 6.6 波），不是模拟结果。`,
+    `前 ${RAMP} 局从新手 AI 线性过渡到老手 AI。广告组假设 ${Math.round(AD_RATE * 100)}% 的结算会翻倍，签到也翻倍。第三章起每局可复活一次。货架与卡包每局共享一次重抽，AI 会在第三章起首次进店时用它刷新普通货架。第一周拿完 ${ACH} 成就碎片，教程另得 ${TUTORIAL} 碎片。进阶首通宝珠 ${ASC.map((a) => a.orbs).join('/')}（按累计通关 ${ASC.map((a) => a.need).join('/')} 次估算拿到）。只按标准难度算局内碎片，不含随机主将 +25% 和难度加成。高手档采用假设值（通关 60%、平均过 6.4 波，看广告 65% / 6.6 波）。`,
     '',
     '| 批次 | 平均过波 | 通关率 | 每局碎片 |',
     '|---|---|---|---|',
