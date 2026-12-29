@@ -1,0 +1,940 @@
+/* ============================================================================
+   《炉乡远征》 Pure-Pixel Tactical Battle & Card Overhaul (Step 1)
+   1. Replaces Duelyst sci-fi hologram card frames with handcrafted 1px pixel art
+   2. World-space native pixel battlefields (clears legacy smooth CSS wallpapers)
+   3. De-boxed diegetic Battle HUD (demolishes bottom-right opaque black box)
+   4. Forged-gold animated 20-frame Hero Skill Medallion & Pixel Adventure Pod
+   5. Fanned Hand Dock + 400ms Hold-Charge Ring + Crisp Pixel Mana/Deck Icons
+   ============================================================================ */
+
+:root {
+  --px-ink: #090b10;
+  --px-iron-hi: #667085;
+  --px-iron-mid: #2b3140;
+  --px-iron-lo: #161a24;
+  --px-brass-hi: #ffe8a3;
+  --px-brass: #d9a441;
+  --px-brass-lo: #7a4f16;
+  --px-ember-hi: #ffb35c;
+  --px-ember: #d96b27;
+  --px-ember-lo: #6e2d0e;
+  --px-ally: #3fd1a8;
+  --px-ally-hi: #a3ffe4;
+  --px-enemy: #e05252;
+  --px-enemy-hi: #ffaba6;
+  --px-mana: #38a8ff;
+  --px-mana-hi: #b8f5ff;
+  --px-ivory: #f8f2e4;
+  --px-text-shadow: 1px 1px 0 #090b10, -1px 0 0 #090b10, 0 -1px 0 #090b10;
+}
+
+/* ============================================================================
+   1. World-Space Native Pixel Battlefield Layer (Suppress Legacy Smooth Maps)
+   ============================================================================ */
+
+:root #app #match .battle-layers {
+  background: #0d1017 !important;
+  background-image: none !important;
+}
+:root #app #match .battle-layers::after,
+:root #app #match .battle-midground,
+:root #app #match .battle-foreground,
+:root #app #match .battle-foreground-left,
+:root #app #match .battle-foreground-right {
+  display: none !important;
+  background-image: none !important;
+}
+
+/* ============================================================================
+   2. Global Handcrafted 1px Hard-Edge Pixel Fantasy Card System
+   Purges Duelyst's sci-fi blue hexagon hologram frames everywhere.
+   ============================================================================ */
+
+.game-card {
+  --card-trim-hi: #e2dac8;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--px-ivory);
+  overflow: visible;
+  filter: drop-shadow(0 3px 0 rgba(7, 9, 14, 0.78));
+}
+.game-card[data-faction="0"] { --card-trim-hi: #e2dac8; }
+.game-card[data-faction="1"] { --card-trim-hi: #ffe399; }
+.game-card[data-faction="2"] { --card-trim-hi: #ffa499; }
+.game-card[data-faction="3"] { --card-trim-hi: #ffcc8a; }
+.game-card[data-faction="4"] { --card-trim-hi: #deb5fa; }
+.game-card[data-faction="5"] { --card-trim-hi: #a3f2c4; }
+.game-card[data-faction="6"] { --card-trim-hi: #a8e8ff; }
+
+.game-card .game-card-frame {
+  background-color: transparent;
+  background-position: center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-image: url('./assets/ui/pixel-cards/card-f0-unit.svg') !important;
+  box-shadow: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.game-card[data-faction="0"].game-card-spell .game-card-frame { background-image: url('./assets/ui/pixel-cards/card-f0-spell.svg') !important; }
+.game-card[data-faction="1"] .game-card-frame { background-image: url('./assets/ui/pixel-cards/card-f1-unit.svg') !important; }
+.game-card[data-faction="1"].game-card-spell .game-card-frame { background-image: url('./assets/ui/pixel-cards/card-f1-spell.svg') !important; }
+.game-card[data-faction="1"].game-card-general .game-card-frame { background-image: url('./assets/ui/pixel-cards/card-f1-general.svg') !important; }
+.game-card[data-faction="2"] .game-card-frame { background-image: url('./assets/ui/pixel-cards/card-f2-unit.svg') !important; }
+.game-card[data-faction="2"].game-card-spell .game-card-frame { background-image: url('./assets/ui/pixel-cards/card-f2-spell.svg') !important; }
+.game-card[data-faction="2"].game-card-general .game-card-frame { background-image: url('./assets/ui/pixel-cards/card-f2-general.svg') !important; }
+.game-card[data-faction="3"] .game-card-frame { background-image: url('./assets/ui/pixel-cards/card-f3-unit.svg') !important; }
+.game-card[data-faction="3"].game-card-spell .game-card-frame { background-image: url('./assets/ui/pixel-cards/card-f3-spell.svg') !important; }
+.game-card[data-faction="3"].game-card-general .game-card-frame { background-image: url('./assets/ui/pixel-cards/card-f3-general.svg') !important; }
+.game-card[data-faction="4"] .game-card-frame { background-image: url('./assets/ui/pixel-cards/card-f4-unit.svg') !important; }
+.game-card[data-faction="4"].game-card-spell .game-card-frame { background-image: url('./assets/ui/pixel-cards/card-f4-spell.svg') !important; }
+.game-card[data-faction="4"].game-card-general .game-card-frame { background-image: url('./assets/ui/pixel-cards/card-f4-general.svg') !important; }
+.game-card[data-faction="5"] .game-card-frame { background-image: url('./assets/ui/pixel-cards/card-f5-unit.svg') !important; }
+.game-card[data-faction="5"].game-card-spell .game-card-frame { background-image: url('./assets/ui/pixel-cards/card-f5-spell.svg') !important; }
+.game-card[data-faction="5"].game-card-general .game-card-frame { background-image: url('./assets/ui/pixel-cards/card-f5-general.svg') !important; }
+.game-card[data-faction="6"] .game-card-frame { background-image: url('./assets/ui/pixel-cards/card-f6-unit.svg') !important; }
+.game-card[data-faction="6"].game-card-spell .game-card-frame { background-image: url('./assets/ui/pixel-cards/card-f6-spell.svg') !important; }
+.game-card[data-faction="6"].game-card-general .game-card-frame { background-image: url('./assets/ui/pixel-cards/card-f6-general.svg') !important; }
+.game-card[data-faction="0"] .game-card-frame::after { display: none !important; content: none !important; }
+.squad-slot .game-card .game-card-frame { display: none; }
+
+.game-card .game-card-art {
+  top: 8.5%;
+  left: 11%;
+  width: 78%;
+  height: 36.5%;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  image-rendering: pixelated;
+}
+.game-card .game-card-art canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.game-card .game-card-caption {
+  top: 48.2%;
+  left: 10%;
+  width: 80%;
+  text-shadow: 1px 1px 0 var(--px-ink);
+}
+.game-card.game-card-spell .game-card-caption {
+  top: 51.6%;
+}
+.game-card .game-card-name {
+  color: var(--px-ivory);
+  font-weight: 700;
+  line-height: 1.15;
+}
+.game-card .game-card-type {
+  margin-top: 3.5%;
+  color: var(--card-trim-hi);
+  font-weight: 600;
+  line-height: 1.1;
+}
+.game-card .game-card-description {
+  top: 73%;
+  left: 13%;
+  width: 74%;
+  height: 17.5%;
+  color: #ebe4d6;
+  text-shadow: 1px 1px 0 var(--px-ink);
+}
+:root[data-ui="qibing"][data-ui] .game-card.game-card-spell .game-card-description {
+  top: 64.5%;
+  left: 13%;
+  width: 74%;
+  height: 25.5%;
+}
+
+/* Crisp pixel mana gem, range medallion, and sword/heart stat plaques */
+.card-stat-badge {
+  border: 0;
+  border-radius: 0;
+  background-position: center;
+  background-size: contain;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  font-weight: 900;
+  text-shadow: var(--px-text-shadow);
+}
+.card-stat-mana {
+  background-image: url('./assets/ui/pixel-cards/badge-mana.svg') !important;
+  color: #ffffff;
+  filter: drop-shadow(0 2px 0 rgba(7, 9, 13, 0.72));
+}
+.card-stat-range {
+  background-image: url('./assets/ui/pixel-cards/badge-range.svg') !important;
+  color: var(--px-brass-hi);
+  filter: drop-shadow(0 2px 0 rgba(7, 9, 13, 0.72));
+}
+.game-card :is(.game-card-cost, .game-card-range) {
+  top: 0;
+  width: 24%;
+}
+.game-card .game-card-cost { left: 0; }
+.game-card .game-card-range { right: 0; }
+
+.game-card .game-card-stats {
+  top: 61.5%;
+  left: 11%;
+  right: 11%;
+  height: 11.5%;
+  gap: 5%;
+  align-items: stretch;
+  font-weight: 900;
+  text-shadow: 1px 1px 0 var(--px-ink);
+}
+.game-card .game-card-stats span {
+  position: relative;
+  flex: 1 1 0;
+  width: auto;
+  height: 100%;
+  padding-left: 11cqw;
+  border: 0;
+  border-radius: 0;
+  background-position: center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.game-card .game-card-attack {
+  background-image: url('./assets/ui/pixel-cards/plaque-attack.svg') !important;
+  color: #ffefc2;
+}
+.game-card .game-card-health {
+  background-image: url('./assets/ui/pixel-cards/plaque-health.svg') !important;
+  color: #ffeaec;
+}
+
+/* Engraved keyword badges inside collection/deck cards */
+:root[data-ui="qibing"][data-ui] .game-card .keyword-chip,
+:root[data-ui="qibing"][data-ui] .game-card.is-collection .keyword-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 0;
+  padding: 1.5px 5px;
+  border: 1.5px solid var(--px-ink);
+  border-radius: 0;
+  background: linear-gradient(180deg, #332e2c 0%, #1d1a1d 100%);
+  box-shadow: inset 1px 1px 0 rgba(255, 229, 156, 0.24), inset -1px -1px 0 rgba(0, 0, 0, 0.6);
+  color: #f4ede0;
+  font-size: 9.5px;
+  line-height: 1.2;
+  text-shadow: 1px 1px 0 var(--px-ink);
+}
+:root[data-ui="qibing"][data-ui] .game-card .keyword-icon,
+:root[data-ui="qibing"][data-ui] .game-card.is-collection .keyword-icon {
+  width: 11px;
+  height: 11px;
+  margin: 0;
+}
+
+/* Battle hand & drag ghost card proportions: larger illuminated art showcase + crisp stat emblems */
+#match .hand-card {
+  background: none !important;
+  box-shadow: none !important;
+  overflow: visible;
+}
+#match .hand .game-card-art,
+.hand-drag-ghost .game-card-art {
+  top: 6.5%;
+  left: 9.5%;
+  width: 81%;
+  height: 40.5%;
+}
+#match .hand .game-card.game-card-spell .game-card-art,
+.hand-drag-ghost .game-card.game-card-spell .game-card-art {
+  top: 7.5%;
+  left: 11%;
+  width: 78%;
+  height: 43%;
+}
+#match .hand .game-card-caption,
+.hand-drag-ghost .game-card-caption {
+  top: 48.2%;
+  left: 8%;
+  width: 84%;
+}
+#match .hand .game-card.game-card-spell .game-card-caption,
+.hand-drag-ghost .game-card.game-card-spell .game-card-caption {
+  top: 51.8%;
+}
+#match .hand .game-card-name,
+.hand-drag-ghost .game-card-name {
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #fff8e6;
+  text-shadow: 1px 1px 0 #090b10, -1px 0 0 #090b10;
+}
+#match .hand .game-card :is(.game-card-cost, .game-card-range),
+.hand-drag-ghost .game-card :is(.game-card-cost, .game-card-range) {
+  top: -4px;
+  width: 23px;
+  height: 23px;
+  font-size: 12px;
+  line-height: 1;
+}
+#match .hand .game-card .game-card-cost,
+.hand-drag-ghost .game-card .game-card-cost { left: -4px; }
+#match .hand .game-card .game-card-range,
+.hand-drag-ghost .game-card .game-card-range {
+  right: -3px;
+  top: -3px;
+  width: 19px;
+  height: 19px;
+  font-size: 10.5px;
+}
+#match .hand .game-card-stats,
+.hand-drag-ghost .game-card-stats {
+  top: auto;
+  bottom: 8px;
+  left: 5px;
+  right: 5px;
+  height: 20px;
+  gap: 3px;
+}
+#match .hand .game-card-stats span,
+.hand-drag-ghost .game-card-stats span {
+  padding-left: 11px;
+  font-size: 11.5px;
+  font-weight: 900;
+}
+
+/* ============================================================================
+   3. De-Boxed Diegetic Top Battle HUD (Floating Sculpted Pixel Plaques)
+   No heavy opaque outer wall boxes — portrait medallion + sleek bar only.
+   ============================================================================ */
+
+:root[data-ui="qibing"][data-ui] #match .general-panel {
+  top: var(--battle-hud-top);
+  gap: 6px;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  align-items: center;
+}
+
+/* Sculpted pixel-forged gold/crimson portrait medallion (keeps Duelyst portraits sharp!) */
+:root[data-ui="qibing"][data-ui] #match .portrait-frame {
+  flex: 0 0 46px;
+  width: 46px;
+  height: 46px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 2px solid var(--px-ink) !important;
+  border-radius: 0 !important;
+  background: #141824 !important;
+  box-shadow:
+    inset 2px 2px 0 var(--px-brass-hi),
+    inset -2px -2px 0 var(--px-brass-lo),
+    0 3px 0 rgba(6, 8, 14, 0.78),
+    0 0 0 1px rgba(217, 164, 65, 0.55) !important;
+  overflow: hidden;
+  padding: 3px;
+}
+:root[data-ui="qibing"][data-ui] #match .general-enemy .portrait-frame {
+  box-shadow:
+    inset 2px 2px 0 #ff9c94,
+    inset -2px -2px 0 #6e1e26,
+    0 3px 0 rgba(6, 8, 14, 0.78),
+    0 0 0 1px rgba(224, 82, 82, 0.6) !important;
+}
+:root[data-ui="qibing"][data-ui] #match .portrait-frame img {
+  inset: 3px;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+  border-radius: 0;
+  clip-path: none;
+  object-fit: cover;
+  object-position: 50% 22%;
+}
+:root[data-ui="qibing"][data-ui] #match .portrait-frame::after {
+  inset: 3px;
+  border: 1px solid rgba(9, 11, 16, 0.85);
+  background: linear-gradient(180deg, rgba(255, 250, 230, 0.14) 0%, transparent 40%, rgba(0, 0, 0, 0.3) 100%);
+}
+
+/* Streamlined floating name, pixel-segmented HP meter, and compact pixel deck pill */
+:root[data-ui="qibing"][data-ui] #match .general-copy {
+  width: 96px;
+  gap: 2px;
+}
+:root[data-ui="qibing"][data-ui] #match .general-name {
+  max-width: 96px;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 14px;
+  color: #fff6dc;
+  letter-spacing: 0.02em;
+  text-shadow: 1px 1px 0 #090b10, -1px 0 0 #090b10, 0 -1px 0 #090b10, 0 2px 4px rgba(0, 0, 0, 0.9);
+}
+:root[data-ui="qibing"][data-ui] #match .general-enemy .general-name {
+  color: #ffd9d2;
+  text-align: right;
+}
+:root[data-ui="qibing"][data-ui] #match .general-health {
+  height: 18px;
+  font-size: 12px;
+  line-height: 17px;
+}
+:root[data-ui="qibing"][data-ui] #match .health-meter {
+  height: 16px;
+  border: 2px solid var(--px-ink) !important;
+  border-radius: 0 !important;
+  background: #12151f !important;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.12), 0 2px 0 rgba(6, 8, 14, 0.72) !important;
+}
+:root[data-ui="qibing"][data-ui] #match .health-meter i {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 9px, rgba(9, 11, 16, 0.28) 9px 10px),
+    linear-gradient(180deg, #6ef0c8 0 3px, #2cb58f 3px 72%, #196b59 72%) !important;
+  border-right: 2px solid #d4fff2 !important;
+  transition: width 260ms cubic-bezier(0.2, 0.85, 0.3, 1);
+}
+:root[data-ui="qibing"][data-ui] #match .enemy-health .health-meter i {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 9px, rgba(9, 11, 16, 0.28) 9px 10px),
+    linear-gradient(180deg, #ff8f85 0 3px, #cf3c46 3px 72%, #7d1b25 72%) !important;
+  border-right: 2px solid #ffd6d1 !important;
+}
+:root[data-ui="qibing"][data-ui] #match .deck-count {
+  padding: 1px 6px 1px 4px;
+  gap: 4px;
+  border: 1.5px solid var(--px-ink) !important;
+  border-radius: 0 !important;
+  background: rgba(18, 22, 34, 0.88) !important;
+  box-shadow: inset 1px 1px 0 rgba(255, 232, 163, 0.2), 0 2px 0 rgba(6, 8, 14, 0.68);
+  color: #f4e6c4;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 13px;
+}
+:root[data-ui="qibing"][data-ui] #match .deck-count img {
+  width: 11px;
+  height: 12px;
+  image-rendering: pixelated;
+}
+
+/* Unified Pixel Top-Center War-Banner (Turn | Objective | Speed) */
+:root[data-ui="qibing"][data-ui] #app #match .battle-top-center {
+  gap: 4px;
+  min-height: 32px;
+}
+:root[data-ui="qibing"][data-ui] #app #match .battle-top-center .turn-marker,
+:root[data-ui="qibing"][data-ui] #app #match #objective-open,
+:root[data-ui="qibing"][data-ui] #app #match #battle-speed {
+  height: 32px !important;
+  min-height: 32px !important;
+  border: 2px solid var(--px-ink) !important;
+  border-radius: 0 !important;
+  background: linear-gradient(180deg, #32394d 0 2px, #212636 2px 78%, #151924 78%) !important;
+  box-shadow: inset 1px 1px 0 rgba(255, 232, 163, 0.24), inset -1px -1px 0 rgba(8, 10, 16, 0.8), 0 3px 0 rgba(6, 8, 14, 0.72) !important;
+  color: var(--px-ivory);
+  text-shadow: 1px 1px 0 var(--px-ink);
+}
+:root[data-ui="qibing"][data-ui] #app #match .battle-top-center .turn-marker {
+  padding: 1px 10px !important;
+  border-bottom: 2px solid var(--px-brass) !important;
+}
+:root[data-ui="qibing"][data-ui] #app #match .battle-top-center .turn-marker span {
+  font-size: 9.5px;
+  line-height: 11px;
+  color: #e3c882;
+}
+:root[data-ui="qibing"][data-ui] #app #match .battle-top-center .turn-marker strong {
+  font-size: 12px;
+  line-height: 14px;
+  color: #fff8e2;
+}
+:root[data-ui="qibing"][data-ui] #app #match #objective-open {
+  min-width: 66px;
+  padding: 0 9px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+:root[data-ui="qibing"][data-ui] #app #match #objective-open::before {
+  content: '◆';
+  color: var(--px-brass-hi);
+  font-size: 9px;
+}
+:root[data-ui="qibing"][data-ui] #app #match #battle-speed[data-speed="2"] {
+  background: linear-gradient(180deg, #347da8 0 2px, #1e5578 2px 78%, #12364f 78%) !important;
+  color: #dcf9ff !important;
+}
+:root[data-ui="qibing"][data-ui] #app #match #battle-speed[data-speed="3"] {
+  background: linear-gradient(180deg, #e8aa3c 0 2px, #b87a1d 2px 78%, #7a4b0d 78%) !important;
+  color: #fff8de !important;
+}
+
+/* Sleek corner utility buttons (记录 & ⚙): crisp 28px pixel-iron badges inside 44px touch area */
+:root[data-ui="qibing"][data-ui] #app #match #battle-history {
+  top: calc(var(--battle-hud-top, 4px) + 49px);
+  left: var(--battle-hero-edge, max(8px, var(--ui-left, 8px)));
+}
+:root[data-ui="qibing"][data-ui] #app #match #leave-match {
+  top: calc(var(--battle-hud-top, 4px) + 49px);
+  right: var(--battle-enemy-edge, max(8px, var(--ui-right, 8px)));
+}
+:root[data-ui="qibing"][data-ui] #app #match #battle-history > button::before,
+:root[data-ui="qibing"][data-ui] #app #match #leave-match::before {
+  inset: 7px 2px;
+  border: 2px solid var(--px-ink);
+  border-radius: 0;
+  background: linear-gradient(180deg, #32394d 0 2px, #212636 2px 78%, #151924 78%);
+  box-shadow: inset 1px 1px 0 rgba(255, 232, 163, 0.22), 0 2px 0 rgba(6, 8, 14, 0.72);
+}
+:root[data-ui="qibing"][data-ui] #app #match #leave-match::before {
+  inset: 7px;
+}
+
+/* ============================================================================
+   4. DEMOLISHED Bottom-Right Black Box -> Floating Pixel Tactical Command Cluster
+   Eliminates row-4 unit clipping & gives Hero Skill Medallion center-stage craft.
+   ============================================================================ */
+
+@keyframes px-skill-ready-pulse {
+  0%, 100% {
+    box-shadow:
+      inset 2px 2px 0 #fff1b8,
+      inset -2px -2px 0 #7a4d12,
+      0 0 0 2px #090b10,
+      0 0 10px rgba(102, 232, 255, 0.55),
+      0 3px 0 rgba(6, 8, 14, 0.85);
+  }
+  50% {
+    box-shadow:
+      inset 2px 2px 0 #fff8d6,
+      inset -2px -2px 0 #9e671c,
+      0 0 0 2px #090b10,
+      0 0 18px rgba(255, 224, 120, 0.85),
+      0 3px 0 rgba(6, 8, 14, 0.85);
+  }
+}
+
+@keyframes px-endturn-ready-glow {
+  0%, 100% {
+    filter: brightness(1);
+    box-shadow: inset 2px 2px 0 #fff4c4, inset -2px -2px 0 #78460c, 0 0 0 2px #090b10, 0 3px 0 rgba(6, 8, 14, 0.82);
+  }
+  50% {
+    filter: brightness(1.14);
+    box-shadow: inset 2px 2px 0 #fffbe0, inset -2px -2px 0 #8f5512, 0 0 0 2px #090b10, 0 0 16px rgba(255, 214, 102, 0.88), 0 3px 0 rgba(6, 8, 14, 0.82);
+  }
+}
+
+:root[data-ui="qibing"][data-ui] #app #match .match-footer {
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  width: 158px;
+  height: auto;
+  grid-template-columns: 60px 1fr;
+  grid-template-rows: 62px 42px;
+  gap: 5px 6px;
+  align-items: end;
+}
+:root[data-ui="qibing"][data-ui] #app #match .match-footer.has-end-turn-hint {
+  height: auto;
+  grid-template-rows: 62px 22px 42px;
+}
+
+/* Sculpted Forged-Gold Pixel Hero Skill Medallion (#bbs-button) */
+:root[data-ui="qibing"][data-ui] #app #match #bbs-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  min-width: 48px;
+  min-height: 48px;
+  margin: 0 auto 2px;
+  padding: 4px;
+  border: 2px solid #d9a441 !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 42% 34%, #31445c 0%, #192438 62%, #0e1320 100%) !important;
+  box-shadow:
+    inset 2px 2px 0 #ffe8a3,
+    inset -2px -2px 0 #7a4f16,
+    0 0 0 2px #090b10,
+    0 3px 0 rgba(6, 8, 14, 0.85) !important;
+  overflow: visible;
+  touch-action: none;
+  transition: transform 90ms ease, filter 120ms ease;
+}
+
+/* Active ready state: vivid pixel aura + slow forged-gold pulse */
+:root[data-ui="qibing"][data-ui] #app #match #bbs-button:not(.is-unavailable):not(:disabled) {
+  animation: px-skill-ready-pulse 2.4s ease-in-out infinite;
+}
+:root[data-ui="qibing"][data-ui] #app #match #bbs-button[aria-pressed="true"] {
+  border-color: #96f2ff !important;
+  background: radial-gradient(circle at 45% 35%, #49a2bf 0%, #1f5473 60%, #102a40 100%) !important;
+  box-shadow:
+    inset 2px 2px 0 #e0fbff,
+    inset -2px -2px 0 #164966,
+    0 0 0 2px #090b10,
+    0 0 18px rgba(102, 232, 255, 0.92),
+    0 3px 0 rgba(6, 8, 14, 0.85) !important;
+  transform: scale(1.05);
+}
+
+/* Crisp dark-iron mechanical locked state (icon remains clearly recognizable, never muddy!) */
+:root[data-ui="qibing"][data-ui] #app #match #bbs-button:is(.is-unavailable, :disabled) {
+  animation: none;
+  border-color: #7c879e !important;
+  background: radial-gradient(circle at 45% 35%, #3d465c 0%, #242a3a 65%, #161a26 100%) !important;
+  box-shadow:
+    inset 1px 1px 0 #9aa6bf,
+    inset -2px -2px 0 #0f131c,
+    0 0 0 2px #090b10,
+    0 2px 0 rgba(6, 8, 14, 0.72) !important;
+}
+:root[data-ui="qibing"][data-ui] #app #match #bbs-button:active:not(:disabled) {
+  transform: translateY(2px) scale(0.97);
+}
+
+/* Crisp nearest-neighbor animated skill canvas */
+:root[data-ui="qibing"][data-ui] #app #match #bbs-button #bbs-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  pointer-events: none;
+}
+:root[data-ui="qibing"][data-ui] #app #match #bbs-button:not(.is-unavailable):not(:disabled) #bbs-icon {
+  filter: contrast(1.1) saturate(1.2) drop-shadow(0 1px 0 #090b10);
+}
+:root[data-ui="qibing"][data-ui] #app #match #bbs-button:is(.is-unavailable, :disabled) #bbs-icon {
+  filter: saturate(0.32) brightness(0.95) contrast(1.14) drop-shadow(0 1px 0 #090b10);
+  opacity: 0.9;
+}
+
+/* Restore compact sculpted pixel skill nameplate below the medallion! */
+:root[data-ui="qibing"][data-ui] #app #match #bbs-button #bbs-name {
+  display: block !important;
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  z-index: 4;
+  min-width: 54px;
+  max-width: 72px;
+  padding: 1px 5px;
+  border: 1.5px solid var(--px-ink);
+  background: linear-gradient(180deg, #2a243b, #151221);
+  box-shadow: inset 1px 1px 0 rgba(255, 232, 163, 0.28), 0 2px 0 rgba(6, 8, 14, 0.8);
+  color: #fff3cf;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+  text-shadow: 1px 1px 0 var(--px-ink);
+  pointer-events: none;
+}
+:root[data-ui="qibing"][data-ui] #app #match #bbs-button:is(.is-unavailable, :disabled) #bbs-name {
+  color: #9ba3b5;
+  background: #1a1d26;
+}
+
+/* Pixel sapphire mana crystal socket on top-right of skill medallion */
+:root[data-ui="qibing"][data-ui] #app #match #bbs-button b {
+  position: absolute;
+  top: -6px;
+  right: -5px;
+  bottom: auto;
+  z-index: 5;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  background: url('./assets/ui/pixel-cards/badge-mana.svg') center / contain no-repeat !important;
+  image-rendering: pixelated;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: var(--px-text-shadow);
+  pointer-events: none;
+}
+
+/* Micro target-kind indicator on top-left (✦ self vs ⌖ target) */
+:root[data-ui="qibing"][data-ui] #app #match #bbs-button::after {
+  content: '⌖';
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  z-index: 5;
+  width: 17px;
+  height: 17px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--px-ink);
+  background: linear-gradient(180deg, #3c465e, #1d2230);
+  color: var(--px-brass-hi);
+  font-size: 10px;
+  line-height: 1;
+  box-shadow: 0 1px 0 rgba(6, 8, 14, 0.8);
+  pointer-events: none;
+}
+:root[data-ui="qibing"][data-ui] #app #match #bbs-button[data-target-kind="self"]::after {
+  content: '✦';
+  color: #94f2ff;
+}
+
+/* Crisp Pixel Mana Crystal Track */
+:root[data-ui="qibing"][data-ui] #app #match .match-footer .mana-track {
+  align-self: center;
+  padding: 4px 5px;
+  border: 2px solid var(--px-ink);
+  background: rgba(16, 20, 32, 0.82);
+  box-shadow: inset 1px 1px 0 rgba(148, 230, 255, 0.22), 0 3px 0 rgba(6, 8, 14, 0.72);
+  gap: 3px 4px;
+}
+:root[data-ui="qibing"][data-ui] #app #match .match-footer .mana-glyph {
+  width: 16px;
+  height: 20px;
+  background: url('./assets/ui/pixel-hud/mana-full.svg') center / contain no-repeat !important;
+  image-rendering: pixelated;
+}
+:root[data-ui="qibing"][data-ui] #app #match .match-footer .mana-track strong {
+  font-size: 14px;
+  font-weight: 800;
+  color: #ebfbff;
+  text-shadow: var(--px-text-shadow);
+}
+:root[data-ui="qibing"][data-ui] #app #match .match-footer .mana-orbs {
+  gap: 1px;
+}
+:root[data-ui="qibing"][data-ui] #app #match .match-footer .mana-orbs i {
+  width: 9px;
+  height: 11px;
+  background: url('./assets/ui/pixel-hud/mana-empty.svg') center / contain no-repeat !important;
+  image-rendering: pixelated;
+}
+:root[data-ui="qibing"][data-ui] #app #match .match-footer .mana-orbs i.filled {
+  background-image: url('./assets/ui/pixel-hud/mana-full.svg') !important;
+  filter: drop-shadow(0 0 3px rgba(72, 206, 255, 0.65));
+}
+
+/* Forged-Amber Pixel End-Turn Button */
+:root[data-ui="qibing"][data-ui] #app #match #end-turn {
+  height: 40px;
+  min-height: 40px;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: linear-gradient(180deg, #f5c65b 0 3px, #d69229 3px 76%, #9e5c12 76%) !important;
+  box-shadow:
+    inset 2px 2px 0 #fff1ba,
+    inset -2px -2px 0 #6e3c09,
+    0 0 0 2px #090b10,
+    0 3px 0 rgba(6, 8, 14, 0.82) !important;
+  color: #1e1306 !important;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 0 rgba(255, 245, 204, 0.65) !important;
+}
+:root[data-ui="qibing"][data-ui] #app #match #end-turn:disabled {
+  background: linear-gradient(180deg, #474e61 0 3px, #2f3545 3px 76%, #1f2430 76%) !important;
+  box-shadow: inset 1px 1px 0 #6a738a, inset -2px -2px 0 #141822, 0 0 0 2px #090b10 !important;
+  color: #9ba3b5 !important;
+  text-shadow: none !important;
+}
+:root[data-ui="qibing"][data-ui] #app #match .match-footer.has-end-turn-hint #end-turn:not(:disabled) {
+  animation: px-endturn-ready-glow 1.4s ease-in-out infinite;
+}
+:root[data-ui="qibing"][data-ui] #app #match .match-footer .end-turn-hint {
+  padding: 2px 8px;
+  border: 1.5px solid var(--px-ink);
+  border-radius: 0;
+  background: #ffe499;
+  color: #241606;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 15px;
+  box-shadow: 0 2px 0 rgba(6, 8, 14, 0.72);
+}
+
+/* ============================================================================
+   5. Fanned Tactile Pixel Hand Dock
+   ============================================================================ */
+
+:root[data-ui="qibing"][data-ui] #app #match .hand .hand-card {
+  transform-origin: center 115%;
+  transform: translateY(var(--fan-y, 0px)) rotate(var(--fan-angle, 0deg));
+  transition: transform 140ms cubic-bezier(0.2, 0.85, 0.3, 1), filter 140ms ease, margin-left 140ms ease;
+}
+:root[data-ui="qibing"][data-ui] #app #match .hand .hand-card:not(.unplayable):not(:disabled) {
+  filter: drop-shadow(0 3px 0 rgba(7, 9, 14, 0.82)) drop-shadow(0 0 6px rgba(96, 224, 255, 0.45));
+}
+:root[data-ui="qibing"][data-ui] #app #match .hand .hand-card.unplayable {
+  filter: brightness(0.76) saturate(0.78) drop-shadow(0 3px 0 rgba(7, 9, 14, 0.72));
+}
+:root[data-ui="qibing"][data-ui] #app #match .hand .hand-card:hover:not(:disabled) {
+  transform: translateY(-10px) rotate(0deg) scale(1.05);
+  filter: brightness(1.08) drop-shadow(0 8px 10px rgba(0, 0, 0, 0.65));
+  z-index: 90 !important;
+}
+:root[data-ui="qibing"][data-ui] #app #match .hand .hand-card.selected {
+  transform: translateY(-14px) rotate(0deg) scale(1.07);
+  filter: brightness(1.12) drop-shadow(0 0 10px rgba(120, 236, 255, 0.85)) drop-shadow(0 6px 8px rgba(0, 0, 0, 0.65));
+  z-index: 105 !important;
+}
+:root[data-ui="qibing"][data-ui] #app #match .hand-count {
+  border: 1.5px solid var(--px-ink);
+  border-radius: 0;
+  background: rgba(18, 22, 34, 0.9);
+  box-shadow: inset 1px 1px 0 rgba(255, 232, 163, 0.24), 0 2px 0 rgba(6, 8, 14, 0.72);
+  color: #f4e6c4;
+  font-weight: 700;
+}
+
+/* ============================================================================
+   6. Pixel Adventure Borrowed-Unit Skill Pod (Unified with Hero Medallion)
+   ============================================================================ */
+
+#match .adventure-controls .adventure-ability {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 8px;
+  min-height: 40px;
+  border: 2px solid var(--px-ink) !important;
+  border-radius: 0 !important;
+  background: linear-gradient(180deg, #3a4661 0 2px, #242c40 2px 78%, #161b29 78%) !important;
+  box-shadow: inset 1px 1px 0 rgba(255, 232, 163, 0.34), 0 3px 0 rgba(6, 8, 14, 0.82) !important;
+  color: #fff6dc;
+  font-size: 12px;
+  font-weight: 800;
+}
+#match .adventure-controls .adventure-ability.is-overcharged {
+  background: linear-gradient(180deg, #d99b2e 0 2px, #a86814 2px 78%, #6e3d08 78%) !important;
+  box-shadow: inset 1px 1px 0 #fff2b8, 0 0 12px rgba(255, 214, 96, 0.72), 0 3px 0 rgba(6, 8, 14, 0.82) !important;
+}
+#match .adventure-controls .adventure-skill-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  image-rendering: pixelated;
+}
+#match .adventure-controls .adventure-ability b {
+  padding: 1px 5px;
+  border: 1.5px solid var(--px-ink);
+  background: #174b82;
+  color: #dcf9ff;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+#match .adventure-controls .adventure-charge-pips {
+  display: inline-flex;
+  gap: 3px;
+  margin-left: 2px;
+}
+#match .adventure-controls .adventure-charge-pips[hidden] { display: none; }
+#match .adventure-controls .adventure-charge-pips s {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--px-ink);
+  background: #1a2030;
+  text-decoration: none;
+}
+#match .adventure-controls .adventure-charge-pips s.is-lit {
+  background: #ffe070;
+  box-shadow: 0 0 5px rgba(255, 224, 112, 0.85);
+}
+
+/* ============================================================================
+   7. 400ms Long-Press Golden Pixel Hold-Charge Ring
+   ============================================================================ */
+
+@keyframes px-press-charge {
+  from {
+    transform: translate(-50%, -50%) scale(0.75);
+    opacity: 0.45;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1.18);
+    opacity: 1;
+  }
+}
+
+.press-charge-ring {
+  position: fixed;
+  z-index: 9999;
+  width: 44px;
+  height: 44px;
+  pointer-events: none;
+  border: 3px solid var(--px-brass-hi);
+  box-shadow: 0 0 0 2px var(--px-ink), inset 0 0 0 2px var(--px-ink), 0 0 12px rgba(255, 224, 130, 0.72);
+  transform: translate(-50%, -50%);
+}
+.press-charge-ring.is-charging {
+  animation: px-press-charge 285ms linear forwards;
+}
+.press-charge-ring[hidden] {
+  display: none;
+}
+
+/* ============================================================================
+   8. Compact Mobile Landscape Tuning (568x320) & Reduced Motion
+   ============================================================================ */
+
+@media (max-width: 660px), (max-height: 350px) {
+  :root[data-ui="qibing"][data-ui] #app #match .match-footer {
+    width: 138px;
+    grid-template-columns: 50px 1fr;
+    grid-template-rows: 52px 38px;
+    gap: 4px 5px;
+  }
+  :root[data-ui="qibing"][data-ui] #app #match #bbs-button {
+    width: 48px;
+    height: 48px;
+  }
+  :root[data-ui="qibing"][data-ui] #app #match #bbs-button #bbs-icon {
+    width: 34px;
+    height: 34px;
+  }
+  :root[data-ui="qibing"][data-ui] #app #match #bbs-button #bbs-name {
+    font-size: 8.5px;
+    min-width: 46px;
+    bottom: -5px;
+  }
+  :root[data-ui="qibing"][data-ui] #app #match #end-turn {
+    height: 36px;
+    min-height: 36px;
+    font-size: 12px;
+  }
+  :root[data-ui="qibing"][data-ui] #app #match #battle-history,
+  :root[data-ui="qibing"][data-ui] #app #match #leave-match {
+    top: calc(var(--battle-hud-top, 4px) + 41px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-ui="qibing"][data-ui] #app #match #bbs-button,
+  :root[data-ui="qibing"][data-ui] #app #match .match-footer.has-end-turn-hint #end-turn,
+  .press-charge-ring {
+    animation: none !important;
+  }
+  :root[data-ui="qibing"][data-ui] #app #match .hand .hand-card {
+    transition: none !important;
+  }
+}

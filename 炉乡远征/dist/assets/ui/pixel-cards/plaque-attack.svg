@@ -1,27 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 24" shape-rendering="crispEdges">
-  <rect x="3" y="0" width="50" height="24" fill="#0a0c11"/>
-  <rect x="1" y="2" width="54" height="20" fill="#0a0c11"/>
-  <rect x="0" y="4" width="56" height="16" fill="#0a0c11"/>
-  <!-- Bronze bevel plate -->
-  <rect x="3" y="2" width="50" height="20" fill="#4f3518"/>
-  <rect x="2" y="4" width="52" height="16" fill="#4f3518"/>
-  <rect x="4" y="2" width="48" height="2" fill="#f0bd65"/>
-  <rect x="3" y="4" width="50" height="2" fill="#a87028"/>
-  <rect x="4" y="20" width="48" height="2" fill="#261608"/>
-  <rect x="2" y="5" width="2" height="14" fill="#c78b36"/>
-  <rect x="52" y="5" width="2" height="14" fill="#261608"/>
-  <!-- Inner dark plate right side for crisp number -->
-  <rect x="21" y="5" width="30" height="14" fill="#301f0e"/>
-  <rect x="21" y="5" width="30" height="1" fill="#1e1207"/>
-  <!-- Hi-bit pixel greatsword on left -->
-  <rect x="15" y="4" width="3" height="3" fill="#fff7d6"/>
-  <rect x="13" y="6" width="3" height="3" fill="#ffe194"/>
-  <rect x="11" y="8" width="3" height="3" fill="#f0bc60"/>
-  <rect x="9" y="10" width="3" height="3" fill="#d99b3c"/>
-  <rect x="14" y="7" width="2" height="2" fill="#ffffff"/>
-  <rect x="6" y="11" width="5" height="2" fill="#ffe59e"/>
-  <rect x="9" y="13" width="2" height="4" fill="#ffe59e"/>
-  <rect x="6" y="14" width="3" height="3" fill="#9c5f1e"/>
-  <rect x="4" y="16" width="3" height="3" fill="#f0bc60"/>
-  <rect x="4" y="16" width="1" height="1" fill="#fff7d6"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 42 20" shape-rendering="crispEdges">
+  <rect x="2" y="0" width="38" height="20" fill="#090b10"/>
+  <rect x="0" y="2" width="42" height="16" fill="#090b10"/>
+  <rect x="2" y="2" width="38" height="16" fill="#c98622"/>
+  <rect x="3" y="2" width="36" height="2" fill="#ffe699"/>
+  <rect x="3" y="16" width="36" height="2" fill="#703d0c"/>
+  <rect x="4" y="4" width="34" height="12" fill="#3a210c"/>
+  <rect x="4" y="4" width="34" height="2" fill="#593514"/>
+  <!-- Crisp pixel sword emblem left -->
+  <rect x="6" y="12" width="3" height="2" fill="#d99a36"/>
+  <rect x="8" y="10" width="2" height="2" fill="#ffe699"/>
+  <rect x="9" y="8" width="2" height="2" fill="#fff7d6"/>
+  <rect x="11" y="6" width="3" height="3" fill="#ffffff"/>
+  <rect x="7" y="9" width="2" height="2" fill="#ffe699"/>
+  <rect x="9" y="11" width="2" height="2" fill="#d99a36"/>
 </svg>

@@ -9,7 +9,7 @@ export function createAdventureControls({ read, renderer, board, host, ready, pr
   const panel = document.createElement('div');
   panel.className = 'adventure-controls';
   panel.hidden = true;
-  panel.innerHTML = '<button class="button button-primary adventure-ability" type="button"><span></span><b></b></button><button class="button button-secondary adventure-cancel" type="button" hidden>取消</button><span id="adventure-ability-status" class="adventure-summary" role="status" hidden></span>';
+  panel.innerHTML = '<button class="button button-primary adventure-ability" type="button"><img class="adventure-skill-icon" alt="" aria-hidden="true"><span></span><b></b><i class="adventure-charge-pips" aria-hidden="true"><s></s><s></s></i></button><button class="button button-secondary adventure-cancel" type="button" hidden>取消</button><span id="adventure-ability-status" class="adventure-summary" role="status" hidden></span>';
   host.append(panel);
   const button = panel.querySelector('.adventure-ability');
   const cancelButton = panel.querySelector('.adventure-cancel');
@@ -123,6 +123,17 @@ export function createAdventureControls({ read, renderer, board, host, ready, pr
     panel.hidden = !unit || !choice || host.hidden || !ready() || Boolean(host.querySelector('#hand .hand-card.selected'));
     if (panel.hidden) return;
     panel.classList.toggle('is-aiming', Boolean(aim));
+    const iconEl = button.querySelector('.adventure-skill-icon');
+    if (iconEl) iconEl.src = `./assets/ui/pixel-hud/adv-${unit.cardId}.svg`;
+    const pipsEl = button.querySelector('.adventure-charge-pips');
+    if (pipsEl) {
+      const hasCharge = unit.cardId === 9202;
+      pipsEl.hidden = !hasCharge;
+      if (hasCharge) {
+        const c = Math.max(0, Math.min(2, choice.charge ?? 0));
+        [...pipsEl.children].forEach((dot, idx) => dot.classList.toggle('is-lit', idx < c));
+      }
+    }
     button.querySelector('span').textContent = aim ? aim.preview ? '施放' : '选目标' : names[unit.cardId];
     button.querySelector('b').textContent = `${choice.cost}法力`;
     button.setAttribute('aria-label', `${names[unit.cardId]}，${choice.cost}法力${unit.cardId === 9202 ? `，充能${choice.charge ?? 0}/2` : ''}`);

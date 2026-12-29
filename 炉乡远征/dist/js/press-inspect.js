@@ -1,16 +1,40 @@
 // Reading owns the held gesture; movement cancels the pending timer first.
 export function createPressInspect(surface, hooks) {
   let press = null;
-  function cancel() { clearTimeout(press?.timer); press = null; }
+  let ring = null;
+  function hideRing() {
+    if (ring) { ring.classList.remove('is-charging'); ring.hidden = true; }
+  }
+  function showRing(x, y) {
+    if (typeof document === 'undefined' || matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+    if (!ring) {
+      ring = document.createElement('div');
+      ring.className = 'press-charge-ring';
+      ring.setAttribute('aria-hidden', 'true');
+      ring.hidden = true;
+      document.body.append(ring);
+    }
+    ring.style.left = `${Math.round(x)}px`;
+    ring.style.top = `${Math.round(y)}px`;
+    ring.hidden = false;
+    ring.classList.remove('is-charging');
+    void ring.offsetWidth;
+    ring.classList.add('is-charging');
+  }
+  function cancel() { clearTimeout(press?.timer); clearTimeout(press?.ringTimer); hideRing(); press = null; }
   surface.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0) return;
     cancel();
     const value = hooks.resolve(event);
     if (value == null) return;
     const current = press = { id:event.pointerId, x:event.clientX, y:event.clientY, token:hooks.token(), value, held:false };
+    current.ringTimer = setTimeout(() => {
+      if (press === current && !current.held) showRing(current.x, current.y);
+    }, 115);
     current.timer = setTimeout(() => {
       if (press !== current || current.token !== hooks.token()) return;
       current.held = true;
+      hideRing();
       hooks.show(value);
     }, 400);
   }, true);

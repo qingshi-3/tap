@@ -69,31 +69,64 @@ import { getUnitSpecializations } from './campaign-rules.js';
 const handLayout = createHandLayout(document.getElementById('hand'), document.getElementById('hand-count'));
 const commandIconFrames = new Map();
 const commandIcons = { 1:'f1_roar',23:'f1_afterglow',101:'f2_blink',123:'f2_twilightsurge',201:'f3_psionicrecall',223:'f3_windshroud2',301:'f4_shadowspawn',323:'f4_taint',401:'f5_overload',418:'f5_seekingeye',501:'f6_warbird',527:'f6_kinectcoil' };
+const commandIconMotion = { timer: 0, canvas: null, iconName: '', active: false, aiming: false, index: 0, data: null };
 function loadCommandIcon(iconName) {
   if (!commandIconFrames.has(iconName)) {
     const request = Promise.all([
       assetImage(`./assets/ui/generalspell_${iconName}.png`),
       assetFetch(`./assets/ui/generalspell_${iconName}.plist`)
     ]).then(async ([image, response]) => {
-      const frame = framesWithPrefix(parsePlist(await response.text()), `generalspell_${iconName}_`)[0];
-      if (!image || !frame) throw new Error('Command icon atlas unavailable');
-      return { image, frame };
+      const frames = framesWithPrefix(parsePlist(await response.text()), `generalspell_${iconName}_`);
+      if (!image || !frames.length) throw new Error('Command icon atlas unavailable');
+      return { image, frame: frames[0], frames };
     }).catch(error => { commandIconFrames.delete(iconName); throw error; });
     commandIconFrames.set(iconName, request);
   }
   return commandIconFrames.get(iconName);
 }
-function drawCommandIcon(canvas, iconName) {
-  if (canvas.dataset.commandIcon === iconName) return;
-  canvas.dataset.commandIcon = iconName;
-  canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
-  loadCommandIcon(iconName).then(({ image, frame }) => {
+function paintCommandIconFrame(canvas, image, frame) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx || !image || !frame) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.imageSmoothingEnabled = false;
+  const scale = Math.max(1, Math.floor((canvas.width * 0.94) / Math.max(frame.canvasWidth || frame.width, frame.canvasHeight || frame.height)));
+  const finalScale = scale >= 2 ? scale : 0.92 * Math.min(canvas.width / frame.canvasWidth, canvas.height / frame.canvasHeight);
+  drawAtlasFrame(ctx, image, frame, Math.round(canvas.width / 2), Math.round(canvas.height / 2), { scale: finalScale });
+}
+function syncCommandIconLoop() {
+  if (commandIconMotion.timer) { clearInterval(commandIconMotion.timer); commandIconMotion.timer = 0; }
+  const { canvas, data, active, aiming } = commandIconMotion;
+  if (!canvas || !data?.frames?.length) return;
+  const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!active || reduced || data.frames.length < 2) {
+    paintCommandIconFrame(canvas, data.image, data.frames[0]);
+    return;
+  }
+  paintCommandIconFrame(canvas, data.image, data.frames[commandIconMotion.index % data.frames.length]);
+  commandIconMotion.timer = setInterval(() => {
+    if (!commandIconMotion.canvas || !commandIconMotion.active || document.hidden || ui.match?.hidden) return;
+    const frames = commandIconMotion.data?.frames;
+    if (!frames?.length) return;
+    commandIconMotion.index = (commandIconMotion.index + 1) % frames.length;
+    paintCommandIconFrame(commandIconMotion.canvas, commandIconMotion.data.image, frames[commandIconMotion.index]);
+  }, aiming ? 75 : 130);
+}
+function drawCommandIcon(canvas, iconName, { active = true, aiming = false } = {}) {
+  const changed = canvas.dataset.commandIcon !== iconName;
+  commandIconMotion.canvas = canvas;
+  commandIconMotion.active = active;
+  commandIconMotion.aiming = aiming;
+  if (changed) {
+    canvas.dataset.commandIcon = iconName;
+    commandIconMotion.iconName = iconName;
+    commandIconMotion.index = 0;
+    commandIconMotion.data = null;
+    canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+  }
+  loadCommandIcon(iconName).then((data) => {
     if (canvas.dataset.commandIcon !== iconName) return;
-    const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    drawAtlasFrame(ctx, image, frame, canvas.width / 2, canvas.height / 2, {
-      scale: .92 * Math.min(canvas.width / frame.canvasWidth, canvas.height / frame.canvasHeight)
-    });
+    commandIconMotion.data = data;
+    syncCommandIconLoop();
   }).catch(() => { if (canvas.dataset.commandIcon === iconName) delete canvas.dataset.commandIcon; });
 }
 
@@ -1678,7 +1711,8 @@ function refreshMatch() {
   ui.playerDeck.parentElement.querySelector('img').alt = match.campaignSupply ? '补给' : '牌库';
   ui.enemyDeck.textContent = String(bot.deck.length);
   const enemyPanel = document.querySelector('.general-enemy');
-  enemyPanel.querySelector('.general-name').textContent = match.boss?.owner === enemyId ? bot.name : tactical ? `${enemyId === 2 ? '紫方' : '红方'} ${bot.name}` : bot.name;
+  enemyPanel.dataset.enemyOwner = String(enemyId);
+  enemyPanel.querySelector('.general-name').textContent = match.boss?.owner === enemyId ? bot.name : tactical && enemyId === 2 ? `紫方 · ${bot.name}` : bot.name;
   setBattlePortrait(enemyPanel.querySelector('.portrait-frame img'), bot.generalId);
   const playerPanel = document.querySelector('.general-player');
   playerPanel.querySelector('.general-name').textContent = getCard(human.generalId).name;
@@ -1698,9 +1732,11 @@ function refreshMatch() {
   const command = battleCommandTargets(match, 0);
   const hero = getHero(human.generalId);
   ui.bbs.disabled = battleFlow.busy || drawController.busy || movementPlayback || actionPlayback || ui.objective.open;
+  const bbsReady = isHumanTurn && command.available && !ui.bbs.disabled;
   ui.bbs.classList.toggle('is-unavailable', !isHumanTurn || !command.available);
+  ui.bbs.dataset.targetKind = hero?.target === 'self' ? 'self' : 'target';
   $('bbs-name').textContent = hero?.activeName ?? '战术指令';
-  drawCommandIcon($('bbs-icon'), commandIcons[human.generalId] ?? 'f1_roar');
+  drawCommandIcon($('bbs-icon'), commandIcons[human.generalId] ?? 'f1_roar', { active: bbsReady, aiming: commandMode });
   ui.bbs.setAttribute('aria-label', `${hero?.activeName ?? '战术指令'}，${hero?.target === 'self' ? '点击使用，长按查看' : '点击查看，拖动使用，回车选择目标'}`);
   setPortraitSource($('focus-general').querySelector('img'), hero?.portrait ?? './assets/generals/general_portrait_image_f1.png');
   ui.bbs.setAttribute('aria-pressed', String(commandMode));

@@ -11,7 +11,7 @@ const CORE_IMAGES = [
   ...['board@2x', 'spawn', 'spell', 'attack', 'hover@2x', 'mana_idle', 'box', 'path_attack'].map(part => [`tile-${part.replace('@2x', '').replace('mana_idle', 'mana').replace('path_attack', 'path-attack')}`, `tiles/tile_${part}.png`]),
   ['terrain-wall', 'tiles/wall-barricade-v2.png'],
   ['terrain-rough', 'tiles/rough-debris-v2.png'],
-  ...['attack', 'attack-bw', 'health', 'health-bw'].map(part => [`stat-${part}`, `ui/icon_${part.replace('attack', 'atk').replace('health', 'hp').replace('-bw', '_bw')}.png`]),
+  ...['attack', 'attack-bw', 'health', 'health-bw'].map(part => [`stat-${part}`, `ui/pixel-hud/stat-${part.replace('attack', 'atk').replace('health', 'hp')}.svg`]),
   ...MOVE_PARTS.map(part => [`tile-path-move-${part}`, `tiles/tile_path_move_${part}.png`]),
   ...MERGED.map(part => [`tile-merged-${part}`, `tiles/tile_merged_large_${part}@2x.png`]),
 ];

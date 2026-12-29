@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" shape-rendering="crispEdges">
+  <!-- Octagonal obsidian pixel shield with forged gold sword-crest rim -->
+  <rect x="6" y="1" width="12" height="22" fill="#090b10"/>
+  <rect x="3" y="3" width="18" height="18" fill="#090b10"/>
+  <rect x="1" y="6" width="22" height="12" fill="#090b10"/>
+  <!-- Gold outer bevel -->
+  <rect x="6" y="2" width="12" height="2" fill="#ffe48f"/>
+  <rect x="4" y="4" width="16" height="2" fill="#e0a63b"/>
+  <rect x="2" y="6" width="20" height="12" fill="#c78726"/>
+  <rect x="4" y="18" width="16" height="2" fill="#824c12"/>
+  <rect x="6" y="20" width="12" height="2" fill="#5e320b"/>
+  <!-- Inner dark forged bronze fill for crisp number contrast -->
+  <rect x="7" y="4" width="10" height="16" fill="#2e1b0d"/>
+  <rect x="5" y="6" width="14" height="12" fill="#2e1b0d"/>
+  <rect x="6" y="5" width="12" height="2" fill="#472b14"/>
+  <!-- Subtle pixel crossed-blade accent bottom-right -->
+  <rect x="16" y="15" width="2" height="2" fill="#ffe8a3"/>
+  <rect x="18" y="17" width="2" height="2" fill="#ffd166"/>
+  <rect x="15" y="17" width="2" height="2" fill="#d9942c"/>
+  <rect x="19" y="15" width="2" height="2" fill="#b36e17"/>
+</svg>

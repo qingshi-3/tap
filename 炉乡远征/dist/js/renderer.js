@@ -10,6 +10,7 @@ import { CardAssetLoader } from './card-asset-loader.js';
 import { drawAtlasFrame } from './atlas.js';
 import { drawAttackGround, drawAttackTargets, drawAttackGesture, drawAttackResults } from './attack-visuals.js';
 import { RangePreviewCache } from './range-preview.js';
+import { drawWorldBattlefield, drawDiegeticPixelGrid, drawAmbientAtmosphere, hasIntegratedObstacles } from './pixel-battlefield.js';
 
 // Keep promised effects distinct from damage and distinguish event countdowns
 // from finite entrance charges. Pure presentation also supports model checks.
@@ -559,7 +560,9 @@ export class BoardRenderer {
     const shakeOffset = this.sampleShake();
     ctx.save();
     if (shakeOffset.x || shakeOffset.y) ctx.translate(shakeOffset.x, shakeOffset.y);
+    drawWorldBattlefield(ctx, metrics, width, height, state, () => this.requestPaint());
     this.drawBoardFloor(ctx, metrics, width, height, state.mode);
+    drawAmbientAtmosphere(backFX ?? ctx, width, height, state, this.motionPreference.matches);
     const sceneMarkers = [...encounterMarkers(state), ...adventureMarkers(state)];
     const marks = new Set(bossMarks(state).map(cell => `${cell.x},${cell.y}`));
     this.hasActiveTelegraph = marks.size > 0 || sceneMarkers.some(m => m.kind === 'damage' || m.kind === 'gravity') || Boolean(movingUnit || options.movementPreview?.path?.length > 1 || options.adventurePreview);
@@ -913,45 +916,44 @@ export class BoardRenderer {
 
   drawBoardFloor(ctx, metrics, width, height, mode) {
     const ratio = Math.min(globalThis.devicePixelRatio || 1, 2);
-    const key = [width,height,ratio,metrics.columns,metrics.rows,metrics.centerX,metrics.top,metrics.bottom,metrics.halfWidth,metrics.topScale,mode,this.images.size].join(':');
+    const levelId = this.state?.levelId || '';
+    const tileSig = (this.state?.board?.tiles ?? []).map(t => `${t.x},${t.y},${t.type}`).join(';');
+    const key = [width,height,ratio,metrics.columns,metrics.rows,metrics.centerX,metrics.top,metrics.bottom,metrics.halfWidth,metrics.topScale,mode,levelId,tileSig].join(':');
     if (this.boardFloor?.key !== key) {
       const canvas = document.createElement('canvas'); canvas.width = Math.round(width*ratio);canvas.height = Math.round(height*ratio);
-      const ctx = canvas.getContext('2d');ctx.setTransform(ratio,0,0,ratio,0,0);
-    const board = [this.boardPoint(metrics, 0, 0), this.boardPoint(metrics, metrics.columns, 0),
-      this.boardPoint(metrics, metrics.columns, metrics.rows), this.boardPoint(metrics, 0, metrics.rows)];
-    ctx.beginPath();
-    ctx.moveTo(board[0].x, board[0].y);
-    for (const point of board.slice(1)) ctx.lineTo(point.x, point.y);
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(38, 24, 19, .06)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 240, 216, .12)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-      for (let y=0;y<metrics.rows;y++) for(let x=0;x<metrics.columns;x++) {
-        const cell=this.cellGeometry(metrics,x,y);
-        const isMana=mode==='local-ai' && MANA_TILES.some(tile=>tile.x===x&&tile.y===y);
-        ctx.beginPath();
-        ctx.moveTo(cell.points[0].x, cell.points[0].y);
-        for (const point of cell.points.slice(1)) ctx.lineTo(point.x, point.y);
-        ctx.closePath();
-        ctx.fillStyle = isMana ? 'rgba(24, 85, 91, .08)' : 'rgba(64, 34, 24, .035)';
-        ctx.fill();
-        ctx.strokeStyle = isMana ? 'rgba(134, 239, 244, .25)' : 'rgba(255, 241, 213, .16)';
-        ctx.lineWidth = Math.max(1, cell.width * .012);
-        ctx.stroke();
-
-        const boardTexture = this.images.get('tile-board');
-        if (boardTexture) drawTexturedQuad(ctx, boardTexture, cell.points, isMana ? .18 : .12);
-
-      }
+      const bctx = canvas.getContext('2d');bctx.setTransform(ratio,0,0,ratio,0,0);
+      drawDiegeticPixelGrid(bctx, metrics, (m, gx, gy) => this.boardPoint(m, gx, gy), this.state);
       this.boardFloor={key,canvas};
     }
     ctx.drawImage(this.boardFloor.canvas,0,0,width,height);
   }
 
   drawTerrain(ctx, cell, tile, occupied) {
+    const integrated = hasIntegratedObstacles(this.state);
+    if (integrated) {
+      if (tile.type === 'wall' || tile.type === 'rough') return;
+      if (tile.type === 'outpost') {
+        if (!occupied) {
+          const pulse = this.motionPreference.matches ? 0.5 : 0.5 + Math.sin(performance.now() / 420) * 0.5;
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          const r = Math.max(8, cell.width * 0.22);
+          ctx.strokeStyle = `rgba(124, 242, 255, ${(0.28 + pulse * 0.36).toFixed(2)})`;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.ellipse(Math.round(cell.center.x), Math.round(cell.center.y), r, r * 0.58, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          if (!this.motionPreference.matches) {
+            const p = (performance.now() / 1100) % 1;
+            const sy = Math.round(cell.center.y - p * cell.height * 0.38);
+            ctx.fillStyle = `rgba(184, 252, 255, ${(Math.sin(p * Math.PI) * 0.85).toFixed(2)})`;
+            ctx.fillRect(Math.round(cell.center.x - 1), sy, 2, 2);
+          }
+          ctx.restore();
+        }
+        return;
+      }
+    }
     ctx.save();
     if (tile.type === 'wall') {
       // Standing scenery has its own perspective. Warping it onto the ground
@@ -1940,12 +1942,14 @@ export class BoardRenderer {
 
   drawStat(ctx, x, y, size, number, image) {
     ctx.save();
-    if (image) ctx.drawImage(image, x - size / 2, y - size / 2, size, size);
-    ctx.fillStyle = '#fff';
-    ctx.font = `${Math.max(12, size * .52)}px "Duelyst Lato", sans-serif`;
+    ctx.imageSmoothingEnabled = false;
+    const s = Math.round(size);
+    if (image) ctx.drawImage(image, Math.round(x - s / 2), Math.round(y - s / 2), s, s);
+    ctx.fillStyle = '#fff9eb';
+    ctx.font = `700 ${Math.max(11, Math.round(s * .50))}px "Luxiang UI", "Duelyst Lato", sans-serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.shadowColor = 'rgba(0,0,0,.9)'; ctx.shadowBlur = Math.max(1, size * .045);
-    ctx.fillText(String(number), x, y - size * .025);
+    ctx.shadowColor = 'rgba(0,0,0,.95)'; ctx.shadowBlur = 0; ctx.shadowOffsetX = 1; ctx.shadowOffsetY = 1;
+    ctx.fillText(String(number), Math.round(x), Math.round(y - s * .02));
     ctx.restore();
   }
 }

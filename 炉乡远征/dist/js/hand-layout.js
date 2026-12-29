@@ -29,6 +29,13 @@ export function createHandLayout(hand, counter) {
       card.style.marginLeft = !i || !stacked ? '0px' : `${i - 1 === expanded ? 4 : step - width}px`;
       card.style.zIndex = String(i === expanded ? 100 : i + 1);
       card.dataset.handCovered = String(stacked && i < n - 1 && i !== expanded);
+      const mid = (n - 1) / 2;
+      const offset = n > 1 ? i - mid : 0;
+      const maxAngle = n >= 6 ? 2.1 : 2.5;
+      const angle = i === expanded ? 0 : Math.max(-7, Math.min(7, offset * maxAngle));
+      const arcY = i === expanded ? 0 : Math.round(offset * offset * 1.45);
+      card.style.setProperty('--fan-angle', `${angle.toFixed(2)}deg`);
+      card.style.setProperty('--fan-y', `${arcY}px`);
     });
     const supply = hand.dataset.supplyMode === 'true';
     const draw = hand.dataset.drawMode === 'true', mulligan = hand.dataset.mulliganMode === 'true';
