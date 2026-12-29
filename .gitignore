@@ -4,5 +4,5 @@ node_modules/
 duelyst-main.zip
 .audit-shots-luxiang/
 
-# 宣传片录制输出
-午夜酒馆/trailer-clips/
+# 生产构建包
+午夜酒馆/dist/

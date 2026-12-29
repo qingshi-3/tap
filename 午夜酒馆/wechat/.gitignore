@@ -1,0 +1,9 @@
+project/
+qa/
+preview/
+*.zip
+local.json
+.DS_Store
+
+node_modules/
+official/

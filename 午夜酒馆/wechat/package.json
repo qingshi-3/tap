@@ -1,0 +1,12 @@
+{
+  "name": "expedition-wechat-dev",
+  "private": true,
+  "scripts": {
+    "build": "node build.cjs && node preview.cjs",
+    "test": "node runtime-test.cjs && node mobile-test.cjs && node render-test.cjs && WX_DISPLAY=wide node render-test.cjs && WX_DISPLAY=compact node render-test.cjs && node sync-test.cjs && node test.cjs"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "0.1.100",
+    "sharp": "0.35.6"
+  }
+}

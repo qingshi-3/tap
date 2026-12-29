@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>王女远征队 · 战绩榜预览</title>
+<style>
+@font-face{font-family:p;src:url("../../../assets/fonts/fusion-pixel-12px-proportional-zh_hans.ttf.woff2")}
+body{margin:0;background:#080915;color:#ffdb93;--font-px:p;min-width:900px}
+main{max-width:1030px;margin:3vh auto;background:linear-gradient(150deg,#2d2330,#141423 55%);border:2px solid #ba9254;box-shadow:inset 0 0 0 5px #14111b,inset 0 0 0 6px #705534;padding:24px 36px}
+h1{font:30px p;margin:0 0 18px;letter-spacing:3px}
+#leaderboard-list{margin-top:16px;max-height:60vh;overflow:auto}
+.wr-bar,.wr-rules,.wr-panel{font:400 20px/1.35 var(--font-px, sans-serif);color:#f7e8cd;width:100%;box-sizing:border-box}
+.wr-bar{display:flex;align-items:center;gap:14px}
+.wr-button{font:inherit;background:#191a29;border:1px solid #70634f;color:#dbd8d9;padding:10px 22px;cursor:pointer}
+.wr-button[aria-pressed=true],.wr-button:hover{border-color:#edc77a;background:linear-gradient(#604127,#372627);color:#ffe492}
+.wr-rank{flex:1;text-align:right;color:#9be9e8;font-weight:400}
+.wr-rules{font-size:18px;margin-top:10px;color:#c1bcc8}
+.wr-row{display:grid;grid-template-columns:11% 30% 17% 24% 18%;align-items:center;min-height:56px;border-bottom:1px solid #ffffff19;color:#d8d3d3;text-align:center}
+.wr-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wr-row span:nth-child(2){text-align:left}
+.wr-row span:last-child{color:#ffd783;font-size:23px}
+.wr-row.wr-head,.wr-head span:last-child{min-height:42px;font-size:17px;color:#aaaabf}
+.wr-place-1{--tone:#ffda76;--wash:#80512452}
+.wr-place-2{--tone:#d4e7ff;--wash:#5d759842}
+.wr-place-3{--tone:#f3ab79;--wash:#99533342}
+.wr-row:is(.wr-place-1,.wr-place-2,.wr-place-3){background:linear-gradient(90deg,var(--wash),transparent);box-shadow:inset 4px 0 var(--tone);color:var(--tone)}
+.wr-row:is(.wr-place-1,.wr-place-2,.wr-place-3) span:first-child::before{content:"◆ ";font-size:17px}
+.wr-row.wr-mine{color:#9be9e8;outline:1px solid #65bcba;outline-offset:-1px;background-color:#19595642}
+.wr-status{text-align:center;padding:60px 15px;color:#d1c9bb}
+#stage #roster-modal #rm-summary:has(.wr-bar){display:block!important;height:auto!important;max-height:none!important;padding:12px 22px!important}
+#stage #roster-modal #rm-body:has(.wr-panel){display:block!important;overflow-y:auto!important}
+</style></head><body>
+<main><h1>王女远征队　·　战绩榜</h1><section id="my-rank-value"></section>
+<section id="leaderboard-list"></section></main>
+<script>// Shared rendering for the game and the standalone preview, adapted from colorbox-leaderboard-template.
+(() => {
+  function el(tag,cls,text) {
+    const node=document.createElement(tag);
+    node.className=cls;
+    if(text!=null)node.textContent=text;
+    return node;
+  }
+  function button(text,fn) {
+    const b=el('button','wr-button',text);
+    b.type='button'; b.onclick=fn; return b;
+  }
+  function renderLeaderboard(board,entries,weekly) {
+    const table=el('div','wr-table');
+    const row=(fields,cls)=>{
+      const line=el('div','wr-row '+cls);
+      for (const x of fields) line.append(el('span','',x));
+      table.append(line);
+    };
+    row(['排名',weekly?'远征队':'主将','通关章数','单手最高直伤','荣耀分'],'wr-head');
+    for(const item of entries){
+      const r=item.rank;
+      row([r,item.displayName+(item.isCurrent?' · 我':''),item.kills+' 章',
+        item.peakHit.toLocaleString('zh-CN'),item.score.toLocaleString('zh-CN')],
+        'wr-place-'+r+(item.isCurrent?' wr-mine':''));
+    }
+    board.replaceChildren(table);
+  }
+  window.QueenBoard = function({summary,body,load,local,preview=false}){
+    const bar=el('div','wr-bar'), mine=el('strong','wr-rank');
+    const panel=el('div','wr-panel');
+    const weekly=button('全服周榜',()=>select(true));
+    const history=button('本机战绩',()=>select(false));
+    const retry=button('刷新',()=>select(true));
+    const rules=el('div','wr-rules');
+    bar.append(weekly, history, mine, retry);
+    summary.replaceChildren(bar,rules);
+    body.replaceChildren(panel);
+    let serial=0;
+    function showStatus(text){panel.replaceChildren(el('p','wr-status',text));}
+    async function select(remote){
+      const n=++serial;
+      body.scrollTop=0;
+      weekly.setAttribute('aria-pressed',String(remote));
+      history.setAttribute('aria-pressed',String(!remote));
+      retry.hidden=!remote;
+      rules.textContent='每章 10,000 分 ＋ 单手最高直伤（上限 9,999）'+(remote?'　同分先到优先 · 北京时间周一 00:00 重置':'　保留本机前 10 局');
+      mine.textContent=remote?'正在加载…':'本机最佳战绩';
+      showStatus('正在加载战绩…');
+      try {
+        const {entries,me}=remote ? await load() : {entries:local().map((x,i)=>({...x,rank:i+1,displayName:x.heroName}))};
+        if(n!==serial || !panel.isConnected)return;
+        if(remote)mine.textContent=(preview?'演示数据　':'')+(me?'我的排名　'+me.rank+' 名　·　'+me.score.toLocaleString('zh-CN')+' 分':'本周暂未上榜');
+        if(!entries.length)showStatus(remote?'本周暂无成绩，通关至少一章并结算后即可上榜。':'本机尚无战绩，完成一局后再来看看。');
+        else renderLeaderboard(panel,entries,remote);
+      } catch(error){
+        if(n!==serial || !panel.isConnected)return;
+        mine.textContent='周榜暂不可用';
+        showStatus(error.message || '加载失败，请稍后刷新');
+      }
+    }
+    select(true);
+  };
+})();
+
+const entries=[89566,88021,82405,81264,77492,74117,73247,71328,70810,67866].map((score,i)=>({
+ rank:i+1,score,kills:Math.floor(score/10000),peakHit:score%10000,isCurrent:i===3,displayName:'远征队 '+[8273,1762,3485,9317,3400,9573,6902,4991,5526,2406][i]}));
+QueenBoard({summary:document.querySelector('#my-rank-value'),body:document.querySelector('#leaderboard-list'),preview:true,load:async()=>({entries,me:entries[3]}),local:()=>[]});
+</script></body></html>

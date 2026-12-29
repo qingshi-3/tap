@@ -1,0 +1,15 @@
+{
+  "name": "princess-expedition-hupu",
+  "private": true,
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node test-bridge.cjs && node test-viewport.cjs",
+    "test:isolation": "node test-isolation.cjs",
+    "preview": "node preview.cjs",
+    "test:weekly": "node --test leaderboard/test-weekly.cjs leaderboard/test-board.cjs && node leaderboard/test-flow.cjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "sharp": "0.35.6"
+  }
+}
