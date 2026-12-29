@@ -122,7 +122,7 @@ async function check(browser, mode) {
       }
     }
     if (mode === 'tutorial') {
-      await move('#btn-title-enter', 'tutorial', '.tut-btn', 1);
+      await move('#btn-title-training', 'tutorial', '.tut-btn', 1);
     } else {
       await move('#btn-title-enter', 'iris', '#btn-prep-start');
       await move('#btn-prep-start', 'sortie', '#battle-view', 1);

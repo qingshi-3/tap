@@ -1,16 +1,14 @@
-// 王牌小队 · 露西娅「剑舞连段」追斩：一道风线从左边掠到，绯红月牙刀光斩下（二斩交叉成十字，三斩再补一记横向居合），
-// 斩中处炸开樱花纹和花瓣，绯红火花四溅，花瓣慢慢飘落。原点在斩中点（Boss 胸口），朝右。
-// 刀光的月牙、点状残迹和削屑用 pixelfx 的 melee/_lib.js（改编自 Sprite Fusion 的 slash，MIT，Copyright (c) 2026 Hugo Duprez）。
-import { Particles, Lights, P, Rng, fit, sparkle, flare, clamp, seg, smooth, ease, WHITE, TAU } from "../../core/index.js";
-import { through, slash, slashEnd, shavings } from "../melee/_lib.js";
-import { Petals, blossom, bline, CRIMSON, SAKURA, EMBER } from "./_sakura.js";
+// 露西娅 · 斜落、回挑、横向居合。坐标原点是首领胸口。
+import { Particles, Lights, P, Rng, fit, sparkle, flare, WHITE, TAU } from "../../core/index.js";
+import { clamp, smooth, ease } from "../../core/math.js";
+import { Petals, blossom, CRIMSON, SAKURA, EMBER } from "./_sakura.js";
 
 export const meta = {
   name: "Ace sakura slash",
-  desc: "A wind line streaks in, a crimson crescent cuts down (level 2 crosses it, level 3 adds a level iai cut), a sakura sigil blooms at the hit and petals burst and drift down.",
+  desc: "A descending cut, rising riposte and foreshortened draw cut scatter cherry petals.",
   tags: ["melee", "slash", "sword", "sakura", "crimson", "one-shot", "ace"],
-  size: [236, 160],
-  origin: [118, 84],
+  size: [252, 188],
+  origin: [126, 100],
   duration: 1.7,
   loop: false,
   fps: 30,
@@ -18,12 +16,64 @@ export const meta = {
   options: { palette: CRIMSON, petals: SAKURA, sparks: EMBER, level: 1, seed: 3 },
 };
 
-// 每一刀：斩下的时间、月牙参数
-const CUTS = [
-  { t: 0.04, x: 2, y: -2, th: 0.95, dir: 1, R: 46, span: 1.75, W: 11 },   // 一斩：左上 → 右下
-  { t: 0.15, x: -2, y: 2, th: -0.95, dir: -1, R: 44, span: 1.7, W: 10 },  // 二斩：左下 → 右上，交叉
-];
-const IAI = 0.27; // 三斩：横向居合
+// 每一刀都经过胸口 (0,0)。前景大、掠过侧面时窄，出刃和收锋沿弧线分别推进。
+// 第一刀按 x 扫落，第二刀换成按 y 向上挑，居合沿最浅的斜面切过。
+function swing(p, h, dt, C) {
+  if (dt < -.04 || dt >= .205) return;
+  const up=h.index===1, fin=h.index===2;
+  const reach=fin?100:up?68:66;
+  const v0=smooth(-.04,.08,dt+.02*smooth(-.04,0,dt));
+  const head=(up && v0<.5) ? .41*(2*v0-1) : 2*v0-1;
+  const start=up?-.41:-1;
+  const tail=start+(1-start)*smooth(.038,.202,dt);
+  const flex=smooth(-.04,.11,dt);
+  const fade=1-smooth(.063,.178,dt);
+  const width=(fin?9:13)*(.22+.78*Math.sin(Math.PI*clamp((dt+.046)/.21)));
+  const arc=q=>fin? q*(-5+5*flex)+q*q*(10-27*flex):
+    up? q*(78-23*flex)-q*q*(19+21*flex): q*(45-20*flex)-q*q*(30-16*flex);
+  const peak=arc(head), tip=head*reach;
+  const x=up?peak:tip,y=up?-tip:peak;
+  // 分离深色刀背、绯色余焰、白色刃口。细痕只占一段，沿刃锋抽走。
+  p.shade(up?-89:-reach,up?-reach:fin?-30:-82,up?80:reach,up?reach:fin?31:58,(xx,yy,out)=>{
+    const q=(up?-yy:xx)/reach;
+    if(q<tail||q>head)return;
+    const v=clamp((q-tail)/(head-tail||1));
+    const bell=Math.sin(Math.PI*v);
+    const angle=up?-1:1;
+    const dist=((up?xx:yy)-arc(q))*angle;
+    const w=width*Math.pow(bell,.68)*(.43+v*.94);
+    const d=dist/(w+.35);
+    out.a=fade;
+    if(d<.09&&d>-.29){out.k=fade*.52;return WHITE}
+    if(d>=.09&&d<.28)return C[6];
+    if(d>-.56&&d<-.29)return C[5];
+    if(d<-.56&&d>-1)return C[4];
+    if(d>=.28&&d<.46)return C[3];
+    if(d< -1&&d> -1.6){out.a*=.95;return C[2]}
+    if(d< -1.83&&d> -2.02&&v>.08&&v<.79)return C[4];
+    if(Math.abs(dist-w*.55-3*bell)<.65&&v>.2&&v<.92)return C[5];
+    const glow=1-Math.min(1,Math.abs(dist)/(w*1.8+3));
+    if(glow>0){out.l=C[4];out.k=glow*.44*fade}
+  });
+  // 挥过受击点的尖锐亮丝沿切线拖出，末刀只在近处留一道金白闪线。
+  if (dt>0 && dt<.125) {
+    const k=dt/.125;
+    const angle=fin?-.025:up?-.94:.56;
+    for(let j=0;j<7;j++){
+      const a=angle+(j-3)*.101;
+      const side=j%3===0?-1:1;
+      const len=(j%2?53:75)*side*(.67+.33*k);
+      const dx=Math.cos(a)*len,dy=Math.sin(a)*len;
+      if(dy>29)continue;
+      p.line(dx*k,dy*k,dx,dy,j%2?C[5]:WHITE,(1-k)*.85);
+    }
+  }
+  if (dt < .058) {
+    const k=1-smooth(.014,.055,dt);
+    p.glow(x,y,14,C[4],.8*k);
+    sparkle(p,x,y,9*k,WHITE,C[5],k);
+  }
+}
 
 export function create(o) {
   const C = fit(o.palette, 8), S = fit(o.petals, 5), Rg = new Rng(o.seed);
@@ -31,10 +81,7 @@ export function create(o) {
   const ps = new Particles({ rng: Rg, ground: () => 70, sparks: o.sparks });
   const petals = new Petals(Rg, { gravity: 46, drag: 3.4, sway: 16, floor: 70 });
   const lights = new Lights();
-  const cuts = CUTS.slice(0, Math.min(2, level)).map((c) =>
-    ({ ...through(c.x, c.y, c.th, c.dir, c.R, c.span, 0.5), W: c.W + level, t0: c.t, sweep: 0.055, hold: 0.05, trail: 0.26, ramp: C, hot: 0.4, lens: true }));
-  const hits = cuts.map((s) => ({ t: s.t0 + s.sweep * 0.7, done: false, s }));
-  if (level >= 3) hits.push({ t: IAI + 0.03, done: false, iai: true });
+  const hits = (o.hitTimes || [.04,.15,.26]).slice(0,level).map((t,index)=>({ t,index,done:false }));
   const last = hits[hits.length - 1].t;
   let t = 0;
 
@@ -52,22 +99,14 @@ export function create(o) {
         if (h.done || t < h.t) continue;
         h.done = true;
         const final = h.t === last;
-        lights.add(0, 0, final ? 60 + level * 10 : 40, C[4], final ? 0.9 : 0.6, final ? 0.4 : 0.22);
-        if (h.s) {
-          const e = slashEnd(h.s), ang = Math.atan2(e.dy, e.dx);
-          for (let i = 0; i < 9 + level * 2; i++) {
-            const a = ang + Rg.range(-0.6, 0.6), sp = Rg.range(140, 380);
-            ps.spawn(P.SPARK, e.x, e.y, Math.cos(a) * sp, Math.sin(a) * sp, Rg.range(0.12, 0.32));
-          }
-          shavings(ps, Rg, h.s, 12, [C[5], C[6], S[3]]);
-        } else {
-          // 居合：沿横线两头喷火花
-          for (let i = 0; i < 18; i++) {
-            const side = i % 2 ? 1 : -1, sp = Rg.range(180, 420);
-            ps.spawn(P.SPARK, side * Rg.range(10, 60), Rg.range(-1, 1), side * sp, Rg.range(-80, 40), Rg.range(0.12, 0.3));
-          }
+        lights.add(0, 0, final ? 46 : 29, C[4], final ? .68 : .42, final ? .28 : .15);
+        const angle=[.58,-1.07,-.04][h.index];
+        for (let i=0;i<(final?17:9);i++) {
+          const a=angle+Rg.range(-.52,.52)+(i%4===0?Math.PI:0);
+          const sp=Rg.range(110,395);
+          ps.spawn(P.SPARK, 0,0,Math.cos(a)*sp, Math.sin(a)*sp,Rg.range(.12,.29));
         }
-        burst(final ? 14 + level * 7 : 7, final ? 150 + level * 25 : 110, final);
+        burst(final ? 10 + level * 4 : 4, final ? 150 + level * 25 : 110, final);
         for (let i = 0; i < (final ? 10 : 4); i++) {
           const a = Rg.range(0, TAU), sp = Rg.range(40, 120);
           ps.spawn(P.MOTE, 0, 0, Math.cos(a) * sp, Math.sin(a) * sp - 20, Rg.range(0.3, 0.6), Rg.pick([C[5], C[6], S[3]]), 0.6);
@@ -83,46 +122,14 @@ export function create(o) {
       if (t > hits[0].t) p.glow(0, 0, 56 + level * 8, C[3], 0.35 * k);
     },
     draw(p) {
-      // 风线：从左边掠来，白头、绯红尾
-      const w = seg(t, 0, 0.06), wf = 1 - smooth(0.06, 0.2, t);
-      if (wf > 0) {
-        const hx = -100 + 100 * ease.outCubic(w), tx = Math.max(-100, hx - 70 * (0.4 + w));
-        bline(p, tx, -1, hx, -1, (u) => (u > 0.85 ? WHITE : u > 0.5 ? C[6] : C[4]), (u) => wf * (0.25 + 0.75 * u));
-        bline(p, Math.max(-100, tx + 20), 3, hx - 8, 3, C[4], (u) => wf * 0.6 * u);
-        bline(p, Math.max(-100, tx + 10), -6, hx - 14, -6, C[5], (u) => wf * 0.45 * u);
-        p.glowLine && p.glowLine(tx, -1, hx, -1, 6, C[4], 0.3 * wf);
+      for (const h of hits) swing(p,h,t-h.t,C);
+      const age=t-last;
+      if(age>=0&&age<.17) flare(p,0,0,22*(1-age/.17),.92*(1-age/.17),[C[4],C[5],C[6],WHITE]);
+      // 最后一刀散开后才露出淡淡的花纹，留出命中时的剪影。
+      if(age>.075&&age<.42){
+        const k=smooth(.075,.18,age)*(1-smooth(.18,.42,age));
+        blossom(p,0,0,(18+level*4)*ease.outCubic(clamp(age/.27)),age*1.9,C[5],.57*k,S[2],.1*k);
       }
-
-      for (const s of cuts) slash(p, s, t);
-
-      // 三斩：横向居合，先是 2 帧白线，再变成绯红细缝慢慢合上
-      if (level >= 3 && t >= IAI) {
-        const u = t - IAI, open = ease.outExpo(clamp(u / 0.05)), fade = 1 - smooth(0.12, 0.45, u);
-        const L = 92 * open;
-        if (fade > 0) {
-          if (u < 0.07) {
-            p.beam(-L, 0, L, 0, 1.6, WHITE, 1);
-            p.glowLine && p.glowLine(-L, 0, L, 0, 14, C[5], 0.8);
-          } else {
-            bline(p, -L, 0, L, 0, (v) => (Math.abs(v - 0.5) < 0.2 ? C[6] : C[4]), (v) => fade * (1 - Math.pow(Math.abs(v - 0.5) * 2, 3)));
-            bline(p, -L * 0.8, -1, L * 0.8, -1, C[5], (v) => fade * 0.5 * (1 - Math.abs(v - 0.5) * 2));
-            p.glowLine && p.glowLine(-L, 0, L, 0, 8, C[4], 0.35 * fade);
-          }
-        }
-        if (u < 0.2) flare(p, 0, 0, 30 * (1 - u / 0.2), 0.9 * (1 - u / 0.2), [C[4], C[5], C[6], WHITE]);
-      }
-
-      // 斩中的樱花纹：每一刀都开一朵，最后一刀最大，慢慢转、淡出
-      for (const h of hits) {
-        const u = t - h.t;
-        if (u < 0 || u > 0.6) continue;
-        const final = h.t === last, R0 = final ? 16 + level * 6 : 11;
-        const r = R0 * (ease.outBack(clamp(u / 0.16)) + u * 0.4), k = 1 - smooth(0.12, 0.5, u);
-        blossom(p, 0, 0, r, -0.3 + u * 1.2 + (h.iai ? 0.6 : 0), u < 0.05 ? WHITE : u < 0.2 ? C[6] : C[5], k, S[2], 0.22 * k);
-        if (final && u < 0.2) blossom(p, 0, 0, r * 0.55, 0.3 - u * 2, C[5], k * 0.8);
-        p.glow(0, 0, r + 10, S[2], 0.25 * k);
-      }
-
       // 白色闪点
       const g = t - hits[0].t;
       if (g > 0 && g < 0.18) sparkle(p, 0, 0, 12 * ease.outBack(Math.min(1, g / 0.04)) * (1 - g / 0.18), WHITE, C[5], 0.7);

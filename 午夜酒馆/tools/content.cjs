@@ -46,7 +46,7 @@ const RELIC_COLS = [
   ['ID', 'id', 18], ['启用', 'enabled', 6], ['流派', 'theme', 7], ['品阶', 'tier', 6], ['名称', 'shortName', 12],
   ['价格', 'cost', 6], ['类别', 'cat', 7], ['短描述', 'short', 14], ['描述', 'desc', 44],
   ['状态显示', 'status', 16], ['初始计数', 'init', 12], ['需要来源', 'requiresSource', 8], ['联动', 'isBridge', 6],
-  ['图标', 'icon', 18], ['特效', 'vfx', 18], ['类别要求', 'requiresCat', 10]
+  ['图标', 'icon', 18], ['特效', 'vfx', 18], ['类别要求', 'requiresCat', 10], ['货架权重系数', 'shopMult', 14]
 ];
 const EFF_FIELDS = [['时机', 'trigger', 10], ['条件', 'cond', 22], ['动作', 'action', 9], ['数值', 'value', 16], ['参数', 'param', 9], ['限次', 'limit', 7]];
 const KIND_CN = { starter: '初始', shop: '商店', token: '衍生' };
@@ -173,13 +173,15 @@ function build({ write }) {
     const shortName = str(g('名称'));
     const enabledCell = g('启用');
     const req = themeByCn[str(g('需要来源'))] || '';
+    const shopMult = Number(str(g('货架权重系数')) || '1');
+    if (!Number.isFinite(shopMult) || shopMult <= 0) errs.push(where + '：货架权重系数应为正数');
     const r = {
       id, enabled: enabledCell === '' || enabledCell === undefined ? true : yes(enabledCell),
       theme, tier, shortName,
       name: `${themeNameOf(theme)} ${tier} · ${shortName}`,
       cost: num(g('价格')) || 5, cat: catByCn[str(g('类别'))] || 'rule',
       short: str(g('短描述')), desc: str(g('描述')), status: str(g('状态显示')),
-      init: FX.initCounters(g('初始计数')), requiresSource: req || undefined, isBridge: yes(g('联动')),
+      shopMult, init: FX.initCounters(g('初始计数')), requiresSource: req || undefined, isBridge: yes(g('联动')),
       icon: str(g('图标')), vfx: str(g('特效')), requiresCat: str(g('类别要求')) || undefined,
       effects: parseEffects(R.header, row, errs, `${where}（${shortName}）`, FX),
       note: str(g('备注'))
@@ -327,7 +329,7 @@ function exportSheets() {
     r.id, r.enabled === false ? '否' : '是', themeCn(r.theme), r.tier, r.shortName, r.cost, CAT_CN[r.cat] || r.cat || '',
     r.short || '', r.desc || '', r.status || '',
     Object.entries(r.init || {}).map(([k, v]) => `${k}=${v}`).join('; '),
-    r.requiresSource ? themeCn(r.requiresSource) : '', r.isBridge ? '是' : '', r.icon || '', r.vfx || '', r.requiresCat || '',
+    r.requiresSource ? themeCn(r.requiresSource) : '', r.isBridge ? '是' : '', r.icon || '', r.vfx || '', r.requiresCat || '', r.shopMult ?? 1,
     ...effectCells(r.effects || []), r.note || ''
   ]);
   const rSheet = baseSheet('秘宝', RELIC_COLS, relicRows, FX, [

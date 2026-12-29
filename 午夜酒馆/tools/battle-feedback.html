@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="../">
+<title>战斗反馈试验场</title>
+<style>
+@font-face{font-family:FusionPixel;src:url(assets/fonts/fusion-pixel-12px-proportional-zh_hans.ttf.woff2)}
+*{box-sizing:border-box}body{margin:0;background:#090d17;color:#e7ebf8;font:15px system-ui,sans-serif;color-scheme:dark}main{width:min(1080px,96vw,max(720px, (100vh - 265px)*16/9));margin:18px auto}header,nav,.controls,.presets{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{margin-bottom:14px}h1{font-size:21px;margin:0 auto 0 0}button,input{font:inherit;border:1px solid #394259;background:#171e30;color:inherit;padding:9px 14px;border-radius:6px;cursor:pointer}button:hover{border-color:#94cfff}button[aria-pressed=true]{background:#1c3d55;border-color:#6bd4fa;color:#a6eaff}button.primary{font-weight:700;background:#ffd87e;color:#281b0a;border-color:#ffe6a6}input{width:170px;cursor:text;padding:7px 8px;margin-left:7px}#count{width:62px}label,p{color:#a7b4ce}nav{margin:12px 0}.controls{gap:14px;margin-top:12px}.presets{margin-top:12px}p{font-size:13px;margin:10px 0}
+#screen{position:relative;aspect-ratio:16/9;overflow:hidden;box-shadow:0 0 0 1px #383c52;background:#141625}
+#arena{width:1280px;height:720px;transform-origin:0 0;position:absolute;font:24px FusionPixel,monospace}
+canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#rack{position:absolute;top:82px;left:34px;display:flex;gap:6px}
+.chip{display:grid;place-items:center;position:relative;height:76px;width:64px;align-content:center;gap:2px}
+.chip img{width:48px;height:48px;image-rendering:pixelated;display:block}.sub,.delta{font-size:14px;line-height:16px;color:#ffdf88;text-shadow:-1px -1px #080811,1px 1px #080811}
+.delta{position:absolute;top:30px;opacity:0;background:#091322;color:#92dfff}
+#foe{position:absolute;top:39px;left:784px;width:342px;text-align:center;text-shadow:2px 2px #080916}
+#health{background:#190a19;border:3px solid #1a101c;position:relative;margin-top:8px;height:32px;outline:1px solid #d36664}
+#fill{background:#c63843;height:100%;transition:width .1s}#life{position:absolute;inset:0;line-height:26px;font-size:20px}
+#legend{position:absolute;left:34px;top:34px;color:#ffe296;text-shadow:2px 2px #070715}
+footer{position:absolute;inset:auto 0 0;height:214px;padding:25px 46px 0;background:linear-gradient(#0d1220ed,#080d18);border-top:2px solid #444055}
+#group{color:#a5dffb;letter-spacing:2px;font-size:22px}#progress{float:right;color:#9eacc7}
+#stats{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:20px;margin-top:22px}
+#stats span{display:block;color:#9daac1;font-size:20px}strong{font-weight:400;font-size:45px;display:block;margin-top:8px}#amount{color:#ffdc7d}#grade{color:#b0f5d6}
+#track{position:absolute;bottom:13px;left:46px;right:46px;display:flex;gap:6px}#track i{flex:1;height:5px;background:#283043}#track .done{background:#4b8ea4}#track .now{background:#ffda85}
+@media(max-width:660px){button,input{font-size:13px;padding:7px}input{width:82px}main{margin:10px auto}.controls{gap:8px}h1{width:100%}}
+</style></head><body><main>
+<header><h1>战斗反馈试验场</h1><button id="one" aria-pressed="true">1×</button><button id="two">2×</button><button id="sound">音效开</button><button id="stop">停止</button></header>
+<div id="screen"><div id="arena">
+<canvas id="field"></canvas><canvas id="overlay"></canvas>
+<div id="legend"></div><div id="rack"></div>
+<div id="foe">噬群巨魔<div id="health"><div id="fill"></div><div id="life"></div></div></div>
+<footer><div id="progress"></div><div id="group"></div>
+<div id="stats"><div><span>单次伤害</span><strong id="amount"></strong></div><div><span>敌人满血</span><strong id="maximum"></strong></div><div><span>占满血比例</span><strong id="ratio"></strong></div><div><span>命中反馈</span><strong id="grade"></strong></div></div>
+<div id="track"></div></footer></div></div>
+<nav id="groups"></nav><div class="presets" id="cases"></div>
+<div class="controls"><label>伤害<input type="number" min="0" max="9007199254740991" id="dmg" value="800"></label><label>满血<input type="number" min="1" max="9007199254740991" id="hp" value="10000"></label><label>秘宝数<input type="number" min="0" max="9" id="count" value="0"></label><button id="single">单次播放</button><button class="primary" id="all">全部连播</button></div>
+<p>点击组名播放整组，点击数字单独重放。每次从满血开始，秘宝只模拟触发节奏。空格重播，Esc 停止。</p>
+</main>
+<script src="assets/duelyst/duelyst-h5.js"></script><script src="assets/duelyst/assets/manifest.js"></script>
+<script src="js/pixelfxBundle.js"></script><script src="js/audio.js"></script><script src="js/vfxPlayer.js"></script><script src="js/sprites.js"></script>
+<script src="js/v14Rng.js"></script><script src="js/v14Effects.js"></script><script src="js/content.gen.js"></script><script src="js/v14Data.js"></script><script src="js/v14Engine.js"></script><script src="js/attackMotion.js"></script><script src="js/guardFx.js"></script><script src="js/damageNumbers.js"></script><script src="js/stackFeedback.js"></script><script src="js/v14Battle.js"></script><script src="js/relicHud.js"></script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id), D=MT.V14_DATA, audio=MT.audio;
+const hero=D.makeHeroInstance('st_blade'),boss=D.getWaveBoss(1);
+const sets=[
+ ['伤害递增',[0,30,219,220,419,420,900,1000,9999].map(d=>[d,1000,0])],
+ ['万血临界点',[100,799,800,2199,2200,9999,10000,99999].map(d=>[d,10000,0])],
+ ['同伤害换敌人',[100000,10000,4000,1000].map(h=>[1000,h,0])],
+ ['秘宝连锁',[0,1,3,5,7,9].map(n=>[2400,10000,n])],
+ ['同为扣血 10%',[80,1000,10000,368500,1000000,17600000,100000000,645631662,6711230860,26819241680,1234500000000].map(d=>[d,d*10,0])],
+ ['同为斩杀',[500,10000,1256000,100000000,26819241680].map(d=>[d,d,0])],
+ ['亿级连锁',[10000,1280000,645631662,6711230860,26819241680].map(d=>[d,d*4,5])],
+ ['无尽毒伤',[[645631662,1e9,0,'poison_detonate'],[6711230860,1e10,0,'poison_tick'],[26819241680,3e10,0,'poison_tick']]]
+];
+const fmt=n=>n.toLocaleString('en-US'), wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+let stage,run=0,speed=1,selected=0;
+// UI pulse from V14App at preview creation. The stage and audio use the live project scripts.
+const rack={relicChips:new Map(),relicStart:66,relicPitch:70,
+    pulseRelicChip(uid, label, meta = {}) {
+      const slot = this.relicChips.get(uid);
+      if (!slot) return;
+      const { icon, badge, index } = slot;
+      const delta = label.startsWith('+') ? '+'+short(+label.slice(1),2) : label;
+      // A repeated bonus lights up in place. Reserve the floating layer for a distinct delta.
+      const same = slot.sub.textContent === delta;
+      const tone = meta.isMult ? 'mult' : 'atk';
+      if (badge.animate) {
+        const fast = this.speed === 2;
+        if (same) {
+          slot.pop?.cancel();
+          slot.glint ??= slot.sub.animate([
+            { transform: 'none', opacity: .8 },
+            { transform: 'translateY(-2px) scale(1.04)', opacity: 1, backgroundColor: meta.isMult ? '#a7224d' : '#146197', offset: .25 },
+            { transform: 'none', opacity: 1 }
+          ], 290);
+        } else {
+          slot.glint?.cancel();
+          if (badge.textContent !== delta) badge.textContent = delta;
+          badge.dataset.tone = tone;
+          slot.pop ??= badge.animate([
+            { opacity:0, transform:'translateY(5px) scale(.82)' },
+            { opacity:1, transform:'translateY(-2px)', offset:.16 },
+            { opacity:1, transform:'translateY(-5px)', offset:.62 },
+            { opacity:0, transform:'translateY(-9px)' }
+          ], 470);
+        }
+        if (icon && !slot.kick) {
+          slot.kick = icon.animate([
+            { transform:'none' },
+            { transform:`translateY(-5px) rotate(${index % 2 ? 7 : -7}deg) scale(1.17)`, offset:.28 },
+            { transform:'scale(.96)', offset:.72 },
+            { transform:'none' }
+          ], 280);
+        }
+        // Restart without forcing layout, even if the same relic fires twice in the frame.
+        const feedback = same ? slot.glint : slot.pop;
+        feedback.playbackRate = fast ? 1.65 : 1;
+        feedback.currentTime = 0;
+        feedback.play();
+        if (slot.kick) {
+          slot.kick.playbackRate = fast ? 1.5 : 1;
+          slot.kick.currentTime = 0;
+          slot.kick.play();
+        }
+      }
+      return this.relicStart + index * this.relicPitch;
+    }
+
+
+};
+function size(){el('arena').style.transform='scale('+el('screen').clientWidth/1280+')'}
+new ResizeObserver(size).observe(el('screen'));size();
+function reset(){
+ // A stopped stage may still be unwinding a previous attack. Detach its click target too.
+ if(stage){stage.stop();el('field').replaceWith(el('field').cloneNode(false))}
+ stage=new MT.V14BattleStage(el('field'),{hudRoot:el('arena'),overlayCanvas:el('overlay'),preview:true});
+ stage.start(boss,'ice',null,{mapId:'storm_belfry',weather:'mist'});
+ stage.setSpeed(speed);
+}
+const short=MT.DamageNumbers.compact;
+function hp(left,max){el('fill').style.width=(left/max*100)+'%';el('life').textContent=short(left)+' / '+short(max)}
+function prepare([d,h,n,type],name,i,len){
+ reset();
+ el('group').textContent=name;el('progress').textContent=speed+'×     '+(i+1)+' / '+len;
+ el('track').innerHTML=Array.from({length:len},(_,j)=>'<i class="'+(j<i?'done':j===i?'now':'')+'"></i>').join('');
+ el('legend').textContent=type?'无尽模式  ·  剧毒':n?'秘宝连锁  ·  '+n+' 件':'单次攻击  ·  无秘宝';
+ for(const [key,val] of [['amount',d],['maximum',h]]){
+   const label=el(key);label.textContent=fmt(val);label.style.fontSize=Math.min(45,Math.floor(480/label.textContent.length))+'px';
+ }
+ const fraction=d/h*100;
+ el('ratio').textContent=fraction>1e6?fmt(Math.round(fraction/10000))+'万%':fraction>0&&fraction<.0001?'<0.0001%':+fraction.toFixed(4)+'%';el('grade').textContent='待命中';hp(h,h);
+ el('rack').replaceChildren();rack.relicChips.clear();rack.speed=speed;
+ const pitch=Math.min(70,Math.floor(472/Math.max(1,n)));rack.relicPitch=pitch;rack.relicStart=34+(pitch-6)/2;
+ const steps=[];const base=n ? Math.floor(d/(n>1?4:2)) : d;
+ let value=base;
+ for(let k=0;k<n;k++){
+   const r=D.RELICS[k],chip=document.createElement('div');chip.className='chip';chip.style.width=pitch-6+'px';
+   const mult=k===n-1 && n>1 && d>=2;
+   const goal=n>1 && d>=2 ? Math.floor(d/2) : d;
+   const next=mult?d:Math.round(value+(goal-value)/Math.max(1,n-k-(goal<d?1:0)));
+   const label=mult?'×'+Number((d/value).toFixed(2)):'+'+(next-value);
+   chip.innerHTML='<img><div class="sub"></div><span class="delta"></span>';
+   el('rack').append(chip);chip.firstChild.src=r.icon;chip.children[1].textContent=mult?label:'+'+short(next-value,2);if(!mult)chip.children[1].style.fontSize=(n>=7?10:12)+'px';
+   rack.relicChips.set(r.uid||r.id,{index:k,icon:chip.firstChild,sub:chip.children[1],badge:chip.lastChild});
+   steps.push({relicUid:r.uid||r.id,label,isMult:mult,afterBase:mult?value:next,afterMult:mult?next/value:1});
+   value=next;
+ }
+ stage.syncSlots([{...hero,atk:base},null,null]);
+ if(type)return {type,dmg:d};
+ stage.beginScoringTally(h);
+ return {type:'strike',slotIdx:0,heroName:hero.shortName,unitId:hero.unitId,templateId:hero.tplId||hero.id,dmg:d,baseAtk:base,baseMult:1,relicSteps:steps};
+}
+const hit=audio.playBattleHit.bind(audio);
+audio.playBattleHit=o=>{el('grade').textContent=o.blocked?'壁垒':o.finisher?'斩杀':o.isMega?'超重击':o.isHeavy?'重击':'普通命中';hit(o)};
+function controls(row){['dmg','hp','count'].forEach((id,k)=>el(id).value=row[k])}
+function mark(g){
+ selected=g;Array.from(el('groups').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===g));
+ el('cases').replaceChildren();sets[g][1].forEach(row=>{
+ const b=document.createElement('button');b.textContent=g===2?fmt(row[1])+' 血':g===3?row[2]+' 件':fmt(row[0]);b.onclick=()=>play([[g,row]]);el('cases').append(b)
+ })
+}
+async function play(rows){
+ const id=++run;audio.ensure()?.resume();document.body.dataset.state='playing';
+ for(const [i,[g,row]] of rows.entries()){
+   if(id!==run)return;if(g>=0&&g!==selected)mark(g);
+   const [d,h,n,type]=row;controls(row);
+   Array.from(el('cases').children).forEach((btn,j)=>btn.setAttribute('aria-pressed',sets[selected][1][j]===row));
+   const e=prepare(row,g<0?'自定义':sets[g][0],i,rows.length),local=stage;
+   await wait(350);if(id!==run)return;
+   await local.playEvents([e],{hitTarget:()=>({max:h,remaining:h}),onBossDamage:v=>{hp(Math.max(0,h-v),h);if(type)el('grade').textContent=type==='poison_tick'?'毒伤结算':'毒爆'},onRelicPulse:(...args)=>rack.pulseRelicChip(...args)});
+   if(id!==run)return;local.endScoringTally();await wait(560);
+ }
+ if(id===run)document.body.dataset.state='done';
+}
+function stop(){run++;stage.stop();document.body.dataset.state='stopped';el('progress').textContent='已停止';el('grade').textContent='已停止'}
+function custom(){const row=['dmg','hp','count'].map(id=>{const x=el(id);return Math.max(+x.min,Math.min(+x.max,Math.round(+x.value||0)))});play([[-1,row]])}
+sets.forEach(([name,rows],g)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>play(rows.map(r=>[g,r]));el('groups').append(b)});
+el('stop').onclick=stop;el('single').onclick=custom;
+el('all').onclick=()=>play(sets.flatMap(([,rows],g)=>rows.map(r=>[g,r])));
+el('sound').onclick=()=>el('sound').textContent=audio.toggleMute()?'音效关':'音效开';
+for(const [i,id] of ['one','two'].entries())el(id).onclick=()=>{speed=i+1;stage.setSpeed(speed);rack.speed=speed;el('one').setAttribute('aria-pressed',speed===1);el('two').setAttribute('aria-pressed',speed===2);el('progress').textContent=el('progress').textContent.replace(/^.×/,speed+'×')};
+document.onkeydown=e=>{if(e.key==='Escape')stop();if(e.code==='Space'&&e.target===document.body){e.preventDefault();custom()}};
+mark(4);controls(sets[4][1][7]);prepare(sets[4][1][7],'同为扣血 10%',7,11);stage.endScoringTally();
+</script></body></html>
