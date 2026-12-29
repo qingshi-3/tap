@@ -1,4 +1,8 @@
 import './hero-camp.css';
+import { V2_DIFFS } from '../core/v2/run';
+import { v2Def } from '../core/v2bridge';
+import { difficulties } from '../expedition/session';
+import { heroes } from '../trial/game';
 import { HEROES, type HeroDef, type HeroId } from '../core/data';
 import { DIFFS, type Diff } from '../core/run';
 import { sfx } from '../qb/audio';
@@ -328,7 +332,24 @@ function startCampCanvas(canvas: HTMLCanvasElement, state: { rgb: [number, numbe
   };
 }
 
+// 复用原营地的三组舞台色和动作。出征时按阵容序号交给三幕规则。
+const expeditionThemes = [
+  { role: '阵型调度 · 补位追击', mark: '疾风', tip: '试试把扇刃刺客调到队首。冲锋会立即触发她的补位技能。' },
+  { role: '拦截伤害 · 爆破反击', mark: '筑垒', tip: '后排投桩还会给目标 1 点护盾。铁桩剩余生命越多，爆破越强。' },
+  { role: '牺牲换伤 · 亡语接力', mark: '血契', tip: '献祭致死会触发亡语，并对敌方队首追加 2 点法伤。' },
+];
+export const expeditionRoster: HeroDef[] = heroes.map((hero, i) => ({
+  id: (['vet', 'smith', 'summon'] as const)[i], name: hero.name,
+  art: ['s_master', v2Def('ironcliffe'), v2Def('bloodmoon')][i],
+  text: [
+    '冲锋将后排单格队员调到队首，本轮攻击 +2。撤步让队首退到队尾，接替者获得 2 点护盾。',
+    '投桩在队员前放一根 4 血铁桩。爆破引爆铁桩或召唤物，对敌前两格各造成余血 +1 的法伤。',
+    '燃血失去 2 血换取 2 攻，后邻队员 +1/+1。血祭失去一半生命，向上取整，对敌队尾造成双倍法伤，最多 6 点。',
+  ][i],
+}));
+
 export interface HeroCampOpts {
+  expedition?: boolean;
   stage: HTMLElement;
   fx: FX;
   initialDiff: Diff;
@@ -339,6 +360,10 @@ export interface HeroCampOpts {
 
 export function heroCampScreen(opts: HeroCampOpts): { el: HTMLElement; dispose: () => void } {
   const { stage, fx, unlockedCount, onBack, onStart } = opts;
+  const roster = opts.expedition ? expeditionRoster : HEROES;
+  const diffs = opts.expedition ? difficulties.map((id, i) => ({
+    ...V2_DIFFS[id], desc: ['适合第一次远征', '敌人更强，保留支援迎战首领', '首领带有额外词缀'][i],
+  })) : DIFFS;
   let diff: Diff = opts.initialDiff;
   let activeIdx = 0;
   let lastUnlockedIdx = 0;
@@ -346,13 +371,15 @@ export function heroCampScreen(opts: HeroCampOpts): { el: HTMLElement; dispose: 
   const poseAnim: { current: Animation | null } = { current: null };
 
   const isUnlocked = (idx: number) => idx < unlockedCount;
-  const activeHero = (): HeroDef => HEROES[activeIdx];
-  const themeOf = (id: HeroId) => HERO_THEMES[id];
+  const activeHero = (): HeroDef => roster[activeIdx];
+  const themeOf = (id: HeroId) => opts.expedition
+    ? { ...HERO_THEMES[id], ...expeditionThemes[roster.findIndex(hero => hero.id === id)] }
+    : HERO_THEMES[id];
 
   const canvas = h('canvas', { class: 'hc-canvas', 'aria-hidden': 'true' });
   const canvasState = {
-    rgb: [...themeOf(HEROES[0].id).rgb] as [number, number, number],
-    particle: themeOf(HEROES[0].id).particle,
+    rgb: [...themeOf(roster[0].id).rgb] as [number, number, number],
+    particle: themeOf(roster[0].id).particle,
     diff,
   };
 
@@ -368,12 +395,12 @@ export function heroCampScreen(opts: HeroCampOpts): { el: HTMLElement; dispose: 
 
   const heading = h('div', { class: 'hc-heading' },
     h('span', { class: 'hc-kicker' }, '出征营地'),
-    unlockedCount < HEROES.length
-      ? h('span', { class: 'hc-unlock-meta' }, `已解锁 ${unlockedCount}/${HEROES.length} 位英雄 · 完成对局逐步开放`)
+    unlockedCount < roster.length
+      ? h('span', { class: 'hc-unlock-meta' }, `已解锁 ${unlockedCount}/${roster.length} 位英雄 · 完成对局逐步开放`)
       : h('span', { class: 'hc-unlock-meta' }, '全英雄已集结 · 选择统帅与难度'));
 
-  const diffDesc = h('p', { class: 'hc-diff-desc' }, DIFFS[diff].desc);
-  const diffBtns = DIFFS.map((d, i) => {
+  const diffDesc = h('p', { class: 'hc-diff-desc' }, diffs[diff].desc);
+  const diffBtns = diffs.map((d, i) => {
     const b = h('button', {
       class: `hc-diff-tab d${i}${i === diff ? ' on' : ''}`,
       type: 'button',
@@ -429,8 +456,8 @@ export function heroCampScreen(opts: HeroCampOpts): { el: HTMLElement; dispose: 
     h('div', { class: 'hc-ability' }, abilityMeta, abilityText, abilityTip),
     h('div', { class: 'hc-cta-row' }, goBtn, pickUnlockedBtn));
 
-  // ── 底部：6 位全阵容英雄栏 ──
-  const slotBtns = HEROES.map((hd, idx) => {
+  // ── 底部：全阵容英雄栏 ──
+  const slotBtns = roster.map((hd, idx) => {
     const th = themeOf(hd.id);
     const locked = !isUnlocked(idx);
     const b = h('button', {
@@ -456,7 +483,7 @@ export function heroCampScreen(opts: HeroCampOpts): { el: HTMLElement; dispose: 
     return b;
   });
 
-  const root = h('section', { class: `screen hero-camp diff-${diff}`, 'aria-label': '出征营地' },
+  const root = h('section', { class: `screen hero-camp diff-${diff}${opts.expedition ? ' expedition-camp' : ''}`, 'aria-label': '出征营地' },
     canvas,
     h('div', { class: 'hc-horizon', 'aria-hidden': 'true' }),
     h('header', { class: 'hc-top' },
@@ -515,7 +542,7 @@ export function heroCampScreen(opts: HeroCampOpts): { el: HTMLElement; dispose: 
       btn.classList.toggle('on', j === next);
       btn.setAttribute('aria-pressed', String(j === next));
     });
-    diffDesc.textContent = DIFFS[next].desc;
+    diffDesc.textContent = diffs[next].desc;
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       diffDesc.animate([{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'translateY(0)' }],
         { duration: 200, easing: 'ease-out' });
@@ -532,7 +559,7 @@ export function heroCampScreen(opts: HeroCampOpts): { el: HTMLElement; dispose: 
 
   const renderHero = (idx: number, withFx: boolean) => {
     activeIdx = idx;
-    const hd = HEROES[idx];
+    const hd = roster[idx];
     const th = themeOf(hd.id);
     const unlocked = isUnlocked(idx);
     if (unlocked) lastUnlockedIdx = idx;
@@ -563,7 +590,9 @@ export function heroCampScreen(opts: HeroCampOpts): { el: HTMLElement; dispose: 
     // 更新右侧开放档案
     roleText.textContent = unlocked ? th.role : `${th.role} · 未解锁`;
     heroName.textContent = hd.name;
-    if (hd.cost) {
+    if (opts.expedition) {
+      abilityMeta.replaceChildren(icon('sparkle'), h('span', { class: 'hc-skill-kind' }, '战斗号令 · 普通 1 次 / 精英 2 次 / 首领 3 次'));
+    } else if (hd.cost) {
       abilityMeta.replaceChildren(
         itemIcon('coin', 'coin', 'sm'),
         h('span', { class: 'hc-cost-val' }, `${hd.cost} 金 / 回合`),
@@ -634,10 +663,10 @@ export function heroCampScreen(opts: HeroCampOpts): { el: HTMLElement; dispose: 
     if (launching || document.querySelector('.modal')) return;
     if (e.key === 'ArrowLeft') {
       e.preventDefault();
-      selectHero((activeIdx + HEROES.length - 1) % HEROES.length, true);
+      selectHero((activeIdx + roster.length - 1) % roster.length, true);
     } else if (e.key === 'ArrowRight') {
       e.preventDefault();
-      selectHero((activeIdx + 1) % HEROES.length, true);
+      selectHero((activeIdx + 1) % roster.length, true);
     } else if (e.key === '1' || e.key === '2' || e.key === '3') {
       selectDiff((Number(e.key) - 1) as Diff);
     } else if (e.key === 'Enter') {

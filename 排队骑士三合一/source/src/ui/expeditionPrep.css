@@ -1,0 +1,292 @@
+/* 整备沿用原战场 1280×720 和短屏 1280×640 两套坐标。右侧原背包位置容纳训练与接力。 */
+#stage .ep-prep .ep-intel {
+  position: absolute;
+  right: 16px;
+  bottom: 184px;
+  z-index: 7;
+  width: 216px;
+  display: grid;
+  gap: 9px;
+  grid-template-rows: 54px 88px;
+}
+#stage .ep-prep :is(.ep-enemy, .ep-training, .ep-relay) {
+  border: 0;
+  border-radius: 0;
+  background: #151132e8;
+  color: #efe7ff;
+  box-shadow: var(--ui-notch-brass);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-direction: column;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+  padding: 6px 8px;
+}
+#stage .ep-prep :is(.ep-enemy, .ep-training, .ep-relay):hover {
+  filter: brightness(1.22);
+}
+#stage .ep-prep :is(.ep-enemy, .ep-training, .ep-relay) b {
+  color: #ffdf94;
+  font-size: 19px;
+}
+#stage .ep-prep .ep-training {
+  flex-direction: row;
+  justify-content: space-evenly;
+}
+#stage .ep-prep .ep-enemy {
+  width: 272px;
+  gap: 2px;
+  background: none;
+  box-shadow: none;
+  align-items: flex-end;
+}
+#stage .ep-prep .ep-enemy :is(span, b) {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+}
+#stage .ep-prep .ep-relay span {
+  font-size: 15px;
+  text-wrap: balance;
+}
+#stage .ep-prep .prep-preview-btn small {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  margin-top: 4px;
+  letter-spacing: 0;
+}
+#stage .ep-prep .prep-preview-btn[aria-pressed='true'],
+#stage .ep-prep .reroll.rewarded[aria-pressed='true'] {
+  color: #ffdb83;
+  box-shadow: var(--ui-notch-brass);
+  background: var(--ui-band-indigo);
+}
+#stage .ep-prep .utag.ep-level {
+  font-size: 14px;
+  line-height: 1.2;
+  color: #ffe2a2;
+  background: #1a1236df;
+  white-space: nowrap;
+}
+#stage .ep-prep .hand-slot.empty {
+  pointer-events: none;
+}
+#stage .ep-prep :is(.hand-slot, .cards > .card) {
+  touch-action: none;
+  cursor: grab;
+}
+#stage .ep-prep .ep-empty {
+  position: absolute;
+  inset: 22px 82px;
+  display: grid;
+  place-items: center;
+  color: #cdbfdb;
+  font-size: 17px;
+  border-block: 1px solid #827bb342;
+  background: #0e0b242b;
+}
+#stage .ep-prep .ep-sold {
+  grid-row: span 2;
+  width: 188px;
+  height: 264px;
+  display: grid;
+  place-items: center;
+  font-size: 25px;
+  letter-spacing: 2px;
+  color: #bcacc8;
+  background: #100b24a6;
+  box-shadow: inset 0 0 0 3px #6c5a894d;
+  zoom: var(--shop-card-zoom, 0.6) !important;
+}
+#stage .ep-prep .ep-price {
+  position: absolute;
+  z-index: 8;
+  left: 12px;
+  top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  background: #18112e;
+  box-shadow: 0 0 0 2px #dab366;
+  font: 24px/1 var(--num);
+  color: #ffe8a8;
+}
+#stage .ep-prep .ep-price .px-item {
+  width: 24px;
+  height: 24px;
+}
+#stage .ep-prep .card-fac:empty {
+  display: none;
+}
+#stage .ep-prep .ep-notice:not(:empty) {
+  position: absolute;
+  z-index: 18;
+  left: 50%;
+  top: 75px;
+  transform: translateX(-50%);
+  padding: 9px 18px;
+  background: #140f2bf5;
+  box-shadow: var(--ui-notch-brass);
+  font-weight: 700;
+  font-size: 18px;
+  color: #ffe09d;
+  pointer-events: none;
+}
+#stage > .tip.composed > .shelf-acts.ep-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  justify-content: center;
+}
+#stage > .tip.composed > .shelf-acts.ep-acts > .btn {
+  flex: 1 1 auto;
+  min-width: 74px;
+  padding: 6px 10px;
+  min-height: 48px;
+  height: auto;
+  font-size: 18px;
+  white-space: nowrap;
+}
+#stage > .tip .expedition-tip .tip-text + .tip-text {
+  margin-top: 7px;
+}
+.ep-prep .ep-modal {
+  position: absolute;
+  inset: 0;
+  background: #08061bc9;
+  display: grid;
+  place-items: center;
+  z-index: 90;
+}
+.ep-prep .ep-modal section {
+  padding: 24px 40px;
+  background: linear-gradient(#302753, #15102d);
+  box-shadow: var(--ui-notch-brass);
+  text-align: center;
+  color: #eee8ff;
+}
+.ep-prep .ep-modal h2 {
+  font-size: 28px;
+  margin: 0;
+  color: #ffe19c;
+}
+.ep-prep .ep-modal p {
+  font-size: 18px;
+  margin: 10px auto 24px;
+}
+.ep-prep .ep-choices {
+  display: flex;
+  gap: 36px;
+  justify-content: center;
+  margin-bottom: 14px;
+}
+.ep-prep .ep-choice {
+  width: 302px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  border: 0;
+  padding: 10px;
+  cursor: pointer;
+  color: #eee7ff;
+  background: transparent;
+  font-size: 17px;
+  line-height: 1.35;
+}
+.ep-prep .ep-choice:hover,
+.ep-prep .ep-choice:focus-visible {
+  background: #8171ce33;
+  box-shadow: var(--ui-notch-brass);
+}
+.ep-prep .ep-choice b {
+  color: #ffda87;
+  font-size: 20px;
+}
+#stage.compact .ep-prep .ep-intel {
+  grid-template-rows: 51px 80px;
+  bottom: 178px;
+}
+#stage.compact .ep-prep .ep-sold {
+  zoom: calc(var(--shop-card-zoom, 0.6) * 0.93) !important;
+}
+#stage.compact .ep-prep .ep-choice > .card {
+  zoom: 0.85;
+}
+#stage .ep-prep .ep-assignment {
+  position: absolute;
+  top: 69px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 5px;
+  white-space: nowrap;
+  font-size: 15px;
+  line-height: 20px;
+  color: #aaf7e8;
+  background: #102938;
+  box-shadow: inset 0 0 0 1px #83cbc1;
+}
+#stage .ep-prep .ep-assignment.benched {
+  color: #ffc6a8;
+  background: #402030;
+  box-shadow: inset 0 0 0 1px #ec9978;
+}
+#stage .ep-prep .ep-assignment.sealed {
+  color: #edd0ff;
+  background: #36134f;
+  box-shadow: inset 0 0 0 1px #c37aff;
+}
+#stage .ep-prep .board.dropping .ep-assignment {
+  display: none;
+}
+#stage .ep-prep .board.dropping .slot.side-0[data-drop='merge']::after {
+  content: '合入';
+}
+#stage.compact .screen.game.ep-prep:not(.in-battle) > .board .slot .slot-num {
+  top: 100px;
+}
+#stage.compact .screen.game.ep-prep .u-pips.gold {
+  left: calc(50% - 23px);
+}
+#stage.compact .screen.game.ep-prep:not(.in-battle) > .board .unit:has(.u-pips) .u-tags {
+  left: calc(50% - 5px);
+}
+#stage.compact .ep-prep .utag.ep-level {
+  padding: 2px 4px;
+  font-size: 13px;
+}
+#stage .ep-prep .cards > .card > .card-badge.stack {
+  color: #321e04;
+  text-shadow: none;
+}
+
+#stage .ep-prep .ep-training.ep-ready,
+#stage .ep-prep .ep-empty.ep-recap {
+  color: #ffe39c;
+  background: #302342;
+  box-shadow: var(--ui-notch-brass);
+}
+#stage .ep-prep .utag.ep-ready {
+  background: #ffdc7c;
+  color: #25152f;
+  text-shadow: none;
+}
+
+
+#stage .screen.game.ep-prep .hud-left .hud-relic.ep-drill {
+  flex: 0 0 86px;
+  width: 86px;
+  font-size: 15px;
+  color: #ffe3a2;
+  white-space: nowrap;
+  border-color: #d19b52;
+}

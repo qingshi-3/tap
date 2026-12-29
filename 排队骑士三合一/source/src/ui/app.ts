@@ -17,17 +17,22 @@ import { tierArt } from '../qb/card';
 import { card, HEROES, SHOP_POOL, type HeroId } from '../core/data';
 import { clearAll, DIFFS, load, lvlOf, maxLives, newRun, save, saveStatus, beginNewRunBackup, LAYERS, type Diff, type RunState } from '../core/run';
 import { Game } from './prep';
-import { codexScreen } from './codex';
-import { heroCampScreen } from './heroCamp';
+import { codexScreen, expeditionCodex } from './codex';
+import { expeditionRoster, heroCampScreen } from './heroCamp';
 import { v2RunScreen } from './runV2';
+
+import { registerV2Cards, v2Def } from '../core/v2bridge';
+import { difficulties, newSession, readSession, saveSession, type ExpeditionSession } from '../expedition/session';
+import { playExpedition } from './expedition';
 
 // ── 本地战绩 ──
 const REC_KEY = 'pdqs3_records';
-interface RunRec { at: number; diff?: number; act?: number; layer?: number; won: boolean; wins: number; turn: number; lives: number; team: { def: string; lvl: number }[] }
+const EXP_REC = 'pdqs3_expedition_records';
+interface RunRec { at: number; diff?: number; act?: number; layer?: number; won: boolean; wins: number; turn: number; lives: number; heroName?: string; team: { def: string; lvl: number }[] }
 interface Records { runs: number; clears: number; best: number; recent: RunRec[] }
-function loadRecords(): Records {
+function loadRecords(key = REC_KEY): Records {
   try {
-    const r = JSON.parse(localStorage.getItem(REC_KEY) ?? 'null') as Records | null;
+    const r = JSON.parse(localStorage.getItem(key) ?? 'null') as Records | null;
     if (r && Array.isArray(r.recent)) return r;
   } catch { /* ignore */ }
   return { runs: 0, clears: 0, best: 0, recent: [] };
@@ -48,16 +53,29 @@ const freshRun = (diff: Diff, hero: HeroId, lite: boolean) => {
 const ACT_CN = '一二三';
 const reached = (r: { act?: number; layer?: number }) => r.act === undefined ? '' : `第${ACT_CN[r.act]}幕 ${Math.min((r.layer ?? 0) + 1, LAYERS + 1)}/${LAYERS + 1}`;
 function recordRun(r: RunState) {
-  const rec = loadRecords();
-  rec.runs++;
-  if (r.phase === 'won') rec.clears++;
-  rec.best = Math.max(rec.best, r.wins);
-  rec.recent.unshift({
+  const entry: RunRec = {
     at: Date.now(), diff: r.diff, act: r.act, layer: r.layer, won: r.phase === 'won', wins: r.wins, turn: r.turn, lives: r.lives,
     team: r.queue.filter((o) => !!o).map((o) => ({ def: o!.def, lvl: lvlOf(o!.copies) })),
-  });
+  };
+  addRecord(REC_KEY, entry);
+  return entry;
+}
+function expeditionRecord({ c }: ExpeditionSession): RunRec {
+  const r = c.run;
+  return {
+    at: Date.now(), diff: difficulties.indexOf(r.diff), heroName: expeditionRoster[c.hero].name,
+    act: r.act, layer: r.layer, won: r.phase === 'won', wins: r.wins, turn: r.battlesDone, lives: r.lives,
+    team: r.team.map(u => ({ def: v2Def(u.id), lvl: u.lvl })),
+  };
+}
+function addRecord(key: string, entry: RunRec) {
+  const rec = loadRecords(key);
+  rec.runs++;
+  if (entry.won) rec.clears++;
+  rec.best = Math.max(rec.best, entry.wins);
+  rec.recent.unshift(entry);
   rec.recent = rec.recent.slice(0, 20);
-  try { localStorage.setItem(REC_KEY, JSON.stringify(rec)); } catch { /* ignore */ }
+  try { localStorage.setItem(key, JSON.stringify(rec)); } catch { /* ignore */ }
 }
 
 export class App {
@@ -65,6 +83,7 @@ export class App {
   world: HTMLElement;
   screenEl: HTMLElement;
   fx: FX;
+  private classic = false;
   private game: Game | null = null;
   private ambientControl: ReturnType<typeof ambient>;
   private titleAtmosphere: ReturnType<typeof mountTitleAtmosphere> | null = null;
@@ -150,24 +169,38 @@ export class App {
       return h('div', { class: `ta-unit${enemy ? ' boss' : ''}`, 'data-depth': depth,
         style: `--i:${i};--x:${x}px;--y:${y}px;--w:${width}px;--depth:${depth}`, html: unitSvg(id, { enemy }) });
     };
-    const saved = load();
-    const status = saveStatus();
+    registerV2Cards();
+    const { session, damaged } = readSession();
+    const classicSave = load();
+    const active = this.classic ? null : session;
+    const saved = active?.c.run ?? classicSave;
+    const status = this.classic ? saveStatus() : damaged ? 'invalid' : null;
+    const mode = h('button', { class: 'btn ghost title-tool' },
+      h('span', null, this.classic ? '三幕远征' : '经典模式'));
+    mode.addEventListener('click', () => { sfx.click(); this.classic = !this.classic; this.toTitle(); });
     const start = h('button', { class: `btn ${saved ? 'ghost' : 'primary'} big title-new` }, h('span', null, '新的游戏'), icon('play'));
     start.addEventListener('click', () => {
       sfx.start();
-      if (saved) this.confirm('开始新的一局？', '当前进度会被放弃，计为一次失败。', '开始', () => { recordRun({ ...saved, phase: 'lost' }); this.pickDiff(); });
+      if (!this.classic) {
+        if (active) this.confirm('开始新的远征？', '选好统帅并出征后，当前远征将记为失败。', '选择统帅', () => this.pickExpedition(active));
+        else this.pickExpedition(null, damaged);
+        return;
+      }
+      if (classicSave) this.confirm('开始新的一局？', '当前进度会被放弃，计为一次失败。', '开始', () => { recordRun({ ...classicSave, phase: 'lost' }); this.pickDiff(); });
       else if (beginNewRunBackup()) this.pickDiff();
       else this.modal(h('div', { class: 'confirm' }, h('h3', null, '存档备份失败'), h('p', null, '本地存储空间不足，请释放空间后重试。')));
     });
     let cont: HTMLElement | null = null;
     if (saved) {
       const btn = h('button', { class: 'btn primary big title-continue' }, h('span', null, '继续游戏'), icon('play'));
-      btn.addEventListener('click', () => { sfx.start(); this.startRun(saved); });
+      btn.addEventListener('click', () => { sfx.start();
+        if (active) this.resumeExpedition(active);
+        else if (classicSave) { this.classic = true; this.startRun(classicSave); } });
       cont = h('div', { class: 'cont-wrap' }, btn,
         h('div', { class: 'cont-note' },
-          h('span', { class: 'cont-progress' }, h('span', null, `第${ACT_CN[saved.act]}幕`),
+          h('span', { class: 'cont-progress' }, h('span', null, `${!active && !this.classic ? '经典 · ' : ''}第${ACT_CN[saved.act]}幕`),
             h('span', { class: 'cont-separator', 'aria-hidden': 'true' }, '·'),
-            h('b', null, `${Math.min(saved.layer + 1, LAYERS + 1)}/${LAYERS + 1}`)),
+            h('b', null, saved.layer === -1 ? '起点' : `${Math.min(saved.layer + 1, LAYERS + 1)}/${LAYERS + 1}`)),
           h('span', { class: 'cont-health', 'aria-label': `${saved.lives} 点生命` },
             h('span', { class: 'life on', 'aria-hidden': 'true' }), h('b', null, saved.lives))));
     }
@@ -175,8 +208,9 @@ export class App {
     codex.addEventListener('click', () => { sfx.click(); this.toCodex(); });
     const records = h('button', { class: 'btn ghost title-tool' }, icon('flag'), h('span', null, '战绩'));
     records.addEventListener('click', () => { sfx.click(); this.toRecords(); });
-    const tutorial = h('button', { class: `btn ghost title-tool ${tutorialDone() ? 'title-tut-done' : 'title-tutorial'}` }, icon('book'), h('span', null, '新手教程'));
+    const tutorial = h('button', { class: `btn ghost title-tool ${this.classic && tutorialDone() ? 'title-tut-done' : 'title-tutorial'}` }, icon('book'), h('span', null, this.classic ? '新手教程' : '玩法指南'));
     tutorial.addEventListener('click', () => {
+      if (!this.classic) { sfx.click(); this.show(expeditionCodex(() => this.toTitle(), true)); return; }
       this.leaveGame();
       this.game = new Game(this, newTutorialRun(), true);
       this.show(this.game.el);
@@ -189,10 +223,10 @@ export class App {
       { class: 'screen title' },
       h('div', { class: 'title-army left', 'aria-hidden': 'true' }, fallback.map((id, i) => titleUnit(id, i))),
       h('div', { class: 'title-army right', 'aria-hidden': 'true' }, foes.map((id, i) => titleUnit(id, i, true))),
-      h('div', { class: 'title-center' }, h('div', { class: 'logo', style: 'font-size:100px' }, h('span', null, '排队骑士')), h('div', { class: 'logo-sub', style: 'font-size:24px;letter-spacing:0.4em;text-align:center' }, '三合一 · 酒馆试玩'),
+      h('div', { class: 'title-center' }, h('div', { class: 'logo', style: 'font-size:100px' }, h('span', null, '排队骑士')), h('div', { class: 'logo-sub', style: 'font-size:24px;letter-spacing:0.4em;text-align:center' }, this.classic ? '三合一 · 经典模式' : '三合一 · 三幕远征'),
         status === 'unsupported' || status === 'invalid' ? h('p', { class: 'save-status', role: 'status' }, status === 'unsupported' ? '旧版进度已保留。新版规则请开始新局。' : '该存档无法恢复。开始新局前会保留原件。') : null,
         h('div', { class: 'title-btns' }, cont, start)),
-      h('div', { class: 'title-tools' }, tutorial, codex, records),
+      h('div', { class: 'title-tools' }, mode, tutorial, codex, records),
       h('div', { class: 'title-corner' }, volume),
     );
     this.show(el);
@@ -219,18 +253,18 @@ export class App {
   toCodex() {
     this.leaveGame();
     setTitleMusic(true);
-    this.show(codexScreen(() => this.toTitle()));
+    this.show(this.classic ? codexScreen(() => this.toTitle()) : expeditionCodex(() => this.toTitle()));
   }
 
   toRecords() {
     this.leaveGame();
     setTitleMusic(true);
-    const rec = loadRecords();
+    const rec = loadRecords(this.classic ? REC_KEY : EXP_REC);
     const back = h('button', { class: 'records-button records-back', type: 'button' }, icon('x'), '返回');
     back.addEventListener('click', () => { sfx.click(); this.toTitle(); });
     const rows = rec.recent.map((r) => h('article', { class: `records-achievement-row${r.won ? ' is-complete' : ''}` },
       h('div', { class: 'records-entry' },
-        h('h2', { class: 'records-name' }, r.won ? icon('check') : null, r.won ? '通关' : '失败', r.diff ? ` · ${DIFFS[r.diff].name}` : '', ` · ${reached(r) || `${r.wins} 胜`} · 第 ${r.turn} 回合`),
+        h('h2', { class: 'records-name' }, r.won ? icon('check') : null, r.won ? '通关' : '失败', r.diff ? ` · ${DIFFS[r.diff].name}` : '', ` · ${reached(r) || `${r.wins} 胜`}`, r.heroName ? ` · ${r.heroName} · ${r.turn} 战` : ` · 第 ${r.turn} 回合`),
         h('div', { class: 'rec-team' }, r.team.map((u) => h('span', { class: 'rec-u' }, tierArt('rec-art', u.def, card(u.def)?.tier ?? 1, 'span'), h('i', null, '★'.repeat(u.lvl)))))),
       h('div', { class: 'records-achievement-result' },
         h('b', { class: 'records-points' }, r.won ? `剩 ${r.lives} 心` : `${r.wins} 胜`),
@@ -239,6 +273,47 @@ export class App {
       h('header', { class: 'records-head' }, back),
       h('div', { class: 'records-controls' }, h('p', { class: 'records-summary' }, `通关 ${rec.clears} / ${rec.runs} 局　最多胜场 ${rec.best}`)),
       h('div', { class: 'records-list' }, rows.length ? rows : h('p', { class: 'records-empty' }, '还没有完成的对局'))));
+  }
+
+  private pickExpedition(previous: ExpeditionSession | null = null, backup = false, initialDiff: Diff = 0) {
+    this.leaveGame();
+    setTitleMusic(true);
+    const camp = heroCampScreen({
+      stage: this.stage, fx: this.fx, expedition: true, unlockedCount: expeditionRoster.length,
+      initialDiff, onBack: () => this.toTitle(),
+      onStart: (diff, hero) => {
+        const seed = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
+        const session = newSession(seed, expeditionRoster.findIndex(h => h.id === hero), diff);
+        if ((previous || backup) && !saveSession(session, backup)) {
+          this.toTitle();
+          this.storageError();
+          return;
+        }
+        if (previous) addRecord(EXP_REC, expeditionRecord(previous));
+        this.resumeExpedition(session);
+      },
+    });
+    this.show(camp.el, camp.dispose);
+  }
+
+  private storageError() {
+    this.modal(h('div', { class: 'confirm' }, h('h3', null, '存档失败'),
+      h('p', null, '请检查浏览器的存储权限或剩余空间。刷新后可能丢失进度。')));
+  }
+
+  private resumeExpedition(session: ExpeditionSession) {
+    this.leaveGame();
+    setTitleMusic(false);
+    playExpedition({
+      fx: this.fx, show: (el, dispose) => this.show(el, dispose),
+      title: () => this.toTitle(), storageError: () => this.storageError(),
+      end: () => {
+        const entry = expeditionRecord(session);
+        saveSession(null);
+        addRecord(EXP_REC, entry);
+        this.showEnd(entry, session.c.run.maxLives, () => this.pickExpedition(null, false, entry.diff as Diff));
+      },
+    }, session);
   }
 
   /** 出征营地：全屏开放式像素英雄与难度展示台（首局至少 2 位可用，全阵容可见并随对局解锁） */
@@ -274,28 +349,32 @@ export class App {
 
   /** 一局结束：记战绩、清存档、结算页 */
   endRun(r: RunState) {
-    recordRun(r);
+    const record = recordRun(r);
     save(null);
+    this.showEnd(record, maxLives(r), () => this.pickDiff());
+  }
+
+  private showEnd(r: RunRec, hearts: number, retry: () => void) {
     this.leaveGame();
     setTitleMusic(false);
-    const won = r.phase === 'won';
+    const won = r.won;
     if (won) sfx.win(); else sfx.lose();
     const again = h('button', { class: 'btn primary big' }, h('span', null, '再来一局'), icon('play'));
-    again.addEventListener('click', () => { sfx.start(); this.pickDiff(); });
+    again.addEventListener('click', () => { sfx.start(); retry(); });
     const home = h('button', { class: 'btn ghost big' }, h('span', null, '返回标题'));
     home.addEventListener('click', () => { sfx.click(); this.toTitle(); });
-    const team = r.queue.filter((o) => !!o);
+    const team = r.team;
     const el = h('div', { class: `screen end ${won ? 'victory' : 'defeat'}` },
       h('div', { class: 'end-rays' }),
       h('div', { class: 'end-title' }, won ? '通关' : '远征失败'),
       h('div', { class: 'end-sub' }, won ? '三幕全破，排队骑士凯旋' : `止步于${reached(r)}`),
       h('div', { class: 'end-stats' },
         h('div', null, h('b', null, r.wins), h('span', null, '胜场')),
-        h('div', null, h('b', null, r.turn), h('span', null, '回合')),
-        h('div', null, h('b', null, `${r.lives}/${maxLives(r)}`), h('span', null, '剩余生命'))),
+        h('div', null, h('b', null, r.turn), h('span', null, r.heroName ? '战斗场次' : '回合')),
+        h('div', null, h('b', null, `${r.lives}/${hearts}`), h('span', null, '剩余生命'))),
       team.length ? h('div', { class: 'end-team-lbl' }, '最终阵容') : null,
       h('div', { class: 'end-team' }, team.map((o) => h('div', { class: 'end-unit' },
-        tierArt('eu-art', o!.def, card(o!.def).tier), h('div', { class: 'eu-name' }, card(o!.def).name), h('div', { class: 'eu-lv' }, lvlOf(o!.copies) >= 2 ? '金色' : '')))),
+        tierArt('eu-art', o!.def, card(o!.def).tier), h('div', { class: 'eu-name' }, card(o!.def).name), h('div', { class: 'eu-lv' }, r.heroName ? '★'.repeat(o.lvl) : o.lvl >= 2 ? '金色' : '')))),
       h('div', { class: 'end-btns' }, home, again));
     this.show(el);
     if (won) for (let i = 0; i < 4; i++) {

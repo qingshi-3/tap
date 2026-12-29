@@ -10,10 +10,29 @@ import type { CardDef, Faction, LogEntry, Snapshot } from './v2/types';
 export const V2_PREFIX = 'v2_';
 export const v2Def = (id: string) => V2_PREFIX + id;
 
-const FACTION: Record<Faction, OldFaction> = { shield: 'light', blade: 'shadow', abyss: 'abyss', frost: 'frost', neutral: 'neutral', enemy: 'enemy', token: 'neutral' };
+const FACTION: Record<Faction, OldFaction> = {
+  shield: 'light',
+  blade: 'shadow',
+  abyss: 'abyss',
+  frost: 'frost',
+  magma: 'magma',
+  desert: 'desert',
+  neutral: 'neutral',
+  enemy: 'enemy',
+  token: 'neutral',
+};
 const LINE: Record<OldFaction, Line> = { light: 'hurt', shadow: 'start', abyss: 'death', magma: 'any', frost: 'food', desert: 'grow', neutral: 'any', enemy: 'enemy' };
 // 召唤物跟随召唤者的阵营配色
-const TOKEN_FACTION: Record<string, OldFaction> = { shade: 'abyss', wolf1: 'frost', wolf3: 'frost' };
+const TOKEN_FACTION: Record<string, OldFaction> = {
+  shade: 'abyss',
+  wolf1: 'frost',
+  wolf3: 'frost',
+  v4_wolf: 'frost',
+  v4_shade: 'abyss',
+  v4_drakelet: 'magma',
+  v4_wisp: 'abyss',
+  v4_stake: 'neutral',
+};
 
 function toOld(d: CardDef): OldCardDef {
   const faction = d.faction === 'token' ? TOKEN_FACTION[d.id] ?? 'neutral' : FACTION[d.faction];
@@ -25,12 +44,12 @@ function toOld(d: CardDef): OldCardDef {
   };
 }
 
-let registered = false;
-/** 幂等：第一次进 v2 战斗时注册 */
+const registered = new Set<string>();
+/** 演练和远征的敌人、铁盾桩可晚于首次 v2 战斗载入。 */
 export function registerV2Cards() {
-  if (registered) return;
-  registered = true;
-  registerCards(Object.values(V2_CARDS).map(toOld));
+  const added = Object.values(V2_CARDS).filter(d => !registered.has(d.id));
+  registerCards(added.map(toOld));
+  for (const d of added) registered.add(d.id);
 }
 
 type SnapUnit = Snapshot['lines'][number][number];
@@ -58,6 +77,9 @@ export function initialOf(snap: Snapshot): { init: Snap[]; initOrder: Order } {
 
 const LABEL: Record<string, string> = { combo: '连击', assist: '协同', snipe: '狙击' };
 const MOVE_WHY: Record<string, string> = {
+  charge: '冲锋',
+  withdraw: '撤步',
+  intercept: '插队',
   swap: '换位', knockback: '击退', pull: '拉拽', insert: '插队', rotate: '轮换', hunt: '围猎', scout: '侦察换位', regroup: '重整', ouroboros: '轮回',
 };
 
@@ -69,7 +91,10 @@ export class LogConverter {
   private order: Order;
   private last = new Map<number, { charge: number; stun: number; mark: number }>();
 
-  constructor(first: Snapshot) {
+  constructor(first: Snapshot, private expedition?: {
+    skills: string[];
+    transfer: (entry: LogEntry, next?: LogEntry) => boolean;
+  }) {
     this.order = orderOf(first);
     this.remember(first);
   }
@@ -90,19 +115,33 @@ export class LogConverter {
 
   convert(entries: LogEntry[]): Ev[] {
     const out: Ev[] = [];
-    for (const e of entries) {
+    let clashRound = -1;
+    let melee = false;
+    for (const [index, e] of entries.entries()) {
       const snap = e.snap;
       const uid = e.uid as number;
       const at = (id: unknown) => find(snap, id);
       switch (e.t) {
         case 'round': {
+          // 远征先播敌招和插队，若队首提前阵亡，本轮没有交锋。
+          if (this.expedition) break;
           const a = snap.lines[0][0], b = snap.lines[1][0];
           if (a && b) out.push({ t: 'clash', n: e.round, a: a.uid, b: b.uid });
           break;
         }
-        case 'attack':
+        case 'attack': {
+          melee = e.label === 'clash';
+          if (this.expedition && melee && clashRound !== e.round) {
+            clashRound = e.round;
+            const attacking = entries.filter(x => x.round === e.round && x.t === 'attack' && x.label === 'clash');
+            const ids = snap.lines.map(line => line.find(u => attacking.some(x => x.src === u.uid))?.uid ?? line[0].uid);
+            out.push({ t: 'clash', n: e.round, a: ids[0], b: ids[1] });
+          }
           if (e.label && e.label !== 'clash') out.push({ t: 'trigger', uid: e.src as number, label: LABEL[e.label as string] ?? String(e.label) });
           break;
+        }
+        case 'command': out.push({ t: 'trigger', uid, label: this.expedition?.skills[e.skill as number] ?? '号令' }); break;
+        case 'intent': out.push({ t: 'trigger', uid: e.src as number, label: String(e.label) }); break;
         case 'hit': {
           // 格挡吃掉了这一击：旧播放器按"格挡碎裂"表现
           if (!e.blockUsed) break;
@@ -119,7 +158,7 @@ export class LogConverter {
           const f = at(uid);
           if (f) out.push({
             t: 'dmg', src: (e.src as number | undefined) ?? null, tgt: uid, n: e.n as number, blocked: false,
-            kind: e.kind === 'attack' ? 'melee' : (e.kind === 'fatigue' || e.kind === 'burn') ? 'burn' : 'shot', hp: f.u.hp, block: f.u.block, shield: f.u.shield,
+            kind: e.kind === 'attack' && (!this.expedition || melee) ? 'melee' : (e.kind === 'fatigue' || e.kind === 'burn') ? 'burn' : 'shot', hp: f.u.hp, block: f.u.block, shield: f.u.shield,
           });
           break;
         }
@@ -147,6 +186,16 @@ export class LogConverter {
           break;
         }
         case 'silence': out.push({ t: 'fizzle', uid, label: '沉默' }); break;
+        case 'seal': out.push({ t: 'fizzle', uid, label: '封印' }); break;
+        case 'unseal': out.push({ t: 'trigger', uid, label: '解封' }); break;
+        case 'pantherFlaw': out.push({ t: 'fizzle', uid, label: '破绽' }); break;
+        case 'dispel': out.push({ t: 'fizzle', uid, label: '破除' }); break;
+        case 'clearBlock': {
+          const f = at(uid);
+          if (f) out.push({ t: 'block', src: uid, tgt: uid, n: 0, block: 0 });
+          out.push({ t: 'fizzle', uid, label: '破挡' });
+          break;
+        }
         case 'wound': out.push({ t: 'fizzle', uid, label: '重伤' }); break;
         case 'rebirth': out.push({ t: 'trigger', uid, label: '复生' }); break;
         case 'banish': this.order = orderOf(snap); out.push({ t: 'fizzle', uid, label: '放逐2轮' }); break;
@@ -158,6 +207,7 @@ export class LogConverter {
         }
         case 'buff': {
           const f = at(uid);
+          if (this.expedition?.transfer(e, entries[index + 1])) out.push({ t: 'trigger', uid, label: '获得传功' });
           if (f) out.push({ t: 'buff', src: uid, tgt: uid, atk: e.atk as number, hp: e.hp as number, nowAtk: f.u.atk, nowHp: f.u.hp });
           break;
         }
@@ -167,6 +217,7 @@ export class LogConverter {
           break;
         }
         case 'death': this.order = orderOf(snap); out.push({ t: 'die', uid, order: this.order }); break;
+        case 'post':
         case 'summon': {
           const f = at(uid);
           this.order = orderOf(snap);

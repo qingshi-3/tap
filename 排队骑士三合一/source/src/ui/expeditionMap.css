@@ -1,0 +1,126 @@
+.exp-resources,
+.exp-resources > span {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  gap: 7px;
+}
+.exp-resources {
+  gap: 24px;
+  color: #ffe39c;
+  font-size: 20px;
+  font-weight: 800;
+}
+.exp-resources .px-item,
+.exp-resources .life {
+  width: 26px;
+  height: 26px;
+}
+#stage .expedition-map .exp-title {
+  font-size: 18px;
+  min-height: 48px;
+  height: 48px;
+  padding: 0 18px;
+}
+#stage .expedition-map .map-info-copy > span {
+  flex-basis: 100%;
+}
+#stage .expedition-map .map-key {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+#stage .expedition-map .exp-roster {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: rgba(8, 6, 20, 0.7);
+}
+#stage .expedition-map .ms-relics {
+  gap: 8px;
+}
+#stage .expedition-map .ms-relic-charm {
+  min-width: 80px;
+}
+#stage .expedition-map .exp-result {
+  position: absolute;
+  top: 78px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 8;
+  padding: 8px 24px;
+  color: #ffe4a2;
+  background: var(--ui-band-indigo);
+  box-shadow: var(--ui-notch-dark);
+  font-size: 20px;
+}
+#stage .expedition-reward .rl-wrap {
+  gap: 10px;
+}
+#stage .expedition-reward .rl-card {
+  box-sizing: border-box;
+  width: 278px;
+  padding: 14px 18px 20px;
+}
+#stage .expedition-reward .rl-cards[data-count='4'] .rl-card {
+  width: 266px;
+  padding: 12px 14px 16px;
+}
+#stage .expedition-reward .rl-cards[data-count='4'] .rl-text {
+  font-size: 17px;
+  line-height: 1.34;
+}
+#stage .expedition-reward .rl-text {
+  max-height: none;
+  overflow: visible;
+  font-size: 19px;
+  line-height: 1.36;
+}
+#stage .expedition-reward .rl-art {
+  height: 110px;
+}
+#stage .expedition-reward .exp-recruit-art {
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.exp-recruit-art .uart.duelyst {
+  width: 100px;
+  height: 112px;
+}
+#stage .expedition-reward .exp-offer-label {
+  color: #82ecde;
+  font-size: 17px;
+}
+#stage .expedition-reward .exp-offer-hint {
+  min-height: 27px;
+  font-size: 19px;
+  margin: 0;
+  text-align: center;
+}
+#stage .expedition-reward .exp-offer-hint.exp-error {
+  color: #ffa892;
+}
+#stage.compact .expedition-reward .rl-wrap {
+  gap: 6px;
+}
+#stage.compact .expedition-reward .rl-art {
+  height: 96px;
+}
+#stage.compact .expedition-reward .rl-wrap h2 {
+  font-size: 34px;
+}
+#stage.compact .expedition-reward .exp-recruit-art .uart.duelyst {
+  width: 85px;
+  height: 95px;
+}
+
+#stage .map-parchment button.exp-region {
+  cursor: pointer;
+  background: #302443;
+  border: 1px solid #b18e54;
+  padding: 5px 8px;
+  font-family: inherit;
+  white-space: nowrap;
+}

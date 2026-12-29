@@ -3,6 +3,7 @@
 // 钩子签名：(s, u, payload, A)，A 为 engine.ts 的 API。所有事件都会广播给场上全部单位，钩子自己判断是否与自己有关。
 // art 是原型素材键（prototype/units.js），接入正式界面时再映射到游戏的素材清单。
 import type { CardDef, Faction, Payload, Side, Unit } from './types';
+import { registerV4Catalog } from './v4Cards';
 
 export const CARDS: Record<string, CardDef> = {};
 const card = (o: CardDef): CardDef => { CARDS[o.id] = o; return o; };
@@ -14,12 +15,19 @@ card({ id: 'squire', name: '银卫侍从', faction: 'shield', tier: 1, role: '�
   text: '开战时：自身和后邻友军各获得 1 层格挡', lv3: '改为自身和身后所有友军',
   on: { start(s, u, p, A) {
     A.addBlock(s, u, 1);
-    for (const x of A.lv3(u) ? A.behind(s, u) : [A.back(s, u)]) if (x) A.addBlock(s, x, 1);
+    const rear = A.lv3(u) ? A.behind(s, u) : [A.back(s, u)];
+    for (const x of s.mastery && u.side === 0 ? rear.slice(0, 2) : rear) if (x) A.addBlock(s, x, 1);
   } } });
 
 card({ id: 'recruit', name: '圣殿新兵', faction: 'shield', tier: 1, role: '启动', pos: 'front', atk: 2, hp: 4, art: 'l_vigil',
   text: '受击时：若消耗了格挡，本场 +1 伤害', lv3: '改为 +2',
-  on: { hit(s, u, p, A) { if (me(u, p) && p.blockUsed) A.buff(s, u, A.lv3(u) ? 2 : 1, 0); } } });
+  on: { hit(s, u, p, A) {
+    if (!p.blockUsed) return;
+    if (me(u, p)) A.buff(s, u, A.lv3(u) ? 2 : 1, 0);
+    else if (!s.forks || !p.unit || A.ahead(s, u) !== p.unit) return;
+    if (s.tactics && !u.stun && A.useOnce(u, me(u, p) ? 'riposte' : 'supportRiposte', 1))
+      A.extraAttack(s, u, () => A.enemyFront(s, u), { label: me(u, p) ? '格挡反击' : '援击' });
+  } } });
 
 card({ id: 'templar', name: '日石圣骑', faction: 'shield', tier: 2, role: '引擎', pos: 'front', atk: 2, hp: 6, art: 'l_templar',
   text: '受击时：若消耗了格挡，后邻友军获得 1 层格挡（每场 3 次）', lv3: '每场 5 次',
@@ -36,8 +44,8 @@ card({ id: 'wall', name: '盾墙卫士', faction: 'shield', tier: 2, role: '支�
 card({ id: 'lion', name: '碧鬃战狮', faction: 'shield', tier: 3, role: '引擎', pos: 'back', atk: 3, hp: 4, art: 'l_azurelion',
   text: '交锋后：1 号位友军获得 2 点临时护盾', lv3: '改为 1、2 号位友军',
   on: { afterClash(s, u, p, A) {
-    const L = A.allies(s, u);
-    for (const x of L.slice(0, A.lv3(u) ? 2 : 1)) A.addShield(s, x, 2);
+    const L = A.targetSlots(s, u.side);
+    for (const x of new Set(L.slice(0, A.lv3(u) ? 2 : 1))) A.addShield(s, x, 2);
   } } });
 
 card({ id: 'sunriser', name: '晨曦骑士', faction: 'shield', tier: 3, role: '引擎', pos: 'back', atk: 4, hp: 5, art: 'l_sunriser',
@@ -56,7 +64,7 @@ card({ id: 'maiden', name: '日石修女', faction: 'shield', tier: 3, role: '�
   } } });
 
 card({ id: 'vanguard', name: '银鬃先锋', faction: 'shield', tier: 4, role: '桥接', bridge: '熔岩', pos: 'mid', atk: 4, hp: 9, art: 'l_knight',
-  text: '前邻友军受伤后：前邻友军本场 +1 血量（战斗结束固化 1 点，原型不计）', lv3: '固化 2 点',
+  text: '前邻友军受伤后：若仍存活，本场生命 +1', lv3: '—',
   on: { damaged(s, u, p, A) { if (p.unit && p.unit === A.ahead(s, u) && p.unit.hp > 0) A.buff(s, p.unit, 0, 1); } } });
 
 card({ id: 'windblade', name: '风刃统领', faction: 'shield', tier: 4, role: '桥接', bridge: '影刃', pos: 'mid', atk: 5, hp: 7, art: 'l_windblade',
@@ -76,18 +84,45 @@ card({ id: 'ironcliffe', name: '铁崖守护者', faction: 'shield', tier: 5, ro
 // ================= 影刃 =================
 card({ id: 'fox', name: '灯笼狐', faction: 'blade', tier: 1, role: '启动', pos: 'mid', atk: 2, hp: 4, art: 's_fox',
   text: '补位时：对敌方 1 号位施法 1 点', lv3: '施法 2 点',
-  on: { enterFront(s, u, p, A) { if (me(u, p)) A.castDamage(s, u, () => A.enemyFront(s, u), A.lv3(u) ? 2 : 1, '灯笼狐'); } } });
+  on: {
+    enterFront(s, u, p, A) { if (me(u, p)) A.castDamage(s, u, () => A.enemyFront(s, u), s.foxfire && u.side === 0 ? u.atk : A.lv3(u) ? 2 : 1, '灯笼狐'); },
+    swapped(s, u, p, A) {
+      if (s.tactics && me(u, p) && p.why === 'swap' && A.front(s, u.side) === u)
+        A.castDamage(s, u, () => A.enemyFront(s, u), s.mastery && u.side === 0 ? u.atk + u.lvl : u.lvl + 1, '换位狐火');
+    },
+  } });
 
 card({ id: 'stepper', name: '影步忍徒', faction: 'blade', tier: 1, role: '启动', pos: 'front', atk: 3, hp: 3, art: 's_step', artNote: '临时用 neutral_silhouettetracer',
   text: '交锋后：若自身受伤，与后邻友军换位（每场 1 次）', lv3: '每场 2 次',
-  on: { afterClash(s, u, p, A) {
+  masteryStart(s, u, p, A) {
+    if (u.side === 0 && u.lvl >= 2 && A.useOnce(u, 'veil', 1)) A.addShield(s, u, u.lvl);
+  },
+  on: { hit(s, u, p, A) {
+    if (s.mastery && u.side === 0 && u.lvl >= 2 && me(u,p) && A.idx(s,u) === 0) u.uses.frontHit = 1;
+  }, afterClash(s, u, p, A) {
     const b = A.back(s, u);
+    if (s.mastery && u.side === 0 && u.lvl >= 2) {
+      const hurt = u.hp < u.maxHp || u.uses.frontHit;
+      delete u.uses.frontHit;
+      if (!hurt || A.idx(s, u) !== 0 || !b || b.obstacle || b.size !== 1 || !A.useOnce(u, 'step', A.lv3(u) ? 2 : 1)) return;
+      if (!A.swapUnits(s, u, b)) return;
+      if (A.lv3(u) && A.def(b).on?.enterFront) A.addBlock(s, b, 2, { src: u.uid, why: 'step' });
+      if (!u.stun && A.useOnce(u, 'pursue', 1))
+        A.extraAttack(s, u, () => A.enemyFront(s, u), { label: '影步追击' });
+      return;
+    }
     if (u.hp < u.maxHp && b && b.size === 1 && A.useOnce(u, 'step', A.lv3(u) ? 2 : 1)) A.swapUnits(s, u, b);
   } } });
 
 card({ id: 'fanblade', name: '扇刃刺客', faction: 'blade', tier: 2, role: '引擎', pos: 'mid', atk: 3, hp: 5, art: 's_backstab',
   text: '补位时：下一次常规攻击获得连击', lv3: '连击两次',
-  on: { enterFront(s, u, p, A) { if (me(u, p)) u.combo = A.lv3(u) ? 2 : 1; } } });
+  on: {
+    enterFront(s, u, p, A) { if (me(u, p)) u.combo = A.lv3(u) ? 2 : 1; },
+    swapped(s, u, p, A) {
+      if (s.tactics && me(u, p) && p.why === 'swap' && A.front(s, u.side) === u && !u.stun && A.useOnce(u, 'fast', 1))
+        A.extraAttack(s, u, () => A.enemyFront(s, u), { label: '换位突袭' });
+    },
+  } });
 
 card({ id: 'panda', name: '竹林熊猫', faction: 'blade', tier: 2, role: '支撑', pos: 'front', atk: 2, hp: 7, art: 's_viper', artNote: '临时用 f2_support',
   text: '受伤后：若存活，与后邻友军换位（每场 2 次）', lv3: '换位后自身获得 1 层格挡',
@@ -101,7 +136,7 @@ card({ id: 'seeker', name: '寻刃者', faction: 'blade', tier: 3, role: '引擎
   text: '位于 2 号位时：1 号位友军常规攻击，自身同步攻击同一目标（协同，无反撞）', lv3: '位于 2、3 号位都生效',
   on: { clashAttack(s, u, p, A) {
     if (!A.isAlly(u, p.unit) || p.unit === u) return;
-    const i = A.idx(s, u);
+    const i = A.targetSlots(s, u.side).indexOf(u);
     if (i === 1 || (A.lv3(u) && i === 2)) A.extraAttack(s, u, () => (p.target && !p.target.dead ? p.target : A.enemyFront(s, u)), { label: 'assist' });
   } } });
 
@@ -119,7 +154,7 @@ card({ id: 'fourwinds', name: '四风法师', faction: 'blade', tier: 3, role: '
   } });
 
 card({ id: 'phantom', name: '死亡幻影', faction: 'blade', tier: 4, role: '桥接', bridge: '沙阵', pos: 'mid', atk: 5, hp: 7, art: 's_ninja',
-  text: '自身每次换位，己方队尾友军蓄力 +1', lv3: '冷却 −2',
+  text: '自身每次换位，若自己不在队尾，为队尾友军蓄力 +1', lv3: '蓄力改为 +2',
   on: { swapped(s, u, p, A) {
     if (!me(u, p)) return;
     const L = A.allies(s, u);
@@ -153,6 +188,10 @@ card({ id: 'crawler', name: '影爬虫', faction: 'abyss', tier: 1, role: '启�
 card({ id: 'nightsorrow', name: '夜哀刺客', faction: 'abyss', tier: 1, role: '启动', pos: 'front', atk: 3, hp: 2, art: 'a_nightsorrow',
   text: '亡语：对敌方 1 号位施法 2 点', lv3: '改为对敌方 1、2 号位各施法 2 点',
   on: { death(s, u, p, A) {
+    if (s.expedition && A.lv3(u)) {
+      for (const t of A.targetSlots(s, opp(u)).slice(0, 2)) A.castDamage(s, u, t, 2, '夜哀');
+      return;
+    }
     A.castDamage(s, u, () => A.enemyFront(s, u), 2, '夜哀');
     if (A.lv3(u)) A.castDamage(s, u, () => A.line(s, opp(u))[1], 2, '夜哀');
   } } });
@@ -169,7 +208,7 @@ card({ id: 'gloomchaser', name: '幽影追猎者', faction: 'abyss', tier: 2, ro
 
 card({ id: 'shadowdancer', name: '影舞者', faction: 'abyss', tier: 3, role: '引擎', pos: 'back', atk: 3, hp: 6, art: 'a_shadowdancer',
   text: '友军亡语每触发一次：对敌方 1 号位施法 2 点', lv3: '施法 3 点',
-  on: { deathrattle(s, u, p, A) { if (p.unit!.side === u.side) A.castDamage(s, u, () => A.enemyFront(s, u), A.lv3(u) ? 3 : 2, '影舞'); } } });
+  on: { deathrattle(s, u, p, A) { if (p.unit!.side === u.side) A.castDamage(s, u, () => A.enemyFront(s, u), (A.lv3(u) ? 3 : 2) + (s.tactics ? p.unit!.lvl : 0), '影舞'); } } });
 
 card({ id: 'bloodmoon', name: '血月祭司', faction: 'abyss', tier: 3, role: '引擎', pos: 'front', atk: 4, hp: 3, art: 'a_bloodmoon',
   text: '亡语：传功，后邻友军获得自身死前 50% 的伤害与血量上限', lv3: '75%',
@@ -199,11 +238,14 @@ card({ id: 'siren', name: '塞壬', faction: 'abyss', tier: 4, role: '桥接→�
   on: { summonFail(s, u, p, A) {
     if (p.side !== u.side) return;
     A.castDamage(s, u, () => A.enemyFront(s, u), A.lv3(u) ? 3 : 2, '塞壬');
+    // 只在召唤失败的当下检查冰冻。后续才施加的冰冻仍会提高普通施法伤害。
+    if (s.tactics && A.enemyFront(s, u)?.stun && A.useOnce(u, 'echo', 1))
+      A.castDamage(s, u, () => A.enemyFront(s, u), A.lv3(u) ? 3 : 2, '冰爆');
     if (A.lv3(u)) { const L = A.line(s, u.side).filter((x) => !x.obstacle); A.buff(s, L[Math.floor(A.rand(s) * L.length)], 1, 0); }
   } } });
 
 card({ id: 'juggernaut', name: '吞噬巨兽', faction: 'abyss', tier: 5, role: '终端·巨型', pos: 'back', size: 2, atk: 9, hp: 18, art: 'a_juggernaut', resonance: true,
-  text: '亡语共鸣：友军亡语触发两次；友军每阵亡一名，自身 +1 伤害', lv3: '改为 +1/+1',
+  text: '亡语共鸣：友军亡语触发两次；非衍生友军每阵亡一名，自身 +1 伤害', lv3: '改为 +1/+1',
   on: { allyDeath(s, u, p, A) { if (ally(u, p) && !p.unit!.token) A.buff(s, u, 1, A.lv3(u) ? 1 : 0); } } });
 
 // ================= 霜境 =================
@@ -213,7 +255,23 @@ card({ id: 'wolf3', name: '芬里尔灵狼', faction: 'token', tier: 0, role: '�
 
 card({ id: 'snowchaser', name: '雪原追猎者', faction: 'frost', tier: 1, role: '启动', pos: 'back', atk: 2, hp: 4, art: 'f_snowchaser',
   text: '开战时：召唤一只 1/1 灵狼（填入 1 号位）；满格召唤失败时改为自身获得 1 层格挡', lv3: '召唤两只',
-  on: { start(s, u, p, A) { for (let i = 0; i < (A.lv3(u) ? 2 : 1); i++) if (!A.summon(s, u.side, 'wolf1', 1, 'front', u)) A.addBlock(s, u, 1); } } });
+  on: { start(s, u, p, A) {
+    for (let i = 0; i < (A.lv3(u) ? 2 : 1); i++) {
+      const wolf = A.summon(s, u.side, 'wolf1', 1, 'front', u);
+      if (!wolf) {
+        A.addBlock(s, u, 1);
+        const front = A.front(s, u.side);
+        if (s.forks && front?.id === 'beetle' && !front.silenced && A.useOnce(front, 'iceguard', 1)) {
+          A.addBlock(s, front, 1);
+          A.log(s, 'iceguard', {uid:front.uid, src:u.uid});
+        }
+      } else if (s.reinforced && i === 0 && A.line(s, u.side).some(x => x.id === 'voice' && !x.silenced)) {
+        // 风之声照常强化每只召唤物。只有这名追猎者的第一只狼获得留位奖励。
+        A.buff(s, wolf, u.lvl, u.lvl);
+        A.addBlock(s, wolf, 1);
+      }
+    }
+  } } });
 
 card({ id: 'beetle', name: '冰晶甲虫', faction: 'frost', tier: 1, role: '启动', pos: 'front', atk: 2, hp: 3, art: 'f_beetle',
   text: '受击时：冰冻攻击者（下一轮不能攻击，每场 1 次）', lv3: '每场 2 次',
@@ -242,7 +300,7 @@ card({ id: 'fenrir', name: '芬里尔战主', faction: 'frost', tier: 3, role: '
 
 card({ id: 'drake', name: '霜龙', faction: 'frost', tier: 3, role: '引擎', pos: 'mid', atk: 3, hp: 6, art: 'f_drake', frostCast: true,
   text: '开战时：冰冻敌方 1 号位；被冰冻的敌人受到的施法 +1', lv3: '冰冻敌方 1、2 号位',
-  on: { start(s, u, p, A) { for (const x of A.line(s, opp(u)).slice(0, A.lv3(u) ? 2 : 1)) A.freeze(s, x, u); } } });
+  on: { start(s, u, p, A) { for (const x of A.targetSlots(s, opp(u)).slice(0, A.lv3(u) ? 2 : 1)) A.freeze(s, x, u); } } });
 
 card({ id: 'bonechill', name: '刺骨冰墙', faction: 'frost', tier: 3, role: '支撑', pos: 'front', atk: 0, hp: 7, obstacle: true, art: 'f_bonechill',
   text: '障碍物。受击时：冰冻攻击者（每场 2 次）', lv3: '每场 3 次',
@@ -255,18 +313,18 @@ card({ id: 'gravity', name: '重力井', faction: 'frost', tier: 4, role: '桥�
 
 card({ id: 'wolfraven', name: '狼鸦', faction: 'frost', tier: 4, role: '桥接→深渊', pos: 'back', atk: 5, hp: 9, art: 'f_wolfraven',
   text: '友军召唤物阵亡时：对敌方 1 号位施法 1 点', lv3: '施法 2 点',
-  on: { allyDeath(s, u, p, A) { if (p.unit!.side === u.side && p.unit!.token) A.castDamage(s, u, () => A.enemyFront(s, u), A.lv3(u) ? 2 : 1, '狼鸦'); } } });
+  on: { allyDeath(s, u, p, A) { if (p.unit!.side === u.side && p.unit!.token) A.castDamage(s, u, () => A.enemyFront(s, u), s.tactics ? u.lvl + 1 : A.lv3(u) ? 2 : 1, '狼鸦'); } } });
 
 card({ id: 'seismic', name: '地震元素', faction: 'frost', tier: 5, role: '终端·巨型', pos: 'back', size: 2, atk: 10, hp: 24, art: 'f_seismic',
   text: '阵型共鸣：己方满编时，开战时和每 3 轮交锋后冰冻敌方前 2 格', lv3: '冰冻敌方前 3 格',
   on: {
-    start(s, u, p, A) { if (A.isFull(s, u.side)) for (const x of A.line(s, opp(u)).slice(0, A.lv3(u) ? 3 : 2)) A.freeze(s, x, u); },
-    afterClash(s, u, p, A) { if (s.round % 3 === 0 && A.isFull(s, u.side)) for (const x of A.line(s, opp(u)).slice(0, A.lv3(u) ? 3 : 2)) A.freeze(s, x, u); },
+    start(s, u, p, A) { if (A.isFull(s, u.side)) for (const x of A.targetSlots(s, opp(u)).slice(0, A.lv3(u) ? 3 : 2)) A.freeze(s, x, u); },
+    afterClash(s, u, p, A) { if (s.round % 3 === 0 && A.isFull(s, u.side)) for (const x of A.targetSlots(s, opp(u)).slice(0, A.lv3(u) ? 3 : 2)) A.freeze(s, x, u); },
   } });
 
 // ================= 中立 =================
 card({ id: 'sworn', name: '誓盾佣兵', faction: 'neutral', tier: 1, role: '中立', pos: 'front', atk: 2, hp: 5, armor: 1, art: 'n_sworndef',
-  text: '护甲 1', lv3: '护甲 2' });
+  text: '护甲 1', lv3: '—' });
 
 card({ id: 'golem', name: '碎盾魔像', faction: 'neutral', tier: 2, role: '中立', pos: 'front', atk: 3, hp: 5, art: 't_statue',
   text: '常规攻击附带碎盾（清空目标全部格挡）', lv3: '—', shatter: true });
@@ -274,8 +332,19 @@ card({ id: 'golem', name: '碎盾魔像', faction: 'neutral', tier: 2, role: '�
 card({ id: 'whistler', name: '鸣镝射手', faction: 'neutral', tier: 2, role: '中立', pos: 'back', atk: 3, hp: 3, art: 'n_whistler',
   text: '交锋后：若不在 1 号位，充能 +1；充能 2 时狙击敌方队尾（受援护拦截）', lv3: '—',
   charge: () => 2,
-  fire(s, u, A) { A.extraAttack(s, u, () => A.enemyTail(s, u), { snipe: true, label: 'snipe' }); },
-  on: { afterClash(s, u, p, A) { if (A.idx(s, u) !== 0) A.addCharge(s, u, 1); } } });
+  fire(s, u, A) {
+    const later = s.roster && u.side === 0 && !A.useOnce(u, 'openingShot', 1);
+    A.extraAttack(s, u, () => A.enemyTail(s, u), { snipe: true, label: 'snipe', attackDelta: later ? -2 : s.mastery && u.side === 0 ? -1 : 0 });
+  },
+  on: {
+    afterClash(s, u, p, A) { if (A.idx(s, u) !== 0) A.addCharge(s, u, 1); },
+    blockConsumed(s, u, p, A) {
+      if (s.forks && A.def(u).charge && ally(u, p) && A.idx(s, u) > 0 && A.useOnce(u, 'coverShot', 1)) {
+        A.log(s, 'coverShot', {uid:u.uid, src:p.unit!.uid});
+        A.addCharge(s, u, 1);
+      }
+    },
+  } });
 
 card({ id: 'talon', name: '战爪猎手', faction: 'neutral', tier: 3, role: '中立', pos: 'mid', atk: 3, hp: 6, art: 's_lord',
   text: '开战时：拉拽敌方队尾到 1 号位（受援护拦截）', lv3: '—',
@@ -307,7 +376,7 @@ card({ id: 'reaper', name: '处刑者', faction: 'enemy', boss: true, tier: 3, r
   answer: '调度者：处刑前换上耐打的 2 号位；推阵者：钩到 1 号位打掉；时序者：迟滞推迟处刑',
   charge: () => 2,
   intent: (x) => `${x.charge}/2 → 2号位 ${Math.floor(5 * emul(x))}`,
-  fire(s, u, A) { A.castDamage(s, u, () => { const L = A.line(s, opp(u)); return L[1] || L[0]; }, Math.floor(5 * emul(u)), '处刑'); },
+  fire(s, u, A) { A.castDamage(s, u, () => { const L = A.targetSlots(s, opp(u)); return L[1] || L[0]; }, Math.floor(5 * emul(u)), '处刑'); },
   on: { afterClash(s, u, p, A) { A.addCharge(s, u, 1); } } });
 
 card({ id: 'soul', name: '噬魂者', faction: 'enemy', boss: true, tier: 3, role: '机制', pos: 'front', atk: 2, hp: 12, art: 'a_nightmare',
@@ -386,7 +455,7 @@ card({ id: 'boss_sandpanther', name: '沙豹', faction: 'enemy', boss: true, tie
   intent: (x) => `${x.charge}/3 → 前2位 ${Math.floor(5 * emul(x))}`,
   fire(s, u, A) {
     const dmg = Math.floor(5 * emul(u));
-    const E = A.line(s, opp(u)).slice(0, 2);
+    const E = A.targetSlots(s, opp(u)).slice(0, 2);
     for (const t of E) A.castDamage(s, u, t, dmg, '沙暴炮');
   },
   on: { afterClash(s, u, p, A) { A.addCharge(s, u, 1); } } });
@@ -397,7 +466,7 @@ card({ id: 'boss_soulstealer', name: '噬魂者·真身', faction: 'enemy', boss
   intent: () => '开战沉默·噬魂成长',
   on: {
     start(s, u, p, A) {
-      const E = A.line(s, opp(u));
+      const E = A.targetSlots(s, opp(u));
       const tgt = E[1] || E[0];
       if (tgt) A.silence(s, tgt);
     },
@@ -439,9 +508,25 @@ card({ id: 'mech_prime', name: '机甲主宰·Prime', faction: 'enemy', boss: tr
   intent: () => '2格横扫·灼烧',
   on: { afterClash(s, u, p, A) { A.addBurn(s, A.enemyFront(s, u), 1); } } });
 
-export const FACTION_NAME: Record<Faction, string> = { shield: '圣盾', blade: '影刃', abyss: '深渊', frost: '霜境', neutral: '中立', enemy: '敌人', token: '召唤物' };
+registerV4Catalog(card);
+
+export const FACTION_NAME: Record<Faction, string> = {
+  shield: '圣盾',
+  blade: '影刃',
+  abyss: '深渊',
+  frost: '霜境',
+  magma: '熔岩',
+  desert: '荒漠',
+  neutral: '中立',
+  enemy: '敌人',
+  token: '召唤物',
+};
+export const V4_PLAYABLE_FACTIONS = ['shield', 'blade', 'abyss', 'frost', 'magma', 'desert'] as const;
+export type V4PlayableFaction = (typeof V4_PLAYABLE_FACTIONS)[number];
 /** 原型对等卡池（44 张，与 prototype/cards.js 顺序完全一致） */
 export const POOL: CardDef[] = Object.values(CARDS).filter((c) => c.faction !== 'enemy' && c.faction !== 'token' && !c.runOnly);
-/** 跑团完整卡池（52 张：40 张四流派 + 12 张中立技术卡） */
-export const RUN_POOL: CardDef[] = Object.values(CARDS).filter((c) => c.faction !== 'enemy' && c.faction !== 'token');
+/** 跑团完整卡池（52 张：40 张四流派 + 12 张中立技术卡，保持旧版兼容） */
+export const RUN_POOL: CardDef[] = Object.values(CARDS).filter((c) => !c.v4 && c.faction !== 'enemy' && c.faction !== 'token');
+/** V4 六派重构完整玩家卡池（84 张：6 大流派 × 12 张 + 精锐中立 12 张） */
+export const V4_POOL: CardDef[] = Object.values(CARDS).filter((c) => c.v4 && c.faction !== 'enemy' && c.faction !== 'token');
 export const ENEMY_POOL: CardDef[] = Object.values(CARDS).filter((c) => c.faction === 'enemy');

@@ -1,0 +1,143 @@
+#stage .expedition-battle :is(.eb-header, .eb-controls) {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  z-index: 30;
+  color: var(--ui-text);
+  text-shadow: 0 2px 3px #090719;
+}
+#stage .expedition-battle .eb-header {
+  inset: 0 0 auto;
+  min-height: 100px;
+  padding: 10px 40px 18px;
+  background: linear-gradient(#09051ef5, #0a0823cf 68%, transparent);
+}
+#stage .expedition-battle .eb-header > b {
+  min-width: 126px;
+  color: #ffd98a;
+  font-size: 26px;
+}
+#stage .expedition-battle :is(.eb-hero, .eb-headline) {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+#stage .expedition-battle .eb-headline { flex: 1; min-width: 0; }
+#stage .expedition-battle .eb-headline strong { color: #ffddd0; font-size: 22px; }
+#stage .expedition-battle :is(.eb-hero, .eb-headline) > span { font-size: 18px; color: #e0d6ff; }
+#stage .expedition-battle .eb-controls {
+  left: 40px;
+  right: 40px;
+  bottom: 108px;
+  min-height: 92px;
+  padding: 8px 22px 11px;
+  background: linear-gradient(180deg, #191430ef, #0d0a23ed);
+  box-shadow: inset 0 2px #79639b;
+}
+#stage .expedition-battle .eb-controls > strong { flex: 1; font-size: 21px; color: #ffdf98; }
+#stage .expedition-battle .eb-hero { min-width: 148px; }
+#stage .expedition-battle .eb-hero strong { color: #ffdb8e; font-size: 22px; }
+#stage .expedition-battle :is(.eb-header, .eb-controls, .eb-report) .btn {
+  padding: 0 20px;
+  min-height: 48px;
+  font-size: 19px;
+  white-space: nowrap;
+}
+#stage .expedition-battle .eb-controls .btn { min-width: 122px; min-height: 60px; }
+#stage .expedition-battle .eb-controls .eb-skill {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 8px 8px;
+  line-height: 1.35;
+}
+#stage .expedition-battle .eb-skill small { font-size: 18px; font-weight: 500; letter-spacing: 0; }
+#stage .expedition-battle .battle-bar { height: 80px; bottom: 16px; }
+#stage .expedition-battle .bb-log .ll:not(:first-child) { display: none; }
+#stage .expedition-battle .bb-log .ll:first-child { display: block; }
+#stage .expedition-battle .board .unit { pointer-events: auto; cursor: pointer; }
+#stage .expedition-battle .eb-tag {
+  position: absolute;
+  left: 50%;
+  top: -52px;
+  transform: translateX(-50%);
+  font-size: 16px;
+  font-weight: 800;
+  white-space: nowrap;
+  padding: 2px 8px;
+  pointer-events: none;
+  text-shadow: 0 2px #161024;
+  background: #241940ed;
+  color: #ffdc88;
+  box-shadow: inset 0 -2px currentColor;
+}
+#stage .expedition-battle .eb-pair { color: #9ceaff; }
+#stage .expedition-battle .eb-aim { color: #ffb2aa; background: #4b1527ed; }
+#stage .expedition-battle .eb-pair + .eb-aim { top: -84px; }
+#stage .expedition-battle .eb-danger .u-art { filter: drop-shadow(0 0 7px #ff7a6d); }
+#stage .expedition-battle .eb-report {
+  position: absolute;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  grid-template-rows: minmax(0, 1fr);
+  background: #060315bd;
+  color: var(--ui-text);
+}
+#stage .expedition-battle .eb-report > section {
+  display: flex;
+  flex-direction: column;
+  width: 780px;
+  height: calc(100% - 90px);
+  padding: 20px 28px;
+  background: var(--ui-panel);
+  box-shadow: var(--ui-notch-brass);
+}
+#stage .expedition-battle .eb-report-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 25px;
+  color: #ffd98a;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #655784;
+}
+#stage .expedition-battle .eb-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  outline: none;
+  min-height: 0;
+  color: #d2caec;
+  font-size: 19px;
+  line-height: 1.7;
+}
+#stage .expedition-battle .eb-list h3 { margin: 12px 0 4px; color: #a6deff; }
+#stage .expedition-battle .eb-list .eb-key { color: #ffe194; }
+#stage.compact .expedition-battle :is(.eb-header, .eb-controls, .eb-report, .bb-btns) .btn { font-size: 21px; }
+#stage.compact .expedition-battle .eb-controls .eb-skill { min-height: 66px; }
+#stage.compact .expedition-battle :is(.eb-hero, .eb-headline) > span,
+#stage.compact .expedition-battle .eb-tag,
+#stage.compact .expedition-battle .eb-list { font-size: 20px; }
+#stage.compact .expedition-battle .eb-skill small { font-size: 19px; }
+#stage .expedition-battle .eb-key-rounds { min-width: 114px; }
+#stage .expedition-battle .eb-key-rounds[aria-pressed="true"]::before { content: "✓"; }
+
+/* 选技能后以等一轮为基准，数字属于整队。底对齐，给星级和美术留出空间。 */
+#stage .expedition-battle .eb-tag.eb-order {
+  display: grid;
+  top: -27px;
+  transform: translate(-50%, -100%);
+  min-width: 64px;
+  padding: 4px 5px 6px;
+  line-height: 1.2;
+  font-size: 18px;
+  text-align: center;
+  background: #17122bf7;
+}
+#stage .expedition-battle .eb-order span + span { color: #e1dbed; }
+#stage .expedition-battle .eb-order span.eb-gain { color: #8cf2cb; }
+#stage .expedition-battle .eb-order span.eb-cost { color: #ffb2aa; }

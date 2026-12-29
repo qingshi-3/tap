@@ -19,7 +19,18 @@
     "test:targeting": "vite-node scripts/targeting-test.ts",
     "test:ui:targeting": "node scripts/targeting-ui-test.mjs",
     "test:ui:understanding": "node scripts/card-understanding-ui-test.mjs",
-    "test:v2": "vite-node scripts/v2-parity-test.ts && vite-node scripts/v2-run-test.ts"
+    "test:v2": "vite-node scripts/v2-parity-test.ts && vite-node scripts/v2-run-test.ts",
+    "dev:trial": "vite --open /trial.html",
+    "build:trial": "vite build --config vite.trial.config.ts",
+    "sim:trial": "vite-node scripts/trial-sim.ts --",
+    "run:trial": "vite-node scripts/trial-run.ts --",
+    "test:expedition:ui": "node scripts/expedition-ui-test.mjs",
+    "test:expedition": "vite-node scripts/expedition-links-test.ts && vite-node scripts/expedition-encounters-test.ts && vite-node scripts/expedition-engine-test.ts && vite-node scripts/expedition-test.ts && vite-node scripts/expedition-shell-test.ts && vite-node scripts/expedition-journey-test.ts && vite-node scripts/expedition-paths-test.ts && vite-node scripts/expedition-tempo-test.ts && vite-node scripts/expedition-retry-test.ts && vite-node scripts/expedition-highlight-test.ts && vite-node scripts/expedition-tryout-test.ts && vite-node scripts/expedition-opener-test.ts && vite-node scripts/expedition-threat-test.ts && vite-node scripts/expedition-honor-test.ts && vite-node scripts/expedition-mix-test.ts && vite-node scripts/expedition-mix-combat-test.ts && vite-node scripts/expedition-foxfire-test.ts && vite-node scripts/expedition-drill-test.ts && vite-node scripts/expedition-routes-test.ts && vite-node scripts/expedition-orders-test.ts && vite-node scripts/expedition-regions-test.ts && vite-node scripts/v4-expedition-test.ts",
+    "fuzz:expedition": "vite-node scripts/expedition-fuzz.ts --",
+    "sim:expedition": "vite-node scripts/expedition-sim.ts --",
+    "study:expedition": "python3 scripts/expedition-study.py",
+    "test:trial": "vite-node scripts/trial-test.ts",
+    "test:v4": "vite-node scripts/v4-expedition-test.ts"
   },
   "devDependencies": {
     "@fontsource/cinzel": "^5.3.0",

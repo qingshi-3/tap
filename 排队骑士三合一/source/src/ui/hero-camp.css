@@ -830,3 +830,9 @@
     transition: none;
   }
 }
+
+.expedition-camp .hc-roster {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 790px;
+  margin: auto;
+}

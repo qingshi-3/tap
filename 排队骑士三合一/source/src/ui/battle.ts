@@ -56,7 +56,7 @@ export class BattlePlayer {
   private triggerSource: { uid: number; label: string } | null = null;
 
   /** bar 为 null：图鉴演示模式（静音、固定 1 倍速，无速度 / 跳过按钮） */
-  constructor(private board: Board, private fx: FX, bar: HTMLElement | null) {
+  constructor(private board: Board, private fx: FX, bar: HTMLElement | null, private expedition = false) {
     this.phase = h('b', { class: 'bb-phase-state' }, '战斗');
     this.log = h('div', { class: 'bb-log' });
     if (!bar) {
@@ -71,15 +71,16 @@ export class BattlePlayer {
       this.sfx.click();
       this.setPaused(!this.paused);
     });
-    const speedBtn = h('button', { class: 'btn ghost speed' }, icon('ff'), h('span', null, `${SPEEDS[speedIdx]}×`));
+    const speedLabel = h('span', null, `${SPEEDS[speedIdx]}×`);
+    const speedBtn = h('button', { class: 'btn ghost speed' }, icon('ff'), speedLabel);
     speedBtn.addEventListener('click', () => {
       speedIdx = (speedIdx + 1) % SPEEDS.length;
       this.clearClashCue();
-      speedBtn.querySelector('span')!.textContent = `${SPEEDS[speedIdx]}×`;
+      speedLabel.textContent = `${SPEEDS[speedIdx]}×`;
       this.fx.rate = SPEEDS[speedIdx];
       this.sfx.click();
     });
-    const skipBtn = h('button', { class: 'btn ghost' }, icon('skip'), h('span', null, '跳过'));
+    const skipBtn = h('button', { class: 'btn ghost' }, icon('skip'), h('span', null, this.expedition ? '跳过本轮' : '跳过'));
     skipBtn.addEventListener('click', () => { this.sfx.click(); this.skip(); });
     bar.replaceChildren(h('div', { class: 'bb-phase' }, this.phase), this.log, h('div', { class: 'bb-btns' }, pauseBtn, speedBtn, skipBtn));
     this.fx.rate = SPEEDS[speedIdx];
@@ -292,13 +293,19 @@ export class BattlePlayer {
     return L;
   }
 
+  // 战鼓扩容和零格铁桩可以让队列超过五人。逻辑索引保持原样，只压缩站位间距。
+  private visualSlot(ids: number[], i: number) {
+    return this.expedition && ids.length > 5 ? i * 4.35 / (ids.length - 1) : i;
+  }
+
   private relayout(order: Order, except?: number) {
     const moves: Promise<void>[] = [];
     order.forEach((ids) => ids.forEach((id, i) => {
       const L = this.live.get(id);
-      if (!L || id === except || L.v.slot === i) return;
-      if (this.skipping) L.v.place(i);
-      else moves.push(L.v.moveTo(i, 320 / this.speed, 10));
+      const slot = this.visualSlot(ids, i);
+      if (!L || id === except || L.v.slot === slot) return;
+      if (this.skipping) L.v.place(slot);
+      else moves.push(L.v.moveTo(slot, 320 / this.speed, 10));
     }));
     return Promise.all(moves);
   }
@@ -324,8 +331,8 @@ export class BattlePlayer {
     this.board.setCenter('0', '交锋', 'beat');
     for (const s of init) {
       const slot = initOrder[s.side].indexOf(s.uid);
-      if (slot < 0 || slot >= 5) continue;
-      const L = this.mk(s, slot);
+      if (slot < 0 || (!this.expedition && slot >= 5)) continue;
+      const L = this.mk(s, this.visualSlot(initOrder[s.side], slot));
       L.v.appear(slot * 60 + s.side * 30);
     }
     await this.w(700);
@@ -358,6 +365,7 @@ export class BattlePlayer {
       if (this.hook && ev.t === 'summon') await this.hook(ev, i);
     }
     await this.settle(true);
+    if (this.expedition) await this.waitUnpause();
     this.board.clearMarks();
     this.fx.clear();
     // 跳过时最后对齐一次
@@ -375,13 +383,25 @@ export class BattlePlayer {
    * 事件转换难免漏掉个别静默改动（如复活后压血），这里兜底，保证棋盘显示和规则状态一致。
    */
   async reconcile(units: Snap[], order: Order) {
+    if (this.expedition) {
+      // 放逐与归队沿用引擎 uid，保留其它单位的动画与事件监听。
+      for (const [uid, L] of this.live) if (!order[L.s.side].includes(uid)) {
+        L.v.el.remove();
+        this.board.views.delete(`u${uid}`);
+        this.live.delete(uid);
+      }
+      for (const u of units) if (!this.live.has(u.uid)) {
+        const ids = order[u.side];
+        this.mk(u, this.visualSlot(ids, ids.indexOf(u.uid)));
+      }
+    }
     for (const u of units) {
       const L = this.live.get(u.uid);
       if (!L) continue;
       const s = L.s;
       if (s.atk === u.atk && s.hp === u.hp && s.maxHp === u.maxHp && s.block === u.block && s.shield === u.shield
-        && (s.charge ?? 0) === (u.charge ?? 0) && (s.mark ?? 0) === (u.mark ?? 0) && (s.stun ?? 0) === (u.stun ?? 0)) continue;
-      Object.assign(s, { atk: u.atk, hp: u.hp, maxHp: u.maxHp, block: u.block, shield: u.shield, charge: u.charge, mark: u.mark, stun: u.stun });
+        && (s.charge ?? 0) === (u.charge ?? 0) && (s.mark ?? 0) === (u.mark ?? 0) && (s.stun ?? 0) === (u.stun ?? 0) && s.burn === u.burn) continue;
+      Object.assign(s, { atk: u.atk, hp: u.hp, maxHp: u.maxHp, block: u.block, shield: u.shield, charge: u.charge, mark: u.mark, stun: u.stun, burn: u.burn });
       this.paint(L);
     }
     await this.relayout(order);
@@ -621,11 +641,12 @@ export class BattlePlayer {
         const idx = ev.order[s.side].indexOf(s.uid);
         this.pendingOrder = null;
         await this.relayout(ev.order);
-        if (idx < 0 || idx >= 5) return;
-        const L = this.mk(s, idx);
+        if (idx < 0 || (!this.expedition && idx >= 5)) return;
+        const slot = this.visualSlot(ev.order[s.side], idx);
+        const L = this.mk(s, slot);
         this.say(`${ev.revive ? '复生' : '召唤'}：${this.name(s.uid)}`);
         if (quiet || this.skipping) return;
-        const p = this.stagePos(bodyPos(s.side, idx));
+        const p = this.stagePos(bodyPos(s.side, slot));
         L.v.appear();
         fx.ring(p.x, p.y, ev.revive ? '#78f0ff' : '#d6a8ff', 70, 28);
         if (ev.revive) fx.float(p.x, p.y - 90, '复生', 'grant', 900);

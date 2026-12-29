@@ -1,0 +1,122 @@
+[
+  {
+    "id": "dawn", "name": "格挡传递", "faction": "shield", "drill": "ward", "core": "sunriser", "starter": "squire",
+    "teams": {
+      "S": ["squire", "templar", "recruit", "windblade", "sunriser"],
+      "A": ["squire", "templar", "snowchaser", "monk", "sunriser"],
+      "B": ["squire", "templar", "recruit", "vanguard", "sunriser"],
+      "C": ["icegolem", "templar", "recruit", "sworn", "sunriser"],
+      "D": ["sunriser", "windblade", "recruit", "templar", "squire"]
+    }
+  },
+  {
+    "id": "guard", "name": "坚守狙击", "faction": "shield", "drill": "relay", "core": "whistler", "starter": "lion",
+    "teams": {
+      "S": ["sworn", "vanguard", "seeker", "lion", "whistler"],
+      "A": ["sworn", "vanguard", "maiden", "lion", "whistler"],
+      "B": ["sworn", "vanguard", "fourwinds", "lion", "whistler"],
+      "C": ["sworn", "vanguard", "seeker", "talon", "whistler"],
+      "D": ["whistler", "lion", "sworn", "seeker", "vanguard"]
+    }
+  },
+  {
+    "id": "counter", "name": "吞噬反击", "faction": "shield", "drill": "feast", "core": "recruit", "starter": "ninemoons",
+    "teams": {
+      "S": ["squire", "ninemoons", "recruit", "seeker", "lion"],
+      "A": ["squire", "ninemoons", "recruit", "sunriser", "lion"],
+      "B": ["sworn", "ninemoons", "recruit", "seeker", "lion"],
+      "C": ["squire", "recruit", "ninemoons", "lion", "seeker"],
+      "D": ["ninemoons", "squire", "recruit", "seeker", "lion"]
+    }
+  },
+  {
+    "id": "rotation", "name": "换位连击", "faction": "blade", "drill": "rush", "core": "fanblade", "starter": "panda",
+    "teams": {
+      "S": ["panda", "fanblade", "bloodmoon", "windblade", "stormkage"],
+      "A": ["panda", "fanblade", "seeker", "monk", "stormkage"],
+      "B": ["panda", "fanblade", "drake", "phantom", "stormkage"],
+      "C": ["fanblade", "panda", "bloodmoon", "windblade", "stormkage"],
+      "D": ["stormkage", "windblade", "fanblade", "bloodmoon", "panda"]
+    }
+  },
+  {
+    "id": "ambush", "name": "拉拽集火", "faction": "blade", "drill": "relay", "core": "seeker", "starter": "talon",
+    "teams": {
+      "S": ["squire", "seeker", "talon", "akrane", "whistler"],
+      "A": ["oracle", "seeker", "talon", "icegolem", "whistler"],
+      "B": ["sworn", "seeker", "talon", "limiter", "whistler"],
+      "C": ["needler", "seeker", "lion", "fourwinds", "whistler"],
+      "D": ["whistler", "akrane", "talon", "seeker", "squire"]
+    }
+  },
+  {
+    "id": "foxfire", "name": "狐火补位", "faction": "blade", "drill": "rush", "core": "fox", "starter": "stepper",
+    "teams": {
+      "S": ["stepper", "fox", "windblade", "stormkage", "gravity"],
+      "A": ["stepper", "fox", "phantom", "stormkage", "gravity"],
+      "B": ["stepper", "fox", "windblade", "stormkage", "vanguard"],
+      "C": ["stepper", "phantom", "fox", "stormkage", "windblade"],
+      "D": ["fox", "stormkage", "stepper", "windblade", "vanguard"]
+    }
+  },
+  {
+    "id": "legacy", "name": "传功共鸣", "faction": "abyss", "drill": "feast", "core": "bloodmoon", "starter": "ninemoons",
+    "teams": {
+      "S": ["ninemoons", "bloodmoon", "juggernaut", "fanblade"],
+      "A": ["ninemoons", "bloodmoon", "juggernaut", "whistler"],
+      "B": ["bloodmoon", "fanblade", "juggernaut", "ninemoons"],
+      "C": ["ninemoons", "fanblade", "juggernaut", "bloodmoon"],
+      "D": ["ninemoons", "juggernaut", "fanblade", "bloodmoon"]
+    }
+  },
+  {
+    "id": "revival", "name": "亡语复生", "faction": "abyss", "drill": "feast", "core": "shadowdancer", "starter": "nightsorrow",
+    "teams": {
+      "S": ["nightsorrow", "fenrir", "darkspine", "shadowdancer", "daemongate"],
+      "A": ["nightsorrow", "bloodmoon", "fanblade", "shadowdancer", "daemongate"],
+      "B": ["nightsorrow", "fenrir", "shadowdancer", "lion", "wall"],
+      "C": ["nightsorrow", "talon", "darkspine", "shadowdancer", "lion"],
+      "D": ["sworn", "seeker", "darkspine", "shadowdancer", "daemongate"]
+    }
+  },
+  {
+    "id": "harvest", "name": "吞噬召狼", "faction": "abyss", "drill": "feast", "core": "gloomchaser", "starter": "fenrir",
+    "teams": {
+      "S": ["gloomchaser", "fenrir", "shadowdancer", "voice", "wolfraven"],
+      "A": ["gloomchaser", "fenrir", "shadowdancer", "darkspine", "wolfraven"],
+      "B": ["gloomchaser", "bloodmoon", "fenrir", "voice", "wolfraven"],
+      "C": ["gloomchaser", "voice", "shadowdancer", "fenrir", "wolfraven"],
+      "D": ["gloomchaser", "shadowdancer", "voice", "wolfraven", "fenrir"]
+    }
+  },
+  {
+    "id": "pack", "name": "灵狼接阵", "faction": "frost", "drill": "pack", "core": "voice", "starter": "snowchaser",
+    "teams": {
+      "S": ["fenrir", "snowchaser", "voice", "wolfraven"],
+      "A": ["fenrir", "snowchaser", "voice", "gravity"],
+      "B": ["bloodmoon", "snowchaser", "voice", "wolfraven"],
+      "C": ["fenrir", "snowchaser", "whistler", "wolfraven"],
+      "D": ["voice", "snowchaser", "wolfraven", "daemongate"]
+    }
+  },
+  {
+    "id": "ice", "name": "满阵冰爆", "faction": "frost", "drill": "pack", "core": "siren", "starter": "snowchaser",
+    "teams": {
+      "S": ["snowchaser", "drake", "siren", "seismic"],
+      "A": ["beetle", "drake", "snowchaser", "siren", "wolfraven"],
+      "B": ["icegolem", "drake", "snowchaser", "siren", "fox"],
+      "C": ["icegolem", "whistler", "snowchaser", "siren", "wall"],
+      "D": ["beetle", "drake", "snowchaser", "siren", "gravity"]
+    }
+  },
+  {
+    "id": "endure", "name": "反冻续战", "faction": "frost", "drill": "ward", "core": "beetle", "starter": "vanguard",
+    "teams": {
+      "S": ["beetle", "vanguard", "snowchaser", "sunriser", "whistler"],
+      "A": ["beetle", "vanguard", "snowchaser", "lion", "whistler"],
+      "B": ["beetle", "vanguard", "snowchaser", "maiden", "wall"],
+      "C": ["beetle", "maiden", "snowchaser", "vanguard", "wall"],
+      "D": ["vanguard", "sunriser", "whistler", "snowchaser", "beetle"]
+    }
+  }
+]

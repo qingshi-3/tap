@@ -1,0 +1,141 @@
+#stage .ep-prep .eh-actions {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  gap: 8px;
+}
+#stage .ep-prep .eh-actions .ep-training {
+  flex-direction: column;
+  font-size: 15px;
+  gap: 0;
+  padding: 2px;
+}
+#stage .ep-prep .eh-actions .eh-open {
+  background: #392650;
+}
+#stage .ep-prep .eh-actions .eh-open:disabled {
+  filter: saturate(0.4);
+  cursor: default;
+}
+.ep-prep .eh section {
+  box-sizing: border-box;
+  width: 1120px;
+  padding: 20px 28px;
+  font-size: 19px;
+}
+.eh-top,
+.eh-bottom,
+.eh-select,
+.eh-unit {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.eh-top,
+.eh-bottom {
+  justify-content: space-between;
+}
+.eh-top b,
+.eh-select b,
+.eh-unit b,
+.eh-option strong,
+.eh-summary b {
+  color: #ffdc8a;
+}
+.eh-select {
+  gap: 8px;
+  margin: 12px 0;
+  flex-wrap: wrap;
+}
+.eh-select b {
+  width: 90px;
+}
+.eh-select .btn {
+  font-size: 17px;
+  padding: 6px 10px;
+  min-height: 43px;
+}
+
+.eh-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.eh-option,
+.eh-empty {
+  background: #16112d;
+  color: #e6dcff;
+  box-shadow: var(--ui-notch-dark);
+  border: 0;
+  padding: 16px 20px;
+  font-size: 19px;
+  line-height: 1.45;
+  text-align: left;
+  min-height: 246px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.eh-option {
+  cursor: pointer;
+}
+.eh-option[aria-pressed='true'] {
+  box-shadow: var(--ui-notch-brass);
+  background: #41325b;
+}
+.eh-option strong {
+  text-align: center;
+  font-size: 22px;
+}
+.eh-unit b {
+  font-size: 21px;
+}
+.eh-art {
+  display: block;
+  width: 90px;
+  height: 72px;
+  position: relative;
+}
+.eh-empty {
+  justify-content: center;
+  text-align: center;
+}
+.eh-bonus {
+  color: #9feccc;
+}
+.eh-summary {
+  background: #100d24;
+  line-height: 1.5;
+  padding: 8px;
+  margin: 12px 0;
+}
+.eh-bottom .btn {
+  min-width: 206px;
+  min-height: 54px;
+  font-size: 21px;
+}
+#stage.compact .ep-prep .eh section {
+  padding: 14px 24px;
+}
+#stage.compact .eh-select {
+  margin: 9px 0;
+}
+#stage.compact .eh-option {
+  padding: 10px 16px;
+  min-height: 220px;
+}
+
+.eh-select:has(button:nth-of-type(6)) .btn {
+  font-size: 16px;
+  padding-inline: 7px;
+}
+.eh-select:has(button:nth-of-type(6)) {
+  gap: 6px;
+}
+.eh-select:has(button:nth-of-type(6)) b {
+  width: 78px;
+}
+#stage.compact .eh-option {
+  font-size: 18px;
+  line-height: 1.3;
+}

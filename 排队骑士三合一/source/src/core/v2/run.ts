@@ -2,7 +2,7 @@
 //   3 幕 ×（6 层分叉路线 + 5 个正式幕末首领）、8 个精英词缀、52 张完整卡池、
 //   26 件遗物（含 4 件传说破规与星图）、15 个覆盖 7 大决策方向的事件、
 //   同名合入 + 全局经验升级、英雄分支二选一、JSON 序列化存档。
-import { CARDS, FACTION_NAME, RUN_POOL } from './cards';
+import { CARDS, FACTION_NAME, RUN_POOL, V4_POOL } from './cards';
 import { BRANCHES, CFG } from './engine';
 import { RELICS, rollRelicChoices } from './relics';
 import {
@@ -42,9 +42,16 @@ export interface RunUnit {
   id: string;
   lvl: Lvl;
   xp: number;
+  guard?: number; // 远征中侍从或甲虫亲自积累的历练
+  bonusAtk?: number;
+  bonusHp?: number;
+  paladinMark?: boolean;
+  paladinBlock?: boolean;
+  caravanFights?: number;
 }
 
 export interface ShopOffer {
+  route?: import('./types').Drill; // 远征战法推荐位，刷新即撤
   id: string;
   price: number;
   sold?: boolean;
@@ -243,6 +250,12 @@ export interface V2RunState {
   nodes: MapNode[];
   rewardQueue: PendingModal[];
   lastSummary: string;
+  /** V4 六派选四与双饰品扩展状态 */
+  v4?: boolean;
+  activeFactions?: Faction[];
+  restingFactions?: Faction[];
+  extraFreeRefreshes?: number;
+  finalBossId?: string;
 }
 
 export const ACT_NAMES = ['第一幕 · 边境试炼', '第二幕 · 机制交锋', '第三幕 · 终幕决战'] as const;
@@ -266,6 +279,59 @@ export const teamGiantCount = (run: V2RunState): number => run.team.filter((u) =
 export const shopSlotCount = (run: V2RunState): number => 5 + (run.tavernTier >= 4 ? 1 : 0) + (hasRelic(run, 'r_shelf') ? 1 : 0);
 export const unitBuyPrice = (run: V2RunState): number => Math.max(1, 3 - run.shopDiscount);
 export const currentNode = (run: V2RunState): MapNode | undefined => run.nodes.find((n) => n.id === run.currentNodeId);
+
+export function activeRunPool(run: V2RunState) {
+  if (!run.v4) return RUN_POOL;
+  const active = run.activeFactions;
+  return V4_POOL.filter((c) => c.faction === 'neutral' || !active || active.includes(c.faction));
+}
+
+export function pickWeightedCard<T extends { shopWeight?: number }>(pool: T[], rng: Rng): T {
+  if (!pool.some((c) => c.shopWeight !== undefined && c.shopWeight !== 1)) {
+    return pool[Math.floor(rng() * pool.length)];
+  }
+  const total = pool.reduce((sum, c) => sum + (c.shopWeight ?? 1), 0);
+  let roll = rng() * total;
+  for (const c of pool) {
+    roll -= c.shopWeight ?? 1;
+    if (roll <= 0) return c;
+  }
+  return pool[pool.length - 1];
+}
+
+export function sampleWeightedCards<T extends { id: string; shopWeight?: number }>(
+  pool: T[],
+  count: number,
+  rng: Rng,
+): T[] {
+  const copy = pool.slice();
+  const out: T[] = [];
+  while (out.length < count && copy.length) {
+    const picked = pickWeightedCard(copy, rng);
+    out.push(picked);
+    copy.splice(copy.indexOf(picked), 1);
+  }
+  return out;
+}
+
+export function oathFactionsForRun(run: V2RunState): Faction[] {
+  if (!run.v4 || !run.activeFactions?.length) return ['shield', 'blade', 'abyss', 'frost'];
+  const rng = mulberry((run.seed ^ Math.imul(run.act + 1, 0x6a09e667)) >>> 0);
+  const copy = [...run.activeFactions];
+  const out: Faction[] = [];
+  while (out.length < 3 && copy.length) {
+    out.push(copy.splice(Math.floor(rng() * copy.length), 1)[0]);
+  }
+  return out;
+}
+
+export function allowedBossAffixes(bossId?: string): AffixId[] {
+  return AFFIX_IDS.filter((a) => {
+    if (bossId === 'v4_decepticle' && a === 'undying') return false;
+    if (bossId === 'v4_sandpanther' && a === 'haster') return false;
+    return true;
+  });
+}
 
 export function scaleSpec(list: UnitSpec[], mult: number): UnitSpec[] {
   return list.map((u) => {
@@ -410,7 +476,7 @@ export function newV2Run(hero: HeroId, diffId: DiffId = 'normal', seed = (Date.n
 
 export function rollShop(run: V2RunState): void {
   const rng = nextRng(run);
-  const pool = RUN_POOL.filter((c) => c.tier <= run.tavernTier && (run.tavernTier >= 5 || !c.size));
+  const pool = activeRunPool(run).filter((c) => c.tier <= run.tavernTier && (run.tavernTier >= 5 || !c.size));
   const n = shopSlotCount(run);
   const price = unitBuyPrice(run);
   const committed = run.committedFaction ? pool.filter((c) => c.faction === run.committedFaction) : [];
@@ -420,7 +486,7 @@ export function rollShop(run: V2RunState): void {
     if (committed.length && rng() < 0.52) pickPool = committed;
     const weighted = pickPool.filter((c) => c.tier === run.tavernTier);
     const finalPool = weighted.length && rng() < 0.35 ? weighted : pickPool;
-    const c = finalPool[Math.floor(rng() * finalPool.length)];
+    const c = pickWeightedCard(finalPool, rng);
     run.shop.push({ id: c.id, price });
   }
 }
@@ -443,7 +509,8 @@ export function enterNode(run: V2RunState, nodeId: string): boolean {
     if (run.nextEliteExtraAffix && (node.kind === 'elite' || node.kind === 'boss')) {
       const rng = nextRng(run);
       const cur = node.affixes ?? [];
-      const avail = AFFIX_IDS.filter((a) => !cur.includes(a));
+      const legal = node.kind === 'boss' ? allowedBossAffixes(node.bossId) : AFFIX_IDS;
+      const avail = legal.filter((a) => !cur.includes(a));
       if (avail.length) {
         const extra = avail[Math.floor(rng() * avail.length)];
         node.affixes = [...cur, extra];
@@ -454,7 +521,7 @@ export function enterNode(run: V2RunState, nodeId: string): boolean {
     run.tavernMode = false;
     run.tavernLevelUpUsed = false;
     run.shopDiscount = 0;
-    run.freeRefreshes = hasRelic(run, 'r_member') ? 1 : 0;
+    run.freeRefreshes = (hasRelic(run, 'r_member') ? 1 : 0) + (run.extraFreeRefreshes ?? 0);
     if (!run.shopLocked || !run.shop.length) rollShop(run);
     else for (const o of run.shop) o.price = unitBuyPrice(run);
     run.shopLocked = false;
@@ -466,7 +533,7 @@ export function enterNode(run: V2RunState, nodeId: string): boolean {
     run.tavernMode = true;
     run.tavernLevelUpUsed = false;
     run.shopDiscount = 1;
-    run.freeRefreshes = 1 + (hasRelic(run, 'r_member') ? 1 : 0);
+    run.freeRefreshes = 1 + (hasRelic(run, 'r_member') ? 1 : 0) + (run.extraFreeRefreshes ?? 0);
     run.shopLocked = false;
     rollShop(run);
     run.phase = 'prep';
@@ -588,10 +655,15 @@ export function upgradeTavern(run: V2RunState): string | null {
 export function sellUnit(run: V2RunState, uid: number): string | null {
   const found = findUnit(run, uid);
   if (!found) return '未找到单位';
-  if (found.where === 'team' && run.team.length <= 1 && !run.tavernMode) return '队列至少保留 1 名单位';
+  if (found.where === 'team' && (run.v4 || !run.tavernMode)) {
+    if (run.team.length <= 1) return '队列至少保留 1 名单位';
+    if (run.v4 && !run.team.some((u, idx) => idx !== found.idx && !CARDS[u.id]?.obstacle)) {
+      return '队列至少保留 1 名非障碍作战单位';
+    }
+  }
   if (found.where === 'team') run.team.splice(found.idx, 1);
   else run.hand.splice(found.idx, 1);
-  run.gold += 1;
+  run.gold += found.unit.id === 'v4_artificer' ? found.unit.lvl * 2 : 1;
   return null;
 }
 
@@ -608,9 +680,17 @@ export function mergeSameUnit(run: V2RunState, srcUid: number, dstUid: number): 
   if (!src || !dst) return '未找到单位';
   if (src.unit.id !== dst.unit.id) return '只有同名单位可以合入';
   if (dst.unit.lvl >= 3) return '目标已达 3 级上限';
-  if (src.where === 'team' && run.team.length <= 1 && dst.where === 'hand') return '队列不能为空';
-  if (src.where === 'team') run.team.splice(src.idx, 1);
-  else run.hand.splice(src.idx, 1);
+  if (src.where === 'team') {
+    if (run.team.length <= 1 && dst.where === 'hand') return '队列不能为空';
+    if (run.v4 && !run.tavernMode && dst.where === 'hand' && !run.team.some((u, idx) => idx !== src.idx && !CARDS[u.id]?.obstacle)) {
+      return '队列至少保留 1 名非障碍作战单位';
+    }
+    run.team.splice(src.idx, 1);
+  } else run.hand.splice(src.idx, 1);
+  if (src.unit.bonusAtk) dst.unit.bonusAtk = (dst.unit.bonusAtk ?? 0) + src.unit.bonusAtk;
+  if (src.unit.bonusHp) dst.unit.bonusHp = (dst.unit.bonusHp ?? 0) + src.unit.bonusHp;
+  if (src.unit.paladinMark && dst.unit.id !== 'v4_templar') dst.unit.paladinMark = true;
+  if (src.unit.paladinBlock) dst.unit.paladinBlock = true;
   grantUnitXp(dst.unit, 1);
   return null;
 }
@@ -632,7 +712,12 @@ export function deployFromHand(run: V2RunState, handUid: number): string | null 
 export function benchFromTeam(run: V2RunState, teamUid: number): string | null {
   const ti = run.team.findIndex((u) => u.uid === teamUid);
   if (ti < 0) return '未找到队列单位';
-  if (run.team.length <= 1 && !run.tavernMode) return '队列至少保留 1 名单位';
+  if (run.v4 || !run.tavernMode) {
+    if (run.team.length <= 1) return '队列至少保留 1 名单位';
+    if (run.v4 && !run.team.some((u, idx) => idx !== ti && !CARDS[u.id]?.obstacle)) {
+      return '队列至少保留 1 名非障碍作战单位';
+    }
+  }
   if (run.hand.length >= maxHandSize(run)) return '手牌已满';
   const [u] = run.team.splice(ti, 1);
   run.hand.push(u);
@@ -724,7 +809,7 @@ export function finishNodeBattle(run: V2RunState, result: Result, remainingRegro
         return;
       }
       const rng = nextRng(run);
-      const relics = rollRelicChoices(run.relics, rng, 3, true).map((r) => r.id);
+      const relics = rollRelicChoices(run.relics, rng, 3, true, run.activeFactions).map((r) => r.id);
       const branches = run.branches.length < 2 ? rollBranchChoices(run, 2) : [];
       run.rewardQueue = [];
       if (relics.length) run.rewardQueue.push({ kind: 'relic', title: '首领战利品 · 选择 1 件遗物', choices: relics });
@@ -736,7 +821,7 @@ export function finishNodeBattle(run: V2RunState, result: Result, remainingRegro
 
     if (node?.kind === 'elite') {
       const rng = nextRng(run);
-      const relics = rollRelicChoices(run.relics, rng, 3, run.act >= 1).map((r) => r.id);
+      const relics = rollRelicChoices(run.relics, rng, 3, run.act >= 1, run.activeFactions).map((r) => r.id);
       if (relics.length) {
         run.rewardQueue = [{ kind: 'relic', title: '精英战利品 · 选择 1 件遗物', choices: relics }];
         run.phase = 'reward';
@@ -755,7 +840,7 @@ export function finishNodeBattle(run: V2RunState, result: Result, remainingRegro
     if (run.lives <= 0) { run.phase = 'lost'; return; }
     // 普通/精英战失败后照常前进（D6）；Boss 未阵亡则允许回整备调整再战
     if (node?.kind === 'boss') {
-      run.freeRefreshes = hasRelic(run, 'r_member') ? 1 : 0;
+      run.freeRefreshes = (hasRelic(run, 'r_member') ? 1 : 0) + (run.extraFreeRefreshes ?? 0);
       if (!run.shopLocked) rollShop(run);
       run.shopLocked = false;
       run.phase = 'prep';
@@ -771,7 +856,7 @@ export function finishNodeBattle(run: V2RunState, result: Result, remainingRegro
     parts.push('首领平局（生命 −1）');
     run.lastSummary = parts.join(' · ');
     if (run.lives <= 0) { run.phase = 'lost'; return; }
-    run.freeRefreshes = hasRelic(run, 'r_member') ? 1 : 0;
+    run.freeRefreshes = (hasRelic(run, 'r_member') ? 1 : 0) + (run.extraFreeRefreshes ?? 0);
     if (!run.shopLocked) rollShop(run);
     run.shopLocked = false;
     run.phase = 'prep';
@@ -843,13 +928,17 @@ export function pickCampfire(run: V2RunState, mode: 'train' | 'rest' | 'prepare'
     popRewardOrReturn(run);
     return true;
   }
-  // 准备：查看本幕 Boss 阵容，并从 12 张中立技术卡中随机 3 选 1
+  // 准备：查看本幕 Boss 阵容，并从中立技术卡中随机 3 选 1（V4 受酒馆阶层+1与权重保护）
   run.bossScouted = true;
   const rng = nextRng(run);
-  const neutrals = RUN_POOL.filter((c) => c.faction === 'neutral');
-  const copy = neutrals.slice();
-  const choices: string[] = [];
-  while (choices.length < 3 && copy.length) choices.push(copy.splice(Math.floor(rng() * copy.length), 1)[0].id);
+  const capTier = run.v4 ? Math.min(4, run.tavernTier + 1) : 5;
+  const neutrals = activeRunPool(run).filter(
+    (c) =>
+      c.faction === 'neutral' &&
+      c.tier <= capTier &&
+      (!run.v4 || run.act > 0 || (c.id !== 'v4_devourer' && c.id !== 'v4_scribe')),
+  );
+  const choices = sampleWeightedCards(neutrals, 3, rng).map((c) => c.id);
   run.rewardQueue[0] = { kind: 'discover', title: '营火准备 · 已侦察本幕首领，选 1 张中立技术卡', choices };
   return true;
 }
@@ -865,13 +954,22 @@ export function pickTreasure(run: V2RunState, mode: 'relic' | 'unit' | 'xp'): bo
   }
   const rng = nextRng(run);
   if (mode === 'relic') {
-    const choices = rollRelicChoices(run.relics, rng, 3, true).map((r) => r.id);
+    const choices = rollRelicChoices(run.relics, rng, 3, true, run.activeFactions).map((r) => r.id);
     if (choices.length) {
       run.rewardQueue[0] = { kind: 'relic', title: '宝藏 · 选择 1 件遗物', choices };
       return true;
     }
     run.gold += 6;
     popRewardOrReturn(run);
+    return true;
+  }
+  if (run.v4) {
+    const maxCap = Math.min(5, run.tavernTier + 1);
+    const minTier = Math.min(maxCap, Math.max(2, run.tavernTier));
+    let highPool = activeRunPool(run).filter((c) => c.tier >= minTier && c.tier <= maxCap && (maxCap >= 5 || !c.size));
+    if (highPool.length < 3) highPool = activeRunPool(run).filter((c) => c.tier <= maxCap && (maxCap >= 5 || !c.size));
+    const choices = sampleWeightedCards(highPool, 3, rng).map((c) => c.id);
+    run.rewardQueue[0] = { kind: 'discover', title: '宝藏 · 发现 1 名高阶单位', choices };
     return true;
   }
   const minTier = Math.min(5, Math.max(2, run.act + 3));
@@ -911,7 +1009,7 @@ export function pickEventOption(run: V2RunState, optIdx: number): string | null 
       if (run.xp < 3) return '全局经验不足（需要 3 点）';
       run.xp -= 3;
       const rng = nextRng(run);
-      const choices = rollRelicChoices(run.relics, rng, 3, true).map((r) => r.id);
+      const choices = rollRelicChoices(run.relics, rng, 3, true, run.activeFactions).map((r) => r.id);
       if (choices.length) { run.rewardQueue[0] = { kind: 'relic', title: '祭坛回馈 · 选择 1 件遗物', choices }; return null; }
       run.gold += 6;
       popRewardOrReturn(run);
@@ -936,7 +1034,7 @@ export function pickEventOption(run: V2RunState, optIdx: number): string | null 
     if (run.lives < 2) return '生命不足（至少需保留 1 颗心才能豪赌）';
     const rng = nextRng(run);
     if (rng() < 0.5) {
-      const choices = rollRelicChoices(run.relics, rng, 3, true).map((r) => r.id);
+      const choices = rollRelicChoices(run.relics, rng, 3, true, run.activeFactions).map((r) => r.id);
       if (choices.length) { run.rewardQueue[0] = { kind: 'relic', title: '黑市大奖 · 选择 1 件遗物', choices }; return null; }
       run.gold += 8;
       run.lastSummary = '事件：豪赌胜出，获得 8 金币';
@@ -952,7 +1050,7 @@ export function pickEventOption(run: V2RunState, optIdx: number): string | null 
     if (optIdx === 0) {
       run.nextEliteExtraAffix = true;
       const rng = nextRng(run);
-      const choices = rollRelicChoices(run.relics, rng, 3, true).map((r) => r.id);
+      const choices = rollRelicChoices(run.relics, rng, 3, true, run.activeFactions).map((r) => r.id);
       if (choices.length) { run.rewardQueue[0] = { kind: 'relic', title: '染血圣物 · 选择 1 件遗物（下场精英/首领 +1 词缀）', choices }; return null; }
       run.gold += 6;
       popRewardOrReturn(run);
@@ -963,11 +1061,11 @@ export function pickEventOption(run: V2RunState, optIdx: number): string | null 
     return null;
   }
   if (id === 'faction_oath') {
-    const factions: Faction[] = ['shield', 'blade', 'abyss', 'frost'];
-    const f = factions[optIdx] ?? 'shield';
+    const factions: Faction[] = run.v4 ? oathFactionsForRun(run) : ['shield', 'blade', 'abyss', 'frost'];
+    const f = factions[optIdx] ?? factions[0] ?? 'shield';
     run.committedFaction = f;
     const rng = nextRng(run);
-    const t2 = RUN_POOL.filter((c) => c.faction === f && c.tier === 2);
+    const t2 = activeRunPool(run).filter((c) => c.faction === f && c.tier === 2);
     const gift = t2[Math.floor(rng() * t2.length)];
     if (gift) addCardToRoster(run, gift.id);
     run.lastSummary = `事件：立下【${FACTION_NAME[f]}】誓约，获赠 ${gift?.name ?? ''}，酒馆刷新更倾向该流派`;
@@ -977,6 +1075,9 @@ export function pickEventOption(run: V2RunState, optIdx: number): string | null 
   if (id === 'veteran_sacrifice') {
     if (optIdx === 0) {
       if (run.team.length < 2) return '队列至少需要 2 名单位才能裁撤';
+      if (run.v4 && !run.team.slice(0, -1).some((u) => !CARDS[u.id]?.obstacle)) {
+        return '裁撤后队列至少需保留 1 名非障碍友军';
+      }
       const removed = run.team.pop()!;
       run.gold += 6; run.xp += 3;
       run.lastSummary = `事件：裁撤 ${CARDS[removed.id]?.name ?? ''}，获得 6 金币 + 3 经验`;
@@ -992,7 +1093,7 @@ export function pickEventOption(run: V2RunState, optIdx: number): string | null 
       if (!run.relics.length) return '当前没有可重铸的遗物';
       const oldId = run.relics.shift()!;
       const rng = nextRng(run);
-      const choices = rollRelicChoices([...run.relics, oldId], rng, 3, true).map((r) => r.id);
+      const choices = rollRelicChoices([...run.relics, oldId], rng, 3, true, run.activeFactions).map((r) => r.id);
       if (choices.length) { run.rewardQueue[0] = { kind: 'relic', title: `重铸【${RELICS[oldId]?.name ?? oldId}】· 选择 1 件新遗物`, choices }; return null; }
       run.gold += 6;
       popRewardOrReturn(run);
@@ -1013,10 +1114,14 @@ export function pickEventOption(run: V2RunState, optIdx: number): string | null 
       return null;
     }
     const rng = nextRng(run);
-    const neutrals = RUN_POOL.filter((c) => c.faction === 'neutral');
-    const copy = neutrals.slice();
-    const choices: string[] = [];
-    while (choices.length < 3 && copy.length) choices.push(copy.splice(Math.floor(rng() * copy.length), 1)[0].id);
+    const capTier = run.v4 ? Math.min(4, run.tavernTier + 1) : 5;
+    const neutrals = activeRunPool(run).filter(
+      (c) =>
+        c.faction === 'neutral' &&
+        c.tier <= capTier &&
+        (!run.v4 || run.act > 0 || (c.id !== 'v4_devourer' && c.id !== 'v4_scribe')),
+    );
+    const choices = sampleWeightedCards(neutrals, 3, rng).map((c) => c.id);
     run.rewardQueue[0] = { kind: 'discover', title: '斥候行会 · 招募 1 张中立技术卡', choices };
     return null;
   }

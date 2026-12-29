@@ -16,11 +16,20 @@ export const CFG = {
 // ---------- 基础 ----------
 const U = (s: BattleState, uid: number | undefined): Unit | undefined => (uid === undefined ? undefined : s.units[uid]);
 export const line = (s: BattleState, side: Side): Unit[] => s.lines[side].map((id) => s.units[id]);
+// 只给按格索敌使用。巨型的每格指向同一实体，零人口铁桩仍占一个受击格。
+// 邻接、治疗、亡语和人口继续沿用实体队列。
+function targetSlots(s: BattleState, side: Side): Unit[] {
+  const units = line(s, side);
+  if (!s.expedition) return units;
+  const slots: Unit[] = [];
+  for (const u of units) for (let i = 0; i < Math.max(1, u.size); i++) slots.push(u);
+  return slots;
+}
 export const front = (s: BattleState, side: Side): Unit | undefined => s.units[s.lines[side][0]];
 export const idx = (s: BattleState, u: Unit): number => s.lines[u.side].indexOf(u.uid);
 const foe = (side: Side): Side => (1 - side) as Side;
 const alive = (u: Unit | undefined | null): u is Unit => !!u && !u.dead;
-const active = (u: Unit | undefined | null): u is Unit => alive(u) && !u.silenced;
+const active = (u: Unit | undefined | null): u is Unit => alive(u) && !u.silenced && !u.sealed;
 export const lv3 = (u: Unit): boolean => u.lvl >= 3;
 export const def = (u: Unit): CardDef => CARDS[u.id];
 
@@ -40,6 +49,7 @@ export function snapshot(s: BattleState): Snapshot {
         ...(u.burn ? { burn: u.burn } : {}),
         ...(u.wounded ? { wounded: true } : {}),
         ...(u.silenced ? { silenced: true } : {}),
+        ...(u.sealed ? { sealed: true } : {}),
         ...(u.rebirth ? { rebirth: true } : {}),
       };
     })),
@@ -60,25 +70,46 @@ export function makeUnit(s: BattleState, side: Side, spec: UnitSpec): Unit {
   // 遭遇的数值强度（敌人的"数值"维度，见 teams.ts ENC_SCALE）：scale 乘血量，atkScale 乘伤害（缺省同 scale）
   const sc = spec.scale || 1, as = spec.atkScale ?? sc;
   // 召唤物身材很小，不按全局血量系数缩放
-  const hp = Math.max(1, Math.round(d.hp * mul * sc * (d.faction === 'token' ? 1 : CFG.hpScale)));
-  return {
-    uid: s.nextUid++, side, id: d.id, lvl, scale: sc, atkScale: as,
-    atk: Math.floor(d.atk * mul * as + 1e-9), hp, maxHp: hp,
-    block: 0, armor: d.armor || 0, shield: 0, size: d.size || 1,
+  const guard = side === 0 && (d.id === 'squire' || d.id === 'beetle') ? (spec.guard ?? 0) : 0;
+  const bAtk = side === 0 ? (spec.bonusAtk ?? 0) + (d.id === 'v4_wolf' ? (s.wolfBonus?.atk ?? 0) : 0) : 0;
+  const bHp = side === 0 ? (spec.bonusHp ?? 0) + (d.id === 'v4_wolf' ? (s.wolfBonus?.hp ?? 0) : 0) : 0;
+  const hp = Math.max(1, Math.round(d.hp * mul * sc * (d.faction === 'token' ? 1 : CFG.hpScale))) + guard + bHp;
+  const atk = Math.floor(d.atk * mul * as + 1e-9) + guard + bAtk;
+  const armor = d.armorByLvl ? d.armorByLvl[lvl - 1] : (d.armor || 0);
+  const u: Unit = {
+    uid: s.nextUid++, side, id: d.id, lvl, scale: sc, atkScale: as, ...(guard ? { guard } : {}),
+    atk, hp, maxHp: hp,
+    ...(s.v4 ? { baseAtk: atk, baseMaxHp: hp } : {}),
+    ...(spec.rosterUid ? { rosterUid: spec.rosterUid } : {}),
+    ...(spec.paladinMark ? { paladinMark: true } : {}),
+    ...(spec.paladinBlock ? { paladinBlock: true } : {}),
+    block: 0, armor, shield: 0, size: d.size || 1,
     charge: 0, combo: 0, stun: 0, thaw: 0, frozen: 0, mark: 0, vuln: 0, vulnRounds: 0, tmpAtk: 0, uses: {}, dead: false, summoned: false,
     obstacle: !!d.obstacle, token: d.faction === 'token', extra: [],
   };
+  if (d.initCharge) u.charge = d.initCharge(u);
+  return u;
 }
 
 const hasR = (s: BattleState, id: string): boolean => !!s.relics?.includes(id);
+const hasT = (s: BattleState, id: string): boolean => !!s.trinkets?.includes(id);
 const hasAffix = (s: BattleState, id: AffixId): boolean => !!s.affixes?.includes(id);
 const relicCap = (s: BattleState): number => CFG.energyCap + (hasR(s, 'r_sandtable') ? 1 : 0);
+const effGold = (s: BattleState): number => Math.max(0, (s.unspentGold ?? 0) + (hasT(s, 't_camel_bell') ? 2 : 0));
 function useRelic(s: BattleState, id: string, max: number): boolean {
   if (!hasR(s, id)) return false;
   s.relicUses ??= {};
   const n = s.relicUses[id] || 0;
   if (n >= max) return false;
   s.relicUses[id] = n + 1;
+  return true;
+}
+function useTrinket(s: BattleState, id: string, max: number): boolean {
+  if (!hasT(s, id)) return false;
+  s.trinketUses ??= {};
+  const n = s.trinketUses[id] || 0;
+  if (n >= max) return false;
+  s.trinketUses[id] = n + 1;
   return true;
 }
 
@@ -100,7 +131,10 @@ function backUnit(s: BattleState, u: Unit): Unit | undefined {
 function effAtk(s: BattleState, u: Unit): number {
   const a = aheadUnit(s, u);
   const aura = a && active(a) && CARDS[a.id].backAtkAura ? CARDS[a.id].backAtkAura!(a) : 0;
-  return u.atk + aura;
+  const ravenAura = s.v4 && u.token && !u.obstacle
+    ? line(s, u.side).reduce((sum, r) => sum + (active(r) && r.id === 'v4_wolfraven' ? [1, 2, 4][r.lvl - 1] : 0), 0)
+    : 0;
+  return u.atk + aura + ravenAura;
 }
 
 export function createBattle(left: UnitSpec[], right: UnitSpec[], seed = 1, opts: BattleOpts = {}): BattleState {
@@ -115,6 +149,12 @@ export function createBattle(left: UnitSpec[], right: UnitSpec[], seed = 1, opts
     ...(opts.relics?.length ? { relics: [...opts.relics], relicUses: {} } : {}),
     ...(opts.affixes?.length ? { affixes: [...opts.affixes] } : {}),
     ...(opts.runMode ? { runMode: true } : {}),
+    ...(opts.expedition ? { expedition: true } : {}),
+    ...(opts.v4 ? { v4: true } : {}),
+    ...(opts.trinkets?.length ? { trinkets: [...opts.trinkets], trinketUses: {} } : {}),
+    ...(opts.wolfBonus ? { wolfBonus: { ...opts.wolfBonus } } : {}),
+    ...(opts.regionId !== undefined ? { regionId: opts.regionId } : {}),
+    ...(opts.unspentGold !== undefined ? { unspentGold: opts.unspentGold } : {}),
   };
   if (hasR(s, 'r_urgent')) s.energy = Math.min(relicCap(s), s.energy + 2);
   for (const [side, specs] of [[0, left], [1, right]] as const) {
@@ -161,7 +201,18 @@ function drain(s: BattleState): void {
 
 // ---------- 事件 ----------
 // 同一原子动作内，同一单位对同一事件只登记一次（安全锁 2）。
-function emit(s: BattleState, ev: EventName, payload: Payload = {}, onlySide: Side | null = null): void {
+function emit(
+  s: BattleState,
+  ev: EventName,
+  payload: Payload = {},
+  onlySide: Side | null = null,
+  filter?: (d: CardDef) => boolean,
+): void {
+  const hook = (id: string) => {
+    const def = CARDS[id];
+    if (filter && !filter(def)) return undefined;
+    return ev === 'start' && s.mastery && def.masteryStart ? def.masteryStart : def.on?.[ev];
+  };
   const order: Unit[] = [];
   const n = Math.max(s.lines[0].length, s.lines[1].length);
   for (let i = 0; i < n; i++) for (const side of [0, 1] as const) {
@@ -170,7 +221,7 @@ function emit(s: BattleState, ev: EventName, payload: Payload = {}, onlySide: Si
   }
   for (const u of order) {
     if (!active(u) || (onlySide !== null && u.side !== onlySide)) continue;
-    const hs: Array<Hook | undefined> = [CARDS[u.id].on?.[ev], ...u.extra.map((id) => CARDS[id].on?.[ev])];
+    const hs: Array<Hook | undefined> = [hook(u.id), ...u.extra.map(hook)];
     hs.forEach((h, k) => {
       if (!h || !active(u)) return;
       const key = `${s.atomic}|${u.uid}|${ev}|${payload.unit?.uid ?? ''}|${k}`;
@@ -179,11 +230,56 @@ function emit(s: BattleState, ev: EventName, payload: Payload = {}, onlySide: Si
       h(s, u, payload, API);
     });
   }
+  // 原子事件先结算原有卡牌，再加入接力。用战斗 uid 锁定二人，防止补位后指向其他队友。
+  if (s.expedition && s.relay && (ev === 'blockConsumed' || ev === 'allyDeath') && payload.unit?.uid === s.relay.lead) {
+    const follower = s.relay.follower, rear = s.units[follower];
+    delete s.relay;
+    const blocked = !rear || rear.dead ? '阵亡' : rear.silenced ? '沉默' : rear.stun ? '冰冻'
+      : rear.obstacle ? '障碍物' : !s.lines[0].includes(follower) ? '放逐' : '';
+    if (blocked) {
+      log(s, 'relayBlocked', { uid: follower, lead: payload.unit.uid, cause: ev, reason: blocked });
+    } else {
+      log(s, 'relay', { uid: rear.uid, lead: payload.unit.uid, cause: ev });
+      // 同步交锋的队首可能已死，等队列执行到此处再找第一名存活敌人。
+      extraAttack(s, rear, () => active(rear) && !rear.stun && s.lines[0].includes(rear.uid)
+        ? line(s, 1).find(alive) : undefined, { label: '接力' });
+    }
+  }
 }
 
 // ---------- 状态修改（直接结算） ----------
-function addBlock(s: BattleState, u: Unit | undefined, n = 1): void { if (!alive(u)) return; u.block += n; log(s, 'block', { uid: u.uid, n }); }
-function addShield(s: BattleState, u: Unit | undefined, n: number): void { if (!alive(u)) return; u.shield += n; log(s, 'shield', { uid: u.uid, n }); }
+function addBlock(s: BattleState, u: Unit | undefined, n = 1, origin?: { src: number; why: string }): void {
+  if (!alive(u)) return;
+  u.block += n;
+  log(s, 'block', { uid: u.uid, n, ...origin });
+}
+function addShield(s: BattleState, u: Unit | undefined, n: number, why?: string): void {
+  if (!alive(u)) return;
+  u.shield += n;
+  log(s, 'shield', { uid: u.uid, n, ...(why ? { why } : {}) });
+}
+
+// 只记首次有效触发。等级在战后提升，战内副本与远征存档独立。
+function practice(s: BattleState, id: NonNullable<BattleState['drill']>['id'], u?: Unit): void {
+  const d = s.drill;
+  if (!d || d.id !== id || d.used || !alive(u) || u.side !== 0 || (u.obstacle && id !== 'ward')) return;
+  d.used = true;
+  if (!d.rank) { log(s, 'practice', { uid: u.uid }); return; }
+  if (id === 'ward' || id === 'relay') addShield(s, u, id === 'relay' ? d.rank * 2 : d.rank, 'drill');
+  else if (id === 'rush') {
+    const specialist = !u.silenced && [u.id, ...u.extra].some(card => CARDS[card].on?.enterFront);
+    buff(s, u, specialist ? d.rank : 1, 0, { src: u.uid, why: 'drill' });
+  } else buff(s, u, d.rank, id === 'pack' ? d.rank : 0, { src: u.uid, why: 'drill' });
+  // 二级战法首次成功时，读取当时仍在阵中的专长队员。沿用原有队列与沉默检查。
+  if (!s.coreId || d.rank !== 2) return;
+  const core = line(s, 0).find(x => x.id === s.coreId && active(x));
+  if (!core) return;
+  const target = id === 'feast' ? line(s, 0).filter(x => alive(x) && !x.obstacle).at(-1)! : u;
+  log(s, 'specialty', { src: core.uid, uid: target.uid });
+  if (id === 'rush') castDamage(s, core, () => line(s, 1).filter(alive).at(-1), 2, '突进追击');
+  else if (id === 'ward' || id === 'pack') addBlock(s, target, 1, { src: core.uid, why: 'specialty' });
+  else buff(s, target, id === 'relay' ? 2 : 1, id === 'feast' ? 2 : 0, { src: core.uid, why: 'specialty' });
+}
 function addBurn(s: BattleState, u: Unit | undefined, n = 1): void {
   if (!alive(u) || u.obstacle || n <= 0) return;
   u.burn = (u.burn || 0) + n;
@@ -207,10 +303,17 @@ function clearShield(s: BattleState, u: Unit | undefined): boolean {
   log(s, 'breakShield', { uid: u.uid, n });
   return true;
 }
-function buff(s: BattleState, u: Unit | undefined, atk = 0, hp = 0): void {
+function clearBlock(s: BattleState, u: Unit | undefined): boolean {
+  if (!alive(u) || u.block <= 0) return false;
+  const n = u.block;
+  u.block = 0;
+  log(s, 'clearBlock', { uid: u.uid, n });
+  return true;
+}
+function buff(s: BattleState, u: Unit | undefined, atk = 0, hp = 0, origin?: { src: number; why: string }): void {
   if (!alive(u)) return;
   u.atk += atk; u.hp += hp; u.maxHp += hp;
-  log(s, 'buff', { uid: u.uid, atk, hp });
+  log(s, 'buff', { uid: u.uid, atk, hp, ...origin });
 }
 function heal(s: BattleState, u: Unit | undefined, n: number): void {
   if (!alive(u) || u.obstacle || u.wounded || n <= 0) return;
@@ -229,6 +332,7 @@ function useOnce(u: Unit, key: string, max: number): boolean {
 // ---------- 伤害 ----------
 function injure(s: BattleState, tgt: Unit | undefined, dmg: number, src: Unit | null, kind: string, noShare = false): number {
   if (!alive(tgt) || dmg <= 0) return 0;
+  if (s.v4 && tgt.flawRounds && tgt.flawRounds > 0) dmg += 2;
   // 伤害分摊（零件 17）：铁崖守护者
   if (!noShare) {
     const sharer = line(s, tgt.side).find((x) => active(x) && x !== tgt && CARDS[x.id].share);
@@ -238,16 +342,34 @@ function injure(s: BattleState, tgt: Unit | undefined, dmg: number, src: Unit | 
     }
   }
   let absorbed = 0;
-  if (tgt.shield > 0) { absorbed = Math.min(tgt.shield, dmg); tgt.shield -= absorbed; dmg -= absorbed; }
+  if (kind !== 'sacrifice' && tgt.shield > 0) { absorbed = Math.min(tgt.shield, dmg); tgt.shield -= absorbed; dmg -= absorbed; }
   if (dmg <= 0) { log(s, 'absorb', { uid: tgt.uid, n: absorbed }); return 0; }
   tgt.hp -= dmg;
   log(s, 'damage', { uid: tgt.uid, n: dmg, src: src?.uid, kind, absorbed });
   if (tgt.hp <= 0) tgt.dead = true;
   emit(s, 'damaged', { unit: tgt, amount: dmg, src });
+  if (s.v4 && tgt.side === 0 && !tgt.dead && tgt.hp > 0 && !tgt.obstacle) {
+    if (useRelic(s, 'r_magma_drum', 1)) {
+      for (const a of line(s, 0)) if (!a.obstacle) buff(s, a, 1, 0);
+    }
+    if (hasT(s, 't_blood_ember') && useOnce(tgt, 't_ember', 2)) {
+      buff(s, tgt, 1, 0);
+      heal(s, tgt, 1);
+    }
+    if (hasT(s, 't_furnace_heart')) {
+      buff(s, tgt, 1, 1);
+      if (useTrinket(s, 't_furnace_heart', 3)) {
+        const f = front(s, 0);
+        if (f) addShield(s, f, 3);
+        const ef = front(s, 1);
+        if (ef) castDamage(s, tgt, () => front(s, 1), 3, '熔炉之心');
+      }
+    }
+  }
   return dmg;
 }
 
-interface AttackOpts { shatter?: boolean; snipe?: boolean; label?: string }
+interface AttackOpts { shatter?: boolean; snipe?: boolean; label?: string; attackDelta?: number; shredBonus?: number }
 
 // 一次攻击命中一个目标：受击（碎盾 → 格挡 → 护甲）→ 受伤
 function attackHit(s: BattleState, src: Unit, tgt: Unit | undefined, atkVal: number, opts: AttackOpts = {}): void {
@@ -255,38 +377,98 @@ function attackHit(s: BattleState, src: Unit, tgt: Unit | undefined, atkVal: num
   const markBonus = tgt.mark && atkVal > 0 ? (s.runMode ? Math.max(CFG.huntBonus, Math.round(atkVal * 0.35)) : CFG.huntBonus) : 0;
   let dmg = atkVal + markBonus;
   if (tgt.vulnRounds && dmg > 0) dmg = Math.round(dmg * (1 + tgt.vuln)); // 分支的按比例易伤
-  const doShatter = opts.shatter || (src.side === 1 && hasAffix(s, 'shatterer'));
+  const shatterAffix = src.side === 1 && hasAffix(s, 'shatterer');
+  const doShatter = opts.shatter || (!s.v4 && shatterAffix);
   if (doShatter && tgt.block > 0) { tgt.block = 0; log(s, 'shatter', { uid: tgt.uid }); }
   let blockUsed = false;
-  if (dmg > 0 && tgt.block > 0) { tgt.block--; dmg = 0; blockUsed = true; }
+  if (dmg > 0 && tgt.block > 0) {
+    if (s.v4 && shatterAffix) tgt.block -= Math.min(2, tgt.block);
+    else tgt.block--;
+    dmg = 0;
+    blockUsed = true;
+  }
   else dmg = Math.max(0, dmg - tgt.armor);
   log(s, 'hit', { src: src.uid, uid: tgt.uid, raw: atkVal, dmg, blockUsed, kind: opts.label || 'attack' });
   emit(s, 'hit', { unit: tgt, src, blockUsed });
   if (blockUsed) {
+    if (s.roster && tgt.side === 0 && s.roster[tgt.uid - 1]) {
+      const blocked = s.blockedBy ??= [];
+      if (!blocked.includes(tgt.uid)) blocked.push(tgt.uid);
+    }
+    practice(s, 'ward', tgt);
     emit(s, 'blockConsumed', { unit: tgt });
+    if (s.v4 && tgt.side === 0) {
+      if (tgt.paladinMark && !tgt.silenced && !tgt.sealed && useOnce(tgt, 'paladinMarkPass', 1)) {
+        const b = backUnit(s, tgt);
+        if (b && !b.obstacle) addBlock(s, b, 1, { src: tgt.uid, why: 'paladinMark' });
+      }
+      if (s.regionId === 0 && !s.trinketUses?.reg_ironwall) {
+        s.trinketUses ??= {};
+        s.trinketUses.reg_ironwall = 1;
+        const sec = line(s, 0)[1];
+        if (sec && !sec.obstacle) buff(s, sec, 2, 0, { src: tgt.uid, why: 'region' });
+      }
+      if (useTrinket(s, 't_dawn_codex', 2)) {
+        if (!tgt.obstacle) buff(s, tgt, 1, 1);
+        const b = backUnit(s, tgt);
+        if (b && !b.obstacle) buff(s, b, 1, 1);
+      }
+      if (hasT(s, 't_holy_crest')) {
+        for (const a of line(s, 0)) if (!a.obstacle) buff(s, a, 1, 0);
+        if (useTrinket(s, 't_holy_crest', 3)) {
+          const cands = line(s, 0).filter((x) => alive(x) && x !== tgt && !x.obstacle && x.block === 0);
+          if (cands.length) addBlock(s, cands[Math.floor(rand(s) * cands.length)], 1);
+        }
+      }
+    }
     if (tgt.side === 0 && useRelic(s, 'r_dawn', 1)) for (const a of line(s, 0)) if (!a.obstacle) addBlock(s, a, 1);
   }
   if (dmg > 0) injure(s, tgt, dmg, src, 'attack');
   // 跑团扩展命中词条：破甲、重伤（同步交锋时攻击者可能已标 dead，仅检查未沉默）
-  const shred = (!src.silenced && CARDS[src.id].armorShred ? (CARDS[src.id].armorShred! * (lv3(src) ? 2 : 1)) : 0)
-    + (src.side === 1 && hasAffix(s, 'shatterer') ? 1 : 0);
+  const cardShred = !src.silenced && !src.sealed
+    ? (CARDS[src.id].armorShredByLvl
+      ? CARDS[src.id].armorShredByLvl![src.lvl - 1]
+      : CARDS[src.id].armorShred
+        ? CARDS[src.id].armorShred! * (lv3(src) ? 2 : 1)
+        : 0)
+    : 0;
+  const shred = cardShred + (opts.shredBonus ?? 0) + (shatterAffix ? 1 : 0);
   if (shred > 0 && alive(tgt)) { tgt.armor -= shred; log(s, 'stagger', { uid: tgt.uid, n: shred }); }
-  if (alive(tgt) && ((!src.silenced && CARDS[src.id].woundOnHit) || (src.side === 1 && hasAffix(s, 'corrupter')))) {
+  if (alive(tgt) && ((!src.silenced && !src.sealed && CARDS[src.id].woundOnHit) || (src.side === 1 && hasAffix(s, 'corrupter')))) {
     wound(s, tgt);
   }
+}
+
+function physicalBurst(s: BattleState, src: Unit, tgt: Unit | undefined, atkVal: number, label: string, shredBonus = 0): void {
+  if (!alive(tgt)) return;
+  attackHit(s, src, tgt, atkVal, { label, shredBonus });
 }
 
 // 援护 / 范围嘲讽（零件 11，含 R6：也拦截狙击）
 function redirect(s: BattleState, tgt: Unit, kind: string): Unit {
   if (!alive(tgt)) return tgt;
+  // V4 沙暴古碑：每轮首次指向黄金沙豹的单体远程技能（施法 / 狙击 / 拉拽）改为命中古碑
+  if (s.v4 && tgt.id === 'v4_boss_panther' && (kind === 'cast' || kind === 'snipe' || kind === 'pull')) {
+    const tomb = line(s, tgt.side).find((x) => alive(x) && (x.id === 'v4_boss_tomb' || x.id === 'v4_boss_tomb_broken'));
+    if (tomb && s.obeliskInterceptRound !== s.round) {
+      s.obeliskInterceptRound = s.round;
+      log(s, 'redirect', { from: tgt.uid, uid: tomb.uid, kind });
+      return tomb;
+    }
+  }
   const ln = line(s, tgt.side);
   const ti = ln.indexOf(tgt);
   for (const g of ln) {
-    if (!active(g) || g === tgt) continue;
+    if (!active(g) || g === tgt || g.tauntBroken) continue;
+    g.uses._curRound = s.round;
     const t = CARDS[g.id].taunt?.(g);
-    if (!t) continue;
+    if (!t || (t as string) === 'none') continue;
     const gi = ln.indexOf(g);
-    const covers = t === 'all' || (t === 'adjacent' && Math.abs(gi - ti) === 1) || (t === 'behind' && ti > gi);
+    const covers =
+      t === 'all' ||
+      (t === 'adjacent' && Math.abs(gi - ti) === 1) ||
+      (t === 'behind' && ti > gi) ||
+      (t === 'backOne' && backUnit(s, g) === tgt);
     if (covers) {
       log(s, 'redirect', { from: tgt.uid, uid: g.uid, kind });
       emit(s, 'redirected', { unit: g });
@@ -319,19 +501,70 @@ function extraAttack(s: BattleState, src: Unit, getTgt: () => Unit | undefined, 
     if (!alive(src)) return;
     let t = getTgt();
     if (!alive(t)) return;
+    if (opts.label === '接力') practice(s, 'relay', src);
     if (opts.snipe) t = redirect(s, t, 'snipe');
-    const bonus = opts.label === 'combo' && src.side === 0 && hasR(s, 'r_twin') ? 1 : 0;
+    const bonus = src.side === 0 && hasR(s, 'r_twin')
+      ? (s.v4 ? 2 : opts.label === 'combo' ? 1 : 0)
+      : 0;
     log(s, 'attack', { src: src.uid, uid: t.uid, label: opts.label });
-    attackHit(s, src, t, effAtk(s, src) + bonus, opts);
+    attackHit(s, src, t, Math.max(0, effAtk(s, src) + bonus + (opts.attackDelta ?? 0)), opts);
   }, opts.label || 'extra');
 }
 
 // ---------- 位置变化 ----------
+const RETREAT_REASONS = new Set(['swap', 'rotate', 'withdraw', 'insert', 'intercept', 'charge']);
 function moved(s: BattleState, side: Side, units: Unit[], why: string): void {
+  const prevFrontUid = side === 0 ? s.frontUid[0] : 0;
+  const prevFront = prevFrontUid ? s.units[prevFrontUid] : undefined;
+  const nextFront = side === 0 ? front(s, 0) : undefined;
+  const wasAttacked = !!prevFront?.attackedWhileFront;
+  const isRetreat =
+    !!s.v4 &&
+    side === 0 &&
+    !!prevFront &&
+    !!nextFront &&
+    prevFront !== nextFront &&
+    alive(prevFront) &&
+    !prevFront.token &&
+    !prevFront.obstacle &&
+    RETREAT_REASONS.has(why) &&
+    (why !== 'charge' || wasAttacked);
+  if (s.v4 && side === 0 && prevFront !== nextFront) {
+    if (prevFront) prevFront.attackedWhileFront = false;
+    if (nextFront) nextFront.attackedWhileFront = false;
+  }
   log(s, 'move', { side, why, uids: units.map((u) => u.uid) });
   for (const u of units) emit(s, 'swapped', { unit: u, why });
   if (side === 0 && why === 'swap') heroPassive(s, 'ownMove');
+  if (isRetreat) s.retreatCause = prevFront;
   refreshFront(s);
+  if (isRetreat) {
+    s.retreatCause = undefined;
+    prevFront!.everRetreated = true;
+    log(s, 'retreatAlive', { uid: prevFront!.uid, nextUid: nextFront!.uid, why });
+    if (s.regionId === 1) {
+      s.trinketUses ??= {};
+      const cnt = s.trinketUses.reg_windmill || 0;
+      if (cnt < 2) {
+        s.trinketUses.reg_windmill = cnt + 1;
+        if (!nextFront!.obstacle) buff(s, nextFront, 2, 0, { src: prevFront!.uid, why: 'region' });
+        addShield(s, nextFront, 2, 'region');
+      }
+    }
+    if (useTrinket(s, 't_wind_chime', 2)) {
+      heal(s, prevFront, 4);
+      buff(s, prevFront, 2, 0);
+    }
+    if (hasT(s, 't_twin_seal')) {
+      if (!nextFront!.obstacle) buff(s, nextFront, 2, 0);
+      buff(s, prevFront, 2, 0);
+      if (useTrinket(s, 't_twin_seal', 2) && !nextFront!.stun && !nextFront!.obstacle) {
+        extraAttack(s, nextFront!, () => front(s, 1), { label: '双影突袭' });
+      }
+    }
+    s.atomic++;
+    emit(s, 'retreatAlive', { unit: prevFront, target: nextFront, attacked: wasAttacked, why });
+  }
 }
 
 function swapUnits(s: BattleState, a: Unit, b: Unit): boolean {
@@ -347,7 +580,7 @@ function swapUnits(s: BattleState, a: Unit, b: Unit): boolean {
 // 重力井：敌方位移效果对己方失效；稳固 / 磐石词缀免疫位移
 const anchored = (s: BattleState, side: Side): boolean => line(s, side).some((x) => active(x) && CARDS[x.id].anchor);
 const isSteady = (s: BattleState, u: Unit): boolean =>
-  !!u.steady || (active(u) && !!CARDS[u.id].steady) || (u.side === 1 && hasAffix(s, 'steadfast'));
+  !!u.steady || (!u.steadyBroken && active(u) && !!CARDS[u.id].steady) || (!u.steadyBroken && u.side === 1 && hasAffix(s, 'steadfast'));
 
 function knockback(s: BattleState, side: Side): void {
   if (anchored(s, side)) { log(s, 'anchored', { side }); return; }
@@ -382,11 +615,24 @@ function freeze(s: BattleState, u: Unit | undefined, src: Unit | null = null): b
   if (!alive(u) || u.obstacle || u.stun || u.thaw) return false;
   u.stun = s.inClash ? 2 : 1; // 交锋中被冻：跳过下一轮（本轮结束时只减 1）
   log(s, 'stun', { uid: u.uid, src: src?.uid });
+  if (src?.side === 0 && u.side === 1) {
+    if (s.alliances && src.id === 'beetle' && line(s, 0).some(v =>
+      v.id === 'vanguard' && active(v) && aheadUnit(s, v) === src)) addShield(s, src, 2, 'frostguard');
+    practice(s, 'ward', src);
+  }
+  if (s.v4 && u.side === 1) {
+    if (useTrinket(s, 't_frost_horn', 1)) {
+      for (const a of line(s, 0)) if (!a.obstacle) buff(s, a, 1, 0);
+    }
+    s.atomic++;
+    emit(s, 'enemyFrozen', { unit: u, src });
+  }
   return true;
 }
 
 // ---------- 召唤 / 吞噬 / 复活 ----------
-const used = (s: BattleState, side: Side): number => line(s, side).reduce((n, u) => n + u.size, 0);
+const used = (s: BattleState, side: Side): number =>
+  line(s, side).reduce((n, u) => n + (s.v4 && !alive(u) ? 0 : u.size), 0);
 // 扩编（零件 27）：容量 = 基础 + 遗物/词缀 + 在场扩编光环
 export const cap = (s: BattleState, side: Side): number =>
   Math.max(1, CFG.capacity + (side === 0 && hasR(s, 'r_drum') ? 1 : 0) - (side === 0 && hasAffix(s, 'suppressor') ? 1 : 0))
@@ -394,26 +640,155 @@ export const cap = (s: BattleState, side: Side): number =>
 export const freeSlots = (s: BattleState, side: Side): number => cap(s, side) - used(s, side);
 export const isFull = (s: BattleState, side: Side): boolean => freeSlots(s, side) <= 0;
 
-// 召唤（零件 26）：默认填入 1 号位，按召唤入场（不触发补位时）；满格失败，广播 summonFail 供溢出转化读取
-function summon(s: BattleState, side: Side, id: string, lvl: Lvl = 1, where: 'front' | 'back' = 'front', src: Unit | null = null, scale?: number, atkScale?: number): Unit | null {
-  if (where === 'front' && side === 0 && s.inDeathrattle && hasR(s, 'r_tailgrave')) where = 'back';
-  const u = makeUnit(s, side, { id, lvl, scale, atkScale });
-  if (used(s, side) + u.size > cap(s, side)) {
-    log(s, 'summonFail', { side, id, src: src?.uid });
-    emit(s, 'summonFail', { side, src });
-    if (side === 0 && hasR(s, 'r_horn')) {
-      const allies = line(s, 0).filter((a) => alive(a) && !a.obstacle);
-      if (allies.length) buff(s, allies[Math.floor(rand(s) * allies.length)], 1, 1);
+export interface SummonMods {
+  atk?: number;
+  hp?: number;
+  exactAtk?: number;
+  exactMaxHp?: number;
+  lvl?: Lvl;
+  block?: number;
+  paladinMark?: boolean;
+  rosterUid?: number;
+}
+
+function applyTokenEntryEffects(s: BattleState, u: Unit): void {
+  if (!s.v4 || u.side !== 0 || !u.token || u.obstacle) return;
+  if (hasR(s, 'r_dragon_ember')) addShield(s, u, 2);
+  if (u.id === 'v4_wolf' && useTrinket(s, 't_wolf_drum', 1)) addBlock(s, u, 1);
+  if (useTrinket(s, 't_wolf_totem', 3)) {
+    buff(s, u, 2, 0);
+    addBlock(s, u, 1);
+    const hasActiveRaven = line(s, 0).some((x) => active(x) && x.id === 'v4_wolfraven');
+    if (!hasActiveRaven) {
+      extraAttack(s, u, () => front(s, 1), { label: '图腾扑击' });
     }
-    return null;
+  }
+}
+
+function prepareSummonedUnit(
+  s: BattleState,
+  side: Side,
+  id: string,
+  lvl: Lvl,
+  scale?: number,
+  atkScale?: number,
+  guard?: number,
+  mods?: SummonMods,
+): Unit {
+  const u = makeUnit(s, side, {
+    id,
+    lvl: mods?.lvl ?? lvl,
+    scale,
+    atkScale,
+    guard,
+    paladinMark: mods?.paladinMark,
+    rosterUid: mods?.rosterUid,
+  });
+  if (mods?.exactAtk !== undefined) {
+    u.atk = mods.exactAtk;
+    u.baseAtk = mods.exactAtk;
+  }
+  if (mods?.exactMaxHp !== undefined) {
+    u.hp = mods.exactMaxHp;
+    u.maxHp = mods.exactMaxHp;
+    u.baseMaxHp = mods.exactMaxHp;
+  }
+  if (mods?.atk) u.atk += mods.atk;
+  if (mods?.hp) {
+    u.hp += mods.hp;
+    u.maxHp += mods.hp;
+  }
+  if (mods?.block) u.block += mods.block;
+  return u;
+}
+
+function handleSummonOverflow(s: BattleState, side: Side, id: string, src: Unit | null, failedUnit: Unit): null {
+  log(s, 'summonFail', { side, id, src: src?.uid });
+  if (side === 0 && s.drill?.id === 'pack') practice(s, 'pack', line(s, 0).find(x => alive(x) && !x.obstacle));
+  if (s.v4) s.atomic++;
+  emit(s, 'summonFail', { side, src, unit: failedUnit });
+  if (side === 0 && hasR(s, 'r_horn')) {
+    const allies = line(s, 0).filter((a) => alive(a) && !a.obstacle);
+    if (allies.length) buff(s, allies[Math.floor(rand(s) * allies.length)], 1, 1);
+  }
+  return null;
+}
+
+// 召唤（零件 26）：默认填入 1 号位，按召唤入场（不触发补位时）；满格失败，广播 summonFail 供溢出转化读取
+function summon(
+  s: BattleState,
+  side: Side,
+  id: string,
+  lvl: Lvl = 1,
+  where: 'front' | 'back' = 'front',
+  src: Unit | null = null,
+  scale?: number,
+  atkScale?: number,
+  guard?: number,
+  mods?: SummonMods,
+): Unit | null {
+  if (where === 'front' && side === 0 && s.inDeathrattle && hasR(s, 'r_tailgrave')) where = 'back';
+  const u = prepareSummonedUnit(s, side, id, lvl, scale, atkScale, guard, mods);
+  const giantConflict = s.v4 && side === 0 && u.size > 1 && line(s, side).some((x) => alive(x) && x.size > 1);
+  if (used(s, side) + u.size > cap(s, side) || giantConflict) {
+    return handleSummonOverflow(s, side, id, src, u);
+  }
+  if (s.v4 && where === 'front' && side === 0) {
+    const prevF = front(s, 0);
+    if (prevF) prevF.attackedWhileFront = false;
   }
   s.units[u.uid] = u;
   if (where === 'front') { s.lines[side].unshift(u.uid); u.summoned = true; }
   else s.lines[side].push(u.uid);
   log(s, 'summon', { uid: u.uid, src: src?.uid });
+  applyTokenEntryEffects(s, u);
+  practice(s, 'pack', u);
+  if (s.v4) s.atomic++;
   emit(s, 'summoned', { unit: u });
   refreshFront(s);
   return u;
+}
+
+function summonAt(
+  s: BattleState,
+  side: Side,
+  id: string,
+  pos: number,
+  src: Unit | null = null,
+  mods?: SummonMods,
+): Unit | null {
+  const u = prepareSummonedUnit(s, side, id, mods?.lvl ?? 1, s.v4 && side === 0 ? 1 / CFG.hpScale : undefined, 1, undefined, mods);
+  const giantConflict = s.v4 && side === 0 && u.size > 1 && line(s, side).some((x) => alive(x) && x.size > 1);
+  if (used(s, side) + u.size > cap(s, side) || giantConflict) {
+    return handleSummonOverflow(s, side, id, src, u);
+  }
+  const idxAt = Math.max(0, Math.min(s.lines[side].length, pos));
+  if (s.v4 && idxAt === 0 && side === 0) {
+    const prevF = front(s, 0);
+    if (prevF) prevF.attackedWhileFront = false;
+  }
+  s.units[u.uid] = u;
+  s.lines[side].splice(idxAt, 0, u.uid);
+  if (idxAt === 0) u.summoned = true;
+  log(s, 'summon', { uid: u.uid, src: src?.uid });
+  applyTokenEntryEffects(s, u);
+  if (s.v4) s.atomic++;
+  emit(s, 'summoned', { unit: u });
+  refreshFront(s);
+  return u;
+}
+
+// V4 九月收割者战备吞噬（对标虚空恐魔：单格非障碍后邻，按比例吸收攻血并触发亡语，不窃取技能、不触发原位复生）
+function devourV4(s: BattleState, eater: Unit, victim: Unit, ratio: number): boolean {
+  if (!alive(eater) || !alive(victim) || victim.obstacle || victim.size !== 1 || victim === eater) return false;
+  log(s, 'devour', { src: eater.uid, uid: victim.uid });
+  const gainAtk = Math.ceil(victim.atk * ratio);
+  const gainHp = Math.ceil(victim.hp * ratio);
+  victim.devouredInPrep = true;
+  victim.dead = true;
+  buff(s, eater, gainAtk, gainHp);
+  resolveDeaths(s);
+  return true;
 }
 
 // 吞噬（零件 21）：消灭一名友军，正常触发其亡语；吞噬者获得其伤害（可选血量、技能）
@@ -424,6 +799,9 @@ function devour(s: BattleState, eater: Unit, victim: Unit, opts: { hp?: boolean;
   if (opts.steal && CARDS[victim.id].on) eater.extra.push(victim.id);
   victim.dead = true;
   buff(s, eater, atk, hp);
+  if (s.alliances && eater.side === 0 && eater.id === 'ninemoons' && opts.steal &&
+      victim.id === 'recruit' && victim.lvl >= 2) addBlock(s, eater, 1, { src: victim.uid, why: 'inherit' });
+  practice(s, 'feast', eater);
   resolveDeaths(s);
   return true;
 }
@@ -434,10 +812,14 @@ function revive(s: BattleState, side: Side, pick: (g: GraveEntry[]) => GraveEntr
   if (!g.length || freeSlots(s, side) <= 0) return null;
   const e = pick(g);
   if (!e) return null;
-  const u = summon(s, side, e.id, e.lvl, where);
+  // 恶魔之门限制复活的基础血量，首召附加的生命单独保留。
+  const bonus = side === 0 && !CARDS[e.id].obstacle && s.packReserve !== undefined && s.drill?.id === 'pack' && !s.drill.used ? s.drill.rank : 0;
+  const u = s.expedition
+    ? summon(s, side, e.id, e.lvl, where, null, e.scale, e.atkScale, e.guard)
+    : summon(s, side, e.id, e.lvl, where);
   if (!u) return null;
   g.splice(g.indexOf(e), 1);
-  if (hp) u.hp = Math.min(u.hp, hp);
+  if (hp) u.hp = Math.min(u.hp, hp + bonus);
   log(s, 'revive', { uid: u.uid });
   return u;
 }
@@ -452,6 +834,7 @@ function refreshFront(s: BattleState): void {
     if (f.summoned) { f.summoned = false; continue; }
     s.stats.refills[side]++;
     log(s, 'enterFront', { uid: f.uid, side });
+    practice(s, 'rush', f);
     emit(s, 'enterFront', { unit: f });
     emit(s, 'sideRefill', { side, unit: f });
     if (side === 0 && useRelic(s, 'r_scroll', 3)) buff(s, f, 2, 0);
@@ -459,14 +842,61 @@ function refreshFront(s: BattleState): void {
   }
 }
 
+function settleAllyDeathEffects(s: BattleState, u: Unit): void {
+  if (s.v4) s.atomic++;
+  emit(s, 'allyDeath', { unit: u });
+  if (s.expedition && u.side === 0) s.allyDeaths = (s.allyDeaths ?? 0) + 1;
+  const deaths = s.allyDeaths ?? s.grave[0].length;
+  if (s.v4 && u.side === 0) {
+    if (s.regionId === 2 && !s.trinketUses?.reg_moonport) {
+      s.trinketUses ??= {};
+      s.trinketUses.reg_moonport = 1;
+      const curFront = front(s, 0);
+      if (curFront && !curFront.obstacle) buff(s, curFront, 2, 2, { src: u.uid, why: 'region' });
+    }
+    if (!u.token && !u.obstacle && useRelic(s, 'r_soul_echo', 1)) {
+      const passAtk = Math.max(1, Math.ceil(u.atk * 0.5));
+      const fighters = line(s, 0).filter((x) => alive(x) && !x.obstacle);
+      if (fighters.length) {
+        buff(s, fighters[0], passAtk, 0);
+        if (fighters.length > 1) buff(s, fighters[fighters.length - 1], passAtk, 0);
+      }
+    }
+    if (hasT(s, 't_dead_symphony') && deaths > 0 && deaths % 2 === 0) {
+      const foes = line(s, 1).filter(alive);
+      if (foes.length) {
+        castDamage(s, u, foes[0], 4, '亡者交响');
+        if (foes.length > 1) castDamage(s, u, foes[foes.length - 1], 4, '亡者交响');
+      }
+      const cands = line(s, 0).filter((x) => alive(x) && !x.obstacle);
+      const picked: Unit[] = [];
+      const pool = cands.slice();
+      while (picked.length < 2 && pool.length) {
+        picked.push(pool.splice(Math.floor(rand(s) * pool.length), 1)[0]);
+      }
+      for (const a of picked) buff(s, a, 2, 1);
+    }
+  }
+  if (u.side === 0 && hasR(s, 'r_pact') && deaths % 2 === 0 && useRelic(s, 'r_pact', 2)) {
+    for (const a of line(s, 0)) if (!a.obstacle) buff(s, a, 1, 0);
+  }
+}
+
 function resolveDeaths(s: BattleState): void {
   for (let guard = 0; guard < 20; guard++) {
     const dead: Unit[] = [];
+    const rebirthed: Unit[] = [];
     const n = Math.max(s.lines[0].length, s.lines[1].length);
     for (let i = 0; i < n; i++) for (const side of [0, 1] as const) {
       const u = s.units[s.lines[side][i]];
       if (u && u.dead) {
-        if (u.rebirth && !u.silenced) {
+        if (s.v4 && u.id === 'v4_revenant' && !u.uses.revived && !u.silenced && !u.sealed && !u.devouredInPrep) {
+          u.uses.revived = 1;
+          u.dead = false;
+          u.hp = Math.min(u.maxHp, [1, 3, 6][u.lvl - 1]);
+          log(s, 'rebirth', { uid: u.uid });
+          rebirthed.push(u);
+        } else if (u.rebirth && !u.silenced && !u.sealed && !u.devouredInPrep) {
           u.rebirth = false;
           u.dead = false;
           u.hp = 1;
@@ -476,37 +906,76 @@ function resolveDeaths(s: BattleState): void {
         }
       }
     }
-    if (!dead.length) break;
-    for (const u of dead) u.deadIdx = s.lines[u.side].indexOf(u.uid);
+    for (const u of rebirthed) settleAllyDeathEffects(s, u);
+    if (!dead.length) {
+      if (rebirthed.length) continue;
+      break;
+    }
+    for (const u of dead) {
+      const L = line(s, u.side);
+      const pos = L.indexOf(u);
+      u.deadIdx = pos;
+      u.survivingAhead = L.slice(0, pos).filter((x) => !x.dead).length;
+      u.heirUid = L.slice(pos + 1).find((x) => !x.dead && !x.obstacle)?.uid;
+      if (s.v4 && u.side === 0 && pos === 0) u.attackedWhileFront = false;
+    }
     for (const u of dead) s.lines[u.side] = s.lines[u.side].filter((id) => id !== u.uid);
     let lastMech: Unit | null = null;
     for (const u of dead) {
       log(s, 'death', { uid: u.uid });
-      if (!u.token) s.grave[u.side].push({ id: u.id, lvl: u.lvl, tier: CARDS[u.id].tier });
+      if (s.v4 && u.id === 'v4_soul_guard1') {
+        for (const a of line(s, 0)) {
+          if (a.sealed) {
+            a.sealed = false;
+            log(s, 'unseal', { uid: a.uid });
+          }
+        }
+      }
+      if (!u.token && (!s.v4 || !u.obstacle)) s.grave[u.side].push({
+        id: u.id, lvl: u.lvl, tier: CARDS[u.id].tier, ...(u.guard ? { guard: u.guard } : {}),
+        ...(s.expedition ? { scale: u.scale, atkScale: u.atkScale } : {}),
+      });
       if (u.side === 1 && CARDS[u.id].mechPart) {
         s.partsBroken = (s.partsBroken || 0) + 1;
         lastMech = u;
       }
-      const rattles = u.silenced
+      const rattles = (u.silenced || u.sealed)
         ? []
         : [CARDS[u.id], ...u.extra.map((id) => CARDS[id])].map((d) => d.on?.death).filter((h): h is Hook => !!h);
       if (rattles.length) {
+        if (u.side === 0 && s.drill?.id === 'feast') practice(s, 'feast', line(s, 0).find(x => alive(x) && !x.obstacle));
         // 触发共鸣（零件 24）：持有者在场存活时亡语触发两次
         let times = line(s, u.side).some((x) => active(x) && CARDS[x.id].resonance) ? 2 : 1;
         if (u.side === 0 && useRelic(s, 'r_bonebell', 1)) times++;
         s.inDeathrattle = true;
         for (let k = 0; k < times; k++) {
+          if (s.v4) s.atomic++;
           for (const h of rattles) h(s, u, {}, API);
           log(s, 'deathrattle', { uid: u.uid });
           emit(s, 'deathrattle', { unit: u });
+          if (s.v4 && u.side === 0) {
+            const heir = u.heirUid ? s.units[u.heirUid] : undefined;
+            if (useTrinket(s, 't_blood_chalice', 1) && alive(heir) && !heir.obstacle) {
+              addBlock(s, heir, 1);
+            }
+            if (useTrinket(s, 't_bone_urn', 4)) {
+              const f = front(s, 0);
+              if (alive(f) && !f.obstacle) buff(s, f, 1, 1);
+              if (alive(heir) && !heir.obstacle && heir !== f) buff(s, heir, 1, 1);
+            }
+          }
           if (u.side === 0) heroPassive(s, 'ownMove');
         }
         s.inDeathrattle = false;
       }
-      emit(s, 'allyDeath', { unit: u });
-      if (u.side === 0 && hasR(s, 'r_pact') && s.grave[0].length % 2 === 0 && useRelic(s, 'r_pact', 2)) {
-        for (const a of line(s, 0)) if (!a.obstacle) buff(s, a, 1, 0);
+      // 无召唤来源时由低阶老兵接续群生。先让原亡语和共鸣完整执行。
+      if (s.packReserve && s.drill?.id === 'pack' && !s.drill.used && u.side === 0 && !u.obstacle &&
+          s.roster?.[u.uid - 1] && u.lvl >= 2 && CARDS[u.id].tier <= 2 && freeSlots(s, 0) > 0 &&
+          line(s, 0).some(x => active(x) && !x.obstacle)) {
+        log(s, 'packReserve', { uid: u.uid });
+        summon(s, 0, 'wolf1', 1, 'front', u);
       }
+      settleAllyDeathEffects(s, u);
     }
     // 轮回之环：己方队首阵亡后，队尾单位立即轮转到 1 号位
     if (hasR(s, 'r_ouroboros') && dead.some((u) => u.side === 0 && u.deadIdx === 0) && s.lines[0].length >= 2) {
@@ -515,11 +984,12 @@ function resolveDeaths(s: BattleState): void {
       log(s, 'move', { side: 0, why: 'ouroboros', uids: [tailId] });
     }
     // 第三幕多部位首领（机甲主宰）：击破 2 个部位后进入第二阶段 Prime 形态
-    if (lastMech && !s.bossPhase && (s.partsBroken || 0) >= 2 && s.lines[1].length > 0 && CARDS.mech_prime) {
+    const primeId = s.v4 ? 'v4_mech_prime' : 'mech_prime';
+    if (lastMech && !s.bossPhase && (s.partsBroken || 0) >= 2 && s.lines[1].length > 0 && CARDS[primeId]) {
       s.bossPhase = 2;
       log(s, 'phase2', { side: 1 });
-      summon(s, 1, 'mech_prime', 1, 'front', null, lastMech.scale, lastMech.atkScale);
-      for (const e of line(s, 1)) if (e.id !== 'mech_prime') buff(s, e, 1, 1);
+      summon(s, 1, primeId, 1, 'front', null, s.primeScale ?? lastMech.scale, lastMech.atkScale);
+      for (const e of line(s, 1)) if (e.id !== primeId) buff(s, e, 1, 1);
     }
     refreshFront(s);
   }
@@ -528,6 +998,20 @@ function resolveDeaths(s: BattleState): void {
 function checkEnd(s: BattleState): boolean {
   if (s.result) return true;
   const fighters = (side: Side) => line(s, side).filter((u) => !u.obstacle).length;
+  if (s.expedition && s.banished?.length) {
+    // 场上仅剩障碍物时也没有可交锋的队员。归队触发的补位与亡语先结算完。
+    const back = s.banished.filter(b => !fighters(b.side) && alive(s.units[b.uid]));
+    if (back.length) {
+      const stay = s.banished.filter(b => !back.includes(b));
+      s.banished = stay.length ? stay : undefined;
+      for (const b of back) {
+        s.lines[b.side].push(b.uid);
+        log(s, 'unbanish', { uid: b.uid, side: b.side });
+      }
+      refreshFront(s);
+      drain(s);
+    }
+  }
   const a = fighters(0), b = fighters(1);
   if (a && b && s.round < CFG.maxRounds) return false;
   s.result = !a && !b ? 'draw' : !b ? 'win' : !a ? 'lose' : 'draw';
@@ -737,34 +1221,59 @@ function addCharge(s: BattleState, u: Unit, n: number): void {
   if (!active(u) || !d.charge) return;
   if (u.side === 1 && n > 0 && s.halt === s.round) return; // 时停：敌方蓄力不增长
   u.charge = Math.max(0, u.charge + n);
-  const need = d.charge(u);
-  if (u.charge >= need) {
-    u.charge = 0;
-    d.fire!(s, u, API);
-    if (u.side === 0) heroPassive(s, 'chargeFired');
+  const rawNeed = d.charge(u);
+  const need = s.v4 && u.side === 0 && hasT(s, 't_pharaoh_scepter') ? Math.max(2, rawNeed - 1) : rawNeed;
+  if (!s.v4) {
+    if (u.charge >= need) {
+      u.charge = 0;
+      d.fire!(s, u, API);
+      if (u.side === 0) heroPassive(s, 'chargeFired');
+    }
+    return;
   }
+  s.chargeDepth = (s.chargeDepth || 0) + 1;
+  if (s.chargeDepth <= 10) {
+    while (active(u) && u.charge >= need) {
+      u.charge -= need;
+      s.atomic++;
+      d.fire!(s, u, API);
+      if (u.side === 0 && useRelic(s, 'r_sundial', 1)) u.charge += 1;
+      emit(s, 'chargeFired', { unit: u });
+      if (u.side === 0) heroPassive(s, 'chargeFired');
+    }
+  }
+  s.chargeDepth--;
 }
 
 // ---------- 流程 ----------
 export function startBattle(s: BattleState): BattleState {
   s.frontUid = [s.lines[0][0] || 0, s.lines[1][0] || 0];
   s.phase = 'start';
+  if (s.v4) s.departEmpty = freeSlots(s, 0) > 0;
   log(s, 'start');
-  // 精英词缀开战前生效：沉默者、放逐者、不死
+  // 精英词缀开战前生效：沉默者、不死（V4 放逐者后移至开战结算之后）
   if (s.affixes?.length) {
     if (hasAffix(s, 'undying')) {
       for (const e of line(s, 1)) if (!e.obstacle) e.rebirth = true;
     }
     if (hasAffix(s, 'silencer')) {
-      const L0 = line(s, 0);
+      const L0 = targetSlots(s, 0);
       const tgt = L0[1] || L0[0];
       if (tgt) silence(s, tgt);
     }
-    if (hasAffix(s, 'banisher') && s.lines[0].length >= 2) {
+    if (!s.v4 && hasAffix(s, 'banisher') && s.lines[0].length >= 2) {
       const tailId = s.lines[0].pop()!;
       s.banished ??= [];
       s.banished.push({ uid: tailId, side: 0, returnRound: 2 });
       log(s, 'banish', { uid: tailId, rounds: 2 });
+    }
+  }
+  // V4 噬魂双卫：镇魂首卫在场时封印玩家起始第 2 受击格（独立于沉默状态）
+  if (s.v4 && line(s, 1).some((e) => alive(e) && e.id === 'v4_soul_guard1')) {
+    const sealTgt = targetSlots(s, 0)[1];
+    if (sealTgt && !sealTgt.sealed) {
+      sealTgt.sealed = true;
+      log(s, 'seal', { uid: sealTgt.uid });
     }
   }
   s.atomic++;
@@ -772,9 +1281,64 @@ export function startBattle(s: BattleState): BattleState {
   drain(s);
   resolveDeaths(s);
   if (s.redeploy) { s.atomic++; emit(s, 'prep', {}, 0); drain(s); resolveDeaths(s); } // 再部署
-  s.atomic++;
-  emit(s, 'start', {});
-  if (s.redeploy) { drain(s); resolveDeaths(s); s.atomic++; emit(s, 'start', {}, 0); }
+
+  if (s.v4) {
+    // V4 战区地形与饰品开战前置增益
+    const allies0 = line(s, 0);
+    if (s.regionId === 0 && allies0[0]) addBlock(s, allies0[0], 1, { src: allies0[0].uid, why: 'region' });
+    if (s.regionId === 3) {
+      if (s.departEmpty) {
+        for (const a of allies0) if (!a.token && !a.obstacle) buff(s, a, 1, 2, { src: a.uid, why: 'region' });
+      } else {
+        const tailFormal = allies0.filter((a) => !a.token && !a.obstacle).at(-1);
+        if (tailFormal) buff(s, tailFormal, 3, 0, { src: tailFormal.uid, why: 'region' });
+      }
+    }
+    for (const a of allies0) {
+      if (a.paladinBlock) addBlock(s, a, 1);
+    }
+    if (hasT(s, 't_iron_wall')) {
+      for (const a of allies0) if (!a.obstacle) buff(s, a, 0, 3);
+      if (allies0[0]) addBlock(s, allies0[0], 1);
+    }
+    if (hasT(s, 't_royal_writ') && allies0[0]) addBlock(s, allies0[0], 1);
+    if (hasT(s, 't_abacus') && allies0[0]) {
+      const sh = Math.min(4, effGold(s));
+      if (sh > 0) addShield(s, allies0[0], sh);
+    }
+    if (hasR(s, 'r_sand_scale') && allies0[0]) {
+      const sh = Math.min(3, Math.floor(effGold(s) / 2)) * 3;
+      if (sh > 0) addShield(s, allies0[0], sh);
+    }
+    if (hasT(s, 't_dragon_flint') && allies0[0] && !allies0[0].obstacle) {
+      buff(s, allies0[0], 1, 2);
+      injure(s, allies0[0], 1, null, 'sacrifice', true);
+    }
+    // 开战子阶段 A：增益 / 护盾 / 格挡 / 召唤
+    s.atomic++;
+    emit(s, 'start', {}, null, (d) => d.startPhase !== 'dispel');
+    drain(s);
+    resolveDeaths(s);
+    // 饰品开战召唤与全队充能（置于随从开战之后、驱散拉拽之前）
+    if (hasT(s, 't_siren_casket') || hasT(s, 't_dragon_casket') || hasT(s, 't_raven_casket')) {
+      for (let i = 0; i < 2; i++) summon(s, 0, 'v4_wisp', 1, 'front', null);
+      drain(s);
+      resolveDeaths(s);
+    }
+    if (hasT(s, 't_pharaoh_scepter')) {
+      for (const a of line(s, 0)) if (CARDS[a.id].charge) addCharge(s, a, 1);
+      drain(s);
+      resolveDeaths(s);
+    }
+    // 开战子阶段 B：驱散 / 破稳 / 拉拽 / 推击
+    s.atomic++;
+    emit(s, 'start', {}, null, (d) => d.startPhase === 'dispel');
+  } else {
+    s.atomic++;
+    emit(s, 'start', {});
+    if (s.redeploy) { drain(s); resolveDeaths(s); s.atomic++; emit(s, 'start', {}, 0); }
+  }
+
   if (s.relics?.length) {
     const allies = line(s, 0);
     if (hasR(s, 'r_vanguard') && allies[0] && !allies[0].obstacle) buff(s, allies[0], 2, 0);
@@ -788,17 +1352,55 @@ export function startBattle(s: BattleState): BattleState {
       a.maxHp = Math.max(1, Math.round(a.maxHp * 0.75));
       a.hp = Math.min(a.hp, a.maxHp);
     }
-    if (hasR(s, 'r_frostht')) freeze(s, front(s, 1));
+    if (hasR(s, 'r_frostht')) {
+      const frzTgt = s.v4 ? line(s, 1).find((x) => alive(x) && !x.obstacle) : front(s, 1);
+      freeze(s, frzTgt);
+    }
   }
   drain(s);
   resolveDeaths(s);
+  if (s.v4 && hasAffix(s, 'banisher') && s.lines[0].length >= 2) {
+    const tailId = s.lines[0].pop()!;
+    s.banished ??= [];
+    s.banished.push({ uid: tailId, side: 0, returnRound: 2 });
+    log(s, 'banish', { uid: tailId, rounds: 2 });
+    refreshFront(s);
+  }
+  if (s.expedition) drain(s);
   if (!checkEnd(s)) s.phase = 'window';
   return s;
 }
 
 interface Plan { att: Unit; side: Side; targets: Unit[] }
 
+function intercept(s: BattleState, f: Unit, attack: number, hits = 1): Unit {
+  if (front(s, f.side) !== f) return f;
+  let dmg = 0;
+  if (s.v4 && hits > 1) {
+    const unblocked = Math.max(0, hits - f.block);
+    dmg = unblocked * Math.max(0, attack - f.armor);
+  } else {
+    dmg = f.block > 0 ? 0 : Math.max(0, attack - f.armor);
+  }
+  if (dmg < f.hp + f.shield) return f;
+  const ins = line(s, f.side).find((x) => active(x) && x !== f && x.size === 1 && CARDS[x.id].insert?.(s, x));
+  if (!ins) return f;
+  log(s, 'insert', { uid: ins.uid, saved: f.uid });
+  moveToFront(s, ins, s.v4 ? 'intercept' : 'insert');
+  CARDS[ins.id].onInsert?.(s, ins, {}, API);
+  return ins;
+}
+
 function clash(s: BattleState): void {
+  if (s.v4) {
+    // V4 插队前置（在拍攻击快照前执行，且识别敌方连击总伤害）
+    const pFront = front(s, 0);
+    const eFighter = line(s, 1).find((u) => alive(u) && !u.obstacle);
+    if (pFront && eFighter && !eFighter.stun) {
+      const eAtk = effAtk(s, eFighter);
+      if (eAtk > 0) intercept(s, pFront, eAtk, 1 + (eFighter.combo || 0));
+    }
+  }
   const A = front(s, 0), B = front(s, 1);
   if (!A || !B) return;
   // 同步快照（安全锁 1）
@@ -807,29 +1409,38 @@ function clash(s: BattleState): void {
   const makeTargets = (att: Unit, side: Side): Unit[] => {
     const targetsSide = foe(side);
     if (att.size > 1) {
+      if (s.expedition) return s.v4 ? [...new Set(targetSlots(s, targetsSide).slice(0, att.size))] : targetSlots(s, targetsSide).slice(0, att.size);
       const ts: Unit[] = [];
       let slots = 0;
       for (const v of line(s, targetsSide)) { if (slots >= att.size) break; ts.push(v); slots += v.size; }
       return ts;
     }
-    if (active(att) && CARDS[att.id].cleave) return line(s, targetsSide).slice(0, 2);
+    if (active(att) && CARDS[att.id].cleave) {
+      return s.v4 ? [...new Set(targetSlots(s, targetsSide).slice(0, 2))] : targetSlots(s, targetsSide).slice(0, 2);
+    }
     if (side === 1 && hasR(s, 'r_twincrown') && s.lines[0].length >= 2) {
       const pick = (s.twinToggle || 0) % 2;
       s.twinToggle = (s.twinToggle || 0) + 1;
-      return [line(s, 0)[pick] || front(s, 0)!];
+      return [targetSlots(s, 0)[pick] || front(s, 0)!];
     }
     return [front(s, targetsSide)!];
   };
 
   for (const [first, side] of [[A, 0], [B, 1]] as const) {
     let att: Unit | undefined = first;
-    if (att.obstacle) { att = line(s, side)[1]; if (!att || att.obstacle) continue; snapAtk[att.uid] = effAtk(s, att); }
+    if (att.obstacle) {
+      att = s.v4 ? line(s, side).find((u) => alive(u) && !u.obstacle) : line(s, side)[1];
+      if (!att || att.obstacle) continue;
+      snapAtk[att.uid] = effAtk(s, att);
+    }
     if (att.stun) { log(s, 'stunned', { uid: att.uid }); continue; }
     const aVal = snapAtk[att.uid];
     if (aVal <= 0) continue;
     plans.push({ att, side, targets: makeTargets(att, side) });
     // 双王冠：己方 1、2 号位都参与常规交锋
-    if (side === 0 && hasR(s, 'r_twincrown') && att === first && att.size === 1) {
+    const joint = !s.expedition || !s.crown || (s.crown === 'alternate'
+      ? s.round % 2 === 1 : s.round <= (s.crown === 'twice' ? 2 : 1));
+    if (joint && side === 0 && hasR(s, 'r_twincrown') && att === first && att.size === 1) {
       const second = line(s, 0)[1];
       if (second && !second.obstacle && !second.stun && second.size === 1) {
         const sVal = effAtk(s, second);
@@ -840,31 +1451,42 @@ function clash(s: BattleState): void {
       }
     }
   }
-  // 插队（R4）：队首将受致命一击时，插队者顶上并承受这一击
-  for (const p of plans) {
-    const tside = foe(p.side);
-    const f = front(s, tside);
-    if (!f || !p.targets.includes(f)) continue;
-    const dmg = f.block > 0 ? 0 : Math.max(0, snapAtk[p.att.uid] - f.armor);
-    if (dmg < f.hp + f.shield) continue;
-    const ins = line(s, tside).find((x) => active(x) && x !== f && x.size === 1 && CARDS[x.id].insert?.(s, x));
-    if (!ins) continue;
-    log(s, 'insert', { uid: ins.uid, saved: f.uid });
-    moveToFront(s, ins, 'insert');
-    CARDS[ins.id].onInsert?.(s, ins, {}, API);
-    p.targets = p.targets.map((t) => (t === f ? ins : t));
-    // 对方的攻击者若是被换下的单位，仍按原计划出手（它已在快照里）
+  // 插队（R4）：队首将受致命一击时，插队者顶上并承受这一击（非 V4 保持原快照后插队）
+  if (!s.v4) {
+    for (const p of plans) {
+      const tside = foe(p.side);
+      const f = front(s, tside);
+      if (!f || !p.targets.includes(f)) continue;
+      const ins = intercept(s, f, snapAtk[p.att.uid]);
+      if (ins === f) continue;
+      if (s.expedition) p.targets[p.targets.indexOf(f)] = ins;
+      else p.targets = p.targets.map((t) => (t === f ? ins : t));
+    }
   }
   for (const p of plans) {
     s.atomic++;
+    p.att.clashedRound = s.round;
+    if (s.v4 && p.side === 0 && s.lines[0][0] === p.att.uid) p.att.attackedWhileFront = true;
     log(s, 'attack', { src: p.att.uid, uids: p.targets.map((t) => t.uid), label: 'clash' });
-    // 巨型横扫：第 2 格起按 CFG.sweepRatio 结算
+    const cRatio = active(p.att) && CARDS[p.att.id].cleaveRatio ? CARDS[p.att.id].cleaveRatio![p.att.lvl - 1] : undefined;
+    // 巨型横扫与阿克兰顺劈比例结算
     p.targets.forEach((t, k) => attackHit(
       s, p.att, t,
-      k && p.att.size > 1 ? Math.floor(snapAtk[p.att.uid] * CFG.sweepRatio) : snapAtk[p.att.uid],
-      { shatter: !p.att.silenced && CARDS[p.att.id].shatter, label: 'clash' },
+      k && cRatio !== undefined
+        ? Math.ceil(snapAtk[p.att.uid] * cRatio)
+        : k && p.att.size > 1
+          ? Math.floor(snapAtk[p.att.uid] * CFG.sweepRatio)
+          : snapAtk[p.att.uid],
+      { shatter: !p.att.silenced && !p.att.sealed && CARDS[p.att.id].shatter, label: 'clash' },
     ));
     emit(s, 'clashAttack', { unit: p.att, target: p.targets[0] });
+    // V4 大饰品【并肩战旗】：前 3 轮我方常规交锋者完成普攻后，身后首名非障碍友军立即协同普攻
+    if (s.v4 && p.side === 0 && s.round <= 3 && hasT(s, 't_shoulder_banner')) {
+      const L0 = line(s, 0);
+      const pos = L0.indexOf(p.att);
+      const follower = pos >= 0 ? L0.slice(pos + 1).find((x) => alive(x) && !x.obstacle && !x.stun) : undefined;
+      if (follower) extraAttack(s, follower, () => front(s, 1), { label: 'assist' });
+    }
   }
   // 连击
   for (const p of plans) {
@@ -875,8 +1497,14 @@ function clash(s: BattleState): void {
   }
 }
 
-export function advance(s: BattleState): BattleState {
+export function advance(s: BattleState, beforeAttack?: (s: BattleState) => void): BattleState {
   if (s.result || s.phase !== 'window') return s;
+  // 扩展规则会在攻击前直接造成死亡，先清空后续亡语，再拍交锋快照。
+  // 旧版沿用既有日志时序，原型对照测试依赖该顺序。
+  const settle = () => {
+    resolveDeaths(s);
+    if (beforeAttack) drain(s);
+  };
   s.round++;
   s.passiveUsed = false;
   s.phase = 'round';
@@ -884,13 +1512,14 @@ export function advance(s: BattleState): BattleState {
   // ① 攻击前
   const fronts = [s.lines[0][0], s.lines[1][0]];
   s.atomic++;
+  beforeAttack?.(s);
   emit(s, 'beforeAttack', {});
   drain(s);
-  resolveDeaths(s);
+  settle();
   if (checkEnd(s)) return s;
-  // R1：攻击前击杀了任一队首，本轮双方的常规攻击都作废
-  const voided = fronts.some((id) => s.units[id].dead);
-  if (!voided) { s.inClash = true; clash(s); drain(s); resolveDeaths(s); s.inClash = false; }
+  // R1：V4 仅当敌方攻击前击杀了我方队首才作废本轮普攻；旧版任一队首阵亡均作废
+  const voided = s.v4 ? !!s.units[fronts[0]]?.dead : fronts.some((id) => s.units[id].dead);
+  if (!voided) { s.inClash = true; clash(s); drain(s); settle(); s.inClash = false; }
   else log(s, 'void');
   // 冰冻只持续一轮；解冻后 CFG.thaw 轮内不能再被冰冻
   for (const side of [0, 1] as const) for (const u of line(s, side)) {
@@ -898,6 +1527,7 @@ export function advance(s: BattleState): BattleState {
     if (u.thaw) u.thaw--;
     if (u.mark) u.mark--;
     if (u.vulnRounds) u.vulnRounds--;
+    if (u.flawRounds) u.flawRounds--;
     if (u.tmpAtk) { u.atk -= u.tmpAtk; u.tmpAtk = 0; }
   }
   if (checkEnd(s)) return s;
@@ -907,7 +1537,7 @@ export function advance(s: BattleState): BattleState {
     const n = s.round - fatigueStart + 1;
     log(s, 'fatigue', { n });
     for (const side of [0, 1] as const) for (const u of line(s, side)) injure(s, u, n, null, 'fatigue');
-    resolveDeaths(s);
+    settle();
     if (checkEnd(s)) return s;
   }
   let anyBurn = false;
@@ -918,7 +1548,7 @@ export function advance(s: BattleState): BattleState {
     }
   }
   if (anyBurn) {
-    resolveDeaths(s);
+    settle();
     if (checkEnd(s)) return s;
   }
   s.atomic++;
@@ -927,17 +1557,41 @@ export function advance(s: BattleState): BattleState {
     for (const e of line(s, 1)) if (active(e) && CARDS[e.id].charge) addCharge(s, e, 1);
   }
   drain(s);
-  resolveDeaths(s);
+  settle();
+  // V4 前哨兽卵轮末自动破壳
+  if (s.v4) {
+    let hatched = false;
+    for (const u of line(s, 0)) {
+      if (u.id === 'v4_egg' && alive(u) && !u.silenced && !u.sealed) {
+        u.dead = true;
+        hatched = true;
+      }
+    }
+    if (hatched) {
+      settle();
+      if (checkEnd(s)) return s;
+    }
+  }
   if (s.banished?.length) {
     const stay: NonNullable<BattleState['banished']> = [];
     for (const b of s.banished) {
       if (s.round >= b.returnRound) {
+        if (s.v4 && alive(s.units[b.uid])) {
+          const need = s.units[b.uid].size;
+          while (used(s, b.side) + need > cap(s, b.side)) {
+            const evict = line(s, b.side).filter((x) => x.token && !x.obstacle).at(-1);
+            if (!evict) break;
+            s.lines[b.side] = s.lines[b.side].filter((id) => id !== evict.uid);
+            evict.dead = true;
+          }
+        }
         s.lines[b.side].push(b.uid);
         log(s, 'unbanish', { uid: b.uid, side: b.side });
       } else stay.push(b);
     }
     s.banished = stay.length ? stay : undefined;
     refreshFront(s);
+    if (s.expedition) drain(s);
   }
   if (checkEnd(s)) return s;
   gainEnergy(s, CFG.energyPerRound, 'round');
@@ -955,9 +1609,9 @@ export function runToEnd(s: BattleState): BattleState {
 
 // ---------- 给卡牌用的接口 ----------
 export const API = {
-  line, front, idx, lv3, useOnce, addBlock, addShield, addBurn, wound, silence, clearShield, buff, heal,
-  castDamage, extraAttack, swapUnits, knockback, pullToFront, redirect, rand, addCharge,
-  summon, devour, revive, freeSlots, injure, freeze, cap, isFull, def, log,
+  line, targetSlots, front, idx, lv3, useOnce, addBlock, addShield, addBurn, wound, silence, clearShield, clearBlock, buff, heal,
+  castDamage, extraAttack, physicalBurst, intercept, effAtk, effGold, swapUnits, knockback, pullToFront, redirect, rand, addCharge,
+  summon, summonAt, devour, devourV4, revive, freeSlots, injure, freeze, cap, isFull, def, log,
   back: backUnit,
   ahead: aheadUnit,
   behind: (s: BattleState, u: Unit): Unit[] => { const L = line(s, u.side); return L.slice(L.indexOf(u) + 1); },
@@ -965,4 +1619,17 @@ export const API = {
   enemyTail: (s: BattleState, u: Unit): Unit | undefined => { const L = line(s, foe(u.side)); return L[L.length - 1]; },
   allies: (s: BattleState, u: Unit): Unit[] => line(s, u.side),
   isAlly: (a: Unit | undefined, b: Unit | undefined): boolean => !!a && !!b && a.side === b.side,
+};
+
+// 独立试玩规则复用正式引擎的同步伤害、补位和先进先出结算，不替换 v2 技能表。
+export const intervention = {
+  moveToFront, moved, attackHit, refreshFront, intercept,
+  resolve(s: BattleState, action: () => void) {
+    s.atomic++;
+    action();
+    drain(s);
+    resolveDeaths(s);
+    drain(s);
+    checkEnd(s);
+  },
 };

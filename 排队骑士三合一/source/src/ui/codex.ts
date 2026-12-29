@@ -1,3 +1,14 @@
+import { alliances, mixes, mixLabel } from '../expedition/mix';
+import { openers, v4Openers } from '../expedition/openers';
+import { expeditionText, thirdStar, pathPlan, pathExample, type Ruleset } from '../expedition/directions';
+import { CARDS as V2_CARDS, RUN_POOL, V4_POOL, FACTION_NAME } from '../core/v2/cards';
+import { RELIC_LIST, V4_RELIC_LIST } from '../core/v2/relics';
+import { TRINKET_LIST } from '../expedition/trinkets';
+import { v2Def } from '../core/v2bridge';
+import { paths, v4Paths, type Path } from '../expedition/paths';
+import './expeditionPaths.css';
+import { links, v4Links } from '../expedition/links';
+import { relic } from './expeditionRelic';
 // 图鉴：左侧图标砖、右侧详情（大图标 + 一句话 + 实机演示）。单位页沿用卡面网格。
 import '../qb/css/codex.css';
 import { ARCHETYPES, ARCHETYPE_IDS } from '../core/archetypes';
@@ -300,4 +311,151 @@ function kwPage(): HTMLElement {
     { title: '基础', items: rules }, { title: '词条', items: kws, cols: 3 }, { title: '时机', items: trigs, cols: 3 },
     { title: '装备词条', items: atoms }, { title: '事件', items: events }, { title: '十一流派', items: engines },
   ]);
+}
+
+const expeditionGuide = [
+  ['出征', '每幕走七站，击败三幕首领即可通关。普通战与精英战落败扣一心，首领战落败扣两心。还有心就能重新整备，再战首领。', 'n_boss'],
+  ['整备', '在酒馆招募队员，拖动调整前后顺序。两队从队首开始交锋。巨型占两格，最多上阵一名。队首倒下后，后排会自动补位。', 'tavern'],
+  ['升星', '新远征的两名初始队员各带 1 点经验，首战后获得 1 点通用经验。升二星需 2 点经验，再升三星需 3 点。同名一星队员可以合入，每张加 1 点。每次整备，每人还可以用 1 点通用经验。', 'eq_tome'],
+  ['引荐', '每幕首次在整备中升星，选一名伙伴留在货架上。刷新会保留该位置，直到买下或换幕。第三幕引荐的伙伴买下时直接二星。', 'ev_quest'],
+  ['接力', '开战效果结清后，从前往后找到首个身后紧邻非障碍队友的二星或三星单位。领队第一次消耗格挡或阵亡，搭档立即追击最前方敌人。每战一次，搭档若离场、沉默或冰冻，机会就会失去。', 'rl_relay'],
+  ['号令', '每轮交锋前可以下令一次，或等一轮再看敌招。普通战有 1 次号令，精英战 2 次，首领战 3 次。开局还带两次支援，战前使用，前三名各得 3、2、1 点护盾。开启「关键轮」，平稳时自动交锋，敌招或危急时停下来。', 'order'],
+] as const;
+
+export function expeditionCodex(onBack: () => void, guide = false, owned?: string[], edition: Ruleset = 36) {
+  const isV4 = edition === 36;
+  const body = h('div', { class: 'cx-body' });
+  const back = h('button', { class: 'btn ghost cx-back', onclick: () => { closeKeywordHelp(); sfx.click(); onBack(); } }, icon('x'), h('span', null, '返回'));
+  const pages = isV4 ? ['单位', '饰品', '流派', '遗物', '玩法指南'] : ['单位', '搭配', '流派', '遗物', '玩法指南'];
+  const tabs = pages.map((name, i) => h('button', { class: 'cx-tab', onclick: () => { sfx.click(); go(i); } }, name));
+  const names = (ids: string[]) => ids.map(id => V2_CARDS[id].name).join('、');
+  const art = (id: string) => tierArt('cx-unit-art', v2Def(id), Math.max(1, V2_CARDS[id].tier), 'span');
+  const line = (label: string, text: string) => h('p', { class: 'cx-dt-line' }, h('b', {style:'color:var(--gold)'}, label + '　'), text);
+  const facMap = isV4
+    ? { shield: '圣盾', blade: '影刃', abyss: '深渊', frost: '霜境', magma: '熔岩', desert: '荒漠', neutral: '中立' }
+    : { shield: '圣盾', blade: '影刃', abyss: '深渊', frost: '霜境', neutral: '中立' };
+  const activePool = isV4 ? V4_POOL : RUN_POOL;
+  const units = () => split('exp-units', Object.entries(facMap).map(([fac, title]) => ({
+    title: isV4 ? `${title}（12 张）` : title, cols: 4,
+    items: activePool.filter(d => d.faction === fac).map((d): Item => ({
+      key: d.id, color: TIER_C[d.tier], tile: () => tile(art(d.id), d.name), big: () => art(d.id),
+      title: () => h('span', null, d.name),
+      meta: () => meta(
+        pill(`${title} · ${d.tier}阶`, TIER_C[d.tier]),
+        pill(`${d.atk} 攻 / ${d.hp} 血`, '#f7d886'),
+        d.size === 2 ? pill('双格巨型', '#93cbff') : null,
+        d.obstacle ? pill('障碍物', '#b8c4d9') : null,
+        d.shopWeight && d.shopWeight < 1 ? pill(`稀有 ${d.shopWeight}×`, '#e09aff') : null,
+      ),
+      line: () => [expeditionText(d.id, edition, 1)],
+      extra: () => h('div', { style: 'display:grid;gap:14px' },
+        d.lvlText ? line('二星', d.lvlText(2)) : null,
+        d.lvlText ? line('三星', d.lvlText(3)) : d.lv3 && d.lv3 !== '—' ? line('三星', thirdStar(d.id, edition)!) : null,
+        ...(isV4 ? v4Links : links).filter(l => [...l.sources, ...l.payoffs].includes(d.id)).map(l => line(l.name, l.why))),
+    })),
+  })), isV4 ? '总目录 84 张对称架构：每局从六大流派随机开放 4 派（48 张）+ 精锐中立 12 张 = 恒定 60 张。' : undefined);
+  const trinketsPage = () => split('exp-trinkets', [
+    {
+      title: '第二幕 · 小饰品（14 件 · 四选一）', cols: 4,
+      items: TRINKET_LIST.filter(t => t.tier === 'lesser').map((t): Item => ({
+        key: t.id, color: '#8bdeff',
+        tile: () => tile(t.gifts?.length === 1 ? art(t.gifts[0]) : itemIcon(t.art, 'spell'), t.name),
+        big: () => t.gifts?.length === 1 ? art(t.gifts[0]) : itemIcon(t.art, 'spell'),
+        title: () => h('span', null, t.name),
+        meta: () => meta(pill(`${t.price} 金`, '#ffd36b'), pill(FACTION_NAME[t.faction], '#8bdeff')),
+        line: () => [t.text],
+        extra: () => line('战术定位', t.hint),
+      })),
+    },
+    {
+      title: '第三幕 · 大饰品（12 件 · 明示终幕首领后四选一）', cols: 4,
+      items: TRINKET_LIST.filter(t => t.tier === 'greater').map((t): Item => ({
+        key: t.id, color: '#ffac2e',
+        tile: () => tile(t.gifts?.length === 1 ? art(t.gifts[0]) : itemIcon(t.art, 'spell'), t.name),
+        big: () => t.gifts?.length === 1 ? art(t.gifts[0]) : itemIcon(t.art, 'spell'),
+        title: () => h('span', null, t.name),
+        meta: () => meta(pill(`${t.price} 金`, '#ffd36b'), pill(FACTION_NAME[t.faction], '#ffac2e')),
+        line: () => [t.text],
+        extra: () => line('战术定位', t.hint),
+      })),
+    },
+  ], '击败第一幕、第二幕首领额外发放 +3 金首领赏金（实得 8 金），本局休战流派的饰品自动剔除。');
+  const pairs = () => isV4 ? trinketsPage() : split('exp-links', [...(edition>=31?[{ title:'跨派混搭',cols:4,items:(edition>=33?alliances:mixes).map((m):Item=>({
+    key:m.name,tile:()=>tile(art(m.hire),m.name),big:()=>art(m.hire),title:()=>h('span',null,m.name),
+    meta:()=>meta(mixLabel(m)),line:()=>[m.play+' 逆向罗盘会反转偶数位的前后邻。'],extra:()=>line('从前到后',m.order.map(id=>V2_CARDS[id].name).join(' → ')),
+  }))}]:[]),{ title: '站位与触发', cols: 4, items: links.filter(l => !V2_CARDS[l.sources[0]]?.v4).map((l): Item => ({
+    key: l.name, tile: () => tile(art(l.sources[0]), l.name), big: () => art(l.payoffs[0]),
+    title: () => h('span', null, l.name), line: () => [l.why],
+    extra: () => h('div', { style: 'display:grid;gap:16px' }, line('选一名', names(l.sources)), line('搭配', names(l.payoffs))),
+  })) }]);
+  function formation(path: Path) {
+    const row = h('div', {class: 'cx-formation'});
+    let slot = 1;
+    const ex = isV4 ? path.example : pathExample(path, edition);
+    for (const id of ex) {
+      const d = V2_CARDS[id], size = d.size ?? 1;
+      const unit = h('button', {
+        class: 'cx-path-unit' + (owned?.includes(id) ? ' owned' : ''),
+        style: `grid-column:span ${size}`,
+        onclick: () => { sfx.click(); state.pick['exp-units'] = id; go(0); },
+      }, h('i', null, size === 1 ? `${slot}号` : `${slot}–${slot+1}号`),
+        art(id), h('b', null, d.name), h('small', null, owned?.includes(id) ? '已招募' : `酒馆 ${d.tier} 阶`));
+      row.prepend(unit);
+      slot += size;
+    }
+    if (slot <= 5) row.prepend(h('div', {class: 'cx-path-space',style: `grid-column:span ${6-slot}`}, '留空'));
+    return h('div',{class:'cx-path-extra'},h('div',{class:'cx-path-label'},'阵型示例',h('span',null,'队首在右 · 点单位查看技能')),row);
+  }
+  const facColors: Record<Path['faction'], string> = {
+    shield: '#ffdb83',
+    blade: '#cf9aff',
+    abyss: '#ff839e',
+    frost: '#8bdeff',
+    magma: '#ff9a3d',
+    desert: '#e9bd72',
+  };
+  const routes = () => {
+    const basePaths = isV4 ? v4Paths : paths.map(p=>edition>=32&&p.id==='ambush'?{...p,name:'狐火穿甲',core:['stepper','fox'],example:pathExample(p,edition)}:p);
+    if (owned && (!state.pick['exp-paths'] || edition>=29)) {
+      const weight = (path: Path) => {
+        const start = edition >= 29 && openers.find(o=>o.path===path.id && owned.includes(o.lead) && owned.includes(o.partner));
+        return path.example.filter(id=>owned.includes(id)).length + path.core.filter(id=>owned.includes(id)).length + (start ? 5 : 0);
+      };
+      state.pick['exp-paths'] = [...basePaths].sort((a,b)=>weight(b)-weight(a))[0].id;
+    }
+    return split('exp-paths', [{ title: isV4 ? '六大流派 · 十二种核心打法' : '四个流派 · 八种打法', cols: 2, items: basePaths.map((p): Item => ({
+      key: p.id, color: facColors[p.faction],
+      tile: () => h('span',{class:'cx-path-tile'},art(!isV4 && edition>=32 && p.id==='ambush'?'fox':!isV4 && p.id === 'overflow' ? 'drake' : p.core[0]),h('span',null,h('small',null,FACTION_NAME[p.faction]),h('b',null,p.name))),
+      big: () => art(!isV4 && edition>=32 && p.id==='ambush'?'fox':!isV4 && p.id === 'overflow' ? 'drake' : p.core[0]), title: () => h('span',null,p.name),
+      meta: () => {
+        const o = edition>=29 && (isV4 ? v4Openers : openers).find(o=>o.path===p.id);
+        return meta(pill(FACTION_NAME[p.faction], facColors[p.faction]), o ? '起步 · '+names([o.lead,o.partner]) : names(p.core));
+      },
+      line: () => [isV4 ? p.plan : pathPlan(p,edition)], extra: () => formation(p),
+    })) }]);
+  };
+  const relics = () => split('exp-relics', [{ title: isV4 ? '远征遗物（28 件 · 自动剔除休战流派）' : '远征遗物', cols: 4, items: (isV4 ? V4_RELIC_LIST : RELIC_LIST).map(({id}): Item => {
+    const { name, text, art } = relic(id, edition);
+    const sprite = () => itemIcon(art, 'spell');
+    return { key: id, tile: () => tile(sprite(), name), big: sprite, title: () => h('span', null, name), line: () => [text] };
+  }) }]);
+  const v4GuideItems = [
+    ['六派选四', '总目录 84 张单位（圣盾、影刃、深渊、霜境、熔岩、荒漠各 12 张 + 精锐中立 12 张）。每局随机开放 4 个流派 + 12 中立 = 恒定 60 张，酒馆、饰品、遗物与事件均自动过滤休战两派。', 'tavern'],
+    ['四大战区', '开局即从【铁壁关、风车镇、月港、雪原】抽选一处战区，第一幕首战起全程生效，点击地图左上角即可随时查看本局开放流派、战区法则与终幕首领预告。', 'eq_tome'],
+    ['大小饰品', '击败第一、二幕首领额外获得 +3 金首领赏金（实得 8 金），分别在第二幕入口选购【小饰品（四选一）】、第三幕入口明示终幕首领招式后选购【大饰品（四选一）】。附赠新援若遇满员自动存入暂存队列。', 'f_amulet'],
+    ['授勋与传艺', '第二、三幕各一次。在场 2★ 一二阶老兵可：① 花 3 金直升 3★（完整保留后天培养）；② 置换为货架未拥有 3~4 阶单格新核的 2★；③ 2★ 日石圣骑可退役【传艺】，使后邻永久获得首次耗挡传挡印记。', 'rl_medal'],
+    ['吞噬与移魂', '中立稀有偶遇卡【噬魂魔仆（3阶 0.5×）】销毁前邻将 100% 完整攻血随机赋给另一名战斗友军；【移魂侍僧（4阶 0.4×）】将前邻老兵的后天常驻加成与传艺 100% 定向转给后邻且保留老兵空壳供授勋接班。两者施放后均自动退役返还 1 金，且支持 9/9 满员货架直放！', 'sp_soul'],
+    ['号令与预演', '每轮交锋前可下达一次英雄号令或等一轮。点选技能时，每个合法目标头顶实时预览相对等待一轮的双方总生命（含护盾）得失。面对终局首领【机甲主宰 / 沙豹与碑 / 噬魂双卫】，灵活调位与号令即可破局。', 'order'],
+  ] as const;
+  const rules = () => split('exp-guide', [{ title: '三幕远征', cols: 3, items: (isV4 ? v4GuideItems : [...expeditionGuide, ...(edition>=35?[['地区与专长','点地图左上角查看本局地区。第二幕起，地区影响随机货架、引荐及整备。战法一级可在新站遇到二星专长队员，二级时队员在场且未沉默可发动额外效果。改练后原专长失效。','eq_tome'],['号令预演','点技能看每个目标相对等待的本轮变化。数字为双方场上总生命含护盾。再点同一技能取消，点目标立即施放。','eq_banner']]:[]), ...(edition>=34?[['战法转型','新站首次整备优先推荐战法搭档，锁店保留原货。第三幕可让低阶老兵升星，或保留等级改练并招募新援。群生出战无召唤者时，一、二阶二星以上队员阵亡，有未沉默队友和空位可召灵狼。','eq_tome']]:[]), ...(edition>=33?[['战法','第二幕开始三选一。实战触发才会在战后升级，最高二级，重试不升级。战法跟随队伍，替换队员仍保留。甲虫反冻成功可历练，一星限一次，二星起共两次。','eq_banner']]:[]), ...(edition>=31?[['历练与转型','二星银卫侍从和另一名出战队员本场都格挡过，战后永久 +1/+1。三星可再练一次，首领重试不累计。留用保留历练，接班失去历练。第二幕起，引荐会寻找能与上阵队员搭配的跨派伙伴。到搭配页查看站位。','rl_rear']]:[]), ...(edition>=30?[['授勋','第二、三幕各一次。上阵的一、二阶二星队员可花 3 金升三星，或永久离队，让货架上未拥有的三、四阶单格新人原价二星接班。授勋不触发引荐。第二幕起，一阶三星开战给后邻队员加 1 攻击、2 生命。','rl_relay']]:[])]).map(([name, text, art]): Item => ({
+    key: name, tile: () => tile(itemIcon(art, 'spell'), name), big: () => itemIcon(art, 'spell'),
+    title: () => h('span', null, name), line: () => [!isV4 && edition>=32&&name==='引荐'?'每幕整备首次升星，选一名新人上架。首幕一阶、第二幕三阶混搭、第三幕所有引荐新人以二星入队。第二幕起优先找升星者的搭档，条件相同时优先换一个上幕没见过的人。选定后，本幕刷新保留。':!isV4 && edition >= 29 && name==='引荐' ? '每幕第一次在整备中升星，可选一位新伙伴上架，刷新保留到购买或换幕。首幕一阶和第三幕全阶引荐牌，若队伍和手牌里都没有同名牌，按原价以二星入队。第二幕起，队里的起步组合能引来进阶搭档。' : text],
+  })) }]);
+  function go(i: number) {
+    closeKeywordHelp();
+    tabs.forEach((tab, j) => tab.classList.toggle('on', i === j));
+    body.replaceChildren([units, pairs, routes, relics, rules][i]());
+  }
+  go(guide ? 4 : owned ? 2 : 0);
+  return h('div', {class: 'screen codex'}, h('div', {class: 'cx-head'}, back, h('div', {class: 'cx-tabs'}, tabs)), body);
 }

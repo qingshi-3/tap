@@ -109,8 +109,64 @@ export const BOSS_ENCOUNTERS: Record<string, BossEncounterDef> = {
   },
 };
 
+export const V4_BOSS_ENCOUNTERS: Record<string, BossEncounterDef> = {
+  // V4 精确数值首领（以 1.0× 实值录入 v4Cards.ts，makeBossEncounter 按难度直接缩放）
+  v4_wolfpunch: {
+    id: 'v4_wolfpunch', name: '狼拳', act: 0,
+    units: [{ id: 'v4_boss_wolfpunch', lvl: 1 }, { id: 'v4_squire', lvl: 1 }, { id: 'v4_fox', lvl: 1 }],
+    scale: 1,
+    hint: '狼拳在 1 号位每轮打满三段攻击：用格挡/高甲前排硬抗，或用冰冻/击退打断连击',
+  },
+  v4_act1_sand: {
+    id: 'v4_act1_sand', name: '沙暴猎豹', act: 0,
+    units: [{ id: 'v4_act1_tomb', lvl: 1 }, { id: 'v4_act1_panther', lvl: 1 }],
+    scale: 1,
+    hint: '风蚀古碑每轮为后排猎豹加速蓄力：速拆古碑，或用远程/拉拽直取猎豹',
+  },
+  v4_boreal: {
+    id: 'v4_boreal', name: '北境巨兽', act: 1,
+    units: [{ id: 'v4_boss_boreal', lvl: 1 }, { id: 'v4_boreal_guard', lvl: 1 }, { id: 'v4_boreal_seer', lvl: 1 }],
+    scale: 1,
+    hint: '北境巨兽(4/30·1甲·稳固·双格横扫)每 2 轮冰冻 1 号位，后排祭司持续治疗：用破甲/重伤压制前排，或直切后排祭司',
+  },
+  v4_kolossus: {
+    id: 'v4_kolossus', name: '熔岩巨像', act: 1,
+    units: [{ id: 'v4_kolossus_vanguard', lvl: 1 }, { id: 'v4_boss_kolossus', lvl: 1 }, { id: 'v4_kolossus_pyre', lvl: 1 }],
+    scale: 1,
+    hint: '誓约铁卫掩护熔岩巨像(4/28·稳固·双格灼烧横扫)与后排炎血术士：先切后排术士，或备足护盾与轮转分摊灼烧',
+  },
+  v4_decepticle: {
+    id: 'v4_decepticle', name: '机甲主宰', act: 2,
+    units: [
+      { id: 'v4_mech_chassis', lvl: 1 },
+      { id: 'v4_mech_sword', lvl: 1 },
+      { id: 'v4_mech_cannon', lvl: 1 },
+      { id: 'v4_mech_wing', lvl: 1 },
+    ],
+    scale: 1,
+    hint: '底盘(2/20·2甲·稳固·邻格援护·2格挡) + 剑臂(5/14顺劈) + 主炮(3蓄7伤) + 机翼(双轮冰冻)：击破 2 部件召唤双格 Prime(6/24·1甲·灼烧横扫)',
+  },
+  v4_sandpanther: {
+    id: 'v4_sandpanther', name: '沙豹与碑', act: 2,
+    units: [{ id: 'v4_boss_tomb', lvl: 1 }, { id: 'v4_boss_panther', lvl: 1 }],
+    scale: 1,
+    hint: '沙暴古碑(0/28·1甲)每轮首拦指向沙豹的单体远程；第 3 轮首炮若碑尚存则满疗古碑且沙豹+2攻，若碑已碎则炮击落空并暴露破绽(+2易伤)！',
+  },
+  v4_soulguards: {
+    id: 'v4_soulguards', name: '噬魂双卫', act: 2,
+    units: [{ id: 'v4_soul_guard1', lvl: 1 }, { id: 'v4_soul_guard2', lvl: 1 }, { id: 'v4_soul_lord', lvl: 1 }],
+    scale: 1,
+    hint: '镇魂首卫(4/24·1甲)在场封印起始第 2 受击格；裂魂次卫(5/22·稳固)双轮横扫且亡语留出 1 次号令窗口后触发领主 12 伤【噬魂重击】！',
+  },
+};
+
+export function getBossEncounter(bossId?: string): BossEncounterDef | undefined {
+  if (!bossId) return undefined;
+  return V4_BOSS_ENCOUNTERS[bossId] ?? BOSS_ENCOUNTERS[bossId];
+}
+
 export function makeBossEncounter(bossId: string, factor = 1): UnitSpec[] {
-  const b = BOSS_ENCOUNTERS[bossId];
+  const b = getBossEncounter(bossId);
   if (!b) throw new Error('unknown boss ' + bossId);
   const rawHp = typeof b.scale === 'number' ? b.scale : b.scale.hp;
   const rawAtk = typeof b.scale === 'number' ? b.scale : b.scale.atk;
